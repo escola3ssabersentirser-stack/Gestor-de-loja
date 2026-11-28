@@ -1698,7 +1698,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-28-2030';
+const APP_V='2026-11-28-2130';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2751,6 +2751,7 @@ function impTipo(wb){
   if(trcEhTrocas(wb)) return 'trocas';
   if(nomes.includes('Bom Dia')) return 'bomdia';
   if(nomes.some(n => n.startsWith('Markdown da Loja por Divis'))) return 'markdown';
+  if(vqaEh(wb)) return 'vqano';
   if(nomes.includes('Detalhes por Categoria')) return 'categorias';
   if(nomes.some(n => n.trim() === 'Resumo 30 dias') && nomes.some(n => n.trim() === 'Validades por tratar')) return 'validades';
   for(const n of nomes){
@@ -3403,7 +3404,7 @@ async function impResumo(wb, nomeFicheiro){
   return `painel atualizado${dataAte ? ' · dados até ' + impDDMM(dataAte) : ''}`;
 }
 
-const IMP_NOMES = {controloanalitico:'Controlo analítico do ano (análises não satisfatórias) → Auditoria HACCP', newsletter:'Newsletter semanal Melhoria Contínua → Melhoria Contínua', convocatorias:'Convocatórias da Escola de Formação JM → Formação', economato:'Consumo de economato da semana → Custos', rutcausas:'Detalhes das ruturas (causas) → Ruturas', descanso11:'Incumprimento de 11 horas de descanso → Recursos Humanos (alertas)', compliance:'Formação Compliance (colaboradores a formar) → Recursos Humanos (alertas)', trocas:'Trocas de horário do mês → Recursos Humanos (alertas)', picagens:'Mapa de controlo de picagens → Recursos Humanos', automaticas:'Reposição do mês (automática, massiva, visível) → Melhoria Contínua', ruturas:'Ruturas de stock teórico → Ruturas', vozcliente:'Resultado do atendimento (email) → Voz do Cliente', lflarea:'Vendas LFL e Quebra (todas as lojas) → Loja vs Área', mapasproducao:'Mapa de produção → Quebras', resumo:'Resumo da loja',bomdia:'Bom Dia', markdown:'Markdown', categorias:'Vendas e Quebras (categorias)', notascredito:'Notas de crédito', vendasugestiva:'Venda sugestiva', validades:'Gestão de Validades',
+const IMP_NOMES = {vqano:'Venda & Quebra do ano (YTD) → Vendas', controloanalitico:'Controlo analítico do ano (análises não satisfatórias) → Auditoria HACCP', newsletter:'Newsletter semanal Melhoria Contínua → Melhoria Contínua', convocatorias:'Convocatórias da Escola de Formação JM → Formação', economato:'Consumo de economato da semana → Custos', rutcausas:'Detalhes das ruturas (causas) → Ruturas', descanso11:'Incumprimento de 11 horas de descanso → Recursos Humanos (alertas)', compliance:'Formação Compliance (colaboradores a formar) → Recursos Humanos (alertas)', trocas:'Trocas de horário do mês → Recursos Humanos (alertas)', picagens:'Mapa de controlo de picagens → Recursos Humanos', automaticas:'Reposição do mês (automática, massiva, visível) → Melhoria Contínua', ruturas:'Ruturas de stock teórico → Ruturas', vozcliente:'Resultado do atendimento (email) → Voz do Cliente', lflarea:'Vendas LFL e Quebra (todas as lojas) → Loja vs Área', mapasproducao:'Mapa de produção → Quebras', resumo:'Resumo da loja',bomdia:'Bom Dia', markdown:'Markdown', categorias:'Vendas e Quebras (categorias)', notascredito:'Notas de crédito', vendasugestiva:'Venda sugestiva', validades:'Gestão de Validades',
   indrh:'Indicadores RH → Recursos Humanos', gozo:'Mapa de absentismo (gozo do banco de horas) → Recursos Humanos', horarios:'Assinaturas pendentes do Hello → Recursos Humanos', reposicao:'Reposição por colaborador → Melhoria Contínua',
   aqui:'Observações AQUI para o Cliente → Melhoria Contínua', fundacao:'Inscrições Fundação Jerónimo Martins → Recursos Humanos', bancohoras:'Banco de horas → Recursos Humanos', formacoes:'Formações → Recursos Humanos',
   contactos:'Contactos da equipa → Recursos Humanos', dadospessoais:'Dados dos colaboradores (telefone, aniversário, email) → Recursos Humanos', auditoria:'Relatório de auditoria → Auditorias', scorevalidades:'Score mensal de validades → Quebras', infoneg:'Informação de Negócio → Comunicação'};
@@ -3486,7 +3487,7 @@ async function impExtraCorrer(tipo, f){
 let impResHTML = '';
 // depois de carregar, cada ficheiro tem um botão para abrir a área onde ficou (e enviar as mensagens dessa área)
 const _RH = ['formacoes', 'Banco de Horas, Horários e Formação', 'Recursos Humanos'];
-const IMP_DESTINO = {controloanalitico: ['auditoria:HACCP', 'Auditoria HACCP', 'Auditoria HACCP'], newsletter: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], convocatorias: _RH, economato: ['painel-custos', 'Custos', 'Custos'], rutcausas: ['markdown', 'Ruturas', 'Ruturas'], descanso11: _RH, compliance: _RH, trocas: _RH, picagens: _RH, indrh: _RH, gozo: _RH, horarios: _RH, bancohoras: _RH, formacoes: _RH, dadospessoais: _RH, contactos: _RH,
+const IMP_DESTINO = {vqano: ['painel-vendas', 'Vendas', 'Vendas'], controloanalitico: ['auditoria:HACCP', 'Auditoria HACCP', 'Auditoria HACCP'], newsletter: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], convocatorias: _RH, economato: ['painel-custos', 'Custos', 'Custos'], rutcausas: ['markdown', 'Ruturas', 'Ruturas'], descanso11: _RH, compliance: _RH, trocas: _RH, picagens: _RH, indrh: _RH, gozo: _RH, horarios: _RH, bancohoras: _RH, formacoes: _RH, dadospessoais: _RH, contactos: _RH,
   automaticas: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], reposicao: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], ruturas: ['markdown', 'Ruturas', 'Ruturas'],
   mapasproducao: ['controlo-quebra', 'Controlo de Quebra', 'Quebras'], validades: ['controlo-quebra', 'Controlo de Quebra', 'Quebras'],
   categorias: ['painel-vendas', 'Vendas', 'Vendas'], bomdia: ['painel-vendas', 'Vendas', 'Vendas'], resumo: ['painel-vendas', 'Vendas', 'Vendas'],
@@ -3634,7 +3635,7 @@ async function importarFicheirosDia(input){
     try{
       x.l.msg = 'a gravar…'; mostrar(false);
       if(x.extra){ x.l.msg = await impExtraCorrer(x.extra, x.f); x.l.ok = true; mostrar(false); continue; }
-      const fn = {controloanalitico: impControloAnalitico, convocatorias: impConvocatorias, economato: impEconomatoSemana, rutcausas: impRutCausas, descanso11: impDescanso11, compliance: impCompliance, trocas: impTrocas, automaticas: impAutomaticas, ruturas: impRuturas, mapasproducao: impMapasProducao, bomdia: impBomDia,markdown: impMarkdown, categorias: impCategorias, notascredito: async () => 'Notas de crédito já não são usadas na app (ficheiro ignorado)', vendasugestiva: impVendaSugestiva, validades: impValidades, resumo: impResumo, lflarea: impLflArea}[x.tipo];
+      const fn = {vqano: impVQAno, controloanalitico: impControloAnalitico, convocatorias: impConvocatorias, economato: impEconomatoSemana, rutcausas: impRutCausas, descanso11: impDescanso11, compliance: impCompliance, trocas: impTrocas, automaticas: impAutomaticas, ruturas: impRuturas, mapasproducao: impMapasProducao, bomdia: impBomDia,markdown: impMarkdown, categorias: impCategorias, notascredito: async () => 'Notas de crédito já não são usadas na app (ficheiro ignorado)', vendasugestiva: impVendaSugestiva, validades: impValidades, resumo: impResumo, lflarea: impLflArea}[x.tipo];
       x.l.msg = await fn(x.wb, x.nome, x.data); x.l.ok = true;
       if(x.wb && x.wb.__linhasOutrasLojas) x.l.msg += ` · só loja ${IMP_LOJA} (${x.wb.__linhasOutrasLojas} linhas de outras lojas ignoradas)`;
     }catch(e){ x.l.ok = false; x.l.msg = 'Não gravou: ' + String(e && e.message || e).slice(0,200); }
@@ -13795,6 +13796,89 @@ async function sazFeito(id, v){ if(!soDona('marcar tarefas')){ sazRedesenhar(); 
 async function sazResponsavel(id){ if(!soDona('mudar o responsável')) return; const v = prompt('Responsável por esta tarefa:', ''); if(v == null) return; await sb(`loja_sazonal_tarefas?id=eq.${id}`, {method: 'PATCH', body: JSON.stringify({responsavel: v.trim() || null})}); sazRedesenhar(); }
 async function sazNovaTarefa(area){ if(!soDona('acrescentar tarefas')) return; const t = prompt(`Nova tarefa para ${area}:`, ''); if(!t || !t.trim()) return; const d = prompt('Até quando? (dd/mm, ou deixe vazio)', ''); let data = null; const m = String(d || '').match(/(\d{1,2})[\/.-](\d{1,2})/); if(m){ const mm = Number(m[2]); data = `${mm === 1 ? new Date().getFullYear() + 1 : new Date().getFullYear()}-${String(mm).padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
   await sb('loja_sazonal_tarefas', {method: 'POST', body: JSON.stringify({epoca: SAZ_EPOCA, area, tarefa: t.trim(), data, ordem: 99})}); sazRedesenhar(); }
+// ---------- VENDA & QUEBRA YTD (ano até agora vs ano anterior): área, divisão, categoria e artigos ----------
+function vqaEh(wb){ const n = wb.SheetNames; if(!n.includes('Detalhes por Categoria') || !n.includes('Sumario por loja')) return false; const t = impLinhas(wb.Sheets['Sumario por loja']).slice(0, 4).map(r => (r || []).map(impTxt).join(' ')).join(' '); return /\bYTD\b/i.test(t); }
+function vqaLer(R, chaves){
+  // devolve as linhas com o cabeçalho reconhecido e os campos de texto «arrastados» das linhas de cima (células juntas)
+  let hi = -1; for(let i = 0; i < Math.min(R.length, 30); i++){ const r = (R[i] || []).map(impNorm); if(r.some(x => /^venda ac$/.test(x)) && r.some(x => /quebra .*ac$|quebra € ac/.test(x))){ hi = i; break; } }
+  if(hi < 0) return [];
+  const H = (R[hi] || []).map(impNorm), ci = re => H.findIndex(x => re.test(x));
+  const col = {vac: ci(/^venda ac$/), vaa: ci(/^venda aa$/), lfl: ci(/^lfl/), qac: ci(/^quebra € ac$|^quebra ac €$/), qaa: ci(/^quebra aa €$|^quebra € aa$/), qid: ci(/identificada/), qin: ci(/inventario/), qdo: ci(/donativos/)};
+  const txt = {}; Object.entries(chaves).forEach(([k, re]) => txt[k] = ci(re));
+  const out = [], ult = {}; let fim = false;
+  R.slice(hi + 1).forEach(r => { if(fim) return; if(!r || !r.some(c => impTxt(c))){ if(out.length) fim = true; return; } const o = {};
+    Object.entries(txt).forEach(([k, i]) => { const v = i >= 0 ? impTxt(r[i]) : ''; if(v) ult[k] = v; o[k] = v || ult[k] || ''; o['_' + k] = v; });
+    const n = k => col[k] >= 0 ? impNum(r[col[k]]) : null;
+    o.venda_ac = n('vac'); o.venda_aa = n('vaa'); o.lfl = n('lfl'); o.quebra_ac = n('qac'); o.quebra_aa = n('qaa'); o.q_ident = n('qid'); o.q_inv = n('qin'); o.q_don = n('qdo');
+    if(o.venda_ac == null && o.venda_aa == null) return; out.push(o); });
+  return out;
+}
+async function impVQAno(wb){
+  const r2 = v => v == null ? null : Math.round(v * 100) / 100, r4 = v => v == null ? null : Math.round(v * 10000) / 10000;
+  const dataRef = impISO(new Date(Date.now() - 864e5)), rows = [];
+  const base = (nivel, o, extra) => ({data_ref: dataRef, nivel, ...extra, venda_ac: r2(o.venda_ac), venda_aa: r2(o.venda_aa), lfl: r4(o.lfl), quebra_ac: r2(o.quebra_ac), quebra_aa: r2(o.quebra_aa), q_ident: r2(o.q_ident), q_inv: r2(o.q_inv), q_don: r2(o.q_don)});
+  const SL = XLSX.utils.sheet_to_json(wb.Sheets['Sumario por loja'], {header: 1, defval: ''});   // sem o filtro por loja: aqui «Cod Loja» é o código da área
+  // nalgumas versões do leitor as linhas de cada área vêm escondidas: fica o total da loja (as áreas saem da soma das divisões)
+  vqaLer(SL, {area: /^desc loja$|^descricao area$/}).forEach(o => { if(/^total/i.test(o._area || '')) rows.push(base('total', o, {area: 'Total'})); else if(o._area) rows.push(base('area', o, {area: impTitulo(o.area)})); });
+  const sd = wb.SheetNames.find(n => /Sumario por Divis/i.test(n));
+  if(sd) vqaLer(impLinhas(wb.Sheets[sd]), {area: /^descricao area$/, divisao: /^descricao divisao$/}).filter(o => o._divisao && impNorm(o.divisao) !== impNorm(o.area) && !/total/i.test(o._divisao)).forEach(o => rows.push(base('divisao', o, {area: impTitulo(o.area), divisao: impTitulo(o.divisao)})));
+  vqaLer(impLinhas(wb.Sheets['Detalhes por Categoria']), {area: /^descricao area$/, divisao: /^descricao divisao$/, familia: /^descricao familia$/, categoria: /^descricao categoria$/}).filter(o => o._categoria && !/total/i.test(o._categoria)).forEach(o => rows.push(base('categoria', o, {area: impTitulo(o.area), divisao: impTitulo(o.divisao), familia: impTitulo(o.familia), categoria: impTitulo(o.categoria)})));
+  if(wb.Sheets['Ranking Artigos']){
+    const A = vqaLer(impLinhas(wb.Sheets['Ranking Artigos']), {area: /^descricao area$/, divisao: /^descricao divisao$/, categoria: /^descricao categoria$/, cod: /^cod$/, artigo: /^descricao artigo$/}).filter(o => o._artigo);
+    const porQ = A.slice().sort((a, b) => (a.quebra_ac || 0) - (b.quebra_ac || 0)).slice(0, 200);
+    const porV = A.slice().sort((a, b) => ((a.venda_ac || 0) - (a.venda_aa || 0)) - ((b.venda_ac || 0) - (b.venda_aa || 0))).slice(0, 100);
+    const vistos = new Set(); porQ.concat(porV).forEach(o => { const k = o.cod + '|' + o.artigo; if(vistos.has(k)) return; vistos.add(k); rows.push(base('artigo', o, {area: impTitulo(o.area), divisao: impTitulo(o.divisao), categoria: impTitulo(o.categoria), cod: String(o.cod).replace(/\.0$/, ''), artigo: o.artigo})); });
+  }
+  // transações (tickets) do ano
+  const ti = SL.findIndex(r => (r || []).some(c => /^tickets ac$/i.test(impTxt(c))));
+  if(ti >= 0){ const H = SL[ti].map(impNorm), cA = H.indexOf('tickets ac'), cB = H.indexOf('tickets aa'); const r = (SL.slice(ti + 1).find(x => x && impNum(x[cA]) > 0)) || null;
+    if(r) rows.push({data_ref: dataRef, nivel: 'tickets', venda_ac: impNum(r[cA]), venda_aa: impNum(r[cB])}); }
+  else { const r = SL.find(x => (x || []).some(c => /portuzelo|viana do castelo/i.test(impTxt(c)))); if(r){ const i = r.findIndex(c => /portuzelo|viana do castelo/i.test(impTxt(c))); const n = r.slice(i + 1).map(impNum).filter(v => v != null && v > 1000); if(n.length >= 2) rows.push({data_ref: dataRef, nivel: 'tickets', venda_ac: n[0], venda_aa: n[1]}); } }
+  if(!rows.some(r => r.nivel === 'divisao')) throw new Error('não encontrei as divisões neste ficheiro');
+  await sb('loja_vq_ano?id=gt.0', {method: 'DELETE'});
+  for(let i = 0; i < rows.length; i += 400) await sb('loja_vq_ano', {method: 'POST', body: JSON.stringify(rows.slice(i, i + 400))});
+  const A = rows.filter(r => r.nivel === 'total').length ? rows.filter(r => r.nivel === 'total') : rows.filter(r => r.nivel === 'divisao'), v = A.reduce((s, x) => s + (x.venda_ac || 0), 0), va = A.reduce((s, x) => s + (x.venda_aa || 0), 0), q = -A.reduce((s, x) => s + (x.quebra_ac || 0), 0);
+  return `Ano até ${impDDMM(dataRef)}: vendas ${rpEur(v)} (${va ? ((v / va - 1) * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '% vs 2025' : ''}) · quebra ${rpEur(q)} (${v ? (q / v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2}) : '—'}%) · ${rows.filter(r => r.nivel === 'divisao').length} divisões, ${rows.filter(r => r.nivel === 'categoria').length} categorias, ${rows.filter(r => r.nivel === 'artigo').length} artigos`;
+}
+let vqaVista = 'divisoes';
+async function blocoVQAno(){
+  const L = await impTodos('loja_vq_ano?select=*').catch(() => []) || [];
+  if(!L.length) return '';
+  const VERM = '#B4231A', VERDE = '#1F7A33';
+  const q = x => -(Number(x.quebra_ac) || 0), qa = x => -(Number(x.quebra_aa) || 0);
+  const ag = l => { const v = l.reduce((s, x) => s + (Number(x.venda_ac) || 0), 0), va = l.reduce((s, x) => s + (Number(x.venda_aa) || 0), 0), Q = l.reduce((s, x) => s + q(x), 0), QA = l.reduce((s, x) => s + qa(x), 0);
+    const lflN = l.reduce((s, x) => s + (x.lfl != null ? (Number(x.venda_aa) || 0) * Number(x.lfl) : 0), 0), lflD = l.reduce((s, x) => s + (x.lfl != null ? (Number(x.venda_aa) || 0) : 0), 0);
+    return {v, va, dv: va ? v / va - 1 : null, lfl: lflD ? lflN / lflD : null, q: Q, qa: QA, qp: v ? Q / v : null, qpa: va ? QA / va : null, qid: -l.reduce((s, x) => s + (Number(x.q_ident) || 0), 0), qin: -l.reduce((s, x) => s + (Number(x.q_inv) || 0), 0), qdo: -l.reduce((s, x) => s + (Number(x.q_don) || 0), 0)}; };
+  const pc = (v, d) => v == null ? '—' : (v * 100).toLocaleString('pt-PT', {minimumFractionDigits: d ?? 1, maximumFractionDigits: d ?? 1}) + '%';
+  const sin = v => v == null ? '—' : (v > 0 ? '+' : '') + pc(v);
+  const ppQ = (a, b) => a == null || b == null ? '—' : ((a - b) > 0 ? '▲ +' : '▼ ') + Math.abs((a - b) * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2}) + ' pp';
+  const cQ = (a, b) => a == null || b == null ? 'var(--ink-soft)' : a > b ? VERM : VERDE, cV = v => v == null ? 'var(--ink-soft)' : v >= 0 ? VERDE : VERM;
+  const T = ag(L.some(x => x.nivel === 'total') ? L.filter(x => x.nivel === 'total') : L.filter(x => x.nivel === 'divisao')), dref = (L[0] || {}).data_ref, TK = L.find(x => x.nivel === 'tickets');
+  const tk = TK ? {ac: Number(TK.venda_ac), aa: Number(TK.venda_aa)} : null;
+  const kpi = (r, v, s, c) => `<div style="flex:1;min-width:96px;text-align:center;background:#F6F8FA;border-radius:12px;padding:8px 4px;"><div style="font-size:11px;color:var(--ink-soft);font-weight:700;">${r}</div><div style="font-size:18px;font-weight:900;color:var(--navy);">${v}</div>${s ? `<div style="font-size:11.5px;font-weight:800;color:${c || 'var(--ink-soft)'};">${s}</div>` : ''}</div>`;
+  let h = `<div class="section-title">📅 Ano até agora · ${dref ? dref.slice(0, 4) : ''} vs ano anterior</div><div class="card">
+    <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;">Ficheiro «Venda & Quebra YTD» · até ${dref ? impDDMM(dref) : '—'}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">${kpi('Vendas', rpEur(T.v), sin(T.dv) + ' · LFL ' + sin(T.lfl), cV(T.dv))}${kpi('Quebra', rpEur(T.q), pc(T.qp, 2) + ' · ' + ppQ(T.qp, T.qpa), cQ(T.qp, T.qpa))}${tk && tk.ac ? kpi('Clientes', tk.ac.toLocaleString('pt-PT'), sin(tk.aa ? tk.ac / tk.aa - 1 : null) + ' · ticket ' + (T.v / tk.ac).toLocaleString('pt-PT', {style: 'currency', currency: 'EUR'}), cV(tk.aa ? tk.ac / tk.aa - 1 : null)) : ''}</div>
+    <div style="font-size:12px;margin-top:8px;">Quebra: identificada <b>${rpEur(T.qid)}</b> · inventário <b>${rpEur(T.qin)}</b> · donativos <b>${rpEur(T.qdo)}</b></div>`;
+  const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;${vqaVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="vqaVista='${id}';vqaRedesenhar()">${t}</button>`;
+  h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;">${tab('divisoes', 'Divisões')}${tab('quebra', 'Artigos com mais quebra')}${tab('vendas', 'Artigos que mais perderam vendas')}</div>`;
+  if(vqaVista === 'divisoes'){
+    const D = L.filter(x => x.nivel === 'divisao').sort((a, b) => (Number(b.venda_ac) || 0) - (Number(a.venda_ac) || 0));
+    h += D.map(d => { const a = ag([d]), cats = L.filter(x => x.nivel === 'categoria' && impNorm(x.divisao) === impNorm(d.divisao)).sort((x, y) => q(y) - q(x));
+      return `<details style="border-top:1px solid #EEF1F4;padding:6px 0;"><summary style="cursor:pointer;list-style:none;"><div style="display:flex;justify-content:space-between;gap:6px;font-size:13px;"><b>${rpEsc(d.divisao)}</b><span>${rpEur(a.v)}</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;"><span style="color:${cV(a.dv)};font-weight:700;">vendas ${sin(a.dv)}</span><span style="color:${cV(a.lfl)};">LFL ${sin(a.lfl)}</span><span>quebra ${pc(a.qp, 2)}</span><span style="color:${cQ(a.qp, a.qpa)};font-weight:700;">${ppQ(a.qp, a.qpa)}</span></div></summary>
+        <div style="font-size:11.5px;color:var(--ink-soft);margin:4px 0;">Quebra ${rpEur(a.q)} · identificada ${rpEur(a.qid)} · inventário ${rpEur(a.qin)} · donativos ${rpEur(a.qdo)}</div>
+        ${cats.map(c => { const b = ag([c]); return `<div style="display:flex;justify-content:space-between;gap:6px;padding:4px 0 4px 8px;border-top:1px dashed #EEF1F4;font-size:12px;"><span>${rpEsc(c.categoria)}<div style="font-size:10.5px;color:var(--ink-soft);">${rpEur(b.v)} · <span style="color:${cV(b.dv)};">${sin(b.dv)}</span></div></span><span style="text-align:right;white-space:nowrap;">${rpEur(b.q)}<div style="font-size:10.5px;color:${cQ(b.qp, b.qpa)};">${pc(b.qp, 1)} · ${ppQ(b.qp, b.qpa)}</div></span></div>`; }).join('')}</details>`; }).join('');
+  } else {
+    const A = L.filter(x => x.nivel === 'artigo');
+    const lista = vqaVista === 'quebra' ? A.sort((a, b) => q(b) - q(a)).slice(0, 40) : A.sort((a, b) => ((Number(a.venda_ac) || 0) - (Number(a.venda_aa) || 0)) - ((Number(b.venda_ac) || 0) - (Number(b.venda_aa) || 0))).slice(0, 40);
+    h += lista.map(x => { const dv = (Number(x.venda_ac) || 0) - (Number(x.venda_aa) || 0);
+      const dir = vqaVista === 'quebra' ? `<b>${rpEur(q(x))}</b><div style="font-size:10.5px;color:var(--ink-soft);">${[-(Number(x.q_ident) || 0) > 0 ? 'ident. ' + rpEur(-(Number(x.q_ident) || 0)) : '', -(Number(x.q_inv) || 0) > 0 ? 'inv. ' + rpEur(-(Number(x.q_inv) || 0)) : '', -(Number(x.q_don) || 0) > 0 ? 'don. ' + rpEur(-(Number(x.q_don) || 0)) : ''].filter(Boolean).join(' · ')}</div>` : `<b style="color:${VERM};">${rpEur(dv)}</b><div style="font-size:10.5px;color:var(--ink-soft);">${rpEur(Number(x.venda_ac) || 0)} vs ${rpEur(Number(x.venda_aa) || 0)}</div>`;
+      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #EEF1F4;font-size:12px;"><span style="min-width:0;"><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(x.cod || '')}</b> ${rpEsc(String(x.artigo || '').toLowerCase())}<div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.divisao || '')} · ${rpEsc(x.categoria || '')}</div></span><span style="text-align:right;white-space:nowrap;">${dir}</span></div>`; }).join('');
+  }
+  return h + `</div>`;
+}
+async function vqaRedesenhar(){ const el = document.getElementById('vqa-bloco'); if(el) el.innerHTML = await blocoVQAno(); }
 async function renderPainelVendas(){
   const content = document.getElementById('painel-vendas-content');
   const [resumoRows, vendasSecoes, vendasDia, categoriasPerda] = await Promise.all([
@@ -13809,6 +13893,7 @@ async function renderPainelVendas(){
 
   let html = '';
   try{ html += `<div id="saz-bloco">${await blocoSazonal()}</div>`; }catch(e){ console.error('sazonalidade', e); }
+  try{ html += `<div id="vqa-bloco">${await blocoVQAno()}</div>`; }catch(e){ console.error('ano YTD', e); }
   html += await blocoVendasDiaMesAno(r);
   try{ if(!resumoPainel) resumoPainel = RESUMO_PADRAO; html += rpTabelaSecoes(rpSincronizarMesAtual(resumoPainel)); }catch(e){ console.error('secções', e); }
   html += `<div class="sec-aa" data-tipo="v"></div>`; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80);
