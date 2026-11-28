@@ -1698,7 +1698,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-28-1620';
+const APP_V='2026-11-28-2030';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -18360,13 +18360,17 @@ async function blocoRuturas(){
     if(ult && ult[0]){
       const dC = ult[0].data, C = await impTodos(`loja_ruturas_causas?data=eq.${dC}&select=*`);
       C.forEach(x => { causaDe[String(x.material).replace(/^0+/, '')] = RUT_CAUSAS.filter(([k]) => x[k] > 0).map(([, t]) => t); });
-      const cont = RUT_CAUSAS.map(([k, t, ex]) => ({t, ex, n: C.filter(x => x[k] > 0).length})).filter(x => x.n).sort((a, b) => b.n - a.n);
+      const cont = RUT_CAUSAS.map(([k, t, ex]) => ({t, ex, l: C.filter(x => x[k] > 0)})).map(x => ({...x, n: x.l.length})).filter(x => x.n).sort((a, b) => b.n - a.n);
+      const semL = C.filter(x => !RUT_CAUSAS.some(([k]) => x[k] > 0));
+      const artLista = l => l.slice().sort((a, b) => String(a.artigo).localeCompare(String(b.artigo))).map(x => { const outras = (causaDe[String(x.material).replace(/^0+/, '')] || []);
+        return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:12px;"><span style="min-width:0;"><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(String(x.material).replace(/^0+/, ''))}</b> ${rpEsc(String(x.artigo || '').toLowerCase())}${outras.length > 1 ? `<div style="font-size:10.5px;color:#7A3B00;">${rpEsc(outras.join(' · '))}</div>` : ''}</span>${RUT_AREA_NEG[String(x.area || '')] ? `<span style="white-space:nowrap;font-size:10.5px;color:var(--ink-soft);">${rpEsc(RUT_AREA_NEG[String(x.area)])}</span>` : ''}</div>`; }).join('');
       const sem = C.filter(x => !RUT_CAUSAS.some(([k]) => x[k] > 0)).length, mx = Math.max(1, ...cont.map(x => x.n), sem);
       const kpiCods = new Set(D.hoje.map(x => String(x.artigo_cod).replace(/^0+/, ''))), comCausa = D.hoje.filter(x => causaDe[String(x.artigo_cod).replace(/^0+/, '')]).length;
-      const barra = (t, n, ex, cor) => `<div style="margin:7px 0;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span><b>${t}</b>${ex ? ` <span style="color:var(--ink-soft);font-size:11px;">· ${ex}</span>` : ''}</span><b>${n}</b></div><div style="height:8px;border-radius:5px;background:var(--line);margin-top:3px;"><div style="height:100%;width:${(n / mx * 100).toFixed(0)}%;background:${cor};border-radius:5px;"></div></div></div>`;
+      const barra = (t, n, ex, cor, l) => `<details style="margin:7px 0;"><summary style="cursor:pointer;list-style:none;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span><b>${t}</b>${ex ? ` <span style="color:var(--ink-soft);font-size:11px;">· ${ex}</span>` : ''}</span><b>${n} ▾</b></div><div style="height:8px;border-radius:5px;background:var(--line);margin-top:3px;"><div style="height:100%;width:${(n / mx * 100).toFixed(0)}%;background:${cor};border-radius:5px;"></div></div></summary><div style="margin-top:4px;">${l ? artLista(l) : ''}</div></details>`;
       h += `<div class="card"><h3 style="margin-bottom:2px;">🔎 Porque estão em rutura <span style="font-weight:600;color:var(--ink-soft);font-size:12px;">· ${impDDMM(dC)} · ${C.length} artigos</span></h3>
         <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">Do ficheiro «Detalhes de ruturas». Um artigo pode ter mais do que uma causa. ${comCausa} dos ${D.hoje.length} artigos do KPI têm causa registada.</div>
-        ${cont.map(x => barra(x.t, x.n, x.ex, '#C0392B')).join('')}${sem ? barra('Sem causa atribuída', sem, 'rutura sem motivo de sistema: verificar na loja (stock fantasma, artigo no armazém, não reposto)', '#E0A030') : ''}</div>`;
+        <div style="font-size:11.5px;color:var(--navy);font-weight:700;margin-bottom:2px;">Toque num motivo para ver os artigos.</div>
+        ${cont.map(x => barra(x.t, x.n, x.ex, '#C0392B', x.l)).join('')}${sem ? barra('Sem causa atribuída', sem, 'rutura sem motivo de sistema: verificar na loja (stock fantasma, artigo no armazém, não reposto)', '#E0A030', semL) : ''}</div>`;
     }
   }catch(e){ console.warn('causas ruturas', e); }
   // por área
