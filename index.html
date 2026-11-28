@@ -1698,7 +1698,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-28-1100';
+const APP_V='2026-11-28-1610';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -18189,19 +18189,20 @@ async function blocoEconomatoSemanas(){
   return h;
 }
 // ---------- DETALHES DAS RUTURAS: causa de cada rutura (Alt. MRP, Nível de serviço, Atrasos, Reg. Stock, Promoção) ----------
-const RUT_CAUSAS = [['alt_mrp', 'Alteração MRP', 'parâmetros de encomenda (MRP) alterados'], ['niv_serv', 'Nível de serviço', 'o entreposto/fornecedor não entregou tudo'], ['atrasos', 'Atraso na entrega', 'a mercadoria chegou atrasada'], ['reg_stock', 'Regularização de stock', 'o stock foi acertado (inventário/quebra)'], ['promocao', 'Promoção', 'vendeu acima do previsto na promoção']];
+const RUT_CAUSAS = [['alt_mrp', 'Alteração MRP', 'parâmetros de encomenda (MRP) alterados'], ['niv_serv', 'Nível de serviço', 'o entreposto/fornecedor não entregou tudo'], ['atrasos', 'Atraso na entrega', 'a mercadoria chegou atrasada'], ['reg_stock', 'Regularização de stock', 'o stock foi acertado (inventário/quebra)'], ['promocao', 'Promoção', 'vendeu acima do previsto na promoção'], ['pico_vds', 'Pico de vendas', 'vendeu muito acima do normal'], ['cob_risco', 'Cobertura de risco', 'stock de segurança curto para as vendas'], ['react_novo', 'Reativado / novo', 'artigo novo ou reativado, sem histórico'], ['s_forecast', 'Sem previsão', 'o sistema não tem previsão de vendas'], ['prob_dm', 'Problema de dados mestre', 'erro no cadastro do artigo (dados mestre)']];
 async function impRutCausas(wb){
   // folha "plana" (uma linha por artigo e dia); se não houver, usa a tabela dinâmica (sem dia → hoje)
   let linhas = [];
   for(const n of wb.SheetNames){
     const R = impLinhas(wb.Sheets[n]); const h = impCabecalho(R, ['Txt.brv.material','Atrasos']); if(!h) continue;
     const H = (R[h.i] || []).map(c => impNorm(c)); const ci = re => H.findIndex(x => re.test(x));
-    const c = {mat: ci(/^material$/), art: ci(/txt\.?brv/), data: ci(/criado em/), loja: ci(/^centro$/), alt: ci(/alt\.? ?mrp/), niv: ci(/niv\.? ?serv/), atr: ci(/atrasos/), reg: ci(/reg\.? ?stock/), pro: ci(/promo/), tot: ci(/totais/)};
+    const c = {mat: ci(/^material$/), art: ci(/txt\.?brv/), data: ci(/criado em/), loja: ci(/^centro$/), alt: ci(/alt\.? ?mrp/), niv: ci(/niv\.? ?serv/), atr: ci(/atrasos/), reg: ci(/reg\.? ?stock/), pro: ci(/promo/), tot: ci(/totais/),
+      dm: ci(/prob\.? ?dm/), rea: ci(/react|novo/), sfo: ci(/s\/ ?forecast|sem forecast/), cob: ci(/cob\.? ?risco/), pic: ci(/pico/), area: ci(/area neg/)};
     if(c.mat < 0) continue;
     const L = [];
     R.slice(h.i + 1).forEach(r => { const mat = impTxt(r && r[c.mat]); if(!/^\d+$/.test(mat)) return; if(c.loja >= 0 && impTxt(r[c.loja]) && !impEhNossaLoja(impTxt(r[c.loja]))) return;
       const v = k => c[k] >= 0 ? Math.round(impNum(r[c[k]]) || 0) : 0;
-      L.push({data: c.data >= 0 ? horIso(r[c.data]) : impISO(new Date()), material: mat.replace(/^0+/, ''), artigo: impTxt(r[c.art]), alt_mrp: v('alt'), niv_serv: v('niv'), atrasos: v('atr'), reg_stock: v('reg'), promocao: v('pro'), totais: v('tot')}); });
+      L.push({data: c.data >= 0 ? horIso(r[c.data]) : impISO(new Date()), material: mat.replace(/^0+/, ''), artigo: impTxt(r[c.art]), alt_mrp: v('alt'), niv_serv: v('niv'), atrasos: v('atr'), reg_stock: v('reg'), promocao: v('pro'), totais: v('tot'), prob_dm: v('dm'), react_novo: v('rea'), s_forecast: v('sfo'), cob_risco: v('cob'), pico_vds: v('pic'), area: c.area >= 0 ? (impTxt(r[c.area]) || null) : null}); });
     if(L.length && (c.data >= 0 || !linhas.length)) linhas = L;
     if(c.data >= 0 && L.length) break;
   }
@@ -18240,9 +18241,12 @@ async function rutDados(){
 let segVista = 'dia', segDia = null;
 async function segDados(){
   const hoje = new Date(), ini = impISO(new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1));
-  const [R, L] = await Promise.all([
+  const [R, L, CA] = await Promise.all([
     impTodos(`loja_ruturas?data=gte.${ini}&select=data,artigo_cod,artigo,area`).catch(() => []),
-    impTodos(`loja_reposicao_linhas?data=gte.${ini}&tipo=in.(Massiva,Automática,Visível)&select=data,hora,material,artigo,tipo,reposicao,qtd_calc`).catch(() => [])]);
+    impTodos(`loja_reposicao_linhas?data=gte.${ini}&tipo=in.(Massiva,Automática,Visível)&select=data,hora,material,artigo,tipo,reposicao,qtd_calc`).catch(() => []),
+    impTodos(`loja_ruturas_causas?data=gte.${ini}&select=*`).catch(() => [])]);
+  const causas = {}; (CA || []).forEach(x => { causas[x.data + '|' + String(x.material).replace(/^0+/, '')] = RUT_CAUSAS.filter(([kk]) => x[kk] > 0).map(([, t]) => t); });
+  const causaDe = (d, m) => causas[d + '|' + m] || null;
   const k = c => String(c || '').replace(/^0+/, '');
   const porData = {}; (R || []).forEach(r => { (porData[r.data] = porData[r.data] || new Map()).set(k(r.artigo_cod), r); });
   const datas = Object.keys(porData).sort();
@@ -18261,9 +18265,9 @@ async function segDados(){
     const elim = prev ? [...prev.keys()].filter(c => !hoje.has(c)) : [];
     const pers = prev ? [...hoje.keys()].filter(c => prev.has(c)) : [];
     const elimInfo = elim.map(c => { const r = repos(c); return {cod: c, artigo: prev.get(c).artigo, area: prev.get(c).area, reposta: r.length > 0, como: r.map(x => `${x.tipo.toLowerCase()} ${impDDMM(x.data)} ${String(x.hora).slice(0, 5)}`).join(', ')}; });
-    const persInfo = pers.map(c => { const v = linhasEntre(c).filter(x => x.tipo === 'Visível'); return {cod: c, artigo: hoje.get(c).artigo, area: hoje.get(c).area, picada: v.length > 0}; });
+    const persInfo = pers.map(c => { const v = linhasEntre(c).filter(x => x.tipo === 'Visível'); return {cod: c, artigo: hoje.get(c).artigo, area: hoje.get(c).area, picada: v.length > 0, causas: causaDe(d, c)}; });
     const falta = (fd[d] || []).concat(dPrev && dPrev !== d ? [] : []);
-    return {data: d, total: hoje.size, temAnt: !!prev, novas: novas.map(c => hoje.get(c)), elim: elimInfo, pers: persInfo, falta: fd[d] || []};
+    return {data: d, total: hoje.size, temAnt: !!prev, novas: novas.map(c => ({...hoje.get(c), causas: causaDe(d, c)})), elim: elimInfo, pers: persInfo, falta: (fd[d] || []).map(f => ({...f, causas: causaDe(d, f.mat)}))};
   });
   return {dias, fd};
 }
@@ -18290,8 +18294,12 @@ async function blocoSeguimentoRuturas(){
     const lin = (a, b) => `<div style="display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-bottom:1px solid #EEF1F4;"><span>${a}</span><span style="white-space:nowrap;">${b}</span></div>`;
     if(d.falta.length) h += mais(`🔴 Falta de descarga · ${d.falta.length}`, `<div style="color:var(--ink-soft);margin:4px 0;">Repostos na massiva e voltaram a ser picados na lista visível: o produto não chegou à prateleira.</div>` + d.falta.map(f => lin(rpEsc(f.artigo.toLowerCase()), `massiva ${impDDMM(f.massiva.slice(0, 10))} ${f.massiva.slice(11)} → visível ${impDDMM(f.visivel.slice(0, 10))} ${f.visivel.slice(11)}`)).join(''));
     h += mais(`✅ Eliminadas · ${d.elim.length} (${rep} com reposição)`, d.elim.map(e => lin(rpEsc(String(e.artigo).toLowerCase()), e.reposta ? pill(rpEsc(e.como), VERDE) : pill('sem reposição registada', LAR))).join('') || 'nenhuma');
-    h += mais(`🟠 Continuam em rutura · ${d.pers.length} (${semStock} sem stock para repor)`, d.pers.map(p => lin(rpEsc(String(p.artigo).toLowerCase()), p.picada ? pill('picada na visível', VERM) : pill('sem entrada', 'var(--ink-soft)'))).join('') || 'nenhuma');
-    h += mais(`🆕 Novas · ${d.novas.length}`, d.novas.map(n => lin(rpEsc(String(n.artigo).toLowerCase()), rpEsc(n.area || ''))).join('') || 'nenhuma');
+    const cz = l => l && l.length ? `<div style="font-size:10.5px;color:#7A3B00;">${rpEsc(l.join(' · '))}</div>` : '';
+    h += mais(`🟠 Continuam em rutura · ${d.pers.length} (${semStock} sem stock para repor)`, d.pers.map(p => lin(rpEsc(String(p.artigo).toLowerCase()) + cz(p.causas), p.picada ? pill('picada na visível', VERM) : pill('sem entrada', 'var(--ink-soft)'))).join('') || 'nenhuma');
+    h += mais(`🆕 Novas · ${d.novas.length}`, d.novas.map(n => lin(rpEsc(String(n.artigo).toLowerCase()) + cz(n.causas), rpEsc(n.area || ''))).join('') || 'nenhuma');
+    const todas = d.pers.concat(d.novas).filter(x => x.causas && x.causas.length), cnt = {}; todas.forEach(x => x.causas.forEach(c => cnt[c] = (cnt[c] || 0) + 1));
+    const ord = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+    if(ord.length) h += `<div style="margin-top:10px;font-size:12px;font-weight:800;">Causas do sistema nas ruturas deste dia</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;">${ord.map(([c, n]) => pill(rpEsc(c) + ' · ' + n, '#7A3B00')).join('')}</div>`;
   } else {
     const chave = segVista === 'semana' ? (d => { const x = new Date(d + 'T12:00:00'); return x.getFullYear() + '-S' + String(numeroSemanaISO(x)).padStart(2, '0'); }) : (d => d.slice(0, 7));
     const nomeK = k => segVista === 'semana' ? 'Semana ' + Number(k.split('-S')[1]) : new Date(k + '-15T12:00:00').toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'});
