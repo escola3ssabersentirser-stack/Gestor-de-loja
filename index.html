@@ -1698,7 +1698,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-28-1610';
+const APP_V='2026-11-28-1620';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13755,8 +13755,8 @@ async function blocoSazonal(){
     const sem = sazSemanas(sazDiarias(pts), 6);
     const obj = (objs || []).find(o => o.area === a.k), dez = hojeD.getMonth() === 11 ? vendas : null;
     const stock = []; const vd = (nl[0] && nl[0].dados && nl[0].dados.validades) || {};
-    ['cobertura', 'sem_vendas', 'escoamento', 'ultimas'].forEach(k => (vd[k] || []).forEach(x => { if(a.kw.test(x.artigo) || a.kw.test(x.categoria || '')) stock.push({artigo: x.artigo, info: (x.qtd != null ? x.qtd + ' un · ' : '') + eur(x.stock), tipo: k === 'cobertura' ? 'acima da validade' : k === 'sem_vendas' ? 'sem vendas' : k === 'escoamento' ? 'escoamento' : 'última oportunidade'}); }));
-    (semV || []).forEach(x => { if(a.kw.test(x.descricao || '') && stock.length < 25) stock.push({artigo: x.descricao, info: (x.dias_sem_venda || '?') + ' dias sem venda', tipo: 'sem vendas'}); });
+    ['cobertura', 'sem_vendas', 'escoamento', 'ultimas'].forEach(k => (vd[k] || []).forEach(x => { if(a.kw.test(x.artigo) || a.kw.test(x.categoria || '')) stock.push({cod: x.codigo, artigo: x.artigo, info: (x.qtd != null ? x.qtd + ' un · ' : '') + eur(x.stock), tipo: k === 'cobertura' ? 'acima da validade' : k === 'sem_vendas' ? 'sem vendas' : k === 'escoamento' ? 'escoamento' : 'última oportunidade'}); }));
+    (semV || []).forEach(x => { if(a.kw.test(x.descricao || '') && stock.length < 25) stock.push({cod: String(x.material || '').replace(/^0+/, ''), artigo: x.descricao, info: (x.dias_sem_venda || '?') + ' dias sem venda', tipo: 'sem vendas'}); });
     return {...a, vendas, aa, var: aa ? vendas / aa - 1 : null, qp, qpAA, fonte, dv, daa, dvar: daa ? dv / daa - 1 : null, sem, obj: obj ? Number(obj.objetivo) : null, dez, stock, tar: (tar || []).filter(t => t.area === a.k)};
   });
   let h = `<div class="section-title">🎄 Sazonalidade · Natal e Ano Novo</div>
@@ -13783,7 +13783,7 @@ async function blocoSazonal(){
         <div style="flex:1;${t.feito ? 'text-decoration:line-through;color:var(--ink-soft);' : ''}">${rpEsc(t.tarefa)}<div style="font-size:11px;color:${!t.feito && t.data && t.data < impISO(hojeD) ? VERM : 'var(--ink-soft)'};">${t.data ? 'até ' + impDDMM(t.data) : ''}${t.responsavel ? ' · ' + rpEsc(t.responsavel) : ''}${dona ? ` · <a href="#" onclick="event.preventDefault();event.stopPropagation();sazResponsavel(${t.id})">${t.responsavel ? 'mudar' : 'pôr'} responsável</a>` : ''}</div></div></div>`).join('') || '<div style="font-size:12px;color:var(--ink-soft);">Sem tarefas.</div>'}
       ${dona ? `<button class="econ-btn" style="margin-top:6px;" onclick="event.stopPropagation();sazNovaTarefa('${a.k}')">+ Nova tarefa</button>` : ''}
       <div style="font-size:12px;font-weight:800;margin-top:10px;">⚠ Stock e quebra a vigiar</div>
-      ${a.stock.length ? a.stock.slice(0, 12).map(s => `<div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;padding:3px 0;border-bottom:1px solid #EEF1F4;"><span>${rpEsc(String(s.artigo).toLowerCase())} <small style="color:var(--ink-soft);">${rpEsc(s.tipo)}</small></span><b style="white-space:nowrap;">${rpEsc(s.info)}</b></div>`).join('') : '<div style="font-size:12px;color:var(--ink-soft);">Nada nas listas de validades e artigos sem vendas.</div>'}
+      ${a.stock.length ? a.stock.slice(0, 12).map(s => `<div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;padding:3px 0;border-bottom:1px solid #EEF1F4;"><span>${s.cod ? `<b style="color:var(--ink-soft);font-size:11px;">${rpEsc(s.cod)}</b> ` : ''}${rpEsc(String(s.artigo).toLowerCase())} <small style="color:var(--ink-soft);">${rpEsc(s.tipo)}</small></span><b style="white-space:nowrap;">${rpEsc(s.info)}</b></div>`).join('') : '<div style="font-size:12px;color:var(--ink-soft);">Nada nas listas de validades e artigos sem vendas.</div>'}
     </div>`; }
   else h += `<div style="font-size:11.5px;color:var(--ink-soft);margin:6px 2px 0;">Toque numa área para ver o plano, as tarefas, o objetivo e o stock a escoar.</div>`;
   return h;
@@ -16922,7 +16922,7 @@ async function blocoNewsletter(){
   if(M || Vd){ h += `<div class="card"><b>🏷️ Markdown e validades</b>`;
     if(M) h += `<div style="display:flex;gap:6px;margin:8px 0;">${kpi('Score', M.score == null ? '—' : M.score.toLocaleString('pt-PT'), M.posicao ? M.posicao + '.º' : '')}${kpi('Aceitação', nlPct(M.aceitacao, 1), '', M.aceitacao >= 85 ? VERDE : LAR)}${kpi('Evitada', rpEur(M.evitada_eur), '', VERDE)}</div>`;
     if(Vd){ const T = [['cobertura', 'Acima da validade'], ['sem_vendas', 'Sem vendas'], ['escoamento', 'Escoamento'], ['ultimas', 'Últimas oportunidades']].filter(([k]) => Vd[k] && Vd[k].length);
-      h += T.map(([k, t]) => mais(`${t} · ${Vd[k].length} art. · ${rpEur(Vd[k].reduce((a, x) => a + (x.stock || 0), 0))}`, Vd[k].map(a => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;"><span>${rpEsc(a.artigo.toLowerCase())}</span><b>${rpEur(a.stock)}</b></div>`).join(''))).join(''); }
+      h += T.map(([k, t]) => mais(`${t} · ${Vd[k].length} art. · ${rpEur(Vd[k].reduce((a, x) => a + (x.stock || 0), 0))}`, Vd[k].map(a => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;"><span><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(a.codigo || '')}</b> ${rpEsc(a.artigo.toLowerCase())}</span><b>${rpEur(a.stock)}</b></div>`).join(''))).join(''); }
     h += `</div>`; }
   // 5. frente de loja e F&V
   const F = D.fl;
@@ -18190,6 +18190,15 @@ async function blocoEconomatoSemanas(){
 }
 // ---------- DETALHES DAS RUTURAS: causa de cada rutura (Alt. MRP, Nível de serviço, Atrasos, Reg. Stock, Promoção) ----------
 const RUT_CAUSAS = [['alt_mrp', 'Alteração MRP', 'parâmetros de encomenda (MRP) alterados'], ['niv_serv', 'Nível de serviço', 'o entreposto/fornecedor não entregou tudo'], ['atrasos', 'Atraso na entrega', 'a mercadoria chegou atrasada'], ['reg_stock', 'Regularização de stock', 'o stock foi acertado (inventário/quebra)'], ['promocao', 'Promoção', 'vendeu acima do previsto na promoção'], ['pico_vds', 'Pico de vendas', 'vendeu muito acima do normal'], ['cob_risco', 'Cobertura de risco', 'stock de segurança curto para as vendas'], ['react_novo', 'Reativado / novo', 'artigo novo ou reativado, sem histórico'], ['s_forecast', 'Sem previsão', 'o sistema não tem previsão de vendas'], ['prob_dm', 'Problema de dados mestre', 'erro no cadastro do artigo (dados mestre)']];
+// o ficheiro «Detalhes de ruturas» tem todas as ruturas: as que não vêm no KPI entram no relatório de ruturas do mesmo dia
+const RUT_AREA_NEG = {'1001': 'Mercearia + Pet Food', '1002': 'Pereciveis Especializados', '1003': 'Perecíveis Não Especializados', '1004': 'Bebidas', '1005': 'Deterg. E Prod. Limpeza', '1006': 'Produtos Pessoais', '1007': 'Bazar', '1010': 'Têxtil JM', '1012': 'Serviços', '1013': 'Meal Solutions', '1014': 'Parafarmácia'};
+async function rutJuntarDetalhes(data){
+  const C = await impTodos(`loja_ruturas_causas?data=eq.${data}&select=material,artigo,area`) || []; if(!C.length) return 0;
+  const ja = new Set(((await impTodos(`loja_ruturas?data=eq.${data}&select=artigo_cod`)) || []).map(x => String(x.artigo_cod).replace(/^0+/, '')));
+  const novas = C.filter(x => !ja.has(String(x.material).replace(/^0+/, ''))).map(x => ({data, artigo_cod: String(x.material).replace(/^0+/, ''), artigo: impTitulo(x.artigo || ''), area: RUT_AREA_NEG[String(x.area || '')] || null, origem: 'detalhes'}));
+  for(let i = 0; i < novas.length; i += 300) await sb('loja_ruturas', {method: 'POST', body: JSON.stringify(novas.slice(i, i + 300))});
+  return novas.length;
+}
 async function impRutCausas(wb){
   // folha "plana" (uma linha por artigo e dia); se não houver, usa a tabela dinâmica (sem dia → hoje)
   let linhas = [];
@@ -18212,9 +18221,10 @@ async function impRutCausas(wb){
   const datas = [...new Set(linhas.map(x => x.data))].sort();
   await sb(`loja_ruturas_causas?data=gte.${datas[0]}&data=lte.${datas[datas.length - 1]}`, {method: 'DELETE'});
   for(let i = 0; i < linhas.length; i += 400) await sb('loja_ruturas_causas', {method: 'POST', body: JSON.stringify(linhas.slice(i, i + 400))});
+  let juntas = 0; for(const d of datas){ try{ juntas += await rutJuntarDetalhes(d); }catch(e){ console.warn('juntar ruturas', e); } }
   const ult = linhas.filter(x => x.data === datas[datas.length - 1]);
   const top = RUT_CAUSAS.map(([k, t]) => [t, ult.reduce((s, x) => s + (x[k] > 0 ? 1 : 0), 0)]).sort((a, b) => b[1] - a[1]).filter(x => x[1]);
-  return `${linhas.length} ruturas com causa de ${impDDMM(datas[0])} a ${impDDMM(datas[datas.length - 1])} · ${impDDMM(datas[datas.length - 1])}: ${ult.length} artigos${top.length ? ' · mais frequente: ' + top[0][0] + ' (' + top[0][1] + ')' : ''}`;
+  return `${linhas.length} ruturas com causa de ${impDDMM(datas[0])} a ${impDDMM(datas[datas.length - 1])} · ${impDDMM(datas[datas.length - 1])}: ${ult.length} artigos${top.length ? ' · mais frequente: ' + top[0][0] + ' (' + top[0][1] + ')' : ''}${juntas ? ` · ${juntas} ruturas que não vinham no KPI acrescentadas ao relatório de ruturas` : ''}`;
 }
 async function impRuturas(wb, nomeFicheiro, dataFicheiro){
   const l = rutLerExcel(wb);
@@ -18224,9 +18234,10 @@ async function impRuturas(wb, nomeFicheiro, dataFicheiro){
   await sb(`loja_ruturas?data=eq.${data}`, {method:'DELETE'});
   for(let i = 0; i < linhas.length; i += 300) await sb('loja_ruturas', {method:'POST', body: JSON.stringify(linhas.slice(i, i + 300))});
   await impGuardarData('ruturas', data);
+  let juntas = 0; try{ juntas = await rutJuntarDetalhes(data); }catch(e){}
   let ant = []; try{ const u = await sb(`loja_ruturas?data=lt.${data}&select=data&order=data.desc&limit=1`); if(u && u[0]) ant = await sb(`loja_ruturas?data=eq.${u[0].data}&select=artigo_cod`) || []; }catch(e){}
   const antSet = new Set(ant.map(x => x.artigo_cod)), novas = linhas.filter(x => !antSet.has(x.artigo_cod)).length;
-  return `${linhas.length} artigos em rutura${ant.length ? ` (${linhas.length - ant.length >= 0 ? '+' : ''}${linhas.length - ant.length} vs último relatório · ${novas} novas)` : ''}`;
+  return `${linhas.length} artigos em rutura${juntas ? ` + ${juntas} do ficheiro de detalhes` : ''}${ant.length ? ` (${linhas.length - ant.length >= 0 ? '+' : ''}${linhas.length - ant.length} vs último relatório · ${novas} novas)` : ''}`;
 }
 async function rutDados(){
   let rows = [];
@@ -18291,12 +18302,12 @@ async function blocoSeguimentoRuturas(){
     const rep = d.elim.filter(e => e.reposta).length, semStock = d.pers.filter(p => !p.picada).length;
     h += `<div style="display:flex;gap:6px;flex-wrap:wrap;">${kpi('Ruturas', d.total, '', 'var(--navy)')}${kpi('Eliminadas', d.elim.length, rep + ' repostas', VERDE)}${kpi('Novas', d.novas.length, '', VERM)}${kpi('Continuam', d.pers.length, '', LAR)}${kpi('Falta descarga', d.falta.length, 'massiva → visível', d.falta.length ? VERM : VERDE)}</div>`;
     const mais = (t, c) => `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--navy);">${t}</summary><div style="font-size:12px;">${c}</div></details>`;
-    const lin = (a, b) => `<div style="display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-bottom:1px solid #EEF1F4;"><span>${a}</span><span style="white-space:nowrap;">${b}</span></div>`;
-    if(d.falta.length) h += mais(`🔴 Falta de descarga · ${d.falta.length}`, `<div style="color:var(--ink-soft);margin:4px 0;">Repostos na massiva e voltaram a ser picados na lista visível: o produto não chegou à prateleira.</div>` + d.falta.map(f => lin(rpEsc(f.artigo.toLowerCase()), `massiva ${impDDMM(f.massiva.slice(0, 10))} ${f.massiva.slice(11)} → visível ${impDDMM(f.visivel.slice(0, 10))} ${f.visivel.slice(11)}`)).join(''));
-    h += mais(`✅ Eliminadas · ${d.elim.length} (${rep} com reposição)`, d.elim.map(e => lin(rpEsc(String(e.artigo).toLowerCase()), e.reposta ? pill(rpEsc(e.como), VERDE) : pill('sem reposição registada', LAR))).join('') || 'nenhuma');
+    const lin = (a, b, cod) => `<div style="display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-bottom:1px solid #EEF1F4;"><span>${cod ? `<b style="color:var(--ink-soft);font-size:11px;">${rpEsc(cod)}</b> ` : ''}${a}</span><span style="white-space:nowrap;">${b}</span></div>`;
+    if(d.falta.length) h += mais(`🔴 Falta de descarga · ${d.falta.length}`, `<div style="color:var(--ink-soft);margin:4px 0;">Repostos na massiva e voltaram a ser picados na lista visível: o produto não chegou à prateleira.</div>` + d.falta.map(f => lin(rpEsc(f.artigo.toLowerCase()), `massiva ${impDDMM(f.massiva.slice(0, 10))} ${f.massiva.slice(11)} → visível ${impDDMM(f.visivel.slice(0, 10))} ${f.visivel.slice(11)}`, f.mat)).join(''));
+    h += mais(`✅ Eliminadas · ${d.elim.length} (${rep} com reposição)`, d.elim.map(e => lin(rpEsc(String(e.artigo).toLowerCase()), e.reposta ? pill(rpEsc(e.como), VERDE) : pill('sem reposição registada', LAR), e.cod)).join('') || 'nenhuma');
     const cz = l => l && l.length ? `<div style="font-size:10.5px;color:#7A3B00;">${rpEsc(l.join(' · '))}</div>` : '';
-    h += mais(`🟠 Continuam em rutura · ${d.pers.length} (${semStock} sem stock para repor)`, d.pers.map(p => lin(rpEsc(String(p.artigo).toLowerCase()) + cz(p.causas), p.picada ? pill('picada na visível', VERM) : pill('sem entrada', 'var(--ink-soft)'))).join('') || 'nenhuma');
-    h += mais(`🆕 Novas · ${d.novas.length}`, d.novas.map(n => lin(rpEsc(String(n.artigo).toLowerCase()) + cz(n.causas), rpEsc(n.area || ''))).join('') || 'nenhuma');
+    h += mais(`🟠 Continuam em rutura · ${d.pers.length} (${semStock} sem stock para repor)`, d.pers.map(p => lin(rpEsc(String(p.artigo).toLowerCase()) + cz(p.causas), p.picada ? pill('picada na visível', VERM) : pill('sem entrada', 'var(--ink-soft)'), p.cod)).join('') || 'nenhuma');
+    h += mais(`🆕 Novas · ${d.novas.length}`, d.novas.map(n => lin(rpEsc(String(n.artigo).toLowerCase()) + cz(n.causas), rpEsc(n.area || ''), n.artigo_cod)).join('') || 'nenhuma');
     const todas = d.pers.concat(d.novas).filter(x => x.causas && x.causas.length), cnt = {}; todas.forEach(x => x.causas.forEach(c => cnt[c] = (cnt[c] || 0) + 1));
     const ord = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
     if(ord.length) h += `<div style="margin-top:10px;font-size:12px;font-weight:800;">Causas do sistema nas ruturas deste dia</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;">${ord.map(([c, n]) => pill(rpEsc(c) + ' · ' + n, '#7A3B00')).join('')}</div>`;
