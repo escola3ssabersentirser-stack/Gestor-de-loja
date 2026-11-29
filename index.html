@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1640f';
+const APP_V='2026-11-29-1705h';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -14988,7 +14988,8 @@ async function indCarregar(input){
     setTimeout(renderFormacoesScreen, 1200);
   }catch(e){ msg('<span style="color:var(--red);">✕ ' + rpEsc(e && e.message || String(e)) + '</span>'); }
 }
-async function blocoIndicadoresRH(){
+async function blocoIndicadoresRH(so){
+  const quer = k => !so || so.includes(k);
   const [rows, porAssinar] = await Promise.all([
     sb('loja_rh_indicadores?select=data_extracao,dados&order=data_extracao.desc&limit=1').catch(()=>[]),
     sb('loja_alteracoes_horario?assinado=eq.false&select=id').catch(()=>[])
@@ -15015,20 +15016,20 @@ async function blocoIndicadoresRH(){
   const tile = (ic, tit, val, ok, sub) => `<div class="vs-box"><div class="vs-label">${ic} ${tit}</div><div class="vs-value" style="font-size:22px;color:${ok ? 'var(--green)' : 'var(--red)'};">${val}</div><div style="font-size:10.5px;color:var(--ink-soft);">${sub}</div></div>`;
   h += `<div class="card"><div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:8px;">Dados do SAP de ${dt.toLocaleDateString('pt-PT')} · ano até ${dt.toLocaleDateString('pt-PT',{month:'long'})}</div>
     <div class="vs-detail-grid" style="margin-bottom:6px;">
-      ${tile('🏖️', 'Fins de semana', fdsBaixo.length, !fdsBaixo.length, `pessoas abaixo do ritmo (mín. ${IND_MIN_FDS}/ano)`)}
-      ${tile('☀️', 'Domingos', domBaixo.length, !domBaixo.length, `pessoas abaixo do ritmo (mín. ${IND_MIN_DOM}/ano)`)}
-      ${tile('🛌', 'Folgas juntas', foBaixo.length, !foBaixo.length, 'pessoas com 1 ou nenhuma no mês')}
-      ${tile('🌙', 'Descanso < 11h', d.loja && d.loja.oc11 != null ? d.loja.oc11 : oc11.reduce((s,p)=>s+p.oc11,0), !(d.loja && d.loja.oc11) && !oc11.length, 'ocorrências no mês')}
-      ${tile('🔁', 'Trocas de horário', trocasAcima.length, !trocasAcima.length, `pessoas com mais de ${IND_MAX_TROCAS} no mês · loja ${d.loja && d.loja.trocas != null ? d.loja.trocas : '—'}`)}
-      ${tile('✍️', 'Por assinar', nAss, !nAss, 'alterações de horário no Hello')}
+      ${!quer('fds') ? '' : tile('🏖️', 'Fins de semana', fdsBaixo.length, !fdsBaixo.length, `pessoas abaixo do ritmo (mín. ${IND_MIN_FDS}/ano)`)}
+      ${!quer('dom') ? '' : tile('☀️', 'Domingos', domBaixo.length, !domBaixo.length, `pessoas abaixo do ritmo (mín. ${IND_MIN_DOM}/ano)`)}
+      ${!quer('fo') ? '' : tile('🛌', 'Folgas juntas', foBaixo.length, !foBaixo.length, 'pessoas com 1 ou nenhuma no mês')}
+      ${!quer('oc11') ? '' : tile('🌙', 'Descanso < 11h', d.loja && d.loja.oc11 != null ? d.loja.oc11 : oc11.reduce((s,p)=>s+p.oc11,0), !(d.loja && d.loja.oc11) && !oc11.length, 'ocorrências no mês')}
+      ${!quer('trocas') ? '' : tile('🔁', 'Trocas de horário', d.loja && d.loja.trocas != null ? d.loja.trocas : (d.pessoas || []).reduce((t, p) => t + (p.trocas || 0), 0), !trocasAcima.length, `trocas na loja no mês · ${trocasAcima.length} ${trocasAcima.length === 1 ? 'pessoa' : 'pessoas'} com mais de ${IND_MAX_TROCAS}`)}
+      ${!quer('assinar') ? '' : tile('✍️', 'Por assinar', nAss, !nAss, 'alterações de horário no Hello')}
     </div>`;
   const lista = (tit, arr, fmt, vazio) => `<details style="margin-top:6px;" ${arr.length ? '' : ''}><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--navy);padding:4px 0;">${tit} (${arr.length})</summary>${arr.length ? arr.map(p => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line);font-size:12px;"><span>${nome(p.nome)} <span style="color:var(--ink-soft);font-size:10.5px;">${nome(p.cargo)}</span></span><b>${fmt(p)}</b></div>`).join('') : `<div style="font-size:12px;color:var(--green);padding:4px 0;">${vazio}</div>`}</details>`;
-  h += lista(`🏖️ Fins de semana gozados abaixo do ritmo (esperado ${espFds.toLocaleString('pt-PT',{maximumFractionDigits:1})} até agora)`, fdsBaixo, p => `${p.fds} de ${IND_MIN_FDS}`, '✓ Todos dentro do ritmo.');
-  h += lista(`☀️ Domingos gozados abaixo do ritmo (esperado ${espDom.toLocaleString('pt-PT',{maximumFractionDigits:1})} até agora)`, domBaixo, p => `${p.dom} de ${IND_MIN_DOM}`, '✓ Todos dentro do ritmo.');
-  h += lista('🛌 Folgas juntas (folgas consecutivas no mês) — de quem tem menos para quem tem mais', foTodos, p => `${p.fo} ${p.fo === 1 ? 'vez' : 'vezes'}`, 'Sem dados de folgas juntas neste ficheiro.');
-  h += lista('🌙 Menos de 11 horas de descanso entre jornadas', oc11, p => `${p.oc11} ${p.oc11 === 1 ? 'vez' : 'vezes'}`, '✓ Sem ocorrências.');
-  h += lista(`🔁 Mais de ${IND_MAX_TROCAS} trocas de horário no mês`, trocasAcima, p => `${p.trocas} trocas`, `✓ Ninguém acima de ${IND_MAX_TROCAS}. Mais trocas: ${topTrocas.map(p => nome(String(p.nome).split(' ')[0]) + ' ' + p.trocas).join(', ') || '—'}`);
-  h += `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:8px;">"Abaixo do ritmo" = menos do que o mínimo anual proporcional aos meses já passados. A lista completa de alterações por assinar está mais abaixo.</div></div>`;
+  if(quer('fds')) h += lista(`🏖️ Fins de semana gozados abaixo do ritmo (esperado ${espFds.toLocaleString('pt-PT',{maximumFractionDigits:1})} até agora)`, fdsBaixo, p => `${p.fds} de ${IND_MIN_FDS}`, '✓ Todos dentro do ritmo.');
+  if(quer('dom')) h += lista(`☀️ Domingos gozados abaixo do ritmo (esperado ${espDom.toLocaleString('pt-PT',{maximumFractionDigits:1})} até agora)`, domBaixo, p => `${p.dom} de ${IND_MIN_DOM}`, '✓ Todos dentro do ritmo.');
+  if(quer('fo')) h += lista('🛌 Folgas juntas (folgas consecutivas no mês) — de quem tem menos para quem tem mais', foTodos, p => `${p.fo} ${p.fo === 1 ? 'vez' : 'vezes'}`, 'Sem dados de folgas juntas neste ficheiro.');
+  if(quer('oc11')) h += lista('🌙 Menos de 11 horas de descanso entre jornadas', oc11, p => `${p.oc11} ${p.oc11 === 1 ? 'vez' : 'vezes'}`, '✓ Sem ocorrências.');
+  if(quer('trocas')) h += lista(`🔁 Mais de ${IND_MAX_TROCAS} trocas de horário no mês`, trocasAcima, p => `${p.trocas} trocas`, `✓ Ninguém acima de ${IND_MAX_TROCAS}. Mais trocas: ${topTrocas.map(p => nome(String(p.nome).split(' ')[0]) + ' ' + p.trocas).join(', ') || '—'}`);
+  h += `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:8px;">"Abaixo do ritmo" = menos do que o mínimo anual proporcional aos meses já passados. ${so ? '' : ' A lista completa de alterações por assinar está mais abaixo.'}</div></div>`;
   return h;
 }
 
@@ -15563,9 +15564,16 @@ async function blocoPicagens(){
   return h + `</div>`;
 }
 
+const RH_SO = true;
 async function renderFormacoesScreen(){
   const content = document.getElementById('formacoes-content');
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
+  if(RH_SO){ // a pedido da gestora: só picagens manuais, formação pendente, banco de horas a gozar, domingos e fins de semana, 11 horas de descanso, trocas de horário no mês, horários por assinar no Hello
+    const pega = async (f, n) => { try{ return await f(); }catch(e){ console.error(n, e); return ''; } };
+    const [pic, form, bh, ind, alt] = await Promise.all([pega(blocoPicagens, 'picagens'), pega(blocoFormacaoCompliance, 'formação'), pega(blocoBancoHorasGozar, 'banco de horas'), pega(() => blocoIndicadoresRH(['dom', 'fds', 'oc11', 'trocas', 'assinar']), 'indicadores'), pega(blocoAlteracoesHorarioPendentes, 'horários por assinar')]);
+    content.innerHTML = pic + rhBotaoUpload('form', 'Atualizar Formações (ficheiro Excel)') + form + rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bh + ind + alt;
+    return;
+  }
   let indHtml = ''; try{ indHtml = await blocoIndicadoresRH(); }catch(e){ console.error('indicadores RH', e); }
   let fundHtml = ''; try{ fundHtml = await blocoFundacao(); }catch(e){ console.error('fundação', e); }
   const bhHtml = await blocoBancoHorasGozar();
