@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1615d';
+const APP_V='2026-11-29-1640f';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2896,6 +2896,10 @@ async function impBomDia(wb){
     const ja = await impTodos(`loja_secao_snapshot?secao=eq.${encodeURIComponent(secApp)}&data=eq.${dataOntem}&select=id`);
     if(!ja.length) await sb('loja_secao_snapshot', {method:'POST', body: JSON.stringify({secao: secApp, vendas_mes: impR2(s.vendas), quebras_mes: q, data: dataOntem})});
   }
+
+  // 2b) fotografia do acumulado do mês de todas as secções e da loja → quebra do dia = diferença para a véspera
+  try{ const snap = [...secoes, {...total, nome: 'TOTAL'}].filter(x => x.quebra !== null || x.vendas !== null).map(x => ({data: dataOntem, sec: x.nome === 'TOTAL' ? 'Total' : impTitulo(x.nome), q: x.quebra === null ? null : impR2(-x.quebra), v: x.vendas === null ? null : impR2(x.vendas), atualizado_em: new Date().toISOString()}));
+    await sb('loja_quebra_snap?on_conflict=data,sec', {method:'POST', headers:{'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(snap)}); }catch(e){ console.warn('fotografia quebra', e); }
 
   // 3) vendas por dia
   let dias = 0;
@@ -13527,8 +13531,7 @@ async function blocoAlertasQuebraArtigo(secao){
       <div style="min-width:0;"><div style="font-size:12.5px;color:var(--ink);"><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(cod || '')}</b> ${rpEsc(String(nome || '').toLowerCase())}</div><div style="font-size:11px;color:var(--ink-soft);">${sub}</div></div>
       <div style="text-align:right;flex-shrink:0;"><span style="font-size:13px;font-weight:700;color:var(--red);">${valor}</span>${det ? `<div style="font-size:10.5px;color:var(--ink-soft);">${det}</div>` : ''}</div></div>`;
   let html = `<div id="qa-bloco-in" data-secao="${rpEsc(secao || '')}">`;
-  try{ html += await qaGraficoMeses(secao, mesesF, mSel); }catch(e){ console.warn('gráfico quebra meses', e); }
-  html += `<div class="section-title">🔴 Artigos com mais quebra</div>`;
+  html += `<div class="section-title">🔴 Quebra · dia anterior, mês e ano</div>`;
   const dM = M.length && M[0].data ? new Date(M[0].data + 'T12:00:00').toLocaleDateString('pt-PT') : '';
   const det3 = a => [-(Number(a.q_ident) || 0) > 0 ? 'identificada ' + eur(-(Number(a.q_ident) || 0)) : '', -(Number(a.q_inv) || 0) > 0 ? 'inventário ' + eur(-(Number(a.q_inv) || 0)) : '', -(Number(a.q_don) || 0) > 0 ? 'donativos ' + eur(-(Number(a.q_don) || 0)) : ''].filter(Boolean).join(' · ');
   html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">☀️ Dia · Bom Dia${dM ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(${dM})</span>` : ''}</div>`;
@@ -13541,6 +13544,9 @@ async function blocoAlertasQuebraArtigo(secao){
       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">${mesesF.map(m => `<button type="button" class="econ-btn" style="margin:0;padding:4px 9px;${m === mSel ? 'background:var(--navy);color:#fff;' : ''}" onclick="qaMesSel='${m}';qaRedesenhar()">${NM[Number(m.slice(5, 7)) - 1]}${m.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + m.slice(2, 4) : ''}</button>`).join('')}</div>
       ${MF.length ? '' : '<div style="font-size:12px;color:var(--ink-soft);padding:4px 0 8px;">Sem artigos desta secção neste mês.</div>'}
       ${MF.map(a => linha(a.cod, a.artigo, `${rpEsc(a.divisao || '')} · ${rpEsc(a.categoria || '')}`, eur(a.q), det3(a))).join('')}</div>`; }
+  else html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês · Venda & Quebra mensal</div><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Aparece quando carregar o «Venda & Quebra mensal».</div></div>`;
+  try{ html += await qaGraficoMeses(secao, mesesF, mSel); }catch(e){ console.warn('gráfico quebra meses', e); }
+  if(!A.length) html += `<div class="card" style="padding:6px 12px;margin-bottom:16px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📆 Ano · Venda & Quebra</div><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Os artigos do ano aparecem quando carregar o ficheiro «Vendas e quebras do ano».</div></div>`;
   if(A.length){ const dA = (ano[0] || {}).data_ref;
     html += `<div class="card" style="padding:6px 12px;margin-bottom:16px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📆 Ano · Venda & Quebra${dA ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(até ${impDDMM(dA)})</span>` : ''}</div>
       ${A.map(a => { const det = [-(Number(a.q_ident) || 0) > 0 ? 'identificada ' + eur(-(Number(a.q_ident) || 0)) : '', -(Number(a.q_inv) || 0) > 0 ? 'inventário ' + eur(-(Number(a.q_inv) || 0)) : '', -(Number(a.q_don) || 0) > 0 ? 'donativos ' + eur(-(Number(a.q_don) || 0)) : ''].filter(Boolean).join(' · ');
@@ -13549,6 +13555,45 @@ async function blocoAlertasQuebraArtigo(secao){
   return html;
 }
 
+// valores de quebra da loja e de cada secção: dia anterior, mês e ano
+async function blocoQuebraValores(){
+  const P = resumoPainel || (((await sb('loja_resumo_painel?id=eq.1&select=dados').catch(() => [])) || [])[0] || {}).dados || {};
+  const ate = P.dados_ate; if(!ate) return '';
+  const nS = t => impNorm(t || '').replace(/[^a-z]/g, '').slice(0, 5);
+  const [snap, ytd, ytdT, vsec] = await Promise.all([
+    sb(`loja_quebra_snap?data=gte.${ate.slice(0, 7)}-01&data=lte.${ate}&select=data,sec,q&order=data.desc`).catch(() => []),
+    sb('loja_vq_ano?nivel=eq.divisao&select=divisao,venda_ac,quebra_ac,quebra_aa').catch(() => []),
+    sb('loja_vq_ano?nivel=eq.total&select=data_ref,venda_ac,quebra_ac,quebra_aa&order=data_ref.desc&limit=1').catch(() => []),
+    sb('loja_vendas_secao?quebras_ano=not.is.null&select=secao,quebras_ano,quebras_ano_anterior,vendas_ano,periodo_comparacao').catch(() => [])]);
+  // dia anterior = acumulado do último Bom Dia − acumulado do Bom Dia da véspera
+  const datas = [...new Set((snap || []).map(r => r.data))].sort().reverse(), d0 = datas[0], d1 = datas[1];
+  const ant = {}, dia = {}; (snap || []).filter(r => r.data === d1).forEach(r => ant[r.sec] = Number(r.q));
+  const umDia = d1 && (new Date(d0 + 'T12:00:00') - new Date(d1 + 'T12:00:00')) <= 86400000 * 1.5;
+  (snap || []).filter(r => r.data === d0).forEach(r => { if(r.q == null) return; if(Number(d0.slice(8, 10)) === 1) dia[r.sec] = Number(r.q); else if(umDia && r.sec in ant) dia[r.sec] = Number(r.q) - ant[r.sec]; });
+  // ano: ficheiro YTD; sem ele, a loja soma os meses e as secções usam o que existir
+  const t = (ytdT || [])[0], ano = Number(ate.slice(0, 4)), im = Number(ate.slice(5, 7)) - 1;
+  let anoLoja = null;
+  if(t && String(t.data_ref).slice(0, 4) == ano && t.quebra_ac) anoLoja = {q: Math.abs(+t.quebra_ac), qa: Math.abs(+t.quebra_aa || 0), v: +t.venda_ac, nota: 'até ' + impDDMM(t.data_ref)};
+  else if(P.meses && P.secoes_total){ let q = 0, v = 0; P.meses.slice(0, im).forEach(m => { q += m.q || 0; v += m.v || 0; }); q += P.secoes_total.q || 0; v += P.secoes_total.real || 0; anoLoja = {q, v, nota: 'até ' + impDDMM(ate)}; }
+  const anoSec = n => { const y = (ytd || []).find(d => nS(d.divisao) === nS(n)); if(y && y.quebra_ac) return {q: Math.abs(+y.quebra_ac), qa: Math.abs(+y.quebra_aa || 0), v: +y.venda_ac};
+    const inv = Object.entries(IMP_SECAO_BOMDIA).find(([k]) => nS(impTitulo(k)) === nS(n)); const app = inv ? inv[1] : n;
+    const w = (vsec || []).find(x => nS(x.secao) === nS(app)); return w ? {q: +w.quebras_ano, qa: +w.quebras_ano_anterior || 0, v: +w.vendas_ano, nota: w.periodo_comparacao} : null; };
+  const e0 = v => v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-PT') + ' €';
+  const pc = (q, v) => v ? (q / v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '%' : '';
+  const seta = (a, b) => a == null || b == null ? '' : a > b ? '<span style="color:#B4231A;">▲</span>' : '<span style="color:#1F7A33;">▼</span>';
+  const linhas = [{sec: 'Loja', loja: true, ...(P.secoes_total || {}), dia: dia.Total, ano: anoLoja}]
+    .concat((P.secoes || []).filter(x => x.q && Math.abs(x.q) >= 1).sort((a, b) => b.q - a.q).map(x => ({...x, dia: dia[x.sec], ano: anoSec(x.sec)})));
+  const cel = 'padding:6px 4px;text-align:right;white-space:nowrap;';
+  let h = `<div class="section-title">💶 Valores de quebra · loja e secções</div><div class="card" style="padding:6px 8px;"><table style="width:100%;border-collapse:collapse;font-size:12px;">
+    <tr style="font-size:10.5px;color:var(--ink-soft);"><th style="text-align:left;padding:4px;">Secção</th><th style="${cel}">Dia ${d0 ? impDDMM(d0) : ''}</th><th style="${cel}">Mês</th><th style="${cel}">Ano</th></tr>`;
+  h += linhas.map(x => `<tr style="border-top:1px solid var(--line);${x.loja ? 'font-weight:800;background:#F6F7F9;' : ''}">
+      <td style="padding:6px 4px;">${rpEsc(x.sec)}</td>
+      <td style="${cel}color:${x.dia > 0 ? '#B4231A' : 'var(--ink)'};font-weight:700;">${x.dia == null ? '—' : e0(x.dia)}</td>
+      <td style="${cel}"><b>${e0(x.q)}</b><div style="font-size:10px;color:var(--ink-soft);">${x.qp != null ? (x.qp * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '% ' + seta(x.qp, x.qp_aa) : ''}</div></td>
+      <td style="${cel}">${x.ano ? `<b>${e0(x.ano.q)}</b><div style="font-size:10px;color:var(--ink-soft);">${pc(x.ano.q, x.ano.v)} ${x.ano.qa ? seta(x.ano.q, x.ano.qa) : ''}${x.ano.nota && !x.loja ? ' · ' + rpEsc(x.ano.nota) : ''}</div>` : '—'}</td></tr>`).join('');
+  h += `</table><div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Dia = quebra do dia anterior (Bom Dia). Mês = acumulado do mês. Ano = acumulado do ano${anoLoja && anoLoja.nota ? ' ' + anoLoja.nota : ''}. % = quebra sobre as vendas; ▲ pior / ▼ melhor que o ano passado.${(ytd || []).length ? '' : ' Carregue o ficheiro «Vendas e quebras do ano» para ter o ano de todas as secções.'}</div></div>`;
+  return h;
+}
 // gráfico de barras: quebra de cada mês do ano (este ano e o anterior); tocar numa barra mostra os artigos desse mês
 async function qaGraficoMeses(secao, mesesComArtigos, mSel){
   const P = (typeof resumoPainel !== 'undefined' && resumoPainel) || (((await sb('loja_resumo_painel?id=eq.1&select=dados').catch(() => [])) || [])[0] || {}).dados || {};
@@ -13587,7 +13632,7 @@ async function qaGraficoMeses(secao, mesesComArtigos, mSel){
     if(L.length){ const mxs = L[0].q;
       secHtml = `<div style="font-size:12.5px;font-weight:800;margin-top:12px;">Secções · quebra acumulada ${ano}</div>` + L.map(d => { const up = d.qa && d.q > d.qa;
         return `<div style="margin-top:6px;"><div style="display:flex;justify-content:space-between;font-size:12px;"><span>${rpEsc(d.n)}</span><span><b>${eur(d.q)}</b> · ${pc(d.q, d.v)}${d.qa ? ` · <span style="color:${up ? '#B4231A' : '#1F7A33'};font-weight:700;">${up ? '▲ +' : '▼ '}${eur(d.q - d.qa)}</span>` : ''}</span></div>
-        <div style="height:7px;background:#EEF1F4;border-radius:4px;margin-top:2px;"><div style="height:7px;width:${d.q / mxs * 100}%;background:${up ? '#E07B5F' : '#1F7A33'};border-radius:4px;"></div></div></div>`; }).join('') + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:4px;">Os artigos do ano estão na lista 📆 Ano, mais abaixo.</div>`; }
+        <div style="height:7px;background:#EEF1F4;border-radius:4px;margin-top:2px;"><div style="height:7px;width:${d.q / mxs * 100}%;background:${up ? '#E07B5F' : '#1F7A33'};border-radius:4px;"></div></div></div>`; }).join('') + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:4px;">Os artigos do ano estão na lista 📆 Ano, logo abaixo.</div>`; }
   }catch(e){} }
   let h = `<div class="section-title">📊 Quebra por mês · ${ano}${secao ? ' · ' + rpEsc(labelSecaoPainel ? labelSecaoPainel(secao) : secao) : ''}</div><div class="card">
     <div style="display:flex;align-items:flex-end;gap:4px;height:170px;margin-top:6px;">${M.map(m => { const key = ano + '-' + String(m.i + 1).padStart(2, '0'), sel = key === mSel, alto = top && m.i === top.i;
@@ -18862,6 +18907,7 @@ async function ppNova(){
   catch(e){ alert('Não consegui guardar.'); }
 }
 
+const CQ_SO_DIA_MES_ANO = true;
 async function renderControloQuebra(){
   const content = document.getElementById('controlo-quebra-content');
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
@@ -18874,6 +18920,8 @@ async function renderControloQuebra(){
   ]);
 
   let html = '';
+  // a pedido da gestora: o Controlo de Quebra mostra só a quebra do dia anterior, do mês e do ano
+  if(CQ_SO_DIA_MES_ANO){ try{ try{ html = await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } html += await blocoAlertasQuebraArtigo(null); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } content.innerHTML = html; return; }
 
   html += `<div class="sec-aa" data-tipo="q"></div>`; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80);
   try{ html += await blocoTopQuebraVQ(); }catch(e){ console.error('top quebra VQ', e); }
