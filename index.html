@@ -1698,7 +1698,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-28-2130';
+const APP_V='2026-11-29-1130';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -18274,6 +18274,8 @@ async function blocoEconomatoSemanas(){
   return h;
 }
 // ---------- DETALHES DAS RUTURAS: causa de cada rutura (Alt. MRP, Nível de serviço, Atrasos, Reg. Stock, Promoção) ----------
+// ordem para escolher a causa principal de cada artigo: primeiro o que aconteceu (entrega, acerto de stock, vendas), depois os parâmetros
+const RUT_PRIORIDADE = ['atrasos', 'niv_serv', 'reg_stock', 'promocao', 'pico_vds', 'react_novo', 's_forecast', 'cob_risco', 'alt_mrp', 'prob_dm'];
 const RUT_CAUSAS = [['alt_mrp', 'Alteração MRP', 'parâmetros de encomenda (MRP) alterados'], ['niv_serv', 'Nível de serviço', 'o entreposto/fornecedor não entregou tudo'], ['atrasos', 'Atraso na entrega', 'a mercadoria chegou atrasada'], ['reg_stock', 'Regularização de stock', 'o stock foi acertado (inventário/quebra)'], ['promocao', 'Promoção', 'vendeu acima do previsto na promoção'], ['pico_vds', 'Pico de vendas', 'vendeu muito acima do normal'], ['cob_risco', 'Cobertura de risco', 'stock de segurança curto para as vendas'], ['react_novo', 'Reativado / novo', 'artigo novo ou reativado, sem histórico'], ['s_forecast', 'Sem previsão', 'o sistema não tem previsão de vendas'], ['prob_dm', 'Problema de dados mestre', 'erro no cadastro do artigo (dados mestre)']];
 // o ficheiro «Detalhes de ruturas» tem todas as ruturas: as que não vêm no KPI entram no relatório de ruturas do mesmo dia
 const RUT_AREA_NEG = {'1001': 'Mercearia + Pet Food', '1002': 'Pereciveis Especializados', '1003': 'Perecíveis Não Especializados', '1004': 'Bebidas', '1005': 'Deterg. E Prod. Limpeza', '1006': 'Produtos Pessoais', '1007': 'Bazar', '1010': 'Têxtil JM', '1012': 'Serviços', '1013': 'Meal Solutions', '1014': 'Parafarmácia'};
@@ -18453,9 +18455,14 @@ async function blocoRuturas(){
       const kpiCods = new Set(D.hoje.map(x => String(x.artigo_cod).replace(/^0+/, ''))), comCausa = D.hoje.filter(x => causaDe[String(x.artigo_cod).replace(/^0+/, '')]).length;
       const barra = (t, n, ex, cor, l) => `<details style="margin:7px 0;"><summary style="cursor:pointer;list-style:none;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span><b>${t}</b>${ex ? ` <span style="color:var(--ink-soft);font-size:11px;">· ${ex}</span>` : ''}</span><b>${n} ▾</b></div><div style="height:8px;border-radius:5px;background:var(--line);margin-top:3px;"><div style="height:100%;width:${(n / mx * 100).toFixed(0)}%;background:${cor};border-radius:5px;"></div></div></summary><div style="margin-top:4px;">${l ? artLista(l) : ''}</div></details>`;
       h += `<div class="card"><h3 style="margin-bottom:2px;">🔎 Porque estão em rutura <span style="font-weight:600;color:var(--ink-soft);font-size:12px;">· ${impDDMM(dC)} · ${C.length} artigos</span></h3>
-        <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">Do ficheiro «Detalhes de ruturas». Um artigo pode ter mais do que uma causa. ${comCausa} dos ${D.hoje.length} artigos do KPI têm causa registada.</div>
-        <div style="font-size:11.5px;color:var(--navy);font-weight:700;margin-bottom:2px;">Toque num motivo para ver os artigos.</div>
-        ${cont.map(x => barra(x.t, x.n, x.ex, '#C0392B', x.l)).join('')}${sem ? barra('Sem causa atribuída', sem, 'rutura sem motivo de sistema: verificar na loja (stock fantasma, artigo no armazém, não reposto)', '#E0A030', semL) : ''}</div>`;
+        <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">Do ficheiro «Detalhes de ruturas». ${comCausa} dos ${D.hoje.length} artigos do relatório de ruturas têm causa registada.</div>
+        <div style="font-size:12.5px;font-weight:800;margin-top:6px;">Causa principal · ${C.length} artigos</div>
+        <div style="font-size:11px;color:var(--ink-soft);">Cada artigo conta uma só vez, pela causa mais forte. A soma dá o total de ruturas. Toque para ver os artigos.</div>
+        ${(() => { const P = {}; C.forEach(x => { const k = RUT_PRIORIDADE.find(kk => x[kk] > 0) || '_sem'; (P[k] = P[k] || []).push(x); });
+          return RUT_PRIORIDADE.concat(['_sem']).filter(k => P[k]).map(k => { const c = RUT_CAUSAS.find(z => z[0] === k); return barra(c ? c[1] : 'Sem causa atribuída', P[k].length, c ? c[2] : 'verificar na loja (stock fantasma, artigo no armazém, não reposto)', c ? '#8E2A1E' : '#E0A030', P[k]); }).join(''); })()}
+        <details style="margin-top:10px;border-top:1px solid var(--line);padding-top:6px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:var(--navy);">Todas as causas (um artigo pode ter várias) ▾</summary>
+        <div style="font-size:11px;color:var(--ink-soft);margin:4px 0;">Aqui a soma passa o total: um artigo com 2 causas conta nas duas.${(() => { const a = C.filter(x => x.cob_risco > 0 && x.react_novo > 0).length; return a ? ` Por exemplo, ${a} artigos têm ao mesmo tempo «Cobertura de risco» e «Reativado / novo».` : ''; })()}</div>
+        ${cont.map(x => barra(x.t, x.n, x.ex, '#C0392B', x.l)).join('')}${sem ? barra('Sem causa atribuída', sem, 'rutura sem motivo de sistema: verificar na loja (stock fantasma, artigo no armazém, não reposto)', '#E0A030', semL) : ''}</details></div>`;
     }
   }catch(e){ console.warn('causas ruturas', e); }
   // por área
