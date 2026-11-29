@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1600';
+const APP_V='2026-11-29-1600b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -3195,6 +3195,12 @@ async function impCategorias(wb, nomeFicheiro, dataFicheiro){
   // guarda o mês por secção (histórico para comparar com o ano anterior mês a mês e no ano)
   try{ await rpSecoesGuardarMes(lista, dataRef); }catch(e){ console.warn('secções do mês', e); }
   try{ await sazGuardarHist(lista, dataRef); }catch(e){ console.warn('sazonalidade', e); }
+  // artigos do mês (folha «Ranking Artigos» do Venda & Quebra mensal), para o Controlo de Quebra
+  try{ if(wb && wb.Sheets && wb.Sheets['Ranking Artigos']){
+    const A = vqaLer(impLinhas(wb.Sheets['Ranking Artigos']), {area: /^descricao area$/, divisao: /^descricao divisao$/, categoria: /^descricao categoria$/, cod: /^cod$/, artigo: /^descricao artigo$/}).filter(o => o._artigo && (o.quebra_ac || 0) < 0).sort((a, b) => a.quebra_ac - b.quebra_ac).slice(0, 200);
+    if(A.length){ const r2 = v => v == null ? null : Math.round(v * 100) / 100;
+      await sb('loja_vq_ano?nivel=eq.artigo_mes', {method: 'DELETE'});
+      await sb('loja_vq_ano', {method: 'POST', body: JSON.stringify(A.map(o => ({data_ref: dataRef, nivel: 'artigo_mes', area: impTitulo(o.area), divisao: impTitulo(o.divisao), categoria: impTitulo(o.categoria), cod: String(o.cod).replace(/\.0$/, ''), artigo: o.artigo, venda_ac: r2(o.venda_ac), venda_aa: r2(o.venda_aa), quebra_ac: r2(o.quebra_ac), quebra_aa: r2(o.quebra_aa), q_ident: r2(o.q_ident), q_inv: r2(o.q_inv), q_don: r2(o.q_don)})))}); } } }catch(e){ console.warn('artigos do mês', e); }
   await sb('loja_categorias_perda_vendas?id=gt.0', {method:'DELETE'});
   for(let i = 0; i < top.length; i += 300) await sb('loja_categorias_perda_vendas', {method:'POST', body: JSON.stringify(top.slice(i, i + 300))});
   await impGuardarData('categorias', dataRef);
@@ -13502,10 +13508,11 @@ async function blocoTopQuebraVQ(){
   return h + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Atualiza sempre que carregar o «Vendas e Quebras Mensal». Toque numa divisão para ver o top dessa divisão.</div></div>`;
 }
 async function blocoAlertasQuebraArtigo(secao){
-  const [mes, ano] = await Promise.all([quebraArtigosAtuais(0).catch(() => []), impTodos('loja_vq_ano?nivel=eq.artigo&select=*').catch(() => [])]);
+  const [mes, ano, mesF] = await Promise.all([quebraArtigosAtuais(0).catch(() => []), impTodos('loja_vq_ano?nivel=eq.artigo&select=*').catch(() => []), impTodos('loja_vq_ano?nivel=eq.artigo_mes&select=*').catch(() => [])]);
   const nS = t => impNorm(t || '').replace(/[^a-z]/g, '');
   const daSecao = d => !secao || nS(d).startsWith(nS(secao).slice(0, 5)) || nS(secao).startsWith(nS(d).slice(0, 5));
-  const M = (mes || []).filter(a => !secao || a.secao === secao).slice(0, 15);
+  const M = (mes || []).filter(a => !secao || a.secao === secao).sort((a, b) => (b.ontem ?? -1) - (a.ontem ?? -1) || b.valor_quebra - a.valor_quebra).slice(0, 15);
+  const MF = (mesF || []).filter(a => daSecao(a.divisao)).map(a => ({...a, q: -(Number(a.quebra_ac) || 0)})).filter(a => a.q > 0).sort((a, b) => b.q - a.q).slice(0, 15);
   const A = (ano || []).filter(a => daSecao(a.divisao)).map(a => ({...a, q: -(Number(a.quebra_ac) || 0)})).filter(a => a.q > 0).sort((a, b) => b.q - a.q).slice(0, 15);
   const eur = v => Number(v || 0).toLocaleString('pt-PT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
   const linha = (cod, nome, sub, valor, det) => `<div style="padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -13513,10 +13520,14 @@ async function blocoAlertasQuebraArtigo(secao){
       <div style="text-align:right;flex-shrink:0;"><span style="font-size:13px;font-weight:700;color:var(--red);">${valor}</span>${det ? `<div style="font-size:10.5px;color:var(--ink-soft);">${det}</div>` : ''}</div></div>`;
   let html = `<div class="section-title">🔴 Artigos com mais quebra</div>`;
   const dM = M.length && M[0].data ? new Date(M[0].data + 'T12:00:00').toLocaleDateString('pt-PT') : '';
-  html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês · Bom Dia${dM ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(${dM})</span>` : ''}</div>`;
-  html += M.length ? M.map(a => linha(a.material, a.descricao, a.secao ? labelSecaoPainel(a.secao) : '', eur(a.valor_quebra), a.ontem != null && a.ontem > 0 ? '+' + eur(a.ontem) + ' no último dia' : '')).join('')
+  const det3 = a => [-(Number(a.q_ident) || 0) > 0 ? 'identificada ' + eur(-(Number(a.q_ident) || 0)) : '', -(Number(a.q_inv) || 0) > 0 ? 'inventário ' + eur(-(Number(a.q_inv) || 0)) : '', -(Number(a.q_don) || 0) > 0 ? 'donativos ' + eur(-(Number(a.q_don) || 0)) : ''].filter(Boolean).join(' · ');
+  html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">☀️ Dia · Bom Dia${dM ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(${dM})</span>` : ''}</div>`;
+  html += M.length ? M.map(a => linha(a.material, a.descricao, (a.secao ? labelSecaoPainel(a.secao) + ' · ' : '') + 'mês ' + eur(a.valor_quebra), a.ontem != null ? (a.ontem > 0 ? '+' + eur(a.ontem) : '—') : eur(a.valor_quebra), a.ontem != null ? 'no último dia' : 'acumulado do mês')).join('')
     : `<div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Aparece com o próximo Bom Dia carregado (folha «Artigos com maior Quebra»).</div>`;
   html += `</div>`;
+  if(MF.length){ const dF = (mesF[0] || {}).data_ref;
+    html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês · Venda & Quebra mensal${dF ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(até ${impDDMM(dF)})</span>` : ''}</div>
+      ${MF.map(a => linha(a.cod, a.artigo, `${rpEsc(a.divisao || '')} · ${rpEsc(a.categoria || '')}`, eur(a.q), det3(a))).join('')}</div>`; }
   if(A.length){ const dA = (ano[0] || {}).data_ref;
     html += `<div class="card" style="padding:6px 12px;margin-bottom:16px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📆 Ano · Venda & Quebra${dA ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(até ${impDDMM(dA)})</span>` : ''}</div>
       ${A.map(a => { const det = [-(Number(a.q_ident) || 0) > 0 ? 'identificada ' + eur(-(Number(a.q_ident) || 0)) : '', -(Number(a.q_inv) || 0) > 0 ? 'inventário ' + eur(-(Number(a.q_inv) || 0)) : '', -(Number(a.q_don) || 0) > 0 ? 'donativos ' + eur(-(Number(a.q_don) || 0)) : ''].filter(Boolean).join(' · ');
@@ -13841,7 +13852,7 @@ async function impVQAno(wb){
     if(r) rows.push({data_ref: dataRef, nivel: 'tickets', venda_ac: impNum(r[cA]), venda_aa: impNum(r[cB])}); }
   else { const r = SL.find(x => (x || []).some(c => /portuzelo|viana do castelo/i.test(impTxt(c)))); if(r){ const i = r.findIndex(c => /portuzelo|viana do castelo/i.test(impTxt(c))); const n = r.slice(i + 1).map(impNum).filter(v => v != null && v > 1000); if(n.length >= 2) rows.push({data_ref: dataRef, nivel: 'tickets', venda_ac: n[0], venda_aa: n[1]}); } }
   if(!rows.some(r => r.nivel === 'divisao')) throw new Error('não encontrei as divisões neste ficheiro');
-  await sb('loja_vq_ano?id=gt.0', {method: 'DELETE'});
+  await sb('loja_vq_ano?nivel=in.(total,area,divisao,categoria,artigo,tickets)', {method: 'DELETE'});
   for(let i = 0; i < rows.length; i += 400) await sb('loja_vq_ano', {method: 'POST', body: JSON.stringify(rows.slice(i, i + 400))});
   const A = rows.filter(r => r.nivel === 'total').length ? rows.filter(r => r.nivel === 'total') : rows.filter(r => r.nivel === 'divisao'), v = A.reduce((s, x) => s + (x.venda_ac || 0), 0), va = A.reduce((s, x) => s + (x.venda_aa || 0), 0), q = -A.reduce((s, x) => s + (x.quebra_ac || 0), 0);
   return `Ano até ${impDDMM(dataRef)}: vendas ${rpEur(v)} (${va ? ((v / va - 1) * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '% vs 2025' : ''}) · quebra ${rpEur(q)} (${v ? (q / v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2}) : '—'}%) · ${rows.filter(r => r.nivel === 'divisao').length} divisões, ${rows.filter(r => r.nivel === 'categoria').length} categorias, ${rows.filter(r => r.nivel === 'artigo').length} artigos`;
