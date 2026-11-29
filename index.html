@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1530';
+const APP_V='2026-11-29-1600';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2934,7 +2934,7 @@ async function impBomDia(wb){
       const arts = [];
       for(let i=hq.i+1;i<Q.length;i++){
         const r = Q[i]||[]; const v = impNum(r[cVal]);
-        if(v !== null && v > 0) arts.push({material: String(Math.round(impNum(r[cCod]) ?? 0) || impTxt(r[cCod])), descricao: impTxt(r[cDesc]), valor_quebra: impR2(v)});
+        if(v !== null && v < 0) arts.push({material: String(Math.round(impNum(r[cCod]) ?? 0) || impTxt(r[cCod])), descricao: impTxt(r[cDesc]), valor_quebra: impR2(-v)});   // negativo = quebra; positivo = acerto a favor da loja (não conta)
       }
       arts.sort((a,b)=>b.valor_quebra-a.valor_quebra);
       // o relatório novo assume: substitui a leitura do mesmo dia e fecha as leituras antigas
@@ -13502,42 +13502,25 @@ async function blocoTopQuebraVQ(){
   return h + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Atualiza sempre que carregar o «Vendas e Quebras Mensal». Toque numa divisão para ver o top dessa divisão.</div></div>`;
 }
 async function blocoAlertasQuebraArtigo(secao){
-  const [todos, etiquetas] = await Promise.all([
-    quebraArtigosAtuais(0),
-    vldMes().catch(()=>({semValidade:[], incompletas:[]}))
-  ]);
-  let itens = todos;
-  if(secao) itens = itens.filter(a => a.secao === secao);
-  let html = `<div class="section-title">🔴 Artigos com Mais Quebra — último relatório</div>`;
-  if(!itens.length){
-    html += `<div class="card"><div style="font-size:13px;color:var(--ink-soft);">Sem artigos com quebra no último relatório carregado.</div></div>`;
-    return html;
-  }
-  const dataRel = itens[0].data ? new Date(itens[0].data+'T12:00:00').toLocaleDateString('pt-PT') : '';
-  const comEt = itens.map(a => ({a, e: vldMarcaArtigo(etiquetas, a)}));
-  const semEt = comEt.filter(x => x.e && x.e.tipo === 'sem');
-  const totSem = semEt.reduce((s,x)=>s+Number(x.a.valor_quebra||0),0);
-  const tot = comEt.reduce((s,x)=>s+Number(x.a.valor_quebra||0),0);
-  html += `<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#fff4f4;border-left:4px solid var(--red);">
-    <div style="font-size:12.5px;color:var(--ink);"><b>${semEt.length} de ${comEt.length}</b> artigos com quebra <b>foram para quebra sem validade registada</b> (sem etiqueta de markdown)</div>
-    <div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">Quebra destes artigos: <b style="color:var(--red);">${totSem.toLocaleString('pt-PT',{maximumFractionDigits:0})} €</b> de ${tot.toLocaleString('pt-PT',{maximumFractionDigits:0})} € · relatório de ${dataRel}</div>
-  </div>`;
-  html += `<div class="card" style="padding:4px 12px;margin-bottom:16px;">`;
-  comEt.forEach(({a,e})=>{
-    const etq = e ? `<span style="font-size:10.5px;font-weight:700;color:${e.tipo === 'sem' ? 'var(--red)' : '#C77F12'};">${e.txt}</span>` : '';
-    html += `<div style="padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <div style="min-width:0;">
-        <div style="font-size:12.5px;color:var(--ink);">${a.descricao}</div>
-        <div style="font-size:11px;color:var(--ink-soft);">${a.material || ''}${a.secao ? ' · '+labelSecaoPainel(a.secao) : ''}</div>
-        <div>${etq}</div>
-      </div>
-      <div style="text-align:right;flex-shrink:0;">
-        <span style="font-size:13px;font-weight:700;color:var(--red);">${Number(a.valor_quebra).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})} €</span><br>
-        ${souDona() ? `<button class="econ-btn" style="margin-top:4px;padding:3px 8px;font-size:10.5px;" onclick="resolverAlertaQuebra(${a.id})">Resolvido</button>` : ''}
-      </div>
-    </div>`;
-  });
+  const [mes, ano] = await Promise.all([quebraArtigosAtuais(0).catch(() => []), impTodos('loja_vq_ano?nivel=eq.artigo&select=*').catch(() => [])]);
+  const nS = t => impNorm(t || '').replace(/[^a-z]/g, '');
+  const daSecao = d => !secao || nS(d).startsWith(nS(secao).slice(0, 5)) || nS(secao).startsWith(nS(d).slice(0, 5));
+  const M = (mes || []).filter(a => !secao || a.secao === secao).slice(0, 15);
+  const A = (ano || []).filter(a => daSecao(a.divisao)).map(a => ({...a, q: -(Number(a.quebra_ac) || 0)})).filter(a => a.q > 0).sort((a, b) => b.q - a.q).slice(0, 15);
+  const eur = v => Number(v || 0).toLocaleString('pt-PT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
+  const linha = (cod, nome, sub, valor, det) => `<div style="padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="min-width:0;"><div style="font-size:12.5px;color:var(--ink);"><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(cod || '')}</b> ${rpEsc(String(nome || '').toLowerCase())}</div><div style="font-size:11px;color:var(--ink-soft);">${sub}</div></div>
+      <div style="text-align:right;flex-shrink:0;"><span style="font-size:13px;font-weight:700;color:var(--red);">${valor}</span>${det ? `<div style="font-size:10.5px;color:var(--ink-soft);">${det}</div>` : ''}</div></div>`;
+  let html = `<div class="section-title">🔴 Artigos com mais quebra</div>`;
+  const dM = M.length && M[0].data ? new Date(M[0].data + 'T12:00:00').toLocaleDateString('pt-PT') : '';
+  html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês · Bom Dia${dM ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(${dM})</span>` : ''}</div>`;
+  html += M.length ? M.map(a => linha(a.material, a.descricao, a.secao ? labelSecaoPainel(a.secao) : '', eur(a.valor_quebra), a.ontem != null && a.ontem > 0 ? '+' + eur(a.ontem) + ' no último dia' : '')).join('')
+    : `<div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Aparece com o próximo Bom Dia carregado (folha «Artigos com maior Quebra»).</div>`;
   html += `</div>`;
+  if(A.length){ const dA = (ano[0] || {}).data_ref;
+    html += `<div class="card" style="padding:6px 12px;margin-bottom:16px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📆 Ano · Venda & Quebra${dA ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(até ${impDDMM(dA)})</span>` : ''}</div>
+      ${A.map(a => { const det = [-(Number(a.q_ident) || 0) > 0 ? 'identificada ' + eur(-(Number(a.q_ident) || 0)) : '', -(Number(a.q_inv) || 0) > 0 ? 'inventário ' + eur(-(Number(a.q_inv) || 0)) : '', -(Number(a.q_don) || 0) > 0 ? 'donativos ' + eur(-(Number(a.q_don) || 0)) : ''].filter(Boolean).join(' · ');
+        return linha(a.cod, a.artigo, `${rpEsc(a.divisao || '')} · ${rpEsc(a.categoria || '')}`, eur(a.q), det); }).join('')}</div>`; }
   return html;
 }
 
