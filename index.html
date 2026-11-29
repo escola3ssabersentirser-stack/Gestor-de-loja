@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1625';
+const APP_V='2026-11-29-1605b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13567,6 +13567,19 @@ async function qaGraficoMeses(secao, mesesComArtigos, mSel){
   const mx = Math.max(...M.map(m => Math.max(m.q || 0, m.qa || 0)), 1), top = M.filter(m => m.q).sort((a, b) => b.q - a.q)[0];
   const k = v => v >= 1000 ? (v / 1000).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + 'k' : Math.round(v) + '';
   const temArt = new Set(mesesComArtigos || []);
+  // acumulado do ano: o ficheiro YTD (mais exato) quando existe e não há secção; senão a soma dos meses
+  let ac = {q: 0, qa: 0, v: 0, va: 0, fonte: 'soma dos meses'};
+  M.forEach(m => { if(m.q){ ac.q += m.q; ac.v += m.v || 0; ac.qa += m.qa || 0; ac.va += m.va || 0; } });
+  ac.ate = M.filter(m => m.q).slice(-1)[0];
+  if(!secao){ try{ const t = ((await sb('loja_vq_ano?nivel=eq.total&select=data_ref,venda_ac,venda_aa,quebra_ac,quebra_aa&order=data_ref.desc&limit=1')) || [])[0];
+    if(t && String(t.data_ref).slice(0, 4) == ano && t.quebra_ac){ ac = {q: Math.abs(+t.quebra_ac), qa: Math.abs(+t.quebra_aa || 0), v: +t.venda_ac || 0, va: +t.venda_aa || 0, fonte: 'ficheiro do ano até ' + t.data_ref.slice(8, 10) + '/' + t.data_ref.slice(5, 7), ate: ac.ate}; } }catch(e){} }
+  const eur = v => Math.round(v).toLocaleString('pt-PT') + ' €', pc = (q, v) => v ? (q / v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2}) + '%' : '—';
+  const dif = ac.qa ? ac.q - ac.qa : null, pior = dif != null && dif > 0;
+  const acHtml = `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px;text-align:center;">
+    <div style="background:${pior ? '#FBE9E6' : '#E7F3EA'};border-radius:10px;padding:8px 4px;"><div style="font-size:10.5px;color:var(--ink-soft);">Acumulado ${ano}${ac.ate ? ' (jan–' + ac.ate.n + ')' : ''}</div><div style="font-size:16px;font-weight:800;color:${pior ? '#B4231A' : '#1F7A33'};">${eur(ac.q)}</div><div style="font-size:11px;">${pc(ac.q, ac.v)} das vendas</div></div>
+    <div style="background:#F1F3F6;border-radius:10px;padding:8px 4px;"><div style="font-size:10.5px;color:var(--ink-soft);">Mesmo período ${ano - 1}</div><div style="font-size:16px;font-weight:800;">${ac.qa ? eur(ac.qa) : '—'}</div><div style="font-size:11px;">${ac.qa ? pc(ac.qa, ac.va) + ' das vendas' : ''}</div></div>
+    <div style="background:${pior ? '#FBE9E6' : '#E7F3EA'};border-radius:10px;padding:8px 4px;"><div style="font-size:10.5px;color:var(--ink-soft);">Diferença</div><div style="font-size:16px;font-weight:800;color:${pior ? '#B4231A' : '#1F7A33'};">${dif != null ? (pior ? '▲ +' : '▼ ') + eur(dif) : '—'}</div><div style="font-size:11px;">${dif != null && ac.qa ? (pior ? '+' : '') + (dif / ac.qa * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '%' : ''}</div></div></div>
+    <div style="font-size:10px;color:var(--ink-soft);margin-top:3px;">Fonte do acumulado: ${ac.fonte}.</div>`;
   let h = `<div class="section-title">📊 Quebra por mês · ${ano}${secao ? ' · ' + rpEsc(labelSecaoPainel ? labelSecaoPainel(secao) : secao) : ''}</div><div class="card">
     <div style="display:flex;align-items:flex-end;gap:4px;height:170px;margin-top:6px;">${M.map(m => { const key = ano + '-' + String(m.i + 1).padStart(2, '0'), sel = key === mSel, alto = top && m.i === top.i;
       const pct = m.q && m.v ? m.q / m.v : null, pctA = m.qa && m.va ? m.qa / m.va : null;
@@ -13578,6 +13591,7 @@ async function qaGraficoMeses(secao, mesesComArtigos, mSel){
         <div style="font-size:10px;font-weight:${sel ? 800 : 600};color:${sel ? 'var(--navy)' : 'var(--ink-soft)'};margin-top:2px;">${m.n}</div>
         <div style="font-size:8.5px;color:${pct != null && pctA != null && pct > pctA ? '#B4231A' : 'var(--ink-soft)'};">${pct != null ? (pct * 100).toFixed(1) + '%' : ''}</div></div>`; }).join('')}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ink-soft);margin-top:8px;"><span><span style="display:inline-block;width:10px;height:10px;background:#1F7A33;border-radius:2px;"></span> ${ano} abaixo de ${ano - 1}</span><span><span style="display:inline-block;width:10px;height:10px;background:#E07B5F;border-radius:2px;"></span> ${ano} acima de ${ano - 1}</span><span><span style="display:inline-block;width:10px;height:10px;background:#B4231A;border-radius:2px;"></span> mês com mais quebra</span><span><span style="display:inline-block;width:10px;height:10px;background:#C9D2DC;border-radius:2px;"></span> ${ano - 1}</span></div>
+    ${acHtml}
     ${top ? `<div style="font-size:12.5px;margin-top:6px;">Mês com mais quebra: <b style="color:#B4231A;">${['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][top.i]}</b> (${Math.round(top.q).toLocaleString('pt-PT')} €${top.v ? ' · ' + (top.q / top.v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2}) + '% das vendas' : ''}). Por baixo de cada barra: quebra em % das vendas.${temArt.size ? ' Toque num mês para ver os artigos com mais quebra.' : ''}</div>` : ''}</div>`;
   return h;
 }
