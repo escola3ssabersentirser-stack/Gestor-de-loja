@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1720i';
+const APP_V='2026-11-29-1730j';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2882,6 +2882,11 @@ async function impBomDia(wb){
   let dataOntem = null;
   for(const r of R.slice(0,6)) for(const v of r||[]){ const iso = bdDataRelatorio(impTxt(v)); if(iso) dataOntem = impMenosUmDia(iso); }
   if(!dataOntem) dataOntem = impMenosUmDia(impISO(new Date()));
+  // fotografia do acumulado do mês de todas as secções e da loja → quebra do dia = diferença para a véspera
+  try{ const snap = [...secoes, {...total, nome: 'TOTAL'}].filter(x => x.quebra !== null || x.vendas !== null).map(x => ({data: dataOntem, sec: x.nome === 'TOTAL' ? 'Total' : impTitulo(x.nome), q: x.quebra === null ? null : impR2(-x.quebra), v: x.vendas === null ? null : impR2(x.vendas), atualizado_em: new Date().toISOString()}));
+    await sb('loja_quebra_snap?on_conflict=data,sec', {method:'POST', headers:{'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(snap)}); }catch(e){ console.warn('fotografia quebra', e); }
+  // um Bom Dia mais antigo só acrescenta a fotografia (serve para a quebra do dia de todas as secções)
+  { const dJa = (await impDatas()).bomdia; if(dJa && dataOntem < dJa) return `Bom Dia de ${impDDMM(dataOntem)} (mais antigo do que o da app): guardei só a quebra acumulada de todas as secções, para a quebra do dia anterior.`; }
   await impVerificarData('bomdia', dataOntem);
   const mesNome = impTitulo(IMP_MESES[Number(dataOntem.slice(5,7))-1]);
 
@@ -2896,10 +2901,6 @@ async function impBomDia(wb){
     const ja = await impTodos(`loja_secao_snapshot?secao=eq.${encodeURIComponent(secApp)}&data=eq.${dataOntem}&select=id`);
     if(!ja.length) await sb('loja_secao_snapshot', {method:'POST', body: JSON.stringify({secao: secApp, vendas_mes: impR2(s.vendas), quebras_mes: q, data: dataOntem})});
   }
-
-  // 2b) fotografia do acumulado do mês de todas as secções e da loja → quebra do dia = diferença para a véspera
-  try{ const snap = [...secoes, {...total, nome: 'TOTAL'}].filter(x => x.quebra !== null || x.vendas !== null).map(x => ({data: dataOntem, sec: x.nome === 'TOTAL' ? 'Total' : impTitulo(x.nome), q: x.quebra === null ? null : impR2(-x.quebra), v: x.vendas === null ? null : impR2(x.vendas), atualizado_em: new Date().toISOString()}));
-    await sb('loja_quebra_snap?on_conflict=data,sec', {method:'POST', headers:{'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(snap)}); }catch(e){ console.warn('fotografia quebra', e); }
 
   // 3) vendas por dia
   let dias = 0;
@@ -13591,7 +13592,7 @@ async function blocoQuebraValores(){
       <td style="${cel}color:${x.dia > 0 ? '#B4231A' : 'var(--ink)'};font-weight:700;">${x.dia == null ? '—' : e0(x.dia)}</td>
       <td style="${cel}"><b>${e0(x.q)}</b><div style="font-size:10px;color:var(--ink-soft);">${x.qp != null ? (x.qp * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '% ' + seta(x.qp, x.qp_aa) : ''}</div></td>
       <td style="${cel}">${x.ano ? `<b>${e0(x.ano.q)}</b><div style="font-size:10px;color:var(--ink-soft);">${pc(x.ano.q, x.ano.v)} ${x.ano.qa ? seta(x.ano.q, x.ano.qa) : ''}${x.ano.nota && !x.loja ? ' · ' + rpEsc(x.ano.nota) : ''}</div>` : '—'}</td></tr>`).join('');
-  h += `</table><div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Dia = quebra do dia anterior (Bom Dia). Mês = acumulado do mês. Ano = acumulado do ano${anoLoja && anoLoja.nota ? ' ' + anoLoja.nota : ''}. % = quebra sobre as vendas; ▲ pior / ▼ melhor que o ano passado.${(ytd || []).length ? '' : ' Carregue o ficheiro «Vendas e quebras do ano» para ter o ano de todas as secções.'}</div></div>`;
+  h += `</table><div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Dia = quebra do dia anterior (diferença entre os dois últimos Bom Dia).${linhas.some(x => x.dia == null) ? ' «—» = falta o Bom Dia da véspera dessa secção; aparece com o próximo Bom Dia.' : ''} Mês = acumulado do mês. Ano = acumulado do ano${anoLoja && anoLoja.nota ? ' ' + anoLoja.nota : ''}. % = quebra sobre as vendas; ▲ pior / ▼ melhor que o ano passado.${(ytd || []).length ? '' : ' Carregue o ficheiro «Vendas e quebras do ano» para ter o ano de todas as secções.'}</div></div>`;
   return h;
 }
 // gráfico de barras: quebra de cada mês do ano (este ano e o anterior); tocar numa barra mostra os artigos desse mês
