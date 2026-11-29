@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1600b';
+const APP_V='2026-11-29-1625';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -3146,6 +3146,17 @@ async function impPainelDoVQ(wb, dataRef){
 }
 
 // ---------- VENDAS E QUEBRAS MENSAL (categorias que mais perdem vendas) ----------
+// artigos com mais quebra de cada mês (folha «Ranking Artigos» do Venda & Quebra mensal): fica um registo por mês
+async function vqaGuardarArtigosMes(wb, dataRef){
+  if(!wb || !wb.Sheets || !wb.Sheets['Ranking Artigos']) return 0;
+  const A = vqaLer(impLinhas(wb.Sheets['Ranking Artigos']), {area: /^descricao area$/, divisao: /^descricao divisao$/, categoria: /^descricao categoria$/, cod: /^cod$/, artigo: /^descricao artigo$/}).filter(o => o._artigo && (o.quebra_ac || 0) < 0).sort((a, b) => a.quebra_ac - b.quebra_ac).slice(0, 200);
+  if(!A.length) return 0;
+  const r2 = v => v == null ? null : Math.round(v * 100) / 100, mes = dataRef.slice(0, 7), fim = impISO(new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0));
+  await sb(`loja_vq_ano?nivel=eq.artigo_mes&data_ref=gte.${mes}-01&data_ref=lte.${fim}`, {method: 'DELETE'});
+  await sb('loja_vq_ano', {method: 'POST', body: JSON.stringify(A.map(o => ({data_ref: dataRef, nivel: 'artigo_mes', area: impTitulo(o.area), divisao: impTitulo(o.divisao), categoria: impTitulo(o.categoria), cod: String(o.cod).replace(/\.0$/, ''), artigo: o.artigo, venda_ac: r2(o.venda_ac), venda_aa: r2(o.venda_aa), quebra_ac: r2(o.quebra_ac), quebra_aa: r2(o.quebra_aa), q_ident: r2(o.q_ident), q_inv: r2(o.q_inv), q_don: r2(o.q_don)})))});
+  return A.length;
+}
+let qaMesSel = null;
 async function impCategorias(wb, nomeFicheiro, dataFicheiro){
   { const S0 = impLinhas(wb.Sheets['Sumario por loja']).slice(0, 4).map(r => (r || []).map(impTxt).join(' ')).join(' ');
     const m = S0.match(/loja:\s*([^\n]+)/i); if(m && !impEhNossaLoja(m[1])) throw new Error('este relatório não é da loja ' + IMP_LOJA + ' (' + m[1].slice(0, 40) + ')'); }
@@ -3186,7 +3197,7 @@ async function impCategorias(wb, nomeFicheiro, dataFicheiro){
     estimada = true;
   }
   // mês anterior ao que a app já tem: guarda só no histórico das secções (não mexe no ecrã de vendas)
-  { const d = await impDatas(); if(d.categorias && dataRef < d.categorias){ await rpSecoesGuardarMes(lista, dataRef);
+  { const d = await impDatas(); if(d.categorias && dataRef < d.categorias){ await rpSecoesGuardarMes(lista, dataRef); try{ await vqaGuardarArtigosMes(wb, dataRef); }catch(e){ console.warn('artigos do mês', e); }
       return `${['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][Number(dataRef.slice(5, 7)) - 1]} ${dataRef.slice(0, 4)} guardado no histórico das secções (vs ano anterior) · o ecrã de vendas continua com o ficheiro mais recente`; } }
   await impVerificarData('categorias', dataRef);
   // guarda as 10 que mais perdem em € e as 10 que mais perdem em % (sem repetir)
@@ -3195,12 +3206,7 @@ async function impCategorias(wb, nomeFicheiro, dataFicheiro){
   // guarda o mês por secção (histórico para comparar com o ano anterior mês a mês e no ano)
   try{ await rpSecoesGuardarMes(lista, dataRef); }catch(e){ console.warn('secções do mês', e); }
   try{ await sazGuardarHist(lista, dataRef); }catch(e){ console.warn('sazonalidade', e); }
-  // artigos do mês (folha «Ranking Artigos» do Venda & Quebra mensal), para o Controlo de Quebra
-  try{ if(wb && wb.Sheets && wb.Sheets['Ranking Artigos']){
-    const A = vqaLer(impLinhas(wb.Sheets['Ranking Artigos']), {area: /^descricao area$/, divisao: /^descricao divisao$/, categoria: /^descricao categoria$/, cod: /^cod$/, artigo: /^descricao artigo$/}).filter(o => o._artigo && (o.quebra_ac || 0) < 0).sort((a, b) => a.quebra_ac - b.quebra_ac).slice(0, 200);
-    if(A.length){ const r2 = v => v == null ? null : Math.round(v * 100) / 100;
-      await sb('loja_vq_ano?nivel=eq.artigo_mes', {method: 'DELETE'});
-      await sb('loja_vq_ano', {method: 'POST', body: JSON.stringify(A.map(o => ({data_ref: dataRef, nivel: 'artigo_mes', area: impTitulo(o.area), divisao: impTitulo(o.divisao), categoria: impTitulo(o.categoria), cod: String(o.cod).replace(/\.0$/, ''), artigo: o.artigo, venda_ac: r2(o.venda_ac), venda_aa: r2(o.venda_aa), quebra_ac: r2(o.quebra_ac), quebra_aa: r2(o.quebra_aa), q_ident: r2(o.q_ident), q_inv: r2(o.q_inv), q_don: r2(o.q_don)})))}); } } }catch(e){ console.warn('artigos do mês', e); }
+  try{ await vqaGuardarArtigosMes(wb, dataRef); }catch(e){ console.warn('artigos do mês', e); }
   await sb('loja_categorias_perda_vendas?id=gt.0', {method:'DELETE'});
   for(let i = 0; i < top.length; i += 300) await sb('loja_categorias_perda_vendas', {method:'POST', body: JSON.stringify(top.slice(i, i + 300))});
   await impGuardarData('categorias', dataRef);
@@ -13512,29 +13518,70 @@ async function blocoAlertasQuebraArtigo(secao){
   const nS = t => impNorm(t || '').replace(/[^a-z]/g, '');
   const daSecao = d => !secao || nS(d).startsWith(nS(secao).slice(0, 5)) || nS(secao).startsWith(nS(d).slice(0, 5));
   const M = (mes || []).filter(a => !secao || a.secao === secao).sort((a, b) => (b.ontem ?? -1) - (a.ontem ?? -1) || b.valor_quebra - a.valor_quebra).slice(0, 15);
-  const MF = (mesF || []).filter(a => daSecao(a.divisao)).map(a => ({...a, q: -(Number(a.quebra_ac) || 0)})).filter(a => a.q > 0).sort((a, b) => b.q - a.q).slice(0, 15);
+  const mesesF = [...new Set((mesF || []).map(a => String(a.data_ref).slice(0, 7)))].sort();
+  const mSel = mesesF.includes(qaMesSel) ? qaMesSel : mesesF[mesesF.length - 1];
+  const MF = (mesF || []).filter(a => String(a.data_ref).slice(0, 7) === mSel && daSecao(a.divisao)).map(a => ({...a, q: -(Number(a.quebra_ac) || 0)})).filter(a => a.q > 0).sort((a, b) => b.q - a.q).slice(0, 15);
   const A = (ano || []).filter(a => daSecao(a.divisao)).map(a => ({...a, q: -(Number(a.quebra_ac) || 0)})).filter(a => a.q > 0).sort((a, b) => b.q - a.q).slice(0, 15);
   const eur = v => Number(v || 0).toLocaleString('pt-PT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
   const linha = (cod, nome, sub, valor, det) => `<div style="padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;">
       <div style="min-width:0;"><div style="font-size:12.5px;color:var(--ink);"><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(cod || '')}</b> ${rpEsc(String(nome || '').toLowerCase())}</div><div style="font-size:11px;color:var(--ink-soft);">${sub}</div></div>
       <div style="text-align:right;flex-shrink:0;"><span style="font-size:13px;font-weight:700;color:var(--red);">${valor}</span>${det ? `<div style="font-size:10.5px;color:var(--ink-soft);">${det}</div>` : ''}</div></div>`;
-  let html = `<div class="section-title">🔴 Artigos com mais quebra</div>`;
+  let html = `<div id="qa-bloco-in" data-secao="${rpEsc(secao || '')}">`;
+  try{ html += await qaGraficoMeses(secao, mesesF, mSel); }catch(e){ console.warn('gráfico quebra meses', e); }
+  html += `<div class="section-title">🔴 Artigos com mais quebra</div>`;
   const dM = M.length && M[0].data ? new Date(M[0].data + 'T12:00:00').toLocaleDateString('pt-PT') : '';
   const det3 = a => [-(Number(a.q_ident) || 0) > 0 ? 'identificada ' + eur(-(Number(a.q_ident) || 0)) : '', -(Number(a.q_inv) || 0) > 0 ? 'inventário ' + eur(-(Number(a.q_inv) || 0)) : '', -(Number(a.q_don) || 0) > 0 ? 'donativos ' + eur(-(Number(a.q_don) || 0)) : ''].filter(Boolean).join(' · ');
   html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">☀️ Dia · Bom Dia${dM ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(${dM})</span>` : ''}</div>`;
   html += M.length ? M.map(a => linha(a.material, a.descricao, (a.secao ? labelSecaoPainel(a.secao) + ' · ' : '') + 'mês ' + eur(a.valor_quebra), a.ontem != null ? (a.ontem > 0 ? '+' + eur(a.ontem) : '—') : eur(a.valor_quebra), a.ontem != null ? 'no último dia' : 'acumulado do mês')).join('')
     : `<div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Aparece com o próximo Bom Dia carregado (folha «Artigos com maior Quebra»).</div>`;
   html += `</div>`;
-  if(MF.length){ const dF = (mesF[0] || {}).data_ref;
+  if(mesesF.length){ const dF = ((mesF || []).find(a => String(a.data_ref).slice(0, 7) === mSel) || {}).data_ref;
+    const NM = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês · Venda & Quebra mensal${dF ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(até ${impDDMM(dF)})</span>` : ''}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">${mesesF.map(m => `<button type="button" class="econ-btn" style="margin:0;padding:4px 9px;${m === mSel ? 'background:var(--navy);color:#fff;' : ''}" onclick="qaMesSel='${m}';qaRedesenhar()">${NM[Number(m.slice(5, 7)) - 1]}${m.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + m.slice(2, 4) : ''}</button>`).join('')}</div>
+      ${MF.length ? '' : '<div style="font-size:12px;color:var(--ink-soft);padding:4px 0 8px;">Sem artigos desta secção neste mês.</div>'}
       ${MF.map(a => linha(a.cod, a.artigo, `${rpEsc(a.divisao || '')} · ${rpEsc(a.categoria || '')}`, eur(a.q), det3(a))).join('')}</div>`; }
   if(A.length){ const dA = (ano[0] || {}).data_ref;
     html += `<div class="card" style="padding:6px 12px;margin-bottom:16px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📆 Ano · Venda & Quebra${dA ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(até ${impDDMM(dA)})</span>` : ''}</div>
       ${A.map(a => { const det = [-(Number(a.q_ident) || 0) > 0 ? 'identificada ' + eur(-(Number(a.q_ident) || 0)) : '', -(Number(a.q_inv) || 0) > 0 ? 'inventário ' + eur(-(Number(a.q_inv) || 0)) : '', -(Number(a.q_don) || 0) > 0 ? 'donativos ' + eur(-(Number(a.q_don) || 0)) : ''].filter(Boolean).join(' · ');
         return linha(a.cod, a.artigo, `${rpEsc(a.divisao || '')} · ${rpEsc(a.categoria || '')}`, eur(a.q), det); }).join('')}</div>`; }
+  html += `</div>`;
   return html;
 }
 
+// gráfico de barras: quebra de cada mês do ano (este ano e o anterior); tocar numa barra mostra os artigos desse mês
+async function qaGraficoMeses(secao, mesesComArtigos, mSel){
+  const P = (typeof resumoPainel !== 'undefined' && resumoPainel) || (((await sb('loja_resumo_painel?id=eq.1&select=dados').catch(() => [])) || [])[0] || {}).dados || {};
+  const ano = Number(P.ano) || new Date().getFullYear(), NM = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  let M = NM.map((n, i) => ({i, n, q: null, qa: null, v: null, va: null}));
+  if(secao){
+    const rows = await sb(`loja_secoes_mes?select=mes,secao,vendas,vendas_aa,quebra,quebra_aa&mes=gte.${ano}-01&mes=lte.${ano}-12`).catch(() => []) || [];
+    const nS = t => impNorm(t || '').replace(/[^a-z]/g, '').slice(0, 5);
+    rows.filter(r => nS(r.secao) === nS(secao)).forEach(r => { const i = Number(String(r.mes).slice(5, 7)) - 1; if(M[i]){ M[i].q = Math.abs(Number(r.quebra) || 0); M[i].qa = r.quebra_aa != null ? Math.abs(Number(r.quebra_aa)) : null; M[i].v = Number(r.vendas) || null; M[i].va = Number(r.vendas_aa) || null; } });
+  } else {
+    (P.meses || []).forEach((m, i) => { if(M[i]){ M[i].q = m.q || null; M[i].qa = m.q_ant || null; M[i].v = m.v || null; M[i].va = m.v_ant || null; } });
+    const t = P.secoes_total, im = P.dados_ate ? Number(P.dados_ate.slice(5, 7)) - 1 : null;
+    if(t && im != null && M[im] && !M[im].q){ M[im].q = t.q; M[im].v = t.real; M[im].qa = t.qp_aa != null && t.vsaa != null ? t.qp_aa * t.real / (1 + t.vsaa) : M[im].qa; M[im].parcial = true; }
+  }
+  if(!M.some(m => m.q)) return '';
+  const mx = Math.max(...M.map(m => Math.max(m.q || 0, m.qa || 0)), 1), top = M.filter(m => m.q).sort((a, b) => b.q - a.q)[0];
+  const k = v => v >= 1000 ? (v / 1000).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + 'k' : Math.round(v) + '';
+  const temArt = new Set(mesesComArtigos || []);
+  let h = `<div class="section-title">📊 Quebra por mês · ${ano}${secao ? ' · ' + rpEsc(labelSecaoPainel ? labelSecaoPainel(secao) : secao) : ''}</div><div class="card">
+    <div style="display:flex;align-items:flex-end;gap:4px;height:170px;margin-top:6px;">${M.map(m => { const key = ano + '-' + String(m.i + 1).padStart(2, '0'), sel = key === mSel, alto = top && m.i === top.i;
+      const pct = m.q && m.v ? m.q / m.v : null, pctA = m.qa && m.va ? m.qa / m.va : null;
+      return `<div ${temArt.has(key) ? `onclick="qaMesSel='${key}';qaRedesenhar()" style="cursor:pointer;` : 'style="'}flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;">
+        <div style="font-size:9.5px;font-weight:800;color:${alto ? '#B4231A' : 'var(--ink)'};white-space:nowrap;">${m.q ? k(m.q) : ''}</div>
+        <div style="width:100%;display:flex;align-items:flex-end;gap:1px;height:130px;">
+          <div title="${NM[m.i]} ${ano - 1}: ${m.qa ? Math.round(m.qa) + ' €' : '—'}" style="flex:1;height:${m.qa ? Math.max(2, m.qa / mx * 130) : 0}px;background:#C9D2DC;border-radius:3px 3px 0 0;"></div>
+          <div title="${NM[m.i]} ${ano}: ${m.q ? Math.round(m.q) + ' €' : '—'}${pct != null ? ' · ' + (pct * 100).toFixed(2) + '%' : ''}" style="flex:1.4;height:${m.q ? Math.max(2, m.q / mx * 130) : 0}px;background:${alto ? '#B4231A' : m.qa && m.q > m.qa ? '#E07B5F' : '#1F7A33'};border-radius:3px 3px 0 0;${sel ? 'outline:2px solid var(--navy);' : ''}${m.parcial ? 'opacity:.7;' : ''}"></div></div>
+        <div style="font-size:10px;font-weight:${sel ? 800 : 600};color:${sel ? 'var(--navy)' : 'var(--ink-soft)'};margin-top:2px;">${m.n}</div>
+        <div style="font-size:8.5px;color:${pct != null && pctA != null && pct > pctA ? '#B4231A' : 'var(--ink-soft)'};">${pct != null ? (pct * 100).toFixed(1) + '%' : ''}</div></div>`; }).join('')}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ink-soft);margin-top:8px;"><span><span style="display:inline-block;width:10px;height:10px;background:#1F7A33;border-radius:2px;"></span> ${ano} abaixo de ${ano - 1}</span><span><span style="display:inline-block;width:10px;height:10px;background:#E07B5F;border-radius:2px;"></span> ${ano} acima de ${ano - 1}</span><span><span style="display:inline-block;width:10px;height:10px;background:#B4231A;border-radius:2px;"></span> mês com mais quebra</span><span><span style="display:inline-block;width:10px;height:10px;background:#C9D2DC;border-radius:2px;"></span> ${ano - 1}</span></div>
+    ${top ? `<div style="font-size:12.5px;margin-top:6px;">Mês com mais quebra: <b style="color:#B4231A;">${['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][top.i]}</b> (${Math.round(top.q).toLocaleString('pt-PT')} €${top.v ? ' · ' + (top.q / top.v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2}) + '% das vendas' : ''}). Por baixo de cada barra: quebra em % das vendas.${temArt.size ? ' Toque num mês para ver os artigos com mais quebra.' : ''}</div>` : ''}</div>`;
+  return h;
+}
+async function qaRedesenhar(){ const el = document.getElementById('qa-bloco-in'); if(!el) return; const sec = el.getAttribute('data-secao') || null; const t = document.createElement('div'); t.innerHTML = await blocoAlertasQuebraArtigo(sec); const novo = t.querySelector('#qa-bloco-in'); if(novo) el.replaceWith(novo); }
 async function resolverAlertaQuebra(id){
   if(!soDona('marcar alertas como resolvidos')) return;
   try{
