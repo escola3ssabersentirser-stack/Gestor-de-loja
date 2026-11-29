@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1610c';
+const APP_V='2026-11-29-1615d';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13580,6 +13580,15 @@ async function qaGraficoMeses(secao, mesesComArtigos, mSel){
     <div style="background:#F1F3F6;border-radius:10px;padding:8px 4px;"><div style="font-size:10.5px;color:var(--ink-soft);">Mesmo período ${ano - 1}</div><div style="font-size:16px;font-weight:800;">${ac.qa ? eur(ac.qa) : '—'}</div><div style="font-size:11px;">${ac.qa ? pc(ac.qa, ac.va) + ' das vendas' : ''}</div></div>
     <div style="background:${pior ? '#FBE9E6' : '#E7F3EA'};border-radius:10px;padding:8px 4px;"><div style="font-size:10.5px;color:var(--ink-soft);">Diferença</div><div style="font-size:16px;font-weight:800;color:${pior ? '#B4231A' : '#1F7A33'};">${dif != null ? (pior ? '▲ +' : '▼ ') + eur(dif) : '—'}</div><div style="font-size:11px;">${dif != null && ac.qa ? (pior ? '+' : '') + (dif / ac.qa * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '%' : ''}</div></div></div>
     <div style="font-size:10px;color:var(--ink-soft);margin-top:3px;">Fonte do acumulado: ${ac.fonte}.</div>`;
+  // secções no acumulado do ano (ficheiro YTD): da que perde mais para a que perde menos
+  let secHtml = '';
+  if(!secao){ try{ const D = (await sb('loja_vq_ano?nivel=eq.divisao&select=divisao,venda_ac,quebra_ac,quebra_aa')) || [];
+    const L = D.filter(d => d.quebra_ac).map(d => ({n: d.divisao, q: Math.abs(+d.quebra_ac), qa: Math.abs(+d.quebra_aa || 0), v: +d.venda_ac || 0})).sort((x, y) => y.q - x.q);
+    if(L.length){ const mxs = L[0].q;
+      secHtml = `<div style="font-size:12.5px;font-weight:800;margin-top:12px;">Secções · quebra acumulada ${ano}</div>` + L.map(d => { const up = d.qa && d.q > d.qa;
+        return `<div style="margin-top:6px;"><div style="display:flex;justify-content:space-between;font-size:12px;"><span>${rpEsc(d.n)}</span><span><b>${eur(d.q)}</b> · ${pc(d.q, d.v)}${d.qa ? ` · <span style="color:${up ? '#B4231A' : '#1F7A33'};font-weight:700;">${up ? '▲ +' : '▼ '}${eur(d.q - d.qa)}</span>` : ''}</span></div>
+        <div style="height:7px;background:#EEF1F4;border-radius:4px;margin-top:2px;"><div style="height:7px;width:${d.q / mxs * 100}%;background:${up ? '#E07B5F' : '#1F7A33'};border-radius:4px;"></div></div></div>`; }).join('') + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:4px;">Os artigos do ano estão na lista 📆 Ano, mais abaixo.</div>`; }
+  }catch(e){} }
   let h = `<div class="section-title">📊 Quebra por mês · ${ano}${secao ? ' · ' + rpEsc(labelSecaoPainel ? labelSecaoPainel(secao) : secao) : ''}</div><div class="card">
     <div style="display:flex;align-items:flex-end;gap:4px;height:170px;margin-top:6px;">${M.map(m => { const key = ano + '-' + String(m.i + 1).padStart(2, '0'), sel = key === mSel, alto = top && m.i === top.i;
       const pct = m.q && m.v ? m.q / m.v : null, pctA = m.qa && m.va ? m.qa / m.va : null;
@@ -13591,7 +13600,7 @@ async function qaGraficoMeses(secao, mesesComArtigos, mSel){
         <div style="font-size:10px;font-weight:${sel ? 800 : 600};color:${sel ? 'var(--navy)' : 'var(--ink-soft)'};margin-top:2px;">${m.n}</div>
         <div style="font-size:8.5px;color:${pct != null && pctA != null && pct > pctA ? '#B4231A' : 'var(--ink-soft)'};">${pct != null ? (pct * 100).toFixed(1) + '%' : ''}</div></div>`; }).join('')}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ink-soft);margin-top:8px;"><span><span style="display:inline-block;width:10px;height:10px;background:#1F7A33;border-radius:2px;"></span> ${ano} abaixo de ${ano - 1}</span><span><span style="display:inline-block;width:10px;height:10px;background:#E07B5F;border-radius:2px;"></span> ${ano} acima de ${ano - 1}</span><span><span style="display:inline-block;width:10px;height:10px;background:#B4231A;border-radius:2px;"></span> mês com mais quebra</span><span><span style="display:inline-block;width:10px;height:10px;background:#C9D2DC;border-radius:2px;"></span> ${ano - 1}</span></div>
-    ${acHtml}
+    ${acHtml}${secHtml}
     ${top ? `<div style="font-size:12.5px;margin-top:6px;">Mês com mais quebra: <b style="color:#B4231A;">${['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][top.i]}</b> (${Math.round(top.q).toLocaleString('pt-PT')} €${top.v ? ' · ' + (top.q / top.v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2}) + '% das vendas' : ''}). Por baixo de cada barra: quebra em % das vendas.${temArt.size ? ' Toque num mês para ver os artigos com mais quebra.' : ''}</div>` : ''}</div>`;
   return h;
 }
