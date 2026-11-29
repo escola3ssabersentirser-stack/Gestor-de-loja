@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1605b';
+const APP_V='2026-11-29-1610c';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13561,7 +13561,7 @@ async function qaGraficoMeses(secao, mesesComArtigos, mSel){
   } else {
     (P.meses || []).forEach((m, i) => { if(M[i]){ M[i].q = m.q || null; M[i].qa = m.q_ant || null; M[i].v = m.v || null; M[i].va = m.v_ant || null; } });
     const t = P.secoes_total, im = P.dados_ate ? Number(P.dados_ate.slice(5, 7)) - 1 : null;
-    if(t && im != null && M[im] && !M[im].q){ M[im].q = t.q; M[im].v = t.real; M[im].qa = t.qp_aa != null && t.vsaa != null ? t.qp_aa * t.real / (1 + t.vsaa) : M[im].qa; M[im].parcial = true; }
+    if(t && im != null && M[im] && !M[im].q){ M[im].q = t.q; M[im].v = t.real; M[im].qa = t.qp_aa != null && t.vsaa != null ? t.qp_aa * t.real / (1 + t.vsaa) : M[im].qa; if(t.vsaa != null) M[im].va = t.real / (1 + t.vsaa); M[im].parcial = true; }
   }
   if(!M.some(m => m.q)) return '';
   const mx = Math.max(...M.map(m => Math.max(m.q || 0, m.qa || 0)), 1), top = M.filter(m => m.q).sort((a, b) => b.q - a.q)[0];
