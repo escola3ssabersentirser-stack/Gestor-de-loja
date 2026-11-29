@@ -1715,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1730j';
+const APP_V='2026-11-29-1745k';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13545,7 +13545,11 @@ async function blocoAlertasQuebraArtigo(secao){
       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">${mesesF.map(m => `<button type="button" class="econ-btn" style="margin:0;padding:4px 9px;${m === mSel ? 'background:var(--navy);color:#fff;' : ''}" onclick="qaMesSel='${m}';qaRedesenhar()">${NM[Number(m.slice(5, 7)) - 1]}${m.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + m.slice(2, 4) : ''}</button>`).join('')}</div>
       ${MF.length ? '' : '<div style="font-size:12px;color:var(--ink-soft);padding:4px 0 8px;">Sem artigos desta secção neste mês.</div>'}
       ${MF.map(a => linha(a.cod, a.artigo, `${rpEsc(a.divisao || '')} · ${rpEsc(a.categoria || '')}`, eur(a.q), det3(a))).join('')}</div>`; }
-  else html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês · Venda & Quebra mensal</div><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Aparece quando carregar o «Venda & Quebra mensal».</div></div>`;
+  else if(M.length){ // o «Venda & Quebra mensal» não traz artigos: o mês vem do Bom Dia (quebra acumulada do mês de cada artigo)
+    const MM = [...M].sort((x, y) => (Number(y.valor_quebra) || 0) - (Number(x.valor_quebra) || 0));
+    html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês · acumulado do mês (Bom Dia)${dM ? ` <span style="font-weight:400;color:var(--ink-soft);font-size:11.5px;">(até ${dM})</span>` : ''}</div>
+      ${MM.map(a => linha(a.material, a.descricao, a.secao ? labelSecaoPainel(a.secao) : '', eur(a.valor_quebra), a.ontem > 0 ? '+' + eur(a.ontem) + ' no último dia' : '')).join('')}</div>`; }
+  else html += `<div class="card" style="padding:6px 12px;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📅 Mês</div><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Aparece com o próximo Bom Dia carregado (folha «Artigos com maior Quebra», acumulado do mês).</div></div>`;
   try{ html += await qaGraficoMeses(secao, mesesF, mSel); }catch(e){ console.warn('gráfico quebra meses', e); }
   if(!A.length) html += `<div class="card" style="padding:6px 12px;margin-bottom:16px;"><div style="font-size:13px;font-weight:800;padding:6px 0;">📆 Ano · Venda & Quebra</div><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">Os artigos do ano aparecem quando carregar o ficheiro «Vendas e quebras do ano».</div></div>`;
   if(A.length){ const dA = (ano[0] || {}).data_ref;
