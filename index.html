@@ -864,6 +864,10 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
               <span class="h3s-ic">📈</span><span class="h3s-tile-tit">Melhoria Contínua</span>
               <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">planos e auditorias</span>
             </button>
+            <button class="h3s-tile" onclick="selectMenu('supervisao','Supervisão e planeamento')">
+              <span class="h3s-ic">🧭</span><span class="h3s-tile-tit">Supervisão e planeamento</span>
+              <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">volta à loja · semana</span>
+            </button>
             <button class="h3s-tile" onclick="selectMenu('objetivos2027','Objetivos 2027')">
               <span class="h3s-ic">🎯</span><span class="h3s-tile-tit">2027</span>
               <span class="h3s-tile-num">7,7 M€</span><span class="h3s-tile-sub">objetivos da loja e secções</span>
@@ -893,6 +897,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
         <div class="h3s-pills">
           <button class="h3s-pill" onclick="selectMenu('painel-custos','Custos de Loja')">Custos de Loja</button>
           <button class="h3s-pill" onclick="selectMenu('dash:gestao:avaliacao-cliente','Avaliação ao Atendimento')">Atendimento ao Cliente</button>
+          <button class="h3s-pill" onclick="selectMenu('supervisao','Supervisão e planeamento')">Supervisão e planeamento</button>
           <button class="h3s-pill" onclick="selectMenu('dash:gestao:checklist','Checklist Gerência')">Checklist Gerência</button>
           <button class="h3s-pill" onclick="selectMenu('checklist-responsaveis','Checklist Responsáveis de Secção')">Checklist Responsáveis</button>
           <button class="h3s-pill" onclick="selectMenu('rastreabilidade','Controlo de Rastreabilidades')">Rastreabilidades</button>
@@ -1642,6 +1647,18 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
     </div>
   </div>
 
+  <!-- ===================== SUPERVISÃO E PLANEAMENTO ===================== -->
+  <div id="supervisao-screen" class="hidden">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
+        <div><div class="who">Gestão</div><div class="name">🧭 Supervisão e planeamento</div></div>
+      </div>
+      <button class="logout" onclick="logout()">Sair</button>
+    </div>
+    <div class="content" id="supervisao-content"><div class="placeholder-body"><p>A carregar...</p></div></div>
+  </div>
+
   <!-- ===================== CUSTOS DE LOJA (só custos) ===================== -->
   <div id="painel-custos-screen" class="hidden">
     <div class="topbar">
@@ -1698,7 +1715,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1130';
+const APP_V='2026-11-29-1540';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -1874,6 +1891,7 @@ const MENU_GRUPOS = [
   ]},
 
   {tipo:'grupo', label:'🔎 Supervisão', icon:'🔎', itens:[
+    {id:'supervisao', icon:'🧭', label:'Supervisão e planeamento'},
     {id:'dash:gestao:checklist', icon:'✅', label:'Checklist Gerência'},
     {id:'checklist-responsaveis', icon:'✅', label:'Checklist Responsáveis de Secção'},
     {id:'rastreabilidade', icon:'🏷️', label:'Controlo de Rastreabilidades'},
@@ -5281,6 +5299,7 @@ function selectMenu(id, label){
   document.getElementById('marketing-screen').classList.add('hidden');
   document.getElementById('minha-area-screen').classList.add('hidden');
   document.getElementById('painel-vendas-screen').classList.add('hidden');
+  { const e = document.getElementById('supervisao-screen'); if(e) e.classList.add('hidden'); }
   document.getElementById('painel-custos-screen').classList.add('hidden');
   document.getElementById('fardamento-screen').classList.add('hidden');
   document.getElementById('placeholder-screen').classList.add('hidden');
@@ -5346,6 +5365,9 @@ function selectMenu(id, label){
   } else if(id === 'checklist-responsaveis'){
     document.getElementById('rastreabilidade-screen').classList.remove('hidden');
     renderRastreabilidade();
+  } else if(id === 'supervisao'){
+    document.getElementById('supervisao-screen').classList.remove('hidden');
+    supRow = {}; renderSupervisao();
   } else if(id === 'painel-vendas'){
     document.getElementById('painel-vendas-screen').classList.remove('hidden');
     renderPainelVendas();
@@ -5554,6 +5576,7 @@ function logout(){
   document.getElementById('minha-area-screen').classList.add('hidden');
   document.getElementById('placeholder-screen').classList.add('hidden');
   document.getElementById('painel-vendas-screen').classList.add('hidden');
+  { const e = document.getElementById('supervisao-screen'); if(e) e.classList.add('hidden'); }
   document.getElementById('painel-custos-screen').classList.add('hidden');
   document.getElementById('fardamento-screen').classList.add('hidden');
   document.getElementById('login-screen').classList.remove('hidden');
@@ -13879,6 +13902,75 @@ async function blocoVQAno(){
   return h + `</div>`;
 }
 async function vqaRedesenhar(){ const el = document.getElementById('vqa-bloco'); if(el) el.innerHTML = await blocoVQAno(); }
+const SUP_VOLTA = [["Gerência", ["Quadros de melhoria contínua verificados", "Validades das câmaras verificadas", "Mapas de limpeza assinados", "Mapa de limpeza debaixo das prateleiras assinado", "Planos de tarefas do dia verificados", "Reunião de bom dia realizada", "KPIs impressos", "YRE001441 impresso e validades do dia distribuídas por secção", "Email das validades impresso e tratado", "Dia atual e dia seguinte planeados", "Picagens manuais verificadas", "Banco de horas verificado", "Formação pendente verificada e planeada", "Limpeza do parque de estacionamento verificada", "Artigos sem stock verificados", "Contagem da água realizada", "Recall verificado", "OSA verificado"]], ["Mercearia", ["Tiras de cross-merchandising abastecidas e com PVP", "Meias paletes e paletes completas abastecidas, frenteadas e alinhadas", "Lineares frenteados e com implantação uniforme", "Zero carros/bancos de reposição na área de venda", "Controlo integral de ruturas", "Ilha promocional abastecida e apelativa (atenção aos chocolates)", "Chocolates e conjuntos organizados em armazém", "Armazém arrumado e com circulação livre", "Câmaras sem mercadoria pendente e higienizadas", "Quadro de gestão atualizado"]], ["Frutas e Legumes", ["Triagem e retirada de produto não conforme (prioridade máxima)", "Móveis abastecidos e higienizados", "Controlo de ruturas (gerir stock existente)", "Frutos secos a granel repostos", "Flores com água renovada, higienizadas e sinalizadas"]], ["Talho", ["Livre-serviço abastecido, com 4 cuvetes de profundidade", "Vidros do balcão higienizados e sem marcas", "Exposição do balcão cuidada e apelativa", "Portas de frio fechadas", "PSR fechada"]], ["Peixaria", ["Ilha de bacalhau com referência adequada ao módulo e stock validado", "Azeite uniforme nas prateleiras superiores e referência complementar em baixo", "Referências com melhor margem em exposição", "Gelo sobre o peixe", "Validades corretamente introduzidas", "Forras e vidros das arcas higienizados", "Congelados da peixaria abastecidos", "Zona lateral do móvel do bacalhau e móvel das migas higienizados"]], ["Padaria e Pastelaria", ["Bolo-rei em exposição", "Mesas de entrada abastecidas", "Pão de forma abastecido", "Queijos abastecidos e frenteados", "Topo dos móveis sem pó", "Etiquetagem de PVP conforme", "Controlo de ruturas"]], ["Marketing", ["Artigos em promoção sempre destacados no linear", "1 cartaz por ilha promocional", "Cartazes «Aproveite» 13×7,5 e 17×18 colocados", "Cartazes de promoção conformes com o folheto em vigor", "Etiquetagem de PVP completa, sem falhas de preço na loja"]], ["Frente de Loja", ["Fardamento impecável e crachá com nome", "Expositores de chupas e estrutura das caixas limpos", "Expositores das caixas em zigue-zague", "Mercadoria das caixas reposta", "Parafarmácia com etiquetagem de PVP completa", "Marketing da parafarmácia colocado e atualizado", "Zero ruturas com stock disponível", "Venda sugerida a cada cliente", "Atendimento focado no cliente", "Tudo organizado e no local definido", "Avarias tratadas e retiradas da área de venda", "Assistente sempre presente na torre"]], ["Equipa", ["Fardamento limpo e completo", "Crachá de identificação com nome", "Atendimento focado no cliente, com disponibilidade e simpatia", "Colaboradores dos frescos sem adornos"]], ["Áreas Sociais", ["Balneários higienizados e com bom odor", "Refeitório limpo e arrumado", "Alimentos no refeitório identificados com etiqueta", "Materiais e objetos no local definido"]], ["Segurança", ["Sem utilização de telemóvel durante o serviço", "Presença ativa na área de venda, fora do púlpito", "Rondas regulares pela loja", "Postura, imagem e linguagem profissionais"]], ["Limpeza", ["Colaboradora de limpeza junto à zona do bacalhau", "Entrada da loja limpa", "Carrinhos de compras higienizados", "Ecopontos limpos e esvaziados", "Caixotes do parque de estacionamento limpos", "Zona debaixo do compactador e das plataformas limpa", "Corredores da área de venda limpos", "Cais de descarga limpo", "Armazéns limpos"]]];
+const SUP_SEMANA = ["Reunião de bom dia realizada", "Planos de tarefas do dia verificados", "KPIs impressos", "YRE001441 impresso e validades do dia distribuídas por secção", "Email das validades impresso e tratado", "Validades das câmaras verificadas", "Recall verificado", "OSA verificado", "Artigos sem stock verificados", "Listas de reposição verificadas", "Ruturas verificadas", "Quadros de melhoria contínua verificados", "Mapas de limpeza assinados", "Mapa de limpeza debaixo das prateleiras assinado", "Limpeza do parque de estacionamento verificada", "Contagem da água realizada", "Picagens manuais verificadas", "Banco de horas verificado", "Formação pendente verificada e planeada", "Dia atual e dia seguinte planeados"];
+const SUP_HORAS = ['7:50', '11:50', '14:00', '16:50', '19:00'];
+const SUP_IC = {'Gerência': '🧭', 'Mercearia': '🥫', 'Frutas e Legumes': '🍎', 'Talho': '🥩', 'Peixaria': '🐟', 'Padaria e Pastelaria': '🥖', 'Marketing': '🏷️', 'Frente de Loja': '🛒', 'Equipa': '👥', 'Áreas Sociais': '🛋️', 'Segurança': '🛡️', 'Limpeza': '🧽'};
+let supVista = 'volta', supData = null, supHora = null, supDiaSem = null, supRow = {}, supAbertas = new Set();
+const supHoje = () => impISO(new Date());
+function supHoraAtual(){ const m = new Date().getHours() * 60 + new Date().getMinutes(); let h = SUP_HORAS[0]; SUP_HORAS.forEach(x => { const [a, b] = x.split(':').map(Number); if(m >= a * 60 + b - 20) h = x; }); return h; }
+async function supCarregar(tipo, chave, forcar){ if(!forcar && supRow[tipo + chave]) return supRow[tipo + chave]; const r = await sb(`loja_supervisao?tipo=eq.${tipo}&chave=eq.${encodeURIComponent(chave)}&select=*`).catch(() => []); supRow[tipo + chave] = (r && r[0]) || {tipo, chave, dados: {}}; return supRow[tipo + chave]; }
+async function supGravar(row){ const body = {tipo: row.tipo, chave: row.chave, dados: row.dados, responsavel: row.responsavel || null, atualizado_em: new Date().toISOString()};
+  await sb('loja_supervisao?on_conflict=tipo,chave', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
+async function renderSupervisao(){
+  const content = document.getElementById('supervisao-content'); if(!content) return;
+  if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
+  const VERDE = '#1F7A33', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
+  const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';renderSupervisao()">${t}</button>`;
+  let h = `<div class="card" style="display:flex;gap:6px;">${tab('volta', '🚶 Volta à loja')}${tab('semana', '📅 Planeamento da semana')}</div>`;
+  if(supVista === 'volta'){
+    const row = await supCarregar('volta', supData), D = row.dados || {};
+    const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
+    const pctH = hh => { const f = todos.filter(k => D[k] && D[k][hh] && D[k][hh].ok).length; return {f, t: todos.length, p: Math.round(f / todos.length * 100)}; };
+    const cur = pctH(supHora), dt = new Date(supData + 'T12:00:00');
+    const obs = todos.filter(k => D[k] && D[k].obs);
+    h += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <button class="econ-btn" style="margin:0;" onclick="supMudarDia(-1)">‹</button>
+        <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b><div style="font-size:12px;color:var(--ink-soft);">Responsável: <a href="#" onclick="event.preventDefault();supResponsavel()">${rpEsc(row.responsavel || 'definir')}</a></div></div>
+        <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px;">${SUP_HORAS.map(hh => { const p = pctH(hh); return `<button type="button" onclick="supHora='${hh}';renderSupervisao()" style="border:2px solid ${hh === supHora ? 'var(--navy)' : '#E4E9EE'};background:${hh === supHora ? '#EEF3F8' : '#fff'};border-radius:12px;padding:6px 2px;cursor:pointer;"><div style="font-weight:800;font-size:13px;">${hh}</div><div style="font-size:12px;font-weight:800;color:${p.f ? corP(p.p) : 'var(--ink-soft)'};">${p.f ? p.p + '%' : '—'}</div></button>`; }).join('')}</div>
+      <div style="margin-top:10px;font-size:13px;">Volta das <b>${supHora}</b>: <b style="color:${corP(cur.p)};">${cur.f} de ${cur.t}</b> pontos verificados${obs.length ? ` · <b style="color:${VERM};">${obs.length} com observação</b>` : ''}</div>
+      <div style="height:8px;background:#EEF1F4;border-radius:5px;overflow:hidden;margin-top:4px;"><div style="width:${cur.p}%;height:100%;background:${corP(cur.p)};"></div></div></div>`;
+    SUP_VOLTA.forEach(([sec, itens]) => {
+      const ks = itens.map((_, i) => sec + '|' + i), f = ks.filter(k => D[k] && D[k][supHora] && D[k][supHora].ok).length, ab = supAbertas.has(sec);
+      h += `<div class="card" style="padding:4px 12px;margin-top:8px;"><div onclick="supToggle('${sec.replace(/'/g, "\\'")}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:13.5px;">${SUP_IC[sec] || '•'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${f === ks.length ? VERDE : f ? LAR : 'var(--ink-soft)'};">${f}/${ks.length} ${ab ? '▴' : '▾'}</span></div>`;
+      if(ab) itens.forEach((t, i) => { const k = sec + '|' + i, c = D[k] && D[k][supHora], ok = !!(c && c.ok), o = D[k] && D[k].obs;
+        const outras = SUP_HORAS.filter(hh => hh !== supHora && D[k] && D[k][hh] && D[k][hh].ok);
+        h += `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);">
+          <input type="checkbox" ${ok ? 'checked' : ''} onchange="supMarcar('${k.replace(/'/g, "\\'")}',this.checked)" style="width:24px;height:24px;flex-shrink:0;accent-color:${VERDE};">
+          <div style="flex:1;min-width:0;"><div style="font-size:13px;${ok ? 'color:var(--ink-soft);' : ''}">${rpEsc(t)}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:10.5px;margin-top:3px;">${ok ? `<span style="color:${VERDE};">✓ ${rpEsc(c.nome || '')} · ${c.quando || ''}</span>` : ''}${outras.length ? `<span style="color:var(--ink-soft);">também às ${outras.join(', ')}</span>` : ''}
+              ${o ? `<span style="color:#8A5A00;">📝 ${rpEsc(o)}</span>` : ''}<span onclick="supObs('${k.replace(/'/g, "\\'")}')" style="cursor:pointer;color:var(--navy);">${o ? '✏️' : '📝 observação'}</span></div></div></div>`; });
+      h += `</div>`;
+    });
+    if(obs.length) h += `<div class="card" style="border-left:5px solid ${VERM};margin-top:8px;"><b>📝 Observações do dia</b>${obs.map(k => { const [s, i] = k.split('|'); const it = (SUP_VOLTA.find(x => x[0] === s) || [, []])[1][Number(i)]; return `<div style="font-size:12.5px;padding:5px 0;border-top:1px solid var(--line);"><b>${rpEsc(s)}</b> · ${rpEsc(it || '')}<div style="color:#8A5A00;">${rpEsc(D[k].obs)}</div></div>`; }).join('')}</div>`;
+  } else {
+    const semana = semanaAtualLabel(), row = await supCarregar('semana', semana), D = row.dados || {}, d = supDiaSem;
+    const pctD = dd => { const f = SUP_SEMANA.filter((_, i) => D[i] && D[i][dd] && D[i][dd].ok).length; return {f, p: Math.round(f / SUP_SEMANA.length * 100)}; };
+    const cur = pctD(d);
+    h += `<div class="card"><div style="text-align:center;"><b style="font-size:15px;">${rpEsc(semana)}</b><div style="font-size:12px;color:var(--ink-soft);">Responsável: <a href="#" onclick="event.preventDefault();supResponsavel()">${rpEsc(row.responsavel || 'definir')}</a></div></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;">${DIAS_CHECKLIST.map(dd => { const p = pctD(dd); return `<button type="button" onclick="supDiaSem='${dd}';renderSupervisao()" style="border:2px solid ${dd === d ? 'var(--navy)' : '#E4E9EE'};background:${dd === d ? '#EEF3F8' : '#fff'};border-radius:10px;padding:5px 0;cursor:pointer;"><div style="font-weight:800;font-size:12px;">${DIAS_CHECKLIST_LABEL[dd]}</div><div style="font-size:11px;font-weight:800;color:${p.f ? corP(p.p) : 'var(--ink-soft)'};">${p.f ? p.p + '%' : '—'}</div></button>`; }).join('')}</div>
+      <div style="margin-top:10px;font-size:13px;"><b style="color:${corP(cur.p)};">${cur.f} de ${SUP_SEMANA.length}</b> tarefas feitas em ${DIAS_CHECKLIST_LABEL[d]}</div>
+      <div style="height:8px;background:#EEF1F4;border-radius:5px;overflow:hidden;margin-top:4px;"><div style="width:${cur.p}%;height:100%;background:${corP(cur.p)};"></div></div></div>
+      <div class="card" style="padding:4px 12px;margin-top:8px;">${SUP_SEMANA.map((t, i) => { const c = D[i] && D[i][d], ok = !!(c && c.ok), o = D[i] && D[i]['obs_' + d];
+        return `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:${i ? '1px solid var(--line)' : '0'};">
+          <input type="checkbox" ${ok ? 'checked' : ''} onchange="supMarcarSem(${i},this.checked)" style="width:24px;height:24px;flex-shrink:0;accent-color:${VERDE};">
+          <div style="flex:1;"><div style="font-size:13px;${ok ? 'color:var(--ink-soft);' : ''}">${rpEsc(t)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;font-size:10.5px;margin-top:3px;">${ok ? `<span style="color:${VERDE};">✓ ${rpEsc(c.nome || '')} · ${c.quando || ''}</span>` : ''}${o ? `<span style="color:#8A5A00;">📝 ${rpEsc(o)}</span>` : ''}<span onclick="supObsSem(${i})" style="cursor:pointer;color:var(--navy);">${o ? '✏️' : '📝 observação'}</span></div></div></div>`; }).join('')}</div>`;
+  }
+  content.innerHTML = h;
+}
+function supToggle(s){ supAbertas.has(s) ? supAbertas.delete(s) : supAbertas.add(s); renderSupervisao(); }
+function supMudarDia(n){ const d = new Date(supData + 'T12:00:00'); d.setDate(d.getDate() + n); const iso = impISO(d); if(iso > supHoje()) return; supData = iso; delete supRow['volta' + iso]; renderSupervisao(); }
+function supQuem(){ return {nome: currentUser ? currentUser.name : '', quando: new Date().toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit'})}; }
+async function supMarcar(k, v){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; row.dados[k] = row.dados[k] || {};
+  row.dados[k][supHora] = v ? {ok: true, ...supQuem()} : null; if(v && !row.responsavel && currentUser) row.responsavel = currentUser.name;
+  try{ await supGravar(row); }catch(e){ alert('Não consegui guardar.'); } renderSupervisao(); }
+async function supObs(k){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; row.dados[k] = row.dados[k] || {}; const v = prompt('Observação:', row.dados[k].obs || ''); if(v == null) return; row.dados[k].obs = v.trim() || undefined; try{ await supGravar(row); }catch(e){} renderSupervisao(); }
+async function supMarcarSem(i, v){ const semana = semanaAtualLabel(), row = await supCarregar('semana', semana, true); row.dados = row.dados || {}; row.dados[i] = row.dados[i] || {};
+  row.dados[i][supDiaSem] = v ? {ok: true, ...supQuem()} : null; if(v && !row.responsavel && currentUser) row.responsavel = currentUser.name;
+  try{ await supGravar(row); }catch(e){ alert('Não consegui guardar.'); } renderSupervisao(); }
+async function supObsSem(i){ const semana = semanaAtualLabel(), row = await supCarregar('semana', semana, true); row.dados = row.dados || {}; row.dados[i] = row.dados[i] || {}; const v = prompt('Observação:', row.dados[i]['obs_' + supDiaSem] || ''); if(v == null) return; row.dados[i]['obs_' + supDiaSem] = v.trim() || undefined; try{ await supGravar(row); }catch(e){} renderSupervisao(); }
+async function supResponsavel(){ const row = supVista === 'volta' ? supRow['volta' + supData] : supRow['semana' + semanaAtualLabel()]; if(!row) return; const v = prompt('Responsável:', row.responsavel || (currentUser ? currentUser.name : '')); if(v == null) return; row.responsavel = v.trim() || null; try{ await supGravar(row); }catch(e){} renderSupervisao(); }
 async function renderPainelVendas(){
   const content = document.getElementById('painel-vendas-content');
   const [resumoRows, vendasSecoes, vendasDia, categoriasPerda] = await Promise.all([
