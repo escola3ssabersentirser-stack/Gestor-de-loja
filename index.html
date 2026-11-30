@@ -1716,7 +1716,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-30-0900b';
+const APP_V='2026-11-30-1100c';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13561,6 +13561,18 @@ async function blocoAlertasQuebraArtigo(secao){
   return html;
 }
 
+// regras do mapa de produção (definidas pela gestora)
+const MAPA_CICLOS = [{h: '8:00', fixo: true}, {h: '9:00', fixo: true}, {h: '11:00', fixo: true}, {h: '13:00', fixo: true}, {h: '15:00', fixo: false}, {h: '17:00', fixo: false}];
+function blocoRegrasMapaProducao(){
+  return `<div class="section-title">📋 Mapa de produção · regras</div><div class="card">
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center;">${MAPA_CICLOS.map(c => `<div style="border-radius:10px;padding:7px 2px;background:${c.fixo ? '#E7F3EA' : '#FFF4DC'};border:1px solid ${c.fixo ? '#CFE3D4' : '#F2D58A'};">
+      <div style="font-size:15px;">${c.fixo ? '🔒' : '✏️'}</div><div style="font-size:12.5px;font-weight:800;">${c.h}</div><div style="font-size:9.5px;color:var(--ink-soft);line-height:1.2;">${c.fixo ? 'cumprir 100%' : 'pode alterar'}</div></div>`).join('')}</div>
+    <div style="font-size:13px;margin-top:10px;line-height:1.45;">
+      <div>🔒 <b>Ninguém altera o mapa de produção</b> nos ciclos das 8:00, 9:00, 11:00 e 13:00 — cumprir tudo a <b>100%</b>.</div>
+      <div style="margin-top:4px;">✏️ Só se pode <b>alterar ou diminuir</b> nos 2 últimos ciclos: <b>15:00</b> e <b>17:00</b>.</div>
+      <div style="margin-top:4px;">♻️ Produzimos <b>sempre a quantidade do ciclo anterior</b>.</div>
+      <div style="margin-top:4px;">🔁 Produziu <b>a mais ou a menos</b> num ciclo? <b>Acertar sempre no ciclo seguinte</b> (ex.: diferença às 9:00 → acertar às 11:00, e assim por diante).</div></div></div>`;
+}
 // ===== Folha do responsável de secção: vendas e quebras do dia, mês e ano (para imprimir / guardar em PDF) =====
 const FOLHA_ALIAS = {linhadeatendimento: 'takea', frutasvegetais: 'fruta'};
 function folhaChave(t){ const n = impNorm(t || '').replace(/[^a-z]/g, ''); for(const k in FOLHA_ALIAS) if(n.startsWith(k)) return FOLHA_ALIAS[k]; return n.slice(0, 5); }
@@ -19114,7 +19126,7 @@ async function renderControloQuebra(){
 
   let html = '';
   // a pedido da gestora: o Controlo de Quebra mostra só a quebra do dia anterior, do mês e do ano
-  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>`; try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } html += await blocoAlertasQuebraArtigo(null); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } content.innerHTML = html; return; }
+  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>` + blocoRegrasMapaProducao(); try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } html += await blocoAlertasQuebraArtigo(null); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } content.innerHTML = html; return; }
 
   html += `<div class="sec-aa" data-tipo="q"></div>`; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80);
   try{ html += await blocoTopQuebraVQ(); }catch(e){ console.error('top quebra VQ', e); }
