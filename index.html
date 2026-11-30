@@ -676,6 +676,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .rp-areas-folha{background:#F4F1EA;width:100%;max-width:760px;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 14px 24px;box-sizing:border-box;}
 .rp-areas-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;position:sticky;top:-14px;background:#F4F1EA;padding:6px 0;z-index:1;}
 .rp-areas-x{all:unset;cursor:pointer;font-size:18px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff;}
+@media print{ body.folha-print > *:not(#folha-ov){display:none!important;} body.folha-print #folha-ov{position:static!important;overflow:visible!important;background:#fff!important;padding:0!important;} body.folha-print .nao-imprimir{display:none!important;} .folha{page-break-after:always;box-shadow:none!important;} }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -1715,7 +1716,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-29-1745k';
+const APP_V='2026-11-30-0840a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13560,6 +13561,87 @@ async function blocoAlertasQuebraArtigo(secao){
   return html;
 }
 
+// ===== Folha do responsável de secção: vendas e quebras do dia, mês e ano (para imprimir / guardar em PDF) =====
+const FOLHA_ALIAS = {linhadeatendimento: 'takea', frutasvegetais: 'fruta'};
+function folhaChave(t){ const n = impNorm(t || '').replace(/[^a-z]/g, ''); for(const k in FOLHA_ALIAS) if(n.startsWith(k)) return FOLHA_ALIAS[k]; return n.slice(0, 5); }
+async function folhaDados(){
+  const P = resumoPainel || (((await sb('loja_resumo_painel?id=eq.1&select=dados').catch(() => [])) || [])[0] || {}).dados || {};
+  const ate = P.dados_ate || impISO(new Date());
+  const [snap, ytd, arts] = await Promise.all([
+    sb(`loja_quebra_snap?data=gte.${ate.slice(0, 7)}-01&data=lte.${ate}&select=data,sec,q,v&order=data.desc`).catch(() => []),
+    impTodos('loja_vq_ano?nivel=in.(total,divisao,artigo)&select=nivel,area,divisao,categoria,cod,artigo,venda_ac,venda_aa,quebra_ac,quebra_aa').catch(() => []),
+    quebraArtigosAtuais().catch(() => [])]);
+  const datas = [...new Set((snap || []).map(r => r.data))].sort().reverse(), d0 = datas[0], d1 = datas[1];
+  const umDia = d0 && d1 && (new Date(d0 + 'T12:00:00') - new Date(d1 + 'T12:00:00')) <= 86400000 * 1.5;
+  const S0 = {}, S1 = {}; (snap || []).forEach(r => { if(r.data === d0) S0[r.sec] = r; if(r.data === d1) S1[r.sec] = r; });
+  const dia = sec => { const a = S0[sec]; if(!a) return null; if(Number(d0.slice(8, 10)) === 1) return {v: a.v, q: a.q}; const b = S1[sec]; if(!umDia || !b) return null;
+    return {v: a.v != null && b.v != null ? a.v - b.v : null, q: a.q != null && b.q != null ? a.q - b.q : null}; };
+  return {P, ate, d0, dia, ytd: ytd || [], arts: arts || []};
+}
+function folhaSecaoHtml(D, sec){
+  const loja = sec === 'Loja', P = D.P, k = folhaChave(sec);
+  const m = loja ? (P.secoes_total || {}) : ((P.secoes || []).find(x => x.sec === sec) || {});
+  const dd = D.dia(loja ? 'Total' : sec) || {};
+  // ano (ficheiro YTD): a divisão com o mesmo nome; se a secção for uma área (ex.: Mercearia + Pet Food), soma as divisões dessa área
+  let Y = null;
+  if(loja){ const t = D.ytd.find(r => r.nivel === 'total'); if(t) Y = {v: +t.venda_ac, va: +t.venda_aa, q: Math.abs(+t.quebra_ac), qa: Math.abs(+t.quebra_aa)}; }
+  else { let L = D.ytd.filter(r => r.nivel === 'divisao' && folhaChave(r.divisao) === k); if(!L.length) L = D.ytd.filter(r => r.nivel === 'divisao' && folhaChave(r.area) === k);
+    if(L.length) Y = L.reduce((o, r) => ({v: o.v + (+r.venda_ac || 0), va: o.va + (+r.venda_aa || 0), q: o.q - (+r.quebra_ac || 0), qa: o.qa - (+r.quebra_aa || 0)}), {v: 0, va: 0, q: 0, qa: 0}); }
+  const e = v => v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-PT') + ' €';
+  const pc = (v, d) => v == null || isNaN(v) ? '—' : (v * 100).toLocaleString('pt-PT', {minimumFractionDigits: d == null ? 1 : d, maximumFractionDigits: d == null ? 1 : d}) + '%';
+  const var_ = v => v == null || isNaN(v) ? '—' : `<span style="color:${v >= 0 ? '#1F7A33' : '#B4231A'};font-weight:700;">${v > 0 ? '+' : ''}${pc(v)}</span>`;
+  const pp = (a, b) => a == null || b == null || isNaN(a) || isNaN(b) ? '—' : `<span style="color:${a <= b ? '#1F7A33' : '#B4231A'};font-weight:700;">${a > b ? '+' : ''}${((a - b) * 100).toLocaleString('pt-PT', {maximumFractionDigits: 2})} pp</span>`;
+  const qpD = dd.q != null && dd.v ? dd.q / dd.v : null, qpY = Y && Y.v ? Y.q / Y.v : null, qpYa = Y && Y.va ? Y.qa / Y.va : null;
+  const td = 'padding:7px 8px;border-bottom:1px solid #E3E7EC;text-align:right;white-space:nowrap;', th = 'padding:7px 8px;text-align:right;background:#F1F4F8;font-size:11.5px;';
+  const lin = (t, a, b, c, forte) => { const f = forte ? 'font-weight:800;' : ''; return `<tr><td style="${td}text-align:left;${f}">${t}</td><td style="${td}${f}">${a}</td><td style="${td}${f}">${b}</td><td style="${td}${f}">${c}</td></tr>`; };
+  let h = `<div class="folha card" style="padding:16px;margin-bottom:16px;background:#fff;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"><div><div style="font-size:11px;color:var(--ink-soft);">Pingo Doce 747 · Viana do Castelo – Portuzelo</div>
+      <div style="font-size:19px;font-weight:800;color:var(--navy);">${loja ? 'Resultados da Loja' : 'Secção ' + rpEsc(sec)}</div></div>
+      <div style="text-align:right;font-size:11px;color:var(--ink-soft);">Dados até<br><b style="font-size:13px;color:var(--ink);">${impDDMMAAAA(D.ate)}</b></div></div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;"><tr><th style="${th}text-align:left;"></th><th style="${th}">Dia ${D.d0 ? impDDMM(D.d0) : ''}</th><th style="${th}">Mês</th><th style="${th}">Ano</th></tr>
+      <tr><td colspan="4" style="padding:8px 8px 2px;font-size:11px;font-weight:800;color:var(--navy);letter-spacing:.04em;">VENDAS</td></tr>
+      ${lin('Vendas', e(dd.v), e(m.real), e(Y && Y.v), true)}
+      ${lin('vs orçamento', '—', var_(m.vsb), '—')}
+      ${lin('vs ano passado', '—', var_(m.vsaa), var_(Y && Y.va ? Y.v / Y.va - 1 : null))}
+      <tr><td colspan="4" style="padding:10px 8px 2px;font-size:11px;font-weight:800;color:#B4231A;letter-spacing:.04em;">QUEBRA</td></tr>
+      ${lin('Quebra', e(dd.q), e(m.q), e(Y && Y.q), true)}
+      ${lin('% das vendas', pc(qpD, 2), pc(m.qp, 2), pc(qpY, 2))}
+      ${lin('vs ano passado', '—', pp(m.qp, m.qp_aa), pp(qpY, qpYa))}
+    </table>`;
+  const A = D.arts.filter(a => loja || folhaChave(a.secao || '') === k);
+  const aDia = A.filter(a => a.ontem > 0).sort((x, y) => y.ontem - x.ontem).slice(0, 5), aMes = [...A].sort((x, y) => y.mes - x.mes).slice(0, 5);
+  const AY = D.ytd.filter(r => r.nivel === 'artigo' && (loja || folhaChave(r.divisao) === k || folhaChave(r.area) === k)).sort((x, y) => (+x.quebra_ac) - (+y.quebra_ac)).slice(0, 5);
+  const col = (t, L) => `<div style="flex:1;min-width:150px;"><div style="font-size:11.5px;font-weight:800;margin-bottom:4px;">${t}</div>${L.length ? L.map(a => `<div style="font-size:11.5px;display:flex;justify-content:space-between;gap:6px;border-bottom:1px dotted #DDE2E8;padding:3px 0;"><span>${rpEsc(a.n)}${a.c ? ` <span style="color:var(--ink-soft);font-size:10px;">${rpEsc(a.c)}</span>` : ''}</span><b style="white-space:nowrap;">${e(a.x)}</b></div>`).join('') : '<div style="font-size:11px;color:var(--ink-soft);">Sem dados.</div>'}</div>`;
+  h += `<div style="font-size:12.5px;font-weight:800;margin:14px 0 6px;">Artigos com mais quebra</div><div style="display:flex;gap:12px;flex-wrap:wrap;">
+    ${col('Dia', aDia.map(a => ({n: a.descricao, c: a.material, x: a.ontem})))}
+    ${col('Mês', aMes.map(a => ({n: a.descricao, c: a.material, x: a.mes})))}
+    ${col('Ano', AY.map(a => ({n: a.artigo, c: a.cod, x: Math.abs(+a.quebra_ac)})))}</div>
+    <div style="font-size:12.5px;font-weight:800;margin:14px 0 4px;">Plano de ação</div>
+    ${[1, 2, 3].map(() => '<div style="border-bottom:1px solid #C9D2DC;height:24px;"></div>').join('')}
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft);margin-top:12px;"><span>Responsável: ____________________</span><span>Data: ___/___/______</span></div></div>`;
+  return h;
+}
+let folhaSel = 'Loja', folhaD = null;
+async function abrirFolhasSecao(){
+  let ov = document.getElementById('folha-ov');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'folha-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#F4F6F9;overflow:auto;padding:12px;'; document.body.appendChild(ov); }
+  ov.innerHTML = '<div class="card">A preparar a folha…</div>';
+  try{ folhaD = await folhaDados(); }catch(e){ console.error('folha', e); ov.innerHTML = '<div class="card">Não consegui carregar os dados. <button onclick="fecharFolhas()">Fechar</button></div>'; return; }
+  folhaDesenhar();
+}
+function folhaDesenhar(){
+  const ov = document.getElementById('folha-ov'); if(!ov || !folhaD) return;
+  const secs = ['Loja'].concat((folhaD.P.secoes || []).filter(x => x.real > 100).map(x => x.sec));
+  const lista = folhaSel === '__todas' ? secs : [folhaSel];
+  ov.innerHTML = `<div class="nao-imprimir" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 auto 10px;max-width:760px;">
+      <button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;background:#6B7785;" onclick="fecharFolhas()">✕ Fechar</button>
+      <select onchange="folhaSel=this.value;folhaDesenhar()" style="flex:1;min-width:160px;padding:8px;border-radius:10px;border:1px solid #C9D2DC;font-size:14px;">
+        ${secs.map(x => `<option value="${rpEsc(x)}" ${x === folhaSel ? 'selected' : ''}>${rpEsc(x)}</option>`).join('')}<option value="__todas" ${folhaSel === '__todas' ? 'selected' : ''}>Todas as secções (uma por página)</option></select>
+      <button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;" onclick="imprimirFolhas()">🖨️ Imprimir / PDF</button></div>
+    <div style="max-width:760px;margin:0 auto;">${lista.map(x => folhaSecaoHtml(folhaD, x)).join('')}</div>`;
+}
+function imprimirFolhas(){ document.body.classList.add('folha-print'); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('folha-print'), 500); }, 50); }
+function fecharFolhas(){ const ov = document.getElementById('folha-ov'); if(ov) ov.remove(); }
 // valores de quebra da loja e de cada secção: dia anterior, mês e ano
 async function blocoQuebraValores(){
   const P = resumoPainel || (((await sb('loja_resumo_painel?id=eq.1&select=dados').catch(() => [])) || [])[0] || {}).dados || {};
@@ -18975,7 +19057,7 @@ async function renderControloQuebra(){
 
   let html = '';
   // a pedido da gestora: o Controlo de Quebra mostra só a quebra do dia anterior, do mês e do ano
-  if(CQ_SO_DIA_MES_ANO){ try{ try{ html = await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } html += await blocoAlertasQuebraArtigo(null); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } content.innerHTML = html; return; }
+  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>`; try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } html += await blocoAlertasQuebraArtigo(null); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } content.innerHTML = html; return; }
 
   html += `<div class="sec-aa" data-tipo="q"></div>`; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80);
   try{ html += await blocoTopQuebraVQ(); }catch(e){ console.error('top quebra VQ', e); }
