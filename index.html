@@ -1716,7 +1716,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-30-1115e';
+const APP_V='2026-11-30-1120f';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -14226,7 +14226,12 @@ async function vendasVistaLimpa(r, cats){
   const perde = cats.map(c => Number(c.venda_aa) - Number(c.venda_ac)).filter(v => v > 0).sort((a, b) => b - a).slice(0, 10).reduce((t, v) => t + v, 0);
   const crescem = cats.filter(c => Number(c.venda_ac) > Number(c.venda_aa)).length;
   const T = [
-    {id: 'sec', ic: '🏬', t: 'Secções', v: secs.length ? `${abaixo}/${secs.length}` : '—', ok: !abaixo, s: 'abaixo do ano passado', html: (() => { try{ return rpTabelaSecoes(rpSincronizarMesAtual(P)) + '<div class="sec-aa" data-tipo="v"></div>'; }catch(x){ return ''; } })()},
+    {id: 'sec', ic: '🏬', t: 'Secções', v: secs.length ? `${abaixo}/${secs.length}` : '—', ok: !abaixo, s: 'abaixo do ano passado', html: (() => { const perd = secs.filter(x => x.vsaa != null && x.vsaa < 0).map(x => ({...x, perda: x.real - x.real / (1 + x.vsaa)})).sort((a, b) => a.perda - b.perda);
+      const lista = `<div class="section-title">📉 Secções a perder vendas <span class="count">· ${perd.length} de ${secs.length}</span></div><div class="card">${perd.length ? perd.map((x, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:${i ? '1px solid var(--line)' : 'none'};">
+        <div><div style="font-size:14px;font-weight:700;">${rpEsc(x.sec)}</div><div style="font-size:11px;color:var(--ink-soft);">vendas do mês ${e(x.real)}</div></div>
+        <div style="text-align:right;"><div style="font-size:15px;font-weight:800;color:#B4231A;">${pc(x.vsaa)}</div><div style="font-size:11px;color:#B4231A;">${e(x.perda)} vs ano passado</div></div></div>`).join('') : '<div style="font-size:12.5px;color:#1F7A33;">Nenhuma secção abaixo do ano passado. 👏</div>'}
+        <div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Mês até ${dd || '—'}, comparado com os mesmos dias do ano passado.</div></div>`;
+      try{ return lista + rpTabelaSecoes(rpSincronizarMesAtual(P)) + '<div class="sec-aa" data-tipo="v"></div>'; }catch(x){ return lista; } })()},
     {id: 'perde', ic: '📉', t: 'Categorias a perder', v: perde ? (perde / 1000).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + 'k €' : '—', ok: !perde, s: 'perdidos nas 10 piores', html: (() => { try{ return vendasTop10Perda(cats) + vendasPerdaPorDivisao(cats); }catch(x){ return ''; } })()},
     {id: 'cresce', ic: '📈', t: 'Categorias a crescer', v: crescem || '—', ok: true, s: 'categorias acima do ano passado', html: (() => { try{ return vendasCrescemPorDivisao(cats); }catch(x){ return ''; } })()},
     {id: 'balcao', ic: '⚖️', t: 'Balcão vs livre serviço', v: '›', ok: true, s: 'para onde foram as vendas', html: (() => { try{ return vendasComparacoesBalcao(cats); }catch(x){ return ''; } })()},
