@@ -1716,7 +1716,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-30-1125g';
+const APP_V='2026-11-30-1130h';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2457,6 +2457,7 @@ async function rpAtualizarAnoResumo(){
 }
 function rpTabelaSecoes(r){
   r = r || resumoPainel; if(!r || !(r.secoes||[]).length) return '';
+  const anoP = r.ano_ant || ((Number(r.ano) || new Date().getFullYear()) - 1);
   let h = '';
     h += `<div class="rp-bloco-tit">Mês em curso por secção</div><div class="h3s-card rp-tabela-box" style="overflow-x:auto;"><table class="rp-tab"><thead><tr><th>Secção</th><th>Budget acum.</th><th>Real acum.</th><th>vs budget</th><th>vs ${anoP}</th><th>Quebra %</th><th>Quebra % ${anoP}</th><th>Diferença</th></tr></thead><tbody>`;
     const linha = (s, tot) => `<tr${tot ? ' class="rp-tot"' : ''}><td>${rpEsc(s.sec)}</td><td>${rpEur(s.bdg)}</td><td>${rpEur(s.real)}</td><td>${rpChip(rpVarPct(s.vsb), s.vsb >= 0)}</td><td>${rpChip(rpVarPct(s.vsaa), s.vsaa >= 0)}</td><td>${rpPct(s.qp,2)}</td><td>${rpPct(s.qp_aa,2)}</td><td>${(s.qp == null || s.qp_aa == null) ? '–' : rpChip(rpVarPP((s.qp - s.qp_aa)*100), (s.qp - s.qp_aa) <= 0)}</td></tr>`;
