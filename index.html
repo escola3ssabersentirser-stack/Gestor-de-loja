@@ -773,7 +773,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
         </div>
 
         <button type="button" class="rp-menus-btn" onclick="rpMenus(true)">☰ <span>Menus</span><small>escolher a área da loja</small></button>
-        <button type="button" class="rp-menus-btn" style="background:#25D366;font-size:20px;padding:12px 18px;margin-top:-6px;" onclick="partilhaSemanal(this)">📤 <span>Resumo da semana</span><small>imagens para WhatsApp ou email</small></button>
+        <!-- botão «Resumo da semana» retirado a pedido da gestora -->
         <div id="painel-resumo"></div>
 
         <div id="rp-areas" class="rp-areas" onclick="if(event.target===this||event.target.closest('.rp-nav-btn:not(#rp-btn-aud),.h3s-pill'))setTimeout(()=>rpMenus(false),0)"><div class="rp-areas-folha">
@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-30-1340i';
+const APP_V='2026-11-30-1345j';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
