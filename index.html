@@ -1716,7 +1716,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-11-30-0840a';
+const APP_V='2026-11-30-0900b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -14167,6 +14167,62 @@ async function supMarcarSem(i, v){ const semana = semanaAtualLabel(), row = awai
   try{ await supGravar(row); }catch(e){ alert('Não consegui guardar.'); } renderSupervisao(); }
 async function supObsSem(i){ const semana = semanaAtualLabel(), row = await supCarregar('semana', semana, true); row.dados = row.dados || {}; row.dados[i] = row.dados[i] || {}; const v = prompt('Observação:', row.dados[i]['obs_' + supDiaSem] || ''); if(v == null) return; row.dados[i]['obs_' + supDiaSem] = v.trim() || undefined; try{ await supGravar(row); }catch(e){} renderSupervisao(); }
 async function supResponsavel(){ const row = supVista === 'volta' ? supRow['volta' + supData] : supRow['semana' + semanaAtualLabel()]; if(!row) return; const v = prompt('Responsável:', row.responsavel || (currentUser ? currentUser.name : '')); if(v == null) return; row.responsavel = v.trim() || null; try{ await supGravar(row); }catch(e){} renderSupervisao(); }
+// ===== Vendas: vista limpa — 3 números grandes (dia, mês, ano) e quadrados que abrem o detalhe =====
+const VENDAS_LIMPO = true;
+let vdAberto = null;
+function vdAbrir(id, manter){
+  if(!manter && vdAberto === id) id = null;
+  vdAberto = id;
+  document.querySelectorAll('.vd-det').forEach(d => d.style.display = d.id === 'vd-d-' + id ? 'block' : 'none');
+  document.querySelectorAll('[id^="vd-t-"]').forEach(b => b.style.boxShadow = b.id === 'vd-t-' + id ? '0 0 0 2px var(--navy)' : 'none');
+  const el = id && document.getElementById('vd-d-' + id); if(el && !manter) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+async function vendasVistaLimpa(r, cats){
+  const pega = async (f, n) => { try{ return await f(); }catch(e){ console.error(n, e); return ''; } };
+  try{ await carregarResumoPainel(); }catch(e){}
+  const P = resumoPainel || {};
+  const [kvR, ytdT, dmaH, sazH, vqaH] = await Promise.all([sb('loja_resumo_painel?id=eq.3&select=dados').catch(() => []), sb('loja_vq_ano?nivel=eq.total&select=data_ref,venda_ac,venda_aa&order=data_ref.desc&limit=1').catch(() => []),
+    pega(() => blocoVendasDiaMesAno(r), 'dia mês ano'), pega(blocoSazonal, 'sazonalidade'), pega(blocoVQAno, 'ano')]);
+  const kv = ((kvR || [])[0] || {}).dados || {}, yt = (ytdT || [])[0];
+  const e = v => v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-PT') + ' €';
+  const pc = v => v == null || isNaN(v) ? '' : (v > 0 ? '+' : '') + (v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '%';
+  const cor = v => v == null || isNaN(v) ? 'var(--ink-soft)' : v >= 0 ? '#1F7A33' : '#B4231A';
+  const dia = kv.dia || {}, mes = kv.mes || {}, ano = kv.ano || {};
+  const anoV = yt ? +yt.venda_ac : Number(r.vendas_ano) || null, anoAA = yt && yt.venda_aa ? +yt.venda_ac / +yt.venda_aa - 1 : ano.vsaa;
+  const big = (t, sub, v, vsb, vsaa) => `<div style="flex:1;min-width:0;background:#fff;border-radius:14px;padding:10px 8px;text-align:center;border:1px solid var(--line);">
+      <div style="font-size:11.5px;font-weight:700;color:var(--ink-soft);">${t}</div><div style="font-size:10px;color:var(--ink-soft);">${sub}</div>
+      <div style="font-size:18px;font-weight:800;color:var(--navy);margin:3px 0;white-space:nowrap;">${v >= 1e6 ? (v / 1e6).toLocaleString('pt-PT', {maximumFractionDigits: 2}) + ' M€' : e(v)}</div>
+      ${vsb != null ? `<div style="font-size:11px;">orçamento <b style="color:${cor(vsb)};">${pc(vsb)}</b></div>` : ''}
+      ${vsaa != null ? `<div style="font-size:11px;">ano passado <b style="color:${cor(vsaa)};">${pc(vsaa)}</b></div>` : ''}</div>`;
+  const dd = kv.data ? impDDMM(kv.data) : '';
+  let h = `<div class="section-title">💶 Vendas</div><div style="display:flex;gap:6px;">
+    ${big('Dia', dd, dia.real, dia.vsb, dia.vsaa)}${big('Mês', dd ? 'até ' + dd : '', mes.real, mes.vsb, mes.vsaa)}${big('Ano', yt ? 'até ' + impDDMM(yt.data_ref) : '', anoV, ano.vsb, anoAA)}</div>`;
+  // números-chave para os quadrados
+  const secs = (P.secoes || []).filter(x => x.real > 100), abaixo = secs.filter(x => x.vsaa != null && x.vsaa < 0).length;
+  const perde = cats.map(c => Number(c.venda_aa) - Number(c.venda_ac)).filter(v => v > 0).sort((a, b) => b - a).slice(0, 10).reduce((t, v) => t + v, 0);
+  const crescem = cats.filter(c => Number(c.venda_ac) > Number(c.venda_aa)).length;
+  const T = [
+    {id: 'sec', ic: '🏬', t: 'Secções', v: secs.length ? `${abaixo}/${secs.length}` : '—', ok: !abaixo, s: 'abaixo do ano passado', html: (() => { try{ return rpTabelaSecoes(rpSincronizarMesAtual(P)) + '<div class="sec-aa" data-tipo="v"></div>'; }catch(x){ return ''; } })()},
+    {id: 'perde', ic: '📉', t: 'Categorias a perder', v: perde ? (perde / 1000).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + 'k €' : '—', ok: !perde, s: 'perdidos nas 10 piores', html: (() => { try{ return vendasTop10Perda(cats) + vendasPerdaPorDivisao(cats); }catch(x){ return ''; } })()},
+    {id: 'cresce', ic: '📈', t: 'Categorias a crescer', v: crescem || '—', ok: true, s: 'categorias acima do ano passado', html: (() => { try{ return vendasCrescemPorDivisao(cats); }catch(x){ return ''; } })()},
+    {id: 'balcao', ic: '⚖️', t: 'Balcão vs livre serviço', v: '›', ok: true, s: 'para onde foram as vendas', html: (() => { try{ return vendasComparacoesBalcao(cats); }catch(x){ return ''; } })()},
+    {id: 'ano', ic: '📆', t: 'Ano por secção', v: anoAA != null ? pc(anoAA) : '—', ok: !(anoAA < 0), s: 'vs ano passado', html: `<div id="vqa-bloco">${vqaH}</div>`},
+    {id: 'saz', ic: '🎄', t: 'Sazonalidade', v: '›', ok: true, s: 'Natal e Ano Novo', html: `<div id="saz-bloco">${sazH}</div>`},
+    {id: 'det', ic: '🔎', t: 'Detalhe dia, mês e ano', v: '›', ok: true, s: 'semana, objetivos e mais', html: dmaH}];
+  h += `<div style="font-size:11.5px;color:var(--ink-soft);margin:12px 0 6px;">Toque num quadrado para ver os detalhes.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${T.map(x => `<button type="button" onclick="vdAbrir('${x.id}')" id="vd-t-${x.id}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? 'var(--line)' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
+      <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
+      <div style="font-size:22px;font-weight:800;line-height:1.2;color:${x.ok ? 'var(--navy)' : '#B4231A'};">${x.v}</div>
+      <div style="font-size:10.5px;color:var(--ink-soft);">${x.s}</div></button>`).join('')}</div>`;
+  h += T.map(x => `<div id="vd-d-${x.id}" class="vd-det" style="display:none;margin-top:10px;">${x.html || '<div class="card">Sem dados.</div>'}</div>`).join('');
+  return h;
+}
+function vendasTop10Perda(cats){
+  const top = cats.map(c => ({...c, perda: Number(c.venda_aa) - Number(c.venda_ac)})).filter(c => c.perda > 0).sort((a, b) => b.perda - a.perda).slice(0, 10);
+  const eurC = v => Math.round(v).toLocaleString('pt-PT') + ' €';
+  if(!top.length) return '';
+  return `<div class="section-title">📉 Top 10 — categorias que mais perdem vendas</div><div class="card">` + top.map((c, i) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:${i ? '1px solid var(--line)' : 'none'};font-size:12.5px;"><span><b>${i + 1}.</b> ${rpEsc(c.categoria)}<div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(c.divisao || '')}</div></span><b style="color:#B4231A;white-space:nowrap;">−${eurC(c.perda)}</b></div>`).join('') + `</div>`;
+}
 async function renderPainelVendas(){
   const content = document.getElementById('painel-vendas-content');
   const [resumoRows, vendasSecoes, vendasDia, categoriasPerda] = await Promise.all([
@@ -14180,6 +14236,7 @@ async function renderPainelVendas(){
   const vendasSemana = calc && calc.semana.vendas!==null ? calc.semana.vendas : null;
 
   let html = '';
+  if(VENDAS_LIMPO){ content.innerHTML = await vendasVistaLimpa(r, categoriasPerda || []); if(vdAberto) vdAbrir(vdAberto, true); setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
   try{ html += `<div id="saz-bloco">${await blocoSazonal()}</div>`; }catch(e){ console.error('sazonalidade', e); }
   try{ html += `<div id="vqa-bloco">${await blocoVQAno()}</div>`; }catch(e){ console.error('ano YTD', e); }
   html += await blocoVendasDiaMesAno(r);
