@@ -157,7 +157,7 @@ nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
 <header class="top"><div>
 <div class="brand"><img class="logo" src="logo.svg" alt=""><div><h1>Valter Canhita</h1><div class="note" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div></div></div>
 <div class="grp"><a href="#painel" id="gJM">Jerónimo Martins</a><a href="#arbitragem" id="gFPF">Federação Portuguesa de Futebol</a></div>
-<nav id="nav"><a data-g="jm" href="#painel">Dashboard</a><a data-g="jm" href="#crise">Lojas em crise</a><a data-g="jm" href="#checklist">Checklist</a><a data-g="jm" href="#evolucao">Evolução de objetivos</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#mapas">Mapas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Dashboard</a><a data-g="fpf" href="#arb-pend">Relatórios por enviar</a><a data-g="fpf" href="#arb-jogos">Jogos</a><a data-g="fpf" href="#arb-resumo">Evolução</a><a data-g="fpf" href="#arb-novo">Novo jogo</a><a data-g="fpf" href="#arbitros">BI árbitros</a><a data-g="fpf" href="#fpf-agenda">Agenda</a></nav>
+<nav id="nav"><a data-g="jm" href="#painel">Dashboard</a><a data-g="jm" href="#crise">Lojas em crise</a><a data-g="jm" href="#checklist">Checklist</a><a data-g="jm" href="#evolucao">Evolução de objetivos</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#mapas">Mapas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Dashboard</a><a data-g="fpf" href="#arb-pend">Relatórios por enviar</a><a data-g="fpf" href="#arb-jogos">Jogos</a><a data-g="fpf" href="#arb-obs">Observações</a><a data-g="fpf" href="#arb-resumo">Evolução</a><a data-g="fpf" href="#arb-novo">Novo jogo</a><a data-g="fpf" href="#arbitros">BI árbitros</a><a data-g="fpf" href="#fpf-agenda">Agenda</a></nav>
 </div></header>
 <main id="app"></main>
 <script>
@@ -592,7 +592,8 @@ function agenda(g){
     cells+=`<div class="d${d.getMonth()!==M-1?" out":""}${ds===hoje?" hoje":""}"><b>${d.getDate()}</b>${ev.map(e=>`<span class="ev ${esc(e.tipo)}" title="${esc((e.hora||"")+" "+evTit(e))}">${esc(e.tipo==="Visita"?(e.loja||"Visita"):evTit(e))}</span>`).join("")}</div>`}
   const prox=EV.filter(e=>e.data>=hoje).slice(0,15);
   const calHTML=()=>`<div style="display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-bottom:8px"><button type="button" id="mesAnt" aria-label="Mês anterior">‹</button><b style="font-size:18px;text-align:center">${nomes[M-1]} ${Y}</b><button type="button" id="mesSeg" aria-label="Mês seguinte">›</button></div><div class="cal">${["seg","ter","qua","qui","sex","sáb","dom"].map(x=>`<div class="wd">${x}</div>`).join("")}${cells}</div>`;
-  if(g==="fpf")return `<h2>Agenda de jogos</h2><div class="row" style="justify-content:space-between;margin-bottom:8px"></div>${calHTML()}<p class="note">Para marcar um jogo use «Novo jogo». Cada jogo tem o botão para o pôr no Google Calendar.</p><div class="sec"><h3>Próximos jogos</h3>${prox.length?prox.map(e=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span><b>${fmtD(e.data)} ${esc(e.hora||"")}</b> ${esc(evTit(e))}</span><a href="#jogo-${esc(e.id)}">Abrir</a></div>`).join(""):`<div class="empty">Sem jogos marcados.</div>`}</div>`;
+  if(g==="fpf")return `<h2>Agenda de jogos</h2><div class="row" style="justify-content:space-between;margin-bottom:8px"></div>${calHTML()}<p class="note">Para marcar um jogo use «Novo jogo». Cada jogo tem o botão para o pôr no Google Calendar.</p><div class="sec"><h3>Próximos jogos</h3>${prox.length?prox.map(e=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span><b>${fmtD(e.data)} ${esc(e.hora||"")}</b> ${esc(evTit(e))}</span><a href="#jogo-${esc(e.id)}">Abrir</a></div>`).join(""):`<div class="empty">Sem jogos marcados.</div>`}</div>
+  ${(()=>{const ob=db.arb.jogos.filter(j=>j.data<hoje&&j.ob&&(j.ob.nota||j.ob.observador)).sort((a,b)=>b.data.localeCompare(a.data));return `<div class="sec"><h3>Observações realizadas</h3>${ob.length?ob.map(j=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span><b>${fmtD(j.data)}</b> ${esc(j.casa)} – ${esc(j.fora)}${j.ob.observador?`<br><span class="note">${esc(j.ob.observador)}${j.ob.resumo?" · "+esc(j.ob.resumo.slice(0,80)):""}</span>`:""}</span>${j.ob.nota?`<span class="pill p-ok" style="font-size:16px">Nota ${esc(j.ob.nota)}</span>`:""}</div>`).join("")+`<p><a href="#arb-obs">Ver gráfico das notas</a></p>`:`<div class="empty">Ainda sem observações.</div>`}</div>`})()}`;
   return `<h2>Agenda</h2>
   ${calHTML()}
 
@@ -612,7 +613,7 @@ function agenda(g){
 const FUN=["Árbitro principal","Árbitro assistente 1","Árbitro assistente 2","4.º árbitro","Observador"];
 const EST=["Nomeado","Confirmado","Realizado","Relatório enviado"];
 const DOCS=["Ficha de jogo","Relatório disciplinar","Relatório de incidentes","Nota de despesas (km e portagens)","Confirmação da nomeação"];
-function jBlank(){return {id:"j"+Date.now(),data:new Date().toISOString().slice(0,10),hora:"15:00",comp:"",escalao:"",casa:"",fora:"",campo:"",morada:"",funcao:"Árbitro principal",equipa:"",km:"",min:"",antec:"60",portagens:"",estado:"Nomeado",gc:"",gf:"",cartoes:[],incidentes:"",obs:"",docs:{}}}
+function jBlank(){return {id:"j"+Date.now(),data:new Date().toISOString().slice(0,10),hora:"15:00",comp:"",escalao:"",casa:"",fora:"",campo:"",morada:"",funcao:"Árbitro principal",equipa:"",km:"",min:"",antec:"60",portagens:"",estado:"Nomeado",gc:"",gf:"",cartoes:[],incidentes:"",obs:"",docs:{},ob:{presente:"",observador:"",nota:"",classif:"",resumo:"",fortes:"",melhorar:""},chk:{}}}
 function saida(j){if(!j.hora||j.min==="")return null;const [hh,mm]=j.hora.split(":").map(Number);const t=hh*60+mm-(+j.min||0)-(+j.antec||0);const x=((t%1440)+1440)%1440;return String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0")}
 function mapsDir(j){return "https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(db.arb.casa||"")+"&destination="+encodeURIComponent(j.morada||j.campo||"")+"&travelmode=driving"}
 function subnav(a){return "";`<div class="subnav">${[["arbitragem","Jogos"],["arb-novo","Novo jogo"],["arbitros","BI árbitros"],["arb-resumo","Resumo e km"]].map(([k,l])=>`<a href="#${k}" class="${a===k?"on":""}">${l}</a>`).join("")}</div>`}
@@ -633,6 +634,44 @@ function arbitragem(){
   <div class="sec"><h3>Morada de partida</h3><p class="note">Usada para o caminho no Google Maps.</p><div class="row"><input id="casa" style="flex:1" value="${esc(A.casa)}" placeholder="Ex.: Viana do Castelo"><button type="button" id="gCasa">Guardar</button></div></div>
   ${msg?`<p class="note">${esc(msg)}</p>`:""}`;
 }
+const PERG=[
+ ["Pré-jogo","chegada","Chegou ao recinto com a antecedência prevista?","sn"],
+ ["Pré-jogo","licencas","As fichas de jogo e as licenças dos jogadores foram verificadas?","sn"],
+ ["Pré-jogo","equip","Os equipamentos das equipas são distintos e regulamentares?","sn"],
+ ["Pré-jogo","campo","O terreno de jogo estava em condições (marcações, balizas, redes, bandeirolas)?","sn"],
+ ["Pré-jogo","bolas","As bolas de jogo estavam conformes?","sn"],
+ ["Pré-jogo","policia","Havia policiamento ou segurança no recinto?","sn"],
+ ["Jogo","inicio","Hora real de início do jogo","hora"],
+ ["Jogo","gc","Golos da equipa da casa","num"],
+ ["Jogo","gf","Golos da equipa visitante","num"],
+ ["Jogo","comp1","Tempo de compensação na 1.ª parte (min)","num"],
+ ["Jogo","comp2","Tempo de compensação na 2.ª parte (min)","num"],
+ ["Jogo","subs","Número total de substituições","num"],
+ ["Jogo","lesoes","Houve lesões com assistência médica?","sn"],
+ ["Disciplina","cartoesQ","Houve cartões? (depois registe cada um no jogo)","sn"],
+ ["Disciplina","bancos","Houve expulsões ou advertências a elementos dos bancos?","sn"],
+ ["Ocorrências","publico","O comportamento do público foi correto?","sn"],
+ ["Ocorrências","incid","Houve incidentes a relatar (agressões, invasão, objetos arremessados)?","sn"],
+ ["Ocorrências","incidTxt","Descreva os incidentes (se houver)","txt"],
+ ["Observação","obsPres","Esteve presente um observador?","sn"],
+ ["Observação","obsNome","Nome do observador","txt"],
+ ["Final","obsGerais","Observações finais para o relatório","txt"]];
+function assistente(id){const j=db.arb.jogos.find(x=>x.id===id);if(!j)return `<div class="empty">Jogo não encontrado.</div>`;j.chk=j.chk||{};
+  const i=Math.min(+(j.chk._i||0),PERG.length);const fim=i>=PERG.length;
+  if(fim)return `<p><a href="#jogo-${esc(id)}">‹ Voltar ao jogo</a></p><h2>Relatório preenchido</h2><div class="sec" style="border-left:6px solid var(--ok)"><p>Todas as perguntas foram respondidas. O relatório ficou preenchido com as respostas.</p><div class="row"><button type="button" class="pri" data-cprel="${esc(id)}">Copiar relatório</button><a href="mailto:?subject=${encodeURIComponent("Relatório de jogo "+j.casa+" – "+j.fora+" "+fmtD(j.data))}&body=${encodeURIComponent(relJogo(j))}">Enviar por email</a><button type="button" data-areset="${esc(id)}">Rever respostas</button></div></div><pre class="rep">${esc(relJogo(j))}</pre>${msg?`<p class="note">${esc(msg)}</p>`:""}`;
+  const [sec,k,q,t]=PERG[i],v=j.chk[k]??"";
+  const inp=t==="sn"?`<div class="seg">${["Sim","Não"].map(o=>`<button type="button" data-aresp="${o}" class="${v===o?(o==="Sim"?"s-OK":"s-NOK"):""}" style="min-width:110px;font-size:18px">${o}</button>`).join("")}</div>`:t==="txt"?`<textarea id="aval" style="min-height:120px">${esc(v)}</textarea>`:`<input id="aval" type="${t==="hora"?"time":"number"}" inputmode="${t==="hora"?"":"numeric"}" value="${esc(v)}" style="font-size:22px;max-width:200px">`;
+  return `<p><a href="#jogo-${esc(id)}">‹ Voltar ao jogo</a></p><h2>Assistente de relatório</h2><p class="note">${esc(j.casa)} – ${esc(j.fora)} · ${fmtD(j.data)}</p>
+  <div class="bars"><div class="r" style="grid-template-columns:minmax(0,1fr) 4em"><div class="t"><i style="width:${i/PERG.length*100}%"></i></div><span class="v">${i+1}/${PERG.length}</span></div></div>
+  <div class="sec" style="margin-top:12px"><span class="pill p-na">${esc(sec)}</span><h3 style="font-size:22px;margin:10px 0 14px">${esc(q)}</h3>${inp}
+  <div class="row" style="margin-top:16px"><button type="button" data-aant="${esc(id)}" ${i?"":"disabled"}>‹ Anterior</button>${t==="sn"?"":`<button type="button" class="pri" data-aseg="${esc(id)}">Seguinte ›</button>`}<button type="button" data-aseg="${esc(id)}" data-skip="1">Saltar</button></div></div>`}
+function aplicarChk(j){const c=j.chk||{};if(c.gc!==undefined&&c.gc!=="")j.gc=c.gc;if(c.gf!==undefined&&c.gf!=="")j.gf=c.gf;if(c.incidTxt)j.incidentes=c.incidTxt;if(c.obsGerais)j.obs=c.obsGerais;j.ob=j.ob||{};if(c.obsPres)j.ob.presente=c.obsPres;if(c.obsNome)j.ob.observador=c.obsNome;if(j.estado==="Nomeado"||j.estado==="Confirmado")j.estado="Realizado"}
+function arbObs(){const js=db.arb.jogos.filter(j=>j.ob&&j.ob.nota!==""&&j.ob.nota!=null).sort((a,b)=>a.data.localeCompare(b.data));
+  const notas=js.map(j=>+String(j.ob.nota).replace(",",".")).filter(n=>!isNaN(n));const med=notas.length?(notas.reduce((a,b)=>a+b,0)/notas.length):null;const ult=js[js.length-1];
+  return `<h2>Observações</h2><p class="note">Notas atribuídas pelos observadores em cada jogo. Registe a nota e o resumo dentro de cada jogo.</p>
+  <div class="kpis"><div class="k"><b>${js.length}</b><span>jogos observados</span></div><div class="k"><b>${med==null?"—":med.toFixed(2).replace(".",",")}</b><span>nota média</span></div><div class="k"><b>${ult?esc(String(ult.ob.nota).replace(".",",")):"—"}</b><span>última nota${ult?" · "+fmtD(ult.data):""}</span></div><div class="k"><b>${notas.length?Math.max(...notas).toString().replace(".",","):"—"}</b><span>melhor nota</span></div></div>
+  <div class="sec"><h3>Nota por jogo</h3>${js.length?barsC(js.map(j=>[fmtD(j.data).slice(0,5)+" "+(j.casa||"").slice(0,12),+String(j.ob.nota).replace(",",".")||0]),r=>med!=null&&r[1]>=med?"grn":"amb"):`<div class="empty">Ainda sem observações registadas.</div>`}</div>
+  ${js.slice().reverse().map(j=>`<div class="sec"><div class="row" style="justify-content:space-between"><b>${fmtD(j.data)} · ${esc(j.casa)} – ${esc(j.fora)}</b><span class="pill ${med!=null&&+String(j.ob.nota).replace(",",".")>=med?"p-ok":"p-mid"}" style="font-size:18px">Nota ${esc(j.ob.nota)}</span></div><p class="note">${esc(j.comp)} · ${esc(j.funcao)}${j.ob.observador?" · observador: "+esc(j.ob.observador):""}${j.ob.classif?" · "+esc(j.ob.classif):""}</p>${j.ob.resumo?`<p>${esc(j.ob.resumo)}</p>`:""}<div class="two">${j.ob.fortes?`<div><b style="color:var(--ok)">Pontos fortes</b><p>${esc(j.ob.fortes)}</p></div>`:""}${j.ob.melhorar?`<div><b style="color:var(--bad)">A melhorar</b><p>${esc(j.ob.melhorar)}</p></div>`:""}</div><a href="#jogo-${esc(j.id)}">Abrir jogo</a></div>`).join("")}`}
 function arbJogos(){const js=db.arb.jogos.slice().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
   return `<h2>Jogos</h2>${js.length?`<table class="stack"><thead><tr><th>Data</th><th>Jogo</th><th>Função</th><th>Campo</th><th>Sair às</th><th>Estado</th><th></th></tr></thead><tbody>${js.map(j=>`<tr><td style="white-space:nowrap">${fmtD(j.data)} ${esc(j.hora)}</td><td><b>${esc(j.casa)} – ${esc(j.fora)}</b><br><span class="note">${esc(j.comp)} ${esc(j.escalao)}${j.gc!==""&&j.gf!==""?" · "+esc(j.gc)+"–"+esc(j.gf):""}</span></td><td>${esc(j.funcao)}</td><td>${esc(j.campo)}${j.km?`<br><span class="note">${esc(j.km)} km · ${esc(j.min)} min</span>`:""}</td><td>${saida(j)||"—"}</td><td><span class="pill ${j.estado==="Relatório enviado"?"p-ok":j.estado==="Realizado"?"p-mid":"p-na"}">${esc(j.estado)}</span></td><td><div class="row"><a href="#jogo-${esc(j.id)}">Abrir</a><a href="${esc(mapsDir(j))}">Mapa</a></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Sem jogos. Comece em «Novo jogo».</div>`}`}
 function arbPend(){const hoje=new Date().toISOString().slice(0,10);const pend=db.arb.jogos.filter(j=>j.data<hoje&&j.estado!=="Relatório enviado").sort((a,b)=>a.data.localeCompare(b.data));
@@ -648,6 +687,14 @@ function jogoForm(id){
   <div class="row" style="margin-top:10px"><a href="${esc(mapsDir(jg))}"><button type="button">Ver caminho, km e tempo no Google Maps</button></a><span id="saidaP" class="pill p-mid" style="font-size:16px;${ss?"":"display:none"}">${ss?"Sair às "+ss:""}</span></div>
   <p class="note">O Google Maps mostra a distância e o tempo do caminho: copie esses valores para os campos acima e a app calcula a hora de saída.</p>
   ${jg.morada||jg.campo?`<iframe class="map" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(jg.morada||jg.campo)}&output=embed"></iframe>`:""}</div>
+  ${id?`<div class="sec" style="border-left:6px solid var(--brand2)"><h3>Assistente de relatório</h3><p class="note">Responda a ${PERG.length} perguntas rápidas (pré-jogo, jogo, disciplina, ocorrências e observação). As respostas preenchem o relatório de imediato.</p><a href="#assist-${esc(id)}"><button type="button" class="pri">${Object.keys(jg.chk||{}).filter(k=>k!=="_i").length?"Continuar o assistente":"Começar o assistente"}</button></a></div>`:""}
+  <div class="sec"><h3>Observação e nota</h3><div class="grid">
+   <div><label>Observador presente?</label><select data-jo="presente">${opts(["Sim","Não"],(jg.ob||{}).presente)}</select></div>
+   <div><label>Observador</label><input data-jo="observador" value="${esc((jg.ob||{}).observador)}"></div>
+   <div><label>Nota atribuída</label><input data-jo="nota" inputmode="decimal" value="${esc((jg.ob||{}).nota)}" placeholder="Ex.: 8,4"></div>
+   <div><label>Classificação</label><select data-jo="classif">${opts(["Muito bom","Bom","Satisfatório","Insuficiente"],(jg.ob||{}).classif)}</select></div></div>
+   <label style="margin-top:10px">Resumo da observação</label><textarea data-jo="resumo">${esc((jg.ob||{}).resumo)}</textarea>
+   <div class="grid" style="margin-top:10px"><div><label>Pontos fortes</label><textarea data-jo="fortes">${esc((jg.ob||{}).fortes)}</textarea></div><div><label>A melhorar</label><textarea data-jo="melhorar">${esc((jg.ob||{}).melhorar)}</textarea></div></div></div>
   <div class="sec"><h3>Relatório para a federação</h3><div class="grid">${jf("gc","Golos da casa","number")}${jf("gf","Golos do visitante","number")}</div>
   <h3 style="margin-top:14px">Disciplina</h3>
   ${jg.cartoes.map((c,i)=>`<div class="card"><div class="rot"><div><label>Cartão</label><select data-jc="${i}" data-f="tipo">${opts(["Amarelo","2.º amarelo","Vermelho direto"],c.tipo)}</select></div><div><label>Equipa</label><select data-jc="${i}" data-f="eq">${opts([jg.casa||"Casa",jg.fora||"Visitante"],c.eq)}</select></div><div><label>Jogador</label><input data-jc="${i}" data-f="jog" value="${esc(c.jog)}"></div><div><label>N.º</label><input data-jc="${i}" data-f="num" inputmode="numeric" value="${esc(c.num)}"></div><div><label>Minuto</label><input data-jc="${i}" data-f="min" inputmode="numeric" value="${esc(c.min)}"></div><div style="grid-column:1/-1"><label>Motivo</label><input data-jc="${i}" data-f="mot" value="${esc(c.mot)}"></div></div><button type="button" class="warn" data-jcdel="${i}" style="margin-top:8px">Remover</button></div>`).join("")}
@@ -660,7 +707,11 @@ function jogoForm(id){
 }
 function relJogo(j){const L=[`RELATÓRIO DE JOGO`,`${j.comp||""} ${j.escalao||""}`.trim(),`${fmtD(j.data)} às ${j.hora||"—"} · ${j.campo||"—"}`,`${j.casa||"—"} ${j.gc!==""?j.gc:"—"} – ${j.gf!==""?j.gf:"—"} ${j.fora||"—"}`,`Função: ${j.funcao||"—"} · Equipa de arbitragem: ${j.equipa||"—"}`,``,`DISCIPLINA`];
   j.cartoes.length?j.cartoes.forEach(c=>L.push(`- ${c.tipo||"Cartão"} · ${c.eq||"—"} · ${c.jog||"—"}${c.num?" (n.º "+c.num+")":""}${c.min?" · "+c.min+"'":""}${c.mot?" · "+c.mot:""}`)):L.push("- Sem cartões");
-  L.push("",`INCIDENTES`,j.incidentes||"Sem incidentes a registar.","",`OBSERVAÇÕES`,j.obs||"—","",`DESLOCAÇÃO`,`${j.km?(+j.km*2)+" km (ida e volta)":"—"}${j.portagens?" · portagens "+j.portagens+" €":""}`);return L.join("\n")}
+  const c=j.chk||{};const resp=PERG.filter(([,k])=>c[k]!==undefined&&c[k]!==""&&!["gc","gf","incidTxt","obsGerais","obsNome"].includes(k));
+  if(resp.length){L.push("","VERIFICAÇÕES");resp.forEach(([s,k,q])=>L.push(`- ${q} ${c[k]}`))}
+  L.push("",`INCIDENTES`,j.incidentes||"Sem incidentes a registar.","",`OBSERVAÇÕES`,j.obs||"—");
+  if(j.ob&&(j.ob.observador||j.ob.nota))L.push("",`OBSERVAÇÃO`,`Observador: ${j.ob.observador||"—"}${j.ob.nota?" · nota "+j.ob.nota:""}${j.ob.classif?" · "+j.ob.classif:""}`);
+  L.push("",`DESLOCAÇÃO`,`${j.km?(+j.km*2)+" km (ida e volta)":"—"}${j.portagens?" · portagens "+j.portagens+" €":""}`);return L.join("\n")}
 function arbitros(){const A=db.arb;
   return `<h2>BI dos árbitros</h2>${subnav("arbitros")}
   <div class="sec"><h3>Novo árbitro</h3><div class="grid"><div><label for="b-nome">Nome</label><input id="b-nome"></div><div><label for="b-cat">Categoria</label><input id="b-cat" placeholder="Ex.: C1, Distrital"></div><div><label for="b-assoc">Associação</label><input id="b-assoc" placeholder="Ex.: AF Viana do Castelo"></div><div><label for="b-fun">Função habitual</label><select id="b-fun">${opts(FUN,"")}</select></div><div><label for="b-tel">Telefone</label><input id="b-tel" inputmode="tel"></div><div><label for="b-mail">Email</label><input id="b-mail" inputmode="email"></div></div>
@@ -722,18 +773,19 @@ ${msg?`<p class="note">${esc(msg)}</p>`:""}`}
 const app=document.getElementById("app");
 function route(){
   const h=(location.hash||"#painel").slice(1);
-  const fpf=/^(arb|jogo|arbitros|fpf)/.test(h);
+  const fpf=/^(arb|jogo|arbitros|fpf|assist)/.test(h);
   document.getElementById("gJM").classList.toggle("on",!fpf);document.getElementById("gFPF").classList.toggle("on",fpf);
   document.querySelectorAll("#nav a").forEach(a=>{a.style.display=(a.dataset.g==="fpf")===fpf?"":"none"});
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(/^jogo/.test(h)?"arb-jogos":/^(roturas|mrp|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?h:h.split("-")[0])));
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(/^(jogo|assist)/.test(h)?"arb-jogos":/^(roturas|mrp|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?h:h.split("-")[0])));
   let html;
-  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="objetivos")html=objetivos();else if(h==="score")html=vScore();else if(h==="mapas")html=mapas();else if(h==="checklist")html=vChecklist();else if(h==="evolucao")html=vEvolucao();else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h==="arb-jogos")html=arbJogos();else if(h==="arb-pend")html=arbPend();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
+  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="objetivos")html=objetivos();else if(h==="score")html=vScore();else if(h==="mapas")html=mapas();else if(h==="checklist")html=vChecklist();else if(h==="evolucao")html=vEvolucao();else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h==="arb-jogos")html=arbJogos();else if(h==="arb-pend")html=arbPend();else if(h==="arb-obs")html=arbObs();else if(h.startsWith("assist-"))html=assistente(h.slice(7));else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
   app.innerHTML=html;msg="";
   {const on=document.querySelector("#nav a.on"),nv=document.getElementById("nav");if(on&&nv)nv.scrollLeft=on.offsetLeft-nv.clientWidth/2+on.clientWidth/2}
 }
 function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
 app.addEventListener("input",e=>{
-  const t=e.target;if(!cur&&!t.dataset.jk&&!t.dataset.jc)return;
+  const t=e.target;if(!cur&&!t.dataset.jk&&!t.dataset.jc&&!t.dataset.jo)return;
+  if(t.dataset.jo&&jg){jg.ob=jg.ob||{};jg.ob[t.dataset.jo]=t.value;return}
   if(t.dataset.jk&&jg){jg[t.dataset.jk]=t.value;const sp=document.getElementById("saidaP");if(sp){const s=saida(jg);sp.textContent=s?"Sair às "+s:"";sp.style.display=s?"":"none"}return}
   if(t.dataset.jc&&jg){jg.cartoes[+t.dataset.jc][t.dataset.f]=t.value;return}
   if(t.dataset.k){cur[t.dataset.k]=t.value}
@@ -748,6 +800,7 @@ app.addEventListener("input",e=>{
   try{sessionStorage.setItem(KEY+"_rascunho",JSON.stringify(cur))}catch(e){}
 });
 app.addEventListener("change",e=>{const t=e.target;
+  if(t.dataset.jo&&jg){jg.ob=jg.ob||{};jg.ob[t.dataset.jo]=t.value;return}
   if(t.dataset.jd&&jg){jg.docs[t.dataset.jd]=t.checked;return}
   if((t.dataset.rx||t.dataset.mx||t.dataset.cb||t.dataset.en||t.dataset.fc||t.dataset.ex)&&t.tagName==="SELECT")rerender();
   if(t.id==="mapaF"&&t.files[0]){const f=t.files[0];msg="A ler o ficheiro…";rerender();
@@ -764,6 +817,11 @@ app.addEventListener("click",e=>{
   if(b.dataset.ck){const s=cur.check[+b.dataset.ck];s.e=s.e===b.dataset.v?"":b.dataset.v;rerender();return}
   if(b.dataset.rdel){cur.roturas.splice(+b.dataset.rdel,1);rerender();return}
   const gv=id=>{const e=document.getElementById(id);return e?e.value.trim():""};
+  if(b.dataset.aresp||b.dataset.aseg||b.dataset.aant){const id=(location.hash.match(/assist-(.+)/)||[])[1];const j=db.arb.jogos.find(x=>x.id===id);if(!j)return;j.chk=j.chk||{};let i=+(j.chk._i||0);const k=PERG[i]&&PERG[i][1];
+    if(b.dataset.aant){j.chk._i=Math.max(0,i-1)}else{if(b.dataset.aresp)j.chk[k]=b.dataset.aresp;else if(!b.dataset.skip){const e=document.getElementById("aval");if(e)j.chk[k]=e.value}j.chk._i=i+1;if(i+1>=PERG.length)aplicarChk(j)}
+    if(jg&&jg.id===j.id)jg=null;save();rerender();window.scrollTo(0,0);return}
+  if(b.dataset.areset){const j=db.arb.jogos.find(x=>x.id===b.dataset.areset);j.chk._i=0;save();rerender();return}
+  if(b.dataset.cprel){const j=db.arb.jogos.find(x=>x.id===b.dataset.cprel);navigator.clipboard.writeText(relJogo(j)).then(()=>{msg="Relatório copiado."},()=>{msg="Não foi possível copiar."}).then(rerender);return}
   if(b.id==="gCasa"){db.arb.casa=gv("casa");save();msg="Morada guardada.";rerender();return}
   if(b.id==="addCart"){jg.cartoes.push({tipo:"Amarelo",eq:"",jog:"",num:"",min:"",mot:""});rerender();return}
   if(b.dataset.jcdel){jg.cartoes.splice(+b.dataset.jcdel,1);rerender();return}
