@@ -99,6 +99,10 @@ body{background:var(--bg)}
 .tile .tn{font-size:clamp(30px,5vw,40px);font-weight:800;line-height:1.05;color:var(--c,var(--brand2))}
 .tile .tt{font-weight:800;font-size:18px;margin-top:2px}.tile .ts{font-size:13px;color:var(--mut)}
 .tile .go{font-size:13px;font-weight:700;margin-top:8px;color:var(--brand2)}
+.grp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px;background:#1d252d;padding:4px;border-radius:14px}
+.grp a{text-align:center;padding:10px 8px;border-radius:11px;color:#c9d1d9;text-decoration:none;font-weight:800;font-size:14px;line-height:1.2}
+.grp a.on{background:#ffd84a;color:#101418}
+.grp a#gFPF.on{background:#5cc2c9}
 .subnav{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}.subnav a{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}.subnav a.on{background:var(--brand);color:#fff;border-color:var(--brand)}.ev.Reunião{background:#9fe0e4}.ev.Outro{background:light-dark(#dfe5ea,#3a4650);color:var(--ink)}
 @media(max-width:600px){.cal .d{min-height:54px}.ev{font-size:10px}}
 header h1{color:#fff;font-size:clamp(24px,3.4vw,32px);margin:0}
@@ -132,8 +136,9 @@ pre.rep{background:var(--card);border:1px solid var(--line)}
 </head>
 <body>
 <header class="top"><div>
-<div class="brand"><img class="logo" src="logo.svg" alt=""><div><h1>V.C.</h1><div class="note">Visitas e score das lojas · protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div></div></div>
-<nav id="nav"><a href="#painel">Painel</a><a href="#visita">Nova visita</a><a href="#historico">Visitas</a><a href="#alertas">Alertas</a><a href="#agenda">Agenda</a><a href="#arbitragem">Arbitragem</a><a href="#partilha">Partilha e reuniões</a><a href="#ajuda">Como fazer</a><a href="#definicoes">Definições</a></nav>
+<div class="brand"><img class="logo" src="logo.svg" alt=""><div><h1>V.C.</h1><div class="note">Replenishment (Jerónimo Martins) e arbitragem (FPF) · protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div></div></div>
+<div class="grp"><a href="#painel" id="gJM">Jerónimo Martins</a><a href="#arbitragem" id="gFPF">Federação Portuguesa de Futebol</a></div>
+<nav id="nav"><a data-g="jm" href="#painel">Painel</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Jogos</a><a data-g="fpf" href="#arb-novo">Novo jogo</a><a data-g="fpf" href="#arbitros">BI árbitros</a><a data-g="fpf" href="#arb-resumo">Resumo e km</a><a data-g="fpf" href="#fpf-agenda">Agenda</a></nav>
 </div></header>
 <main id="app"></main>
 <script>
@@ -269,7 +274,7 @@ function painel(){
    <a class="tile" href="#mrp" style="--c:#c0392b"><div class="tn">${tot("mrpRot")}</div><div class="tt">MRP</div><div class="ts">roturas por corte de MRP · ${tot("mrpT")} alterações</div><div class="go">Ver MRP ›</div></a>
    <a class="tile" href="#roturas" style="--c:#0b5d63"><div class="tn">${tot("rot")}</div><div class="tt">Roturas</div><div class="ts">${tot("pr")} prolongadas · ${tot("cs")} com stock</div><div class="go">Ver roturas ›</div></a>
    <a class="tile" href="#crise" style="--c:#e0a800"><div class="tn">${nCrise}</div><div class="tt">Lojas em crise</div><div class="ts">de ${L.length} lojas visitadas</div><div class="go">Ver lojas em crise ›</div></a>
-   ${(()=>{const hj=new Date().toISOString().slice(0,10);const ev=eventos().filter(e=>e.data>=hj);const n=ev[0];return `<a class="tile" href="#agenda" style="--c:#7b5cc4"><div class="tn">${ev.length}</div><div class="tt">Agenda</div><div class="ts">${n?"Próximo: "+esc(fmtD(n.data))+" "+esc(n.hora||"")+" · "+esc(evTit(n)):"sem compromissos marcados"}</div><div class="go">Ver agenda ›</div></a>`})()}
+   ${(()=>{const hj=new Date().toISOString().slice(0,10);const ev=eventos().filter(e=>e.data>=hj&&e.tipo!=="Jogo");const n=ev[0];return `<a class="tile" href="#agenda" style="--c:#7b5cc4"><div class="tn">${ev.length}</div><div class="tt">Agenda</div><div class="ts">${n?"Próximo: "+esc(fmtD(n.data))+" "+esc(n.hora||"")+" · "+esc(evTit(n)):"sem compromissos marcados"}</div><div class="go">Ver agenda ›</div></a>`})()}
    <a class="tile" href="#bilojas" style="--c:#5b6672"><div class="tn">${L.length}</div><div class="tt">BI das lojas</div><div class="ts">ficha de cada loja e última visita</div><div class="go">Ver BI das lojas ›</div></a>
   </div>
   <h2>${worst?esc(worst.v.loja)+" é a loja que precisa de mais atenção":"Visão geral das lojas"}</h2>
@@ -477,16 +482,18 @@ function gcal(r){const d=(r.data||"").replace(/-/g,""),t=(r.hora||"10:00").repla
 function convite(r){return `REUNIÃO – ${r.tema||"—"}\nData: ${fmtD(r.data)} às ${r.hora||"—"} (${r.dur||60} min)\nLojas: ${r.lojas||"todas"}\n${r.link?"Ligação: "+r.link+"\n":""}${r.notas?"\n"+r.notas:""}`}
 function eventos(){return [...(db.agenda||[]).map(e=>Object.assign({_k:"a"},e)),...(db.reunioes||[]).map(r=>({_k:"r",id:r.id,tipo:"Reunião",loja:r.lojas,data:r.data,hora:r.hora,dur:r.dur,notas:r.tema+(r.notas?" – "+r.notas:""),tema:r.tema,link:r.link})),...((db.arb&&db.arb.jogos)||[]).map(j=>({_k:"j",id:j.id,tipo:"Jogo",loja:j.campo,data:j.data,hora:j.hora,dur:120,notas:(j.casa||"")+" – "+(j.fora||"")+(j.comp?" · "+j.comp:""),tema:"Jogo "+(j.casa||"")+" – "+(j.fora||"")}))].filter(e=>e.data).sort((a,b)=>(a.data+(a.hora||"")).localeCompare(b.data+(b.hora||"")))}
 function evTit(e){return e.tipo==="Jogo"?e.tema:e.tipo==="Reunião"?(e.tema||"Reunião"):(e.tipo==="Visita"?"Visita "+(e.loja||""):(e.notas||"Evento"))}
-function agenda(){
+function agenda(g){
   const hoje=new Date().toISOString().slice(0,10);if(!mesV)mesV=hoje.slice(0,7);
   const [Y,M]=mesV.split("-").map(Number),first=new Date(Y,M-1,1),start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
-  const EV=eventos(),nomes=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const EV=eventos().filter(e=>g==="fpf"?e.tipo==="Jogo":e.tipo!=="Jogo"),nomes=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   let cells="";for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const ds=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");const ev=EV.filter(e=>e.data===ds);
     cells+=`<div class="d${d.getMonth()!==M-1?" out":""}${ds===hoje?" hoje":""}"><b>${d.getDate()}</b>${ev.map(e=>`<span class="ev ${esc(e.tipo)}" title="${esc((e.hora||"")+" "+evTit(e))}">${esc(e.tipo==="Visita"?(e.loja||"Visita"):evTit(e))}</span>`).join("")}</div>`}
   const prox=EV.filter(e=>e.data>=hoje).slice(0,15);
+  const calHTML=()=>`<div style="display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-bottom:8px"><button type="button" id="mesAnt" aria-label="Mês anterior">‹</button><b style="font-size:18px;text-align:center">${nomes[M-1]} ${Y}</b><button type="button" id="mesSeg" aria-label="Mês seguinte">›</button></div><div class="cal">${["seg","ter","qua","qui","sex","sáb","dom"].map(x=>`<div class="wd">${x}</div>`).join("")}${cells}</div>`;
+  if(g==="fpf")return `<h2>Agenda de jogos</h2><div class="row" style="justify-content:space-between;margin-bottom:8px"></div>${calHTML()}<p class="note">Para marcar um jogo use «Novo jogo». Cada jogo tem o botão para o pôr no Google Calendar.</p><div class="sec"><h3>Próximos jogos</h3>${prox.length?prox.map(e=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span><b>${fmtD(e.data)} ${esc(e.hora||"")}</b> ${esc(evTit(e))}</span><a href="#jogo-${esc(e.id)}">Abrir</a></div>`).join(""):`<div class="empty">Sem jogos marcados.</div>`}</div>`;
   return `<h2>Agenda</h2>
-  <div style="display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-bottom:8px"><button type="button" id="mesAnt" aria-label="Mês anterior">‹</button><b style="font-size:18px;text-align:center">${nomes[M-1]} ${Y}</b><button type="button" id="mesSeg" aria-label="Mês seguinte">›</button></div>
-  <div class="cal">${["seg","ter","qua","qui","sex","sáb","dom"].map(x=>`<div class="wd">${x}</div>`).join("")}${cells}</div>
+  ${calHTML()}
+
   <p class="note"><span class="ev Visita" style="display:inline">Visita</span> <span class="ev Reunião" style="display:inline">Reunião</span> <span class="ev Jogo" style="display:inline">Jogo</span> <span class="ev Outro" style="display:inline">Outro</span></p>
   <div class="sec"><h3>Marcar na agenda</h3><div class="grid">
    <div><label for="a-tipo">Tipo</label><select id="a-tipo">${opts(["Visita","Reunião","Outro"],"Visita","Escolher")}</select></div>
@@ -506,7 +513,7 @@ const DOCS=["Ficha de jogo","Relatório disciplinar","Relatório de incidentes",
 function jBlank(){return {id:"j"+Date.now(),data:new Date().toISOString().slice(0,10),hora:"15:00",comp:"",escalao:"",casa:"",fora:"",campo:"",morada:"",funcao:"Árbitro principal",equipa:"",km:"",min:"",antec:"60",portagens:"",estado:"Nomeado",gc:"",gf:"",cartoes:[],incidentes:"",obs:"",docs:{}}}
 function saida(j){if(!j.hora||j.min==="")return null;const [hh,mm]=j.hora.split(":").map(Number);const t=hh*60+mm-(+j.min||0)-(+j.antec||0);const x=((t%1440)+1440)%1440;return String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0")}
 function mapsDir(j){return "https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(db.arb.casa||"")+"&destination="+encodeURIComponent(j.morada||j.campo||"")+"&travelmode=driving"}
-function subnav(a){return `<div class="subnav">${[["arbitragem","Jogos"],["arb-novo","Novo jogo"],["arbitros","BI árbitros"],["arb-resumo","Resumo e km"]].map(([k,l])=>`<a href="#${k}" class="${a===k?"on":""}">${l}</a>`).join("")}</div>`}
+function subnav(a){return "";`<div class="subnav">${[["arbitragem","Jogos"],["arb-novo","Novo jogo"],["arbitros","BI árbitros"],["arb-resumo","Resumo e km"]].map(([k,l])=>`<a href="#${k}" class="${a===k?"on":""}">${l}</a>`).join("")}</div>`}
 function arbitragem(){
   const A=db.arb,hoje=new Date().toISOString().slice(0,10);const js=A.jogos.slice().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
   const prox=js.filter(j=>j.data>=hoje),pend=js.filter(j=>j.data<hoje&&j.estado!=="Relatório enviado");const n=prox[0];
@@ -602,9 +609,12 @@ ${msg?`<p class="note">${esc(msg)}</p>`:""}`}
 const app=document.getElementById("app");
 function route(){
   const h=(location.hash||"#painel").slice(1);
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+(/^(arb|jogo|arbitros)/.test(h)?"arbitragem":/^(roturas|mrp|crise|bilojas)$/.test(h)?"painel":h.split("-")[0])));
+  const fpf=/^(arb|jogo|arbitros|fpf)/.test(h);
+  document.getElementById("gJM").classList.toggle("on",!fpf);document.getElementById("gFPF").classList.toggle("on",fpf);
+  document.querySelectorAll("#nav a").forEach(a=>{a.style.display=(a.dataset.g==="fpf")===fpf?"":"none"});
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(/^jogo/.test(h)?"arbitragem":/^(roturas|mrp|crise|bilojas)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?"__":h.split("-")[0])));
   let html;
-  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda();else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
+  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
   app.innerHTML=html;msg="";
 }
 function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
