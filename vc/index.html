@@ -159,7 +159,7 @@ nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
 <header class="top"><div>
 <div class="brand"><img class="logo" src="logo.svg" alt=""><div><h1>Valter Canhita</h1><div class="note" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div></div></div>
 <div class="grp"><a href="#painel" id="gJM">Jerónimo Martins</a><a href="#arbitragem" id="gFPF">Federação Portuguesa de Futebol</a></div>
-<nav id="nav"><a data-g="jm" href="#painel">Dashboard</a><a data-g="jm" href="#trabalho">O meu trabalho</a><a data-g="jm" href="#crise">Lojas em crise</a><a data-g="jm" href="#checklist">Checklist</a><a data-g="jm" href="#evolucao">Evolução de objetivos</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#mapas">Mapas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Dashboard</a><a data-g="fpf" href="#arb-pend">Relatórios</a><a data-g="fpf" href="#arb-jogos">Jogos</a><a data-g="fpf" href="#arb-resumo">Evolução</a><a data-g="fpf" href="#arbitros">BI árbitros e clubes</a><a data-g="fpf" href="#fpf-agenda">Agenda</a><a data-g="all" href="#curriculo">Currículo</a></nav>
+<nav id="nav"><a data-g="jm" href="#painel">Dashboard</a><a data-g="jm" href="#trabalho">O meu trabalho</a><a data-g="jm" href="#crise">Lojas em crise</a><a data-g="jm" href="#checklist">Checklist</a><a data-g="jm" href="#evolucao">Evolução de objetivos</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#mapas">Mapas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Dashboard</a><a data-g="fpf" href="#arb-pend">Relatórios</a><a data-g="fpf" href="#arb-jogos">Jogos</a><a data-g="fpf" href="#arb-resumo">Evolução</a><a data-g="fpf" href="#arbitros">BI árbitros e clubes</a><a data-g="fpf" href="#fpf-agenda">Agenda</a><a data-g="all" href="#curriculo">Currículo</a></nav>
 </div></header>
 <main id="app"></main>
 <script>
@@ -969,9 +969,10 @@ function partilha(){
   ${msg?`<p class="note">${esc(msg)}</p>`:""}`;
 }
 function historico(){
-  if(!db.visitas.length)return `<div class="empty">Sem visitas guardadas.</div>`;
+  const nb=`<div class="row" style="margin-bottom:10px"><button type="button" class="pri" id="novaV">+ Registar visita</button></div>`;
+  if(!db.visitas.length)return nb+`<div class="empty">Sem visitas guardadas.</div>`;
   const vs=db.visitas.slice().sort((a,b)=>b.data.localeCompare(a.data));
-  return `<h2>Visitas guardadas</h2><table class="stack"><thead><tr><th>Data</th><th>Loja</th><th>Avaliação</th><th class="num">Conformidade</th><th class="num">Roturas</th><th>Ações</th></tr></thead><tbody>
+  return `<h2>Visitas guardadas</h2>${nb}<table class="stack"><thead><tr><th>Data</th><th>Loja</th><th>Avaliação</th><th class="num">Conformidade</th><th class="num">Roturas</th><th>Ações</th></tr></thead><tbody>
   ${vs.map(v=>{const c=calc(v);return `<tr><td>${fmtD(v.data)}</td><td>${esc(v.loja||"—")}</td><td>${pAval(v.aval)}</td><td class="num">${pct(c.conf)}</td><td class="num">${c.rot}</td><td><div class="row"><a href="#relatorio-${esc(v.id)}">Relatório</a><button type="button" data-ed="${esc(v.id)}">Editar</button><button type="button" class="warn" data-del="${esc(v.id)}">${delId===v.id?"Confirmar apagar":"Apagar"}</button></div></td></tr>`}).join("")}
   </tbody></table>`;
 }
@@ -1006,7 +1007,7 @@ function route(){
   const fpf=/^(arb|jogo|arbitros|fpf|assist)/.test(h);
   document.getElementById("gJM").classList.toggle("on",!fpf);document.getElementById("gFPF").classList.toggle("on",fpf);
   document.querySelectorAll("#nav a").forEach(a=>{a.style.display=a.dataset.g==="all"||(a.dataset.g==="fpf")===fpf?"":"none"});
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(/^arb(rel|mod)-/.test(h)?"arbitros":/^(jogo|assist)/.test(h)||h==="arb-novo"||h==="arb-obs"?"arb-jogos":/^(roturas|mrp|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?h:h.split("-")[0])));
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(h==="visita"?"historico":/^arb(rel|mod)-/.test(h)?"arbitros":/^(jogo|assist)/.test(h)||h==="arb-novo"||h==="arb-obs"?"arb-jogos":/^(roturas|mrp|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?h:h.split("-")[0])));
   let html;
   if(h==="visita")html=visita();else if(h==="trabalho")html=trabalho();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="objetivos")html=objetivos();else if(h==="score")html=vScore();else if(h==="mapas")html=mapas();else if(h==="checklist")html=vChecklist();else if(h==="evolucao")html=vEvolucao();else if(h==="curriculo")html=curriculo();else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h==="arb-jogos")html=arbJogos();else if(h==="arb-pend")html=arbPend();else if(h==="arb-obs")html=arbObs();else if(h.startsWith("arbrel-"))html=arbRel(h.slice(7));else if(h.startsWith("arbmod-"))html=modeloFPF(decodeURIComponent(h.slice(7)));else if(h.startsWith("assist-"))html=assistente(h.slice(7));else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
   app.innerHTML=html;msg="";
@@ -1107,6 +1108,7 @@ app.addEventListener("click",e=>{
   if(b.id==="addRot"){cur.roturas.push({cod:"",sec:"",art:"",mot:"",stock:"",arm:"",dias:"",acao:""});rerender();return}
   if(b.id==="guardar"){if(!cur.loja){msg="Escreva o nome da loja antes de guardar.";rerender();return}const i=db.visitas.findIndex(v=>v.id===cur.id);if(i>=0)db.visitas[i]=cur;else db.visitas.push(cur);save();const id=cur.id;cur=null;try{sessionStorage.removeItem(KEY+"_rascunho")}catch(e){}msg="Visita guardada.";location.hash="relatorio-"+id;return}
   if(b.id==="limpar"){cur=blank();rerender();return}
+  if(b.id==="novaV"){cur=null;location.hash="visita";return}
   if(b.id==="editar"||b.dataset.ed){const v=db.visitas.find(x=>x.id===(b.dataset.ed||b.dataset.id));cur=JSON.parse(JSON.stringify(v));location.hash="visita";return}
   if(b.dataset.del){if(delId===b.dataset.del){db.visitas=db.visitas.filter(v=>v.id!==delId);delId=null;save()}else delId=b.dataset.del;rerender();return}
   if(b.id==="copiar"){const v=db.visitas.find(x=>"relatorio-"+x.id===location.hash.slice(1));navigator.clipboard.writeText(relTexto(v)).then(()=>{msg="Relatório copiado.";rerender()},()=>{msg="Não foi possível copiar. Selecione o texto e copie à mão.";rerender()});return}
