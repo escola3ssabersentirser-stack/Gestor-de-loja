@@ -177,6 +177,20 @@ const CHECK=[
 [8,"Não há artigos fora do sortido no linear"],[8,"Os artigos descontinuados foram escoados"],
 [9,"Os responsáveis de secção conhecem os seus indicadores (roturas, MRP, quebras)"],[9,"Os responsáveis de secção sabem explicar as alterações de MRP que fizeram"],[9,"Os pontos do plano de ação da visita anterior foram resolvidos"],
 [10,"O plano de ação foi acordado com a gerência"],[10,"A data da próxima visita está marcada"]];
+const QUEST=[
+[0,"As últimas entregas chegaram completas e certas (palete, meia palete e unidade)?",[0,1]],[0,"Quando há diferenças na entrega, a loja regista e reclama no próprio dia?",[]],
+[1,"A mercadoria a mais no armazém tem ação definida (devolver, transferir, promover)?",[2]],[1,"Sabem explicar porque é que os artigos com cobertura mais alta têm tanto stock?",[24]],
+[2,"Sabem quantas roturas a loja tem hoje e o motivo de cada uma?",[3,4]],[2,"A reposição garante que não fica mercadoria no armazém, cais ou câmaras de artigos em rotura?",[5]],[2,"As roturas com 3 ou mais dias já foram comunicadas ao Replenishment, com a causa?",[7,8]],[2,"As roturas da última visita ficaram resolvidas?",[9]],
+[3,"O linear cumpre o planograma e todos os artigos têm etiqueta?",[10,11]],[3,"A capacidade do linear chega para a venda do dia sem repor várias vezes?",[12]],
+[4,"Quem altera o MRP e porquê? Cada alteração tem motivo registado?",[13,14,15]],[4,"O stock de sistema bate certo com o físico nos artigos verificados?",[6,17]],[4,"As propostas de encomenda automática só são alteradas com motivo?",[18]],[4,"O forecast acompanha as vendas reais dos últimos dias?",[21]],[4,"Os históricos estão limpos de roturas, promoções e dias atípicos?",[20]],[4,"As promoções, sazonalidade e eventos (incrementos) estão carregados?",[22]],[4,"As encomendas refletem a realidade da loja?",[16,23]],[4,"Os artigos novos e descontinuados estão corretos no sistema?",[19]],
+[5,"As encomendas de frutas e legumes, talho, peixaria e padaria estão ajustadas à venda?",[25,26,27]],[5,"As quebras de frescos estão dentro do objetivo?",[28]],
+[6,"As quebras são registadas todos os dias, com o motivo certo?",[29]],[6,"Os artigos de validade curta estão identificados e com redução de preço?",[30]],[6,"Fazem contagens regulares e não há stocks negativos?",[31,32]],
+[7,"O folheto chegou a tempo e estava no linear no primeiro dia?",[33]],[7,"Os topos estão abastecidos e as sobras de promoções foram tratadas?",[34,36]],[7,"As encomendas para promoções e datas especiais foram antecipadas?",[35]],
+[8,"O linear só tem artigos do sortido e os descontinuados já foram escoados?",[37,38]],
+[9,"Cada responsável de secção sabe os seus números de roturas, MRP e quebras?",[39]],[9,"Os responsáveis sabem explicar as alterações de MRP que fizeram?",[40]],[9,"O plano de ação da última visita foi cumprido?",[41]],
+[10,"O plano de ação foi acordado com a gerência e a próxima visita está marcada?",[42,43]]];
+const QRESP=[["S","Sim",100],["P","Em parte",50],["N","Não",0],["NA","N.A.",null]];
+function notaQ(v){const q=v.q||{};const r={};let s=0,n=0;QUEST.forEach(([a],i)=>{const x=q[i];const o=x&&QRESP.find(z=>z[0]===x.r);if(o&&o[2]!=null){s+=o[2];n++;r[a]=r[a]||[0,0];r[a][0]+=o[2];r[a][1]++}});return {tot:n?Math.round(s/n):null,area:r,resp:Object.values(q).filter(x=>x&&x.r).length}}
 const SEC=["Mercearia + Pet Food","Bebidas","Perecíveis Especializados","Perecíveis Não Especializados","Deterg. e Prod. Limpeza","Produtos Pessoais","Bazar"];
 const MRPM="Corte / alteração de MRP";
 const MOT=[MRPM,"Nível de serviço (entreposto)","Atraso na entrega","Regularização de stock","Promoção","Pico de vendas","Reativação / artigo novo","Previsão de vendas","Cobertura em risco","Mercadoria no armazém por repor","Sem causa identificada"];
@@ -526,6 +540,10 @@ function visita(){
   <div class="grid">${BI.map(([k,l])=>field(k,l)).join("")}</div>
   <h3>Visita</h3>
   <div class="grid">${field("data","Data da visita","date")}${field("visitante","Visitante")}${field("acomp","Acompanhado por")}${field("quebras","Quebras (% da venda)")}${field("cobertura","Cobertura de stock (dias)")}</div>
+  ${(()=>{const nq=notaQ(cur);let lq=-1;return `<details class="sec" ${cur.q&&Object.keys(cur.q).length?"open":""}><summary style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer"><h3 style="margin:0">Questões à equipa por tema</h3><span style="text-align:center"><b style="font-size:24px;color:var(--brand2)">${nq.tot==null?"—":nq.tot+"%"}</b><span class="note" style="display:block">${nq.resp}/${QUEST.length} respondidas</span></span></summary>
+  <div class="note" style="margin:6px 0">Faça as perguntas à gerência e aos responsáveis de secção. Cada resposta preenche logo os pontos da checklist: «Sim» passa a OK, «Em parte» e «Não» passam a Não OK.</div>
+  ${QUEST.map(([a,t,lk],i)=>{const hd=a!==lq?`<div class="area" style="display:flex;justify-content:space-between"><b>${esc(AREAS[a])}</b>${nq.area[a]?`<span class="pill ${nq.area[a][0]/nq.area[a][1]>=75?"p-ok":nq.area[a][0]/nq.area[a][1]>=50?"p-na":"p-bad"}">${Math.round(nq.area[a][0]/nq.area[a][1])}%</span>`:""}</div>`:"";lq=a;const x=(cur.q||{})[i]||{};
+   return hd+`<div class="ci"><p>${esc(t)}</p><div class="seg">${QRESP.map(([v,l])=>`<button type="button" data-q="${i}" data-v="${v}" class="${x.r===v?(v==="S"?"s-OK":v==="NA"?"s-NA":"s-NOK"):""}" aria-pressed="${x.r===v}">${l}</button>`).join("")}</div>${x.r&&x.r!=="S"&&x.r!=="NA"?`<div class="extra"><input aria-label="Resposta da loja" placeholder="O que a loja respondeu / porquê" data-qx="${i}" value="${esc(x.obs||"")}"></div>`:""}</div>`}).join("")}</details>`})()}
   <h3>Checklist</h3>
   <div class="note">Nos pontos «Não OK», escreva a observação, o responsável e o prazo: passam para o plano de ação do relatório.</div>
   ${CHECK.map(([a,t],i)=>{const h=a!==last?`<div class="area"><b>${esc(AREAS[a])}</b></div>`:"";last=a;const s=cur.check[i];
@@ -558,6 +576,7 @@ function relTexto(v){
   L.push(`FORECAST E VENDAS REAIS – 5 ARTIGOS`);fc.length?fc.forEach(r=>{const d=+r.fc>0&&r.real!==""?Math.round(((+r.real)-(+r.fc))/(+r.fc)*100):null;L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · forecast ${r.fc||"—"} · venda real ${r.real||"—"}${d!=null?" · desvio "+(d>0?"+":"")+d+"%":""} · incremento: ${r.inc||"—"} · histórico: ${r.hist||"—"}${r.acao?" · ação: "+r.acao:""}`)}):L.push("- Não analisados");L.push("");
   const cb=(v.cob||[]).filter(r=>r.art||r.cod);
   L.push(`COBERTURAS ALTAS – ARTIGOS ANALISADOS`);cb.length?cb.forEach(r=>L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · ${r.sec||"—"} · mínimo ${r.minimo||"—"} · venda/dia ${r.venda||"—"} · cobertura ${r.cobertura||"—"} dias · porquê: ${r.porque||"—"}${r.acao?" · ação: "+r.acao:""}`)):L.push("- Não analisados");L.push("");
+  const nq=notaQ(v);if(nq.resp){L.push(`QUESTÕES À EQUIPA – ${nq.tot==null?"—":nq.tot+"%"}`);let la=-1;QUEST.forEach(([a,t],i)=>{const x=(v.q||{})[i];if(!x||!x.r)return;if(a!==la){L.push(`${AREAS[a]}${nq.area[a]?" ("+Math.round(nq.area[a][0]/nq.area[a][1])+"%)":""}`);la=a}L.push(`- ${t} ${(QRESP.find(z=>z[0]===x.r)||[])[1]||""}${x.obs?" – "+x.obs:""}`)});L.push("")}
   const pa=v.check.map((s,i)=>[s,i]).filter(([s])=>s.e==="NOK");
   L.push(`PLANO DE AÇÃO`);pa.length?pa.forEach(([s,i])=>L.push(`- [${AREAS[CHECK[i][0]]}] ${CHECK[i][1]}${s.obs?" — "+s.obs:""}${s.resp?" · resp.: "+s.resp:""}${s.prazo?" · prazo: "+fmtD(s.prazo):""}`)):L.push("- Sem pontos a corrigir");
   return L.join("\n");
@@ -957,6 +976,7 @@ app.addEventListener("input",e=>{
   if(t.dataset.jc&&jg){jg.cartoes[+t.dataset.jc][t.dataset.f]=t.value;return}
   if(t.dataset.k){cur[t.dataset.k]=t.value}
   else if(t.dataset.cx){cur.check[+t.dataset.cx][t.dataset.f]=t.value}
+  else if(t.dataset.qx!=null){cur.q=cur.q||{};const x=cur.q[+t.dataset.qx]=cur.q[+t.dataset.qx]||{};x.obs=t.value;QUEST[+t.dataset.qx][2].forEach(j=>{const s=cur.check[j];if(s&&s.e==="NOK")s.obs=t.value})}
   else if(t.dataset.rx){cur.roturas[+t.dataset.rx][t.dataset.f]=t.value}
   else if(t.dataset.mx){cur.mrp[t.dataset.mx][t.dataset.f]=t.value}
   else if(t.dataset.en){cur.ent[+t.dataset.en][t.dataset.f]=t.value}
@@ -986,6 +1006,7 @@ app.addEventListener("change",e=>{const t=e.target;
 });
 app.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.q!=null&&b.dataset.v){const i=+b.dataset.q;cur.q=cur.q||{};const x=cur.q[i]=cur.q[i]||{};x.r=x.r===b.dataset.v?"":b.dataset.v;QUEST[i][2].forEach(j=>{const s=cur.check[j];if(!s)return;if(!x.r){s.e="";return}s.e=x.r==="S"?"OK":x.r==="NA"?"NA":"NOK";if(s.e==="NOK"&&!s.obs)s.obs=(x.r==="P"?"Em parte":"Não")+" – resposta da loja"});rerender();return}
   if(b.dataset.ck){const s=cur.check[+b.dataset.ck];s.e=s.e===b.dataset.v?"":b.dataset.v;rerender();return}
   if(b.dataset.rdel){cur.roturas.splice(+b.dataset.rdel,1);rerender();return}
   const gv=id=>{const e=document.getElementById(id);return e?e.value.trim():""};
