@@ -135,8 +135,8 @@ pre.rep{background:var(--card);border:1px solid var(--line)}
 {
 const AREAS=["Receção e cais","Armazém","Roturas","Linear","MRP e reposição","Frescos","Quebras e inventário","Promoções e folheto","Não sortido","Equipa","Fecho"];
 const CHECK=[
-[0,"As entregas chegam dentro da janela horária prevista"],[0,"A mercadoria é conferida à chegada (quantidades e guias)"],[0,"As divergências de entrega são registadas e comunicadas no próprio dia"],[0,"O cais está livre, sem mercadoria de entregas anteriores por arrumar"],[0,"Vasilhame, grades e paletes vazias estão separados e prontos para retorno"],[0,"As devoluções ao entreposto estão identificadas e prontas a seguir"],[0,"Nos 5 artigos conferidos, a entrega está correta ao nível da palete e da unidade"],
-[1,"O armazém está organizado por secção e família, com acessos livres"],[1,"A rotação FIFO/FEFO é cumprida"],[1,"Não há excesso de stock de reserva (mais do que o linear consegue escoar)"],[1,"Não há stock parado nem artigos sem venda no armazém"],[1,"As câmaras de frio e congelação estão organizadas e sem mercadoria por arrumar"],
+[0,"As entregas chegam dentro da janela horária prevista"],[0,"A mercadoria é conferida à chegada (quantidades e guias)"],[0,"As divergências de entrega são registadas e comunicadas no próprio dia"],[0,"O cais está livre, sem mercadoria de entregas anteriores por arrumar"],[0,"Vasilhame, grades e paletes vazias estão separados e prontos para retorno"],[0,"As devoluções ao entreposto estão identificadas e prontas a seguir"],[0,"As meias paletes chegam completas, corretas e identificadas (artigos e quantidades)"],[0,"Nos 5 artigos conferidos, a entrega está correta ao nível da palete, meia palete e unidade"],
+[1,"O armazém está organizado por secção e família, com acessos livres"],[1,"A rotação FIFO/FEFO é cumprida"],[1,"Não há excesso de stock de reserva (mais do que o linear consegue escoar)"],[1,"Não há stock parado nem artigos sem venda no armazém"],[1,"Os excessos estão identificados e têm ação (devolução, transferência ou promoção)"],[1,"As câmaras de frio e congelação estão organizadas e sem mercadoria por arrumar"],
 [2,"O nº de roturas está dentro do objetivo da loja"],[2,"Todas as roturas encontradas têm motivo identificado"],[2,"Não há roturas com stock (linear vazio com mercadoria no armazém, cais ou câmaras)"],[2,"O stock de sistema dos artigos em rotura está correto"],[2,"Não há roturas prolongadas (3 ou mais dias seguidos)"],[2,"As roturas prolongadas estão escaladas ao Replenishment, com a causa identificada"],[2,"As roturas registadas na visita anterior foram resolvidas"],
 [3,"O planograma é cumprido (faces e localizações)"],[3,"Todos os artigos têm etiqueta no linear"],[3,"A capacidade do linear é adequada à venda (sem reposições excessivas no dia)"],
 [4,"O nº de alterações de MRP no período é adequado"],[4,"As alterações de MRP têm motivo válido (venda, promoção, capacidade do linear)"],[4,"Nenhuma secção altera repetidamente o MRP do mesmo artigo"],[4,"O MRP está ajustado à venda e à capacidade do linear (amostragem de artigos)"],[4,"O stock de sistema coincide com o stock físico (amostragem de artigos)"],[4,"As propostas de encomenda automática não são alteradas sem motivo"],[4,"Os artigos novos e descontinuados estão corretos no sistema"],[4,"O MRP trabalha com históricos ajustados (sem dias de rotura, promoções ou dias atípicos a distorcer)"],[4,"O forecast está alinhado com as vendas reais (ver os 5 artigos analisados)"],[4,"Os incrementos (promoções, sazonalidade, eventos) estão carregados e corretos"],[4,"As encomendas estão ajustadas à realidade da loja"],[4,"Os 5 artigos com cobertura mais alta foram analisados (stock mínimo face à rotação)"],
@@ -149,6 +149,7 @@ const CHECK=[
 const SEC=["Mercearia + Pet Food","Bebidas","Perecíveis Especializados","Perecíveis Não Especializados","Deterg. e Prod. Limpeza","Produtos Pessoais","Bazar"];
 const MRPM="Corte / alteração de MRP";
 const MOT=[MRPM,"Nível de serviço (entreposto)","Atraso na entrega","Regularização de stock","Promoção","Pico de vendas","Reativação / artigo novo","Previsão de vendas","Cobertura em risco","Mercadoria no armazém por repor","Sem causa identificada"];
+const EXC=["Encomenda acima da venda","MRP / stock mínimo alto","Entrega a mais do que o pedido","Palete ou meia palete forçada","Sobra de promoção","Venda abaixo do previsto","Outro"];
 const PORQ=["Stock mínimo (MRP) acima da venda","Apresentação / caixa grande","Capacidade do linear demasiado grande","Artigo de rotação baixa (rever sortido)","Sobra de promoção","Previsão de vendas alta","Outro"];
 const AVAL=["Muito bom","Bom","A melhorar","Crítico"];
 const BI=[["loja","Loja"],["num","Nº da loja"],["morada","Morada / localidade"],["gerente","Gerente"],["distrito","Distrito"],["formato","Formato / área de venda (m²)"],["colab","Nº de colaboradores"],["horario","Horário de abertura"],["camioes","Nº de camiões por semana"],["entregas","Horário de entregas – entreposto (camiões)"],["frescos","Horário de entregas – frescos (camiões)"],["sistema","Sistema de reposição"]];
@@ -174,8 +175,8 @@ function seed(){
     v.aval=AVAL[[0,3,1,2][i]];v.fortes="Exemplo de pontos fortes";v.melhorar="Exemplo de pontos a melhorar";
     return v;});
 }
-function blank(){const v={id:"v"+Date.now(),data:new Date().toISOString().slice(0,10),visitante:"",acomp:"",quebras:"",cobertura:"",fortes:"",melhorar:"",aval:"",roturas:[],ent:Array.from({length:5},()=>({cod:"",art:"",nivel:"",enc:"",ent:"",obs:""})),fc:Array.from({length:5},()=>({cod:"",art:"",fc:"",real:"",inc:"",hist:"",acao:""})),cob:Array.from({length:5},()=>({cod:"",art:"",sec:"",minimo:"",cobertura:"",venda:"",porque:"",acao:""})),mrp:{},check:CHECK.map(()=>({e:"",obs:"",resp:"",prazo:""}))};BI.forEach(([k])=>v[k]="");SEC.forEach(s=>v.mrp[s]={n:0,art:"",mot:"",just:""});return v}
-function norm(v){v.check=v.check||[];while(v.check.length<CHECK.length)v.check.push({e:"",obs:"",resp:"",prazo:""});v.check.length=CHECK.length;["ent","cob","fc"].forEach(k=>{v[k]=v[k]||[];while(v[k].length<5)v[k].push({})});v.roturas=v.roturas||[];v.mrp=v.mrp||{};SEC.forEach(s=>v.mrp[s]=v.mrp[s]||{n:0,art:"",mot:"",just:""});return v}
+function blank(){const v={id:"v"+Date.now(),data:new Date().toISOString().slice(0,10),visitante:"",acomp:"",quebras:"",cobertura:"",fortes:"",melhorar:"",aval:"",roturas:[],ent:Array.from({length:5},()=>({cod:"",art:"",nivel:"",enc:"",ent:"",obs:""})),ex:Array.from({length:5},()=>({cod:"",art:"",sec:"",stock:"",cap:"",causa:"",acao:""})),fc:Array.from({length:5},()=>({cod:"",art:"",fc:"",real:"",inc:"",hist:"",acao:""})),cob:Array.from({length:5},()=>({cod:"",art:"",sec:"",minimo:"",cobertura:"",venda:"",porque:"",acao:""})),mrp:{},check:CHECK.map(()=>({e:"",obs:"",resp:"",prazo:""}))};BI.forEach(([k])=>v[k]="");SEC.forEach(s=>v.mrp[s]={n:0,art:"",mot:"",just:""});return v}
+function norm(v){v.check=v.check||[];while(v.check.length<CHECK.length)v.check.push({e:"",obs:"",resp:"",prazo:""});v.check.length=CHECK.length;["ent","cob","fc","ex"].forEach(k=>{v[k]=v[k]||[];while(v[k].length<5)v[k].push({})});v.roturas=v.roturas||[];v.mrp=v.mrp||{};SEC.forEach(s=>v.mrp[s]=v.mrp[s]||{n:0,art:"",mot:"",just:""});return v}
 function load(){try{const t=localStorage.getItem(KEY);if(t){db=Object.assign(db,JSON.parse(t));db.visitas.forEach(norm);db.arb=Object.assign({casa:"",jogos:[],arbitros:[]},db.arb||{});return}}catch(e){}db.visitas=seed()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 
@@ -273,19 +274,26 @@ function visita(){
   if(!cur)cur=blank();norm(cur);
   const c=calc(cur),lim=+db.limite||3;
   let last=-1;
-  return `
-  <h2>${cur.loja?esc(cur.loja):"Nova visita"}</h2>
-  <div class="kpis"><div class="k"><b>${pct(c.conf)}</b><span>conformidade</span></div><div class="k"><b>${c.rot}</b><span>roturas</span></div><div class="k"><b>${c.cs}</b><span>com stock</span></div><div class="k"><b>${c.pr}</b><span>prolongadas</span></div><div class="k"><b>${c.mrpT}</b><span>alterações MRP</span></div></div>
-  <h3>BI da Loja</h3>
-  <div class="grid">${BI.map(([k,l])=>field(k,l)).join("")}</div>
-  <h3>Visita</h3>
-  <div class="grid">${field("data","Data da visita","date")}${field("visitante","Visitante")}${field("acomp","Acompanhado por")}${field("quebras","Quebras (% da venda)")}${field("cobertura","Cobertura de stock (dias)")}</div>
-  <h3>Checklist</h3>
-  <div class="note">Nos pontos «Não OK», escreva a observação, o responsável e o prazo: passam para o plano de ação do relatório.</div>
-  ${CHECK.map(([a,t],i)=>{const h=a!==last?`<div class="area"><b>${esc(AREAS[a])}</b></div>`:"";last=a;const s=cur.check[i];
-   return h+`<div class="ci"><p>${esc(t)}</p><div class="seg">${[["OK","OK"],["NOK","Não OK"],["NA","N.A."]].map(([v,l])=>`<button type="button" data-ck="${i}" data-v="${v}" class="${s.e===v?"s-"+v:""}" aria-pressed="${s.e===v}">${l}</button>`).join("")}</div>
-   ${s.e==="NOK"?`<div class="extra"><input aria-label="Observação" placeholder="Observação" data-cx="${i}" data-f="obs" value="${esc(s.obs)}"><input aria-label="Responsável" placeholder="Responsável" data-cx="${i}" data-f="resp" value="${esc(s.resp)}"><input aria-label="Prazo" type="date" data-cx="${i}" data-f="prazo" value="${esc(s.prazo)}"></div>`:""}</div>`}).join("")}
-  <h3>Roturas</h3>
+  const EXB=`<div class="sec"><h3>Excessos – 5 artigos</h3><div class="note">Registe os artigos com mais stock do que o linear e a venda justificam, a causa e a ação.</div>
+  ${cur.ex.map((r,i)=>{const x=+r.stock>0&&+r.cap>0?(+r.stock)-(+r.cap):null;return `<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
+   <div><label>Código</label><input inputmode="numeric" data-ex="${i}" data-f="cod" value="${esc(r.cod)}"></div>
+   <div><label>Artigo</label><input data-ex="${i}" data-f="art" value="${esc(r.art)}"></div>
+   <div><label>Área</label><select data-ex="${i}" data-f="sec">${opts(SEC,r.sec)}</select></div>
+   <div><label>Stock em loja</label><input type="number" inputmode="decimal" data-ex="${i}" data-f="stock" value="${esc(r.stock)}"></div>
+   <div><label>Capacidade do linear</label><input type="number" inputmode="decimal" data-ex="${i}" data-f="cap" value="${esc(r.cap)}"></div>
+   <div><label>Causa</label><select data-ex="${i}" data-f="causa">${opts(EXC,r.causa)}</select></div>
+   <div style="grid-column:1/-1"><label>Ação</label><input data-ex="${i}" data-f="acao" value="${esc(r.acao)}" placeholder="Ex.: devolver ao entreposto, transferir, baixar MRP"></div></div>
+   ${x!=null&&x>0?`<div class="row" style="margin-top:8px"><span class="pill p-bad">Excesso de ${x} unidades</span></div>`:""}</div>`}).join("")}</div>`;
+  const B={1:EXB,0:`<div class="sec">  <h3>Conferência de entregas – 5 artigos</h3>
+  <div class="note">Escolha 5 artigos da última entrega e confirme se a quantidade recebida está certa, ao nível da palete, meia palete, caixa ou unidade.</div>
+  ${(cur.ent||(cur.ent=Array.from({length:5},()=>({})))).map((r,i)=>{const d=r.enc!==""&&r.ent!==""&&r.enc!=null&&r.ent!=null?(+r.ent)-(+r.enc):null;return `<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
+   <div><label>Código</label><input inputmode="numeric" data-en="${i}" data-f="cod" value="${esc(r.cod)}"></div>
+   <div><label>Artigo</label><input data-en="${i}" data-f="art" value="${esc(r.art)}"></div>
+   <div><label>Nível</label><select data-en="${i}" data-f="nivel">${opts(["Palete","Meia palete","Caixa","Unidade"],r.nivel)}</select></div>
+   <div><label>Quantidade na guia</label><input type="number" inputmode="decimal" data-en="${i}" data-f="enc" value="${esc(r.enc)}"></div>
+   <div><label>Quantidade contada</label><input type="number" inputmode="decimal" data-en="${i}" data-f="ent" value="${esc(r.ent)}"></div>
+   <div style="grid-column:1/-1"><label>Observação</label><input data-en="${i}" data-f="obs" value="${esc(r.obs)}"></div></div>
+   ${d!=null?`<div class="row" style="margin-top:8px">${d===0?`<span class="pill p-ok">Entrega correta</span>`:`<span class="pill p-bad">Diferença de ${d>0?"+":""}${d}</span>`}</div>`:""}</div>`}).join("")}</div>`,2:`<div class="sec">  <h3>Roturas</h3>
   <div class="note">Rotura com stock: stock de sistema acima de zero ou mercadoria encontrada no armazém. Prolongada: ${lim} ou mais dias.</div>
   ${cur.roturas.map((r,i)=>`<div class="card"><div class="rot">
    <div><label>Área</label><select data-rx="${i}" data-f="sec">${opts(SEC,r.sec)}</select></div>
@@ -301,22 +309,10 @@ function visita(){
   <details class="card"><summary><b>Colar lista de roturas</b> (do relatório do sistema ou da app da loja)</summary>
   <p class="note">Uma rotura por linha, separada por ponto e vírgula ou tabulação: código; artigo; área; dias em rotura; causa. Pode colar diretamente do Excel.</p>
   <textarea id="colarRot" placeholder="899088;Esponja Calçado 1un;Deterg. e Prod. Limpeza;25;Atraso na entrega"></textarea>
-  <button type="button" id="importRot">Acrescentar roturas</button></details>
-  <h3>Alterações de MRP por área</h3>
+  <button type="button" id="importRot">Acrescentar roturas</button></details></div>`,4:`<div class="sec">  <h3>Alterações de MRP por área</h3>
   <div class="scroll"><table><thead><tr><th>Área</th><th class="num">Nº alterações</th><th>Artigos (exemplos)</th><th>Motivo</th><th>Justificadas?</th></tr></thead><tbody>
   ${SEC.map(s=>{const m=cur.mrp[s]||(cur.mrp[s]={n:0,art:"",mot:"",just:""});return `<tr><td>${esc(s)}</td><td><input type="number" inputmode="numeric" style="width:90px" data-mx="${esc(s)}" data-f="n" value="${esc(m.n)}"></td><td><input data-mx="${esc(s)}" data-f="art" value="${esc(m.art)}"></td><td><input data-mx="${esc(s)}" data-f="mot" value="${esc(m.mot)}"></td><td><select data-mx="${esc(s)}" data-f="just">${opts(["Sim","Parcialmente","Não"],m.just,"—")}</select></td></tr>`}).join("")}
-  </tbody></table></div>
-  <h3>Conferência de entregas – 5 artigos</h3>
-  <div class="note">Escolha 5 artigos da última entrega e confirme se a quantidade recebida está certa, ao nível da palete ou da unidade.</div>
-  ${(cur.ent||(cur.ent=Array.from({length:5},()=>({})))).map((r,i)=>{const d=r.enc!==""&&r.ent!==""&&r.enc!=null&&r.ent!=null?(+r.ent)-(+r.enc):null;return `<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
-   <div><label>Código</label><input inputmode="numeric" data-en="${i}" data-f="cod" value="${esc(r.cod)}"></div>
-   <div><label>Artigo</label><input data-en="${i}" data-f="art" value="${esc(r.art)}"></div>
-   <div><label>Nível</label><select data-en="${i}" data-f="nivel">${opts(["Palete","Caixa","Unidade"],r.nivel)}</select></div>
-   <div><label>Quantidade na guia</label><input type="number" inputmode="decimal" data-en="${i}" data-f="enc" value="${esc(r.enc)}"></div>
-   <div><label>Quantidade contada</label><input type="number" inputmode="decimal" data-en="${i}" data-f="ent" value="${esc(r.ent)}"></div>
-   <div style="grid-column:1/-1"><label>Observação</label><input data-en="${i}" data-f="obs" value="${esc(r.obs)}"></div></div>
-   ${d!=null?`<div class="row" style="margin-top:8px">${d===0?`<span class="pill p-ok">Entrega correta</span>`:`<span class="pill p-bad">Diferença de ${d>0?"+":""}${d}</span>`}</div>`:""}</div>`}).join("")}
-  <h3>Forecast e vendas reais – 5 artigos</h3>
+  </tbody></table></div></div><div class="sec">  <h3>Forecast e vendas reais – 5 artigos</h3>
   <div class="note">Confirme se o MRP trabalha com históricos ajustados: compare o forecast com a venda real da semana, veja se os incrementos (promoção, sazonalidade, eventos) estão certos e se o histórico tem dias de rotura ou atípicos por limpar.</div>
   ${cur.fc.map((r,i)=>{const d=+r.fc>0&&r.real!==""&&r.real!=null?Math.round(((+r.real)-(+r.fc))/(+r.fc)*100):null;return `<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
    <div><label>Código</label><input inputmode="numeric" data-fc="${i}" data-f="cod" value="${esc(r.cod)}"></div>
@@ -326,8 +322,7 @@ function visita(){
    <div><label>Incremento aplicado?</label><select data-fc="${i}" data-f="inc">${opts(["Sim, correto","Sim, exagerado","Não, mas devia","Não aplicável"],r.inc)}</select></div>
    <div><label>Histórico ajustado?</label><select data-fc="${i}" data-f="hist">${opts(["Sim","Não – tem dias de rotura","Não – tem promoção/atípicos"],r.hist)}</select></div>
    <div style="grid-column:1/-1"><label>Ajuste à encomenda / ação</label><input data-fc="${i}" data-f="acao" value="${esc(r.acao)}"></div></div>
-   ${d!=null?`<div class="row" style="margin-top:8px"><span class="pill ${Math.abs(d)<=15?"p-ok":"p-bad"}">Desvio ${d>0?"+":""}${d}% face ao forecast</span></div>`:""}</div>`}).join("")}
-  <h3>Coberturas altas – 5 artigos</h3>
+   ${d!=null?`<div class="row" style="margin-top:8px"><span class="pill ${Math.abs(d)<=15?"p-ok":"p-bad"}">Desvio ${d>0?"+":""}${d}% face ao forecast</span></div>`:""}</div>`}).join("")}</div><div class="sec">  <h3>Coberturas altas – 5 artigos</h3>
   <div class="note">Escolha os 5 artigos com a cobertura mais alta (rotação mais baixa). Compare o stock mínimo com a venda e registe porque é que o stock está alto.</div>
   ${(cur.cob||(cur.cob=Array.from({length:5},()=>({})))).map((r,i)=>`<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
    <div><label>Código</label><input inputmode="numeric" data-cb="${i}" data-f="cod" value="${esc(r.cod)}"></div>
@@ -338,7 +333,19 @@ function visita(){
    <div><label>Cobertura (dias)</label><input type="number" inputmode="decimal" data-cb="${i}" data-f="cobertura" value="${esc(r.cobertura)}"></div>
    <div><label>Porquê?</label><select data-cb="${i}" data-f="porque">${opts(PORQ,r.porque)}</select></div>
    <div style="grid-column:1/-1"><label>Ação</label><input data-cb="${i}" data-f="acao" value="${esc(r.acao)}"></div></div>
-   ${+r.minimo>0&&+r.venda>0?`<div class="note" style="margin-top:6px">O stock mínimo cobre ${Math.round(r.minimo/r.venda)} dias de venda.</div>`:""}</div>`).join("")}
+   ${+r.minimo>0&&+r.venda>0?`<div class="note" style="margin-top:6px">O stock mínimo cobre ${Math.round(r.minimo/r.venda)} dias de venda.</div>`:""}</div>`).join("")}</div>`};
+  return `
+  <h2>${cur.loja?esc(cur.loja):"Nova visita"}</h2>
+  <div class="kpis"><div class="k"><b>${pct(c.conf)}</b><span>conformidade</span></div><div class="k"><b>${c.rot}</b><span>roturas</span></div><div class="k"><b>${c.cs}</b><span>com stock</span></div><div class="k"><b>${c.pr}</b><span>prolongadas</span></div><div class="k"><b>${c.mrpT}</b><span>alterações MRP</span></div></div>
+  <h3>BI da Loja</h3>
+  <div class="grid">${BI.map(([k,l])=>field(k,l)).join("")}</div>
+  <h3>Visita</h3>
+  <div class="grid">${field("data","Data da visita","date")}${field("visitante","Visitante")}${field("acomp","Acompanhado por")}${field("quebras","Quebras (% da venda)")}${field("cobertura","Cobertura de stock (dias)")}</div>
+  <h3>Checklist</h3>
+  <div class="note">Nos pontos «Não OK», escreva a observação, o responsável e o prazo: passam para o plano de ação do relatório.</div>
+  ${CHECK.map(([a,t],i)=>{const h=a!==last?`<div class="area"><b>${esc(AREAS[a])}</b></div>`:"";last=a;const s=cur.check[i];
+   return h+`<div class="ci"><p>${esc(t)}</p><div class="seg">${[["OK","OK"],["NOK","Não OK"],["NA","N.A."]].map(([v,l])=>`<button type="button" data-ck="${i}" data-v="${v}" class="${s.e===v?"s-"+v:""}" aria-pressed="${s.e===v}">${l}</button>`).join("")}</div>
+   ${s.e==="NOK"?`<div class="extra"><input aria-label="Observação" placeholder="Observação" data-cx="${i}" data-f="obs" value="${esc(s.obs)}"><input aria-label="Responsável" placeholder="Responsável" data-cx="${i}" data-f="resp" value="${esc(s.resp)}"><input aria-label="Prazo" type="date" data-cx="${i}" data-f="prazo" value="${esc(s.prazo)}"></div>`:""}</div>`+((i===CHECK.length-1||CHECK[i+1][0]!==a)?(B[a]||""):"")}).join("")}
   <h3>Avaliação</h3>
   <div class="grid"><div><label for="f-fortes">Pontos fortes</label><textarea id="f-fortes" data-k="fortes">${esc(cur.fortes)}</textarea></div><div><label for="f-melhorar">Pontos a melhorar</label><textarea id="f-melhorar" data-k="melhorar">${esc(cur.melhorar)}</textarea></div><div><label for="f-aval">Avaliação global</label><select id="f-aval" data-k="aval">${opts(AVAL,cur.aval)}</select></div></div>
   <div class="row" style="margin-top:18px"><button type="button" class="pri" id="guardar">Guardar visita e ver relatório</button><button type="button" id="limpar">Começar de novo</button></div>
@@ -358,6 +365,8 @@ function relTexto(v){
   L.push(`ROTURAS COM STOCK OU PROLONGADAS`);crit.length?crit.forEach(r=>L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · ${r.sec||"—"} · ${r.dias||0} dias · ${r.mot||"—"}${r.acao?" · ação: "+r.acao:""}`)):L.push("- Nenhuma");L.push("");
   const mr=SEC.filter(s=>+v.mrp[s]?.n>0);
   L.push(`ALTERAÇÕES DE MRP POR ÁREA`);mr.length?mr.forEach(s=>{const m=v.mrp[s];L.push(`- ${s}: ${m.n}${m.mot?" · "+m.mot:""}${m.just?" · justificadas: "+m.just:""}`)}):L.push("- Sem alterações");L.push("");
+  const ex=(v.ex||[]).filter(r=>r.art||r.cod);
+  L.push(`EXCESSOS – ARTIGOS`);ex.length?ex.forEach(r=>L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · ${r.sec||"—"} · stock ${r.stock||"—"} · linear ${r.cap||"—"} · causa: ${r.causa||"—"}${r.acao?" · ação: "+r.acao:""}`)):L.push("- Não registados");L.push("");
   const en=(v.ent||[]).filter(r=>r.art||r.cod);
   L.push(`CONFERÊNCIA DE ENTREGAS – 5 ARTIGOS`);en.length?en.forEach(r=>{const d=(r.enc!==""&&r.ent!=="")?(+r.ent)-(+r.enc):null;L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · ${r.nivel||"—"} · guia ${r.enc||"—"} · contado ${r.ent||"—"} · ${d==null?"—":d===0?"correta":"diferença "+(d>0?"+":"")+d}${r.obs?" · "+r.obs:""}`)}):L.push("- Não conferidas");L.push("");
   const fc=(v.fc||[]).filter(r=>r.art||r.cod);
@@ -385,13 +394,14 @@ function relVisual(v){
   const area=SEC.map(s=>[s,v.roturas.filter(r=>r.sec===s).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
   const chk=AREAS.map((a,i)=>{const it=v.check.map((s,j)=>[s,j]).filter(([s,j])=>CHECK[j]&&CHECK[j][0]===i);const ok=it.filter(([s])=>s.e==="OK").length,nok=it.filter(([s])=>s.e==="NOK").length;return [a,ok,nok]}).filter(x=>x[1]+x[2]);
   const pa=v.check.map((s,i)=>[s,i]).filter(([s])=>s.e==="NOK");
-  const en=(v.ent||[]).filter(r=>r.art||r.cod),fc=(v.fc||[]).filter(r=>r.art||r.cod),cb=(v.cob||[]).filter(r=>r.art||r.cod);
+  const exv=(v.ex||[]).filter(r=>r.art||r.cod),en=(v.ent||[]).filter(r=>r.art||r.cod),fc=(v.fc||[]).filter(r=>r.art||r.cod),cb=(v.cob||[]).filter(r=>r.art||r.cod);
   return `<div class="kpis"><div class="k"><b><span class="pill ${scCls(score(v))}" style="font-size:24px">${score(v)}</span></b><span>score da semana ${semana(v.data)}</span></div><div class="k"><b>${pAval(v.aval)}</b><span>avaliação</span></div><div class="k"><b>${pct(c.conf)}</b><span>conformidade</span></div><div class="k"><b>${c.rot}</b><span>roturas</span></div><div class="k"><b>${c.pr}</b><span>prolongadas (${lim}+ dias)</span></div><div class="k"><b>${c.mrpRot}</b><span>por corte de MRP</span></div><div class="k"><b>${c.cs}</b><span>com stock</span></div></div>
   <div class="two"><div class="sec"><h3>Roturas por causa</h3>${mot.length?barsC(mot,motCls):`<div class="empty">Sem roturas</div>`}</div><div class="sec"><h3>Roturas por área</h3>${area.length?barsC(area):`<div class="empty">Sem roturas</div>`}</div></div>
   <div class="two"><div class="sec"><h3>Há quanto tempo estão em rotura</h3>${barsC(faixas(v.roturas),fxCls)}</div>
   <div class="sec"><h3>Checklist por área</h3>${chk.length?`<table><thead><tr><th>Área</th><th class="num">OK</th><th class="num">Não OK</th></tr></thead><tbody>${chk.map(x=>`<tr><td>${esc(x[0])}</td><td class="num"><span class="pill p-ok">${x[1]}</span></td><td class="num">${x[2]?`<span class="pill p-bad">${x[2]}</span>`:"0"}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Checklist ainda não preenchida</div>`}</div></div>
   <div class="sec"><h3>Roturas mais antigas</h3>${rotTable(v.roturas,false,15)}</div>
   ${pa.length?`<div class="sec"><h3>Plano de ação</h3><table class="stack"><thead><tr><th>Área</th><th>Ponto</th><th>Observação</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>${pa.map(([s,i])=>`<tr><td>${esc(AREAS[CHECK[i][0]])}</td><td>${esc(CHECK[i][1])}</td><td>${esc(s.obs||"—")}</td><td>${esc(s.resp||"—")}</td><td>${fmtD(s.prazo)}</td></tr>`).join("")}</tbody></table></div>`:""}
+  ${exv.length?`<div class="sec"><h3>Excessos</h3><table class="stack"><thead><tr><th>Artigo</th><th class="num">Stock</th><th class="num">Linear</th><th>Excesso</th><th>Causa</th><th>Ação</th></tr></thead><tbody>${exv.map(r=>{const x=+r.stock>0&&+r.cap>0?(+r.stock)-(+r.cap):null;return `<tr><td>${esc(r.art)}</td><td class="num">${esc(r.stock||"—")}</td><td class="num">${esc(r.cap||"—")}</td><td>${x!=null&&x>0?`<span class="pill p-bad">+${x}</span>`:"—"}</td><td>${esc(r.causa||"—")}</td><td>${esc(r.acao||"—")}</td></tr>`}).join("")}</tbody></table></div>`:""}
   ${en.length?`<div class="sec"><h3>Conferência de entregas</h3><table class="stack"><thead><tr><th>Artigo</th><th>Nível</th><th class="num">Guia</th><th class="num">Contado</th><th>Resultado</th></tr></thead><tbody>${en.map(r=>{const d=(r.enc!==""&&r.ent!=="")?(+r.ent)-(+r.enc):null;return `<tr><td>${esc(r.art)}</td><td>${esc(r.nivel||"—")}</td><td class="num">${esc(r.enc||"—")}</td><td class="num">${esc(r.ent||"—")}</td><td>${d==null?"—":d===0?`<span class="pill p-ok">Correta</span>`:`<span class="pill p-bad">${d>0?"+":""}${d}</span>`}</td></tr>`}).join("")}</tbody></table></div>`:""}
   ${fc.length?`<div class="sec"><h3>Forecast e vendas reais</h3><table class="stack"><thead><tr><th>Artigo</th><th class="num">Forecast</th><th class="num">Venda real</th><th>Desvio</th><th>Incremento</th><th>Histórico</th></tr></thead><tbody>${fc.map(r=>{const d=+r.fc>0&&r.real!==""?Math.round(((+r.real)-(+r.fc))/(+r.fc)*100):null;return `<tr><td>${esc(r.art)}</td><td class="num">${esc(r.fc||"—")}</td><td class="num">${esc(r.real||"—")}</td><td>${d==null?"—":`<span class="pill ${Math.abs(d)<=15?"p-ok":"p-bad"}">${d>0?"+":""}${d}%</span>`}</td><td>${esc(r.inc||"—")}</td><td>${esc(r.hist||"—")}</td></tr>`}).join("")}</tbody></table></div>`:""}
   ${cb.length?`<div class="sec"><h3>Coberturas altas</h3><table class="stack"><thead><tr><th>Artigo</th><th class="num">Mínimo</th><th class="num">Venda/dia</th><th class="num">Cobertura</th><th>Porquê</th></tr></thead><tbody>${cb.map(r=>`<tr><td>${esc(r.art)}</td><td class="num">${esc(r.minimo||"—")}</td><td class="num">${esc(r.venda||"—")}</td><td class="num">${r.cobertura?`<span class="pill p-mid">${esc(r.cobertura)} dias</span>`:"—"}</td><td>${esc(r.porque||"—")}</td></tr>`).join("")}</tbody></table></div>`:""}`;
@@ -527,6 +537,7 @@ function ajuda(){return `<h2>Como fazer a visita</h2>
 <div class="card"><b>2. Contar roturas</b><p>Percorrer todos os corredores, secção a secção, de preferência sempre à mesma hora, para as visitas serem comparáveis. Rotura é um espaço vazio ou uma etiqueta sem produto. Registar cada artigo com a secção e o motivo.</p></div>
 <div class="card"><b>3. Rotura com stock</b><p>O linear está vazio mas a loja tem o artigo. Para detetar: ler a etiqueta com o terminal e ver o stock de sistema; se for maior que zero, procurar no armazém, cais, câmaras e topos. Se encontrar a mercadoria, é falha de reposição. Se não encontrar, o stock de sistema está errado: pedir contagem e acerto, senão a encomenda automática não volta a gerar.</p></div>
 <div class="card"><b>4. Rotura prolongada</b><p>Artigo em rotura há ${+db.limite||3} ou mais dias seguidos. Para detetar: consultar o histórico de stock e vendas (vendas a zero vários dias com stock a zero), comparar com a visita anterior e perguntar ao responsável da secção. Identificar a causa e escalar ao Replenishment com o código do artigo e a data de início.</p></div>
+<div class="card"><b>Excessos</b><p>Na área Armazém, registe até 5 artigos com excesso: stock em loja, capacidade do linear, causa (encomenda acima da venda, MRP alto, entrega a mais, palete ou meia palete forçada, sobra de promoção) e a ação.</p></div>
 <div class="card"><b>Conferência de entregas</b><p>Escolha 5 artigos da última entrega. Confirme o nível (palete, caixa ou unidade), a quantidade na guia e a quantidade contada. A app mostra se a entrega está correta ou qual é a diferença.</p></div>
 <div class="card"><b>5. Alertas semanais</b><p>No separador Alertas, cada loja tem uma mensagem pronta com as roturas prolongadas e as roturas por corte de MRP. Envie-a uma vez por semana por email ou WhatsApp e peça a causa e a ação de cada artigo.</p></div>
 <div class="card"><b>6. MRP, forecast e coberturas altas</b><p>Confirme que o MRP trabalha com históricos ajustados: escolha 5 artigos e compare o forecast com a venda real da semana (um desvio acima de 15% é sinal de alerta), veja se os incrementos de promoção, sazonalidade ou eventos estão certos e se o histórico tem dias de rotura ou atípicos por limpar. Ajuste as encomendas à realidade da loja. Escolha os 5 artigos com a cobertura mais alta (rotação mais baixa) e compare o stock mínimo com a venda média: se o mínimo cobre muitos dias de venda, o stock está alto. Registe o porquê (MRP acima da venda, caixa grande, linear demasiado grande, rotação baixa, sobra de promoção) e a ação. Consultar as alterações de MRP feitas pela loja no período, por secção, e quantas vezes. Sinais de alerta: o mesmo artigo alterado várias vezes, MRP acima da capacidade do linear (excesso no armazém), MRP abaixo da venda (roturas) e alterações sem motivo.</p></div>
@@ -563,13 +574,14 @@ app.addEventListener("input",e=>{
   else if(t.dataset.mx){cur.mrp[t.dataset.mx][t.dataset.f]=t.value}
   else if(t.dataset.en){cur.ent[+t.dataset.en][t.dataset.f]=t.value}
   else if(t.dataset.fc){cur.fc[+t.dataset.fc][t.dataset.f]=t.value}
+  else if(t.dataset.ex){cur.ex[+t.dataset.ex][t.dataset.f]=t.value}
   else if(t.dataset.cb){cur.cob[+t.dataset.cb][t.dataset.f]=t.value}
   else return;
   try{sessionStorage.setItem(KEY+"_rascunho",JSON.stringify(cur))}catch(e){}
 });
 app.addEventListener("change",e=>{const t=e.target;
   if(t.dataset.jd&&jg){jg.docs[t.dataset.jd]=t.checked;return}
-  if((t.dataset.rx||t.dataset.mx||t.dataset.cb||t.dataset.en||t.dataset.fc)&&t.tagName==="SELECT")rerender();
+  if((t.dataset.rx||t.dataset.mx||t.dataset.cb||t.dataset.en||t.dataset.fc||t.dataset.ex)&&t.tagName==="SELECT")rerender();
   if(t.id==="importar"&&t.files[0]){t.files[0].text().then(x=>{try{const d=JSON.parse(x);if(!Array.isArray(d.visitas))throw 0;db=Object.assign(db,d);save();msg="Dados importados."}catch(err){msg="Ficheiro inválido."}rerender()})}
 });
 app.addEventListener("click",e=>{
