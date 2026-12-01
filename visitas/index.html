@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visitas Replenishment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: claro e operacional, como um relatório de auditoria de loja
+   IDEA: a prancheta de visita — percorre-se de cima a baixo, e o painel é a folha-resumo do gestor
+   PICTURE: no painel, o número-chave (pior loja) sobre amarelo e as barras de roturas/MRP; na visita, a própria checklist
+   COLOUR and TYPE: branco, tinta #101418, amarelo #ffd84a só no número-chave, ardósia; Manrope
+   LAYOUT: barra de separadores no topo, conteúdo numa coluna até 1100px, cartões que empilham no telemóvel */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6672,#9aa6b2);--line:light-dark(#e3e7eb,#2a323a);--soft:light-dark(#f4f6f8,#182027);--y:#ffd84a;--ok:light-dark(#1f7a4d,#5fd39a);--bad:light-dark(#c0392b,#ff7b6b);--na:light-dark(#8a949e,#77828c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(5vw,16px) 0;max-width:1140px;margin:auto}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:28px 0 10px;line-height:1.2}
+h3{font-size:17px;margin:18px 0 8px}
+.note{font-size:13px;color:var(--mut)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:14px 0 0;border-bottom:1px solid var(--line)}
+nav a{flex:none;padding:10px 14px;border-radius:10px 10px 0 0;color:var(--mut);text-decoration:none;font-weight:700}
+nav a.on{color:var(--ink);background:var(--soft)}
+main{max-width:1140px;margin:auto;padding:8px max(5vw,16px) 60px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k{background:var(--soft);border-radius:12px;padding:12px 14px}
+.k b{display:block;font-size:clamp(24px,4vw,30px);line-height:1.1}
+.k span{font-size:13px;color:var(--mut)}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin:16px 0}
+.big{background:var(--y);color:#101418;border-radius:14px;padding:18px 20px}
+.big .n{font-size:clamp(30px,5vw,46px);font-weight:800;line-height:1.05}
+.focus{background:var(--soft);border-radius:14px;padding:16px 20px}
+.focus ol{margin:6px 0 0;padding-left:20px}
+.bars .r{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3em;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.bars .t{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.bars .t i{display:block;height:100%;background:var(--ink);border-radius:7px}
+.bars .v{text-align:right;font-weight:700}
+.bars .t i.red{background:var(--bad)}.bars .t i.amb{background:#e0a800}.bars .t i.grn{background:var(--ok)}
+.dbar{display:inline-block;height:10px;border-radius:5px;background:var(--bad);vertical-align:middle;margin-right:6px}
+.sec{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
+.sec h3{margin-top:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td.num,th.num{text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap}
+.p-ok{background:light-dark(#dff3e8,#173a2a);color:var(--ok)}.p-bad{background:light-dark(#fbe1dd,#3e1f1b);color:var(--bad)}.p-mid{background:light-dark(#fff2c2,#3b3212);color:light-dark(#7a5d00,#ffd84a)}.p-na{background:var(--soft);color:var(--na)}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:70px}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.warn{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ci{border-bottom:1px solid var(--line);padding:10px 0}
+.ci p{margin:0 0 6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-width:72px}
+.seg button.s-OK{background:var(--ok);color:#fff;border-color:var(--ok)}
+.seg button.s-NOK{background:var(--bad);color:#fff;border-color:var(--bad)}
+.seg button.s-NA{background:var(--na);color:#fff;border-color:var(--na)}
+.extra{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.rot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}
+.area{position:sticky;top:0;background:var(--bg);padding:10px 0 4px;z-index:1;border-bottom:2px solid var(--ink)}
+.empty{color:var(--mut);padding:20px;text-align:center;background:var(--soft);border-radius:12px}
+pre.rep{white-space:pre-wrap;background:var(--soft);padding:14px;border-radius:12px;font:14px/1.5 Manrope,sans-serif}
+.scroll{overflow-x:auto}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.extra{grid-template-columns:1fr}.bars .r{grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.5em}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<h1>Visitas Replenishment</h1>
+<div class="note">Protótipo com dados fictícios. Não introduzir dados reais das lojas sem autorização da empresa.</div>
+<nav id="nav"><a href="#painel">Painel</a><a href="#visita">Nova visita</a><a href="#historico">Visitas</a><a href="#alertas">Alertas</a><a href="#partilha">Partilha e reuniões</a><a href="#ajuda">Como fazer</a><a href="#definicoes">Definições</a></nav>
+</header>
+<main id="app"></main>
+<script>
+{
+const AREAS=["Receção e cais","Armazém","Roturas","Linear","MRP e reposição","Frescos","Quebras e inventário","Promoções e folheto","Não sortido","Equipa","Fecho"];
+const CHECK=[
+[0,"As entregas chegam dentro da janela horária prevista"],[0,"A mercadoria é conferida à chegada (quantidades e guias)"],[0,"As divergências de entrega são registadas e comunicadas no próprio dia"],[0,"O cais está livre, sem mercadoria de entregas anteriores por arrumar"],[0,"Vasilhame, grades e paletes vazias estão separados e prontos para retorno"],[0,"As devoluções ao entreposto estão identificadas e prontas a seguir"],[0,"Nos 5 artigos conferidos, a entrega está correta ao nível da palete e da unidade"],
+[1,"O armazém está organizado por secção e família, com acessos livres"],[1,"A rotação FIFO/FEFO é cumprida"],[1,"Não há excesso de stock de reserva (mais do que o linear consegue escoar)"],[1,"Não há stock parado nem artigos sem venda no armazém"],[1,"As câmaras de frio e congelação estão organizadas e sem mercadoria por arrumar"],
+[2,"O nº de roturas está dentro do objetivo da loja"],[2,"Todas as roturas encontradas têm motivo identificado"],[2,"Não há roturas com stock (linear vazio com mercadoria no armazém, cais ou câmaras)"],[2,"O stock de sistema dos artigos em rotura está correto"],[2,"Não há roturas prolongadas (3 ou mais dias seguidos)"],[2,"As roturas prolongadas estão escaladas ao Replenishment, com a causa identificada"],[2,"As roturas registadas na visita anterior foram resolvidas"],
+[3,"O planograma é cumprido (faces e localizações)"],[3,"Todos os artigos têm etiqueta no linear"],[3,"A capacidade do linear é adequada à venda (sem reposições excessivas no dia)"],
+[4,"O nº de alterações de MRP no período é adequado"],[4,"As alterações de MRP têm motivo válido (venda, promoção, capacidade do linear)"],[4,"Nenhuma secção altera repetidamente o MRP do mesmo artigo"],[4,"O MRP está ajustado à venda e à capacidade do linear (amostragem de artigos)"],[4,"O stock de sistema coincide com o stock físico (amostragem de artigos)"],[4,"As propostas de encomenda automática não são alteradas sem motivo"],[4,"Os artigos novos e descontinuados estão corretos no sistema"],[4,"O MRP trabalha com históricos ajustados (sem dias de rotura, promoções ou dias atípicos a distorcer)"],[4,"O forecast está alinhado com as vendas reais (ver os 5 artigos analisados)"],[4,"Os incrementos (promoções, sazonalidade, eventos) estão carregados e corretos"],[4,"As encomendas estão ajustadas à realidade da loja"],[4,"Os 5 artigos com cobertura mais alta foram analisados (stock mínimo face à rotação)"],
+[5,"As encomendas de fruta e legumes estão ajustadas à venda"],[5,"As encomendas de talho e peixaria estão ajustadas à venda"],[5,"A encomenda e a produção de padaria e pastelaria estão ajustadas à venda"],[5,"As quebras de frescos estão dentro do objetivo"],
+[6,"As quebras são registadas todos os dias, com o motivo correto"],[6,"Os artigos de validade curta estão identificados e com redução de preço"],[6,"As contagens e os acertos de stock são feitos com regularidade"],[6,"Não há stocks negativos"],
+[7,"O stock de folheto chegou a tempo e está no linear no primeiro dia"],[7,"Os topos e as zonas promocionais estão abastecidos"],[7,"As encomendas para promoções e datas especiais foram antecipadas"],[7,"As sobras de promoções anteriores foram tratadas (devolução ou escoamento)"],
+[8,"Não há artigos fora do sortido no linear"],[8,"Os artigos descontinuados foram escoados"],
+[9,"Os responsáveis de secção conhecem os seus indicadores (roturas, MRP, quebras)"],[9,"Os responsáveis de secção sabem explicar as alterações de MRP que fizeram"],[9,"Os pontos do plano de ação da visita anterior foram resolvidos"],
+[10,"O plano de ação foi acordado com a gerência"],[10,"A data da próxima visita está marcada"]];
+const SEC=["Mercearia + Pet Food","Bebidas","Perecíveis Especializados","Perecíveis Não Especializados","Deterg. e Prod. Limpeza","Produtos Pessoais","Bazar"];
+const MRPM="Corte / alteração de MRP";
+const MOT=[MRPM,"Nível de serviço (entreposto)","Atraso na entrega","Regularização de stock","Promoção","Pico de vendas","Reativação / artigo novo","Previsão de vendas","Cobertura em risco","Mercadoria no armazém por repor","Sem causa identificada"];
+const PORQ=["Stock mínimo (MRP) acima da venda","Apresentação / caixa grande","Capacidade do linear demasiado grande","Artigo de rotação baixa (rever sortido)","Sobra de promoção","Previsão de vendas alta","Outro"];
+const AVAL=["Muito bom","Bom","A melhorar","Crítico"];
+const BI=[["loja","Loja"],["num","Nº da loja"],["morada","Morada / localidade"],["gerente","Gerente"],["distrito","Distrito"],["formato","Formato / área de venda (m²)"],["colab","Nº de colaboradores"],["horario","Horário de abertura"],["camioes","Nº de camiões por semana"],["entregas","Horário de entregas – entreposto (camiões)"],["frescos","Horário de entregas – frescos (camiões)"],["sistema","Sistema de reposição"]];
+const KEY="visitasReplenishment_v3";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtD=d=>d?d.split("-").reverse().join("/"):"—";
+const pct=x=>x==null?"—":Math.round(x*100)+"%";
+let db={visitas:[],partilhas:[],reunioes:[],emails:"conceicao.alves1986@hotmail.com; valter.canhita@jeronimo-martins.com",limite:3};
+let cur=null,delId=null,msg="";
+
+function seed(){
+  let s=7;const r=()=>(s=(s*9301+49297)%233280)/233280;
+  const lojas=[["Loja Exemplo Centro","101","Distrito A"],["Loja Exemplo Norte","102","Distrito A"],["Loja Exemplo Rio","103","Distrito B"],["Loja Exemplo Praça","104","Distrito B"]];
+  const quals=[0.9,0.62,0.8,0.72];
+  return lojas.map((l,i)=>{
+    const v=blank();v.id="ex"+i;v.loja=l[0];v.num=l[1];v.distrito=l[2];v.gerente="Gerente fictício";v.data="2026-11-"+String(10+i*4).padStart(2,"0");v.visitante="Valter Canhita";v.sistema="Reposição Automática 2.0";v.quebras=(1.2+r()*1.5).toFixed(1);
+    v.check=CHECK.map(()=>{const x=r();return{e:x<quals[i]?"OK":x<quals[i]+0.05?"NA":"NOK",obs:"",resp:"",prazo:""}});
+    v.check.forEach((c,j)=>{if(c.e==="NOK"){c.obs="Exemplo: corrigir até à próxima visita";c.resp="Resp. de secção";}});
+    const n=Math.round(3+r()*(i===1?14:7));
+    for(let k=0;k<n;k++){const st=r()<0.35?Math.round(r()*20):0;v.roturas.push({sec:SEC[Math.floor(r()*SEC.length)],art:"Artigo exemplo "+(k+1),mot:st?"Mercadoria no armazém por repor":MOT[Math.floor(r()*MOT.length)],stock:st,arm:st?"Sim":"Não",dias:Math.floor(r()*6),acao:""});}
+    SEC.forEach(sec=>{v.mrp[sec]={n:r()<0.5?Math.floor(r()*(i===1?9:5)):0,art:"",mot:"",just:""};});
+    const fs=SEC[2];v.mrp[fs].n+=i===1?6:2;v.mrp[fs].mot="Ajustes à venda";v.mrp[fs].just=i===1?"Não":"Sim";
+    v.aval=AVAL[[0,3,1,2][i]];v.fortes="Exemplo de pontos fortes";v.melhorar="Exemplo de pontos a melhorar";
+    return v;});
+}
+function blank(){const v={id:"v"+Date.now(),data:new Date().toISOString().slice(0,10),visitante:"",acomp:"",quebras:"",cobertura:"",fortes:"",melhorar:"",aval:"",roturas:[],ent:Array.from({length:5},()=>({cod:"",art:"",nivel:"",enc:"",ent:"",obs:""})),fc:Array.from({length:5},()=>({cod:"",art:"",fc:"",real:"",inc:"",hist:"",acao:""})),cob:Array.from({length:5},()=>({cod:"",art:"",sec:"",minimo:"",cobertura:"",venda:"",porque:"",acao:""})),mrp:{},check:CHECK.map(()=>({e:"",obs:"",resp:"",prazo:""}))};BI.forEach(([k])=>v[k]="");SEC.forEach(s=>v.mrp[s]={n:0,art:"",mot:"",just:""});return v}
+function norm(v){v.check=v.check||[];while(v.check.length<CHECK.length)v.check.push({e:"",obs:"",resp:"",prazo:""});v.check.length=CHECK.length;["ent","cob","fc"].forEach(k=>{v[k]=v[k]||[];while(v[k].length<5)v[k].push({})});v.roturas=v.roturas||[];v.mrp=v.mrp||{};SEC.forEach(s=>v.mrp[s]=v.mrp[s]||{n:0,art:"",mot:"",just:""});return v}
+function load(){try{const t=localStorage.getItem(KEY);if(t){db=Object.assign(db,JSON.parse(t));db.visitas.forEach(norm);return}}catch(e){}db.visitas=seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+
+function calc(v){
+  const ok=v.check.filter(c=>c.e==="OK").length,nok=v.check.filter(c=>c.e==="NOK").length;
+  const lim=+db.limite||3;
+  const cs=v.roturas.filter(r=>+r.stock>0||r.arm==="Sim").length,pr=v.roturas.filter(r=>+r.dias>=lim).length;
+  let mrpT=0,top="",topN=0;for(const s in v.mrp){const n=+v.mrp[s].n||0;mrpT+=n;if(n>topN){topN=n;top=s}}
+  const areaN=AREAS.map((a,i)=>v.check.filter((c,j)=>CHECK[j][0]===i&&c.e==="NOK").length);
+  const mrpRot=v.roturas.filter(r=>r.mot===MRPM).length;
+  return{ok,nok,conf:ok+nok?ok/(ok+nok):null,rot:v.roturas.length,cs,pr,mrpT,top,areaN,mrpRot};
+}
+const PESOS=[["Checklist (conformidade)",40],["Roturas prolongadas",25],["Roturas por corte de MRP",15],["Total de roturas",10],["Entregas e forecast certos",10]];
+function score(v){const c=calc(v),P=[];
+  if(c.conf!=null)P.push([40,c.conf]);
+  P.push([25,Math.max(0,1-c.pr/30)]);P.push([15,Math.max(0,1-c.mrpRot/5)]);P.push([10,Math.max(0,1-c.rot/100)]);
+  const en=(v.ent||[]).filter(r=>r.enc!==""&&r.ent!==""&&r.enc!=null&&r.ent!=null),fc=(v.fc||[]).filter(r=>+r.fc>0&&r.real!==""&&r.real!=null);
+  const n=en.length+fc.length;if(n)P.push([10,(en.filter(r=>+r.enc===+r.ent).length+fc.filter(r=>Math.abs((+r.real-+r.fc)/+r.fc)<=0.15).length)/n]);
+  const W=P.reduce((s,p)=>s+p[0],0);return Math.round(P.reduce((s,p)=>s+p[0]*p[1],0)/W*100)}
+function semana(d){const t=new Date(d+"T12:00:00");const day=(t.getDay()+6)%7;t.setDate(t.getDate()-day+3);const f=new Date(t.getFullYear(),0,4);return t.getFullYear()+"-S"+String(1+Math.round(((t-f)/864e5-3+((f.getDay()+6)%7))/7)).padStart(2,"0")}
+const scCls=s=>s>=80?"p-ok":s>=60?"p-mid":"p-bad";
+function latest(){const m={};db.visitas.forEach(v=>{const k=(v.loja||"Sem nome").trim();if(!m[k]||v.data>m[k].data)m[k]=v});return Object.values(m)}
+function pAval(a){return a?`<span class="pill ${a==="Muito bom"||a==="Bom"?"p-ok":a==="Crítico"?"p-bad":"p-mid"}">${esc(a)}</span>`:"—"}
+function bars(rows){const mx=Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map(r=>`<div class="r"><span>${esc(r[0])}</span><div class="t"><i style="width:${r[1]/mx*100}%"></i></div><span class="v">${r[1]}</span></div>`).join("")}</div>`}
+
+function barsC(rows,cls){const mx=Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map(r=>`<div class="r"><span>${esc(r[0])}</span><div class="t"><i class="${typeof cls==="function"?cls(r):cls||""}" style="width:${r[1]/mx*100}%"></i></div><span class="v">${r[1]}</span></div>`).join("")}</div>`}
+const motCls=r=>r[0]===MRPM?"red":r[0]==="Sem causa identificada"?"amb":"";
+const fxCls=r=>/21|11/.test(r[0])?"red":/6/.test(r[0])?"amb":"grn";
+function faixas(rs){const F=[["1–2 dias",0,2],["3–5 dias",3,5],["6–10 dias",6,10],["11–20 dias",11,20],["21+ dias",21,9999]];return F.map(([l,a,b])=>[l,rs.filter(r=>(+r.dias||0)>=a&&(+r.dias||0)<=b).length])}
+function rotTable(rs,showLoja,n){const mx=Math.max(1,...rs.map(r=>+r.dias||0));const top=rs.slice().sort((a,b)=>(+b.dias||0)-(+a.dias||0)).slice(0,n||10);
+  return top.length?`<table class="stack"><thead><tr>${showLoja?"<th>Loja</th>":""}<th>Artigo</th><th>Área</th><th>Dias em rotura</th><th>Causa</th></tr></thead><tbody>${top.map(r=>`<tr>${showLoja?`<td>${esc(r._loja||"")}</td>`:""}<td>${r.cod?`<span class="note">${esc(r.cod)}</span><br>`:""}${esc(r.art)}</td><td>${esc(r.sec)}</td><td style="white-space:nowrap"><span class="dbar" style="width:${Math.max(6,(+r.dias||0)/mx*90)}px"></span><b>${esc(r.dias||0)}</b></td><td>${r.mot===MRPM?`<span class="pill p-bad">${esc(r.mot)}</span>`:esc(r.mot||"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Sem roturas</div>`}
+function painel(){
+  const L=latest();if(!L.length)return `<div class="empty">Ainda não há visitas. Comece em «Nova visita».</div>`;
+  const C=L.map(v=>({v,c:calc(v)}));
+  const withConf=C.filter(x=>x.c.conf!=null);
+  const worst=C.slice().sort((a,b)=>score(a.v)-score(b.v)||b.c.pr-a.c.pr)[0];
+  const maxRot=C.slice().sort((a,b)=>b.c.rot-a.c.rot)[0];
+  const avg=withConf.length?withConf.reduce((s,x)=>s+x.c.conf,0)/withConf.length:null;
+  const tot=k=>C.reduce((s,x)=>s+x.c[k],0);
+  const areaTot=AREAS.map((a,i)=>[a,C.reduce((s,x)=>s+x.c.areaN[i],0)]).sort((a,b)=>b[1]-a[1]);
+  const motTot=MOT.map(m=>[m,C.reduce((s,x)=>s+x.v.roturas.filter(r=>r.mot===m).length,0)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
+  const secTot=SEC.map(sc=>[sc,C.reduce((s,x)=>s+(+x.v.mrp[sc]?.n||0),0)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
+  const foco=[];
+  if(worst)foco.push(`Loja prioritária: <b>${esc(worst.v.loja)}</b> (score ${score(worst.v)}, ${worst.c.conf!=null?"conformidade "+pct(worst.c.conf)+", ":""}${worst.c.rot} roturas, ${worst.c.pr} prolongadas).`);
+  if(tot("mrpRot"))foco.push(`${tot("mrpRot")} roturas por corte de MRP: rever os parâmetros com as lojas.`);
+  if(maxRot&&worst&&maxRot.v!==worst.v&&maxRot.c.rot)foco.push(`Acompanhar também <b>${esc(maxRot.v.loja)}</b>, a loja com mais roturas (${maxRot.c.rot}).`);
+  if(areaTot[0]&&areaTot[0][1])foco.push(`Área mais crítica nas lojas: <b>${esc(areaTot[0][0])}</b> (${areaTot[0][1]} pontos Não OK).`);
+  if(tot("cs")>=tot("pr")&&tot("cs"))foco.push(`${tot("cs")} roturas com stock: o problema está na reposição em loja e na organização do armazém.`);
+  else if(tot("pr"))foco.push(`${tot("pr")} roturas prolongadas: rever encomendas, entreposto e MRP.`);
+  if(secTot[0])foco.push(`Secção que mais altera MRP: <b>${esc(secTot[0][0])}</b> (${secTot[0][1]} alterações). Confirmar se são justificadas.`);
+  return `
+  <h2>${worst?esc(worst.v.loja)+" é a loja que precisa de mais atenção":"Visão geral das lojas"}</h2>
+  <div class="kpis">
+   <div class="k"><b>${L.length}</b><span>lojas visitadas</span></div>
+   <div class="k"><b>${Math.round(C.reduce((s,x)=>s+score(x.v),0)/C.length)}</b><span>score médio</span></div>
+   <div class="k"><b>${pct(avg)}</b><span>conformidade média</span></div>
+   <div class="k"><b>${tot("rot")}</b><span>roturas</span></div>
+   <div class="k"><b>${tot("cs")}</b><span>roturas com stock</span></div>
+   <div class="k"><b>${tot("pr")}</b><span>roturas prolongadas</span></div>
+   <div class="k"><b>${tot("mrpRot")}</b><span>roturas por corte de MRP</span></div>
+   <div class="k"><b>${tot("mrpT")}</b><span>alterações de MRP</span></div>
+  </div>
+  <div class="hero">
+   <div class="big"><div>${L.length>1?"Pior loja (score mais baixo)":"Loja"}</div><div class="n">${worst?esc(worst.v.loja):"—"}</div><div>${worst?`Score ${score(worst.v)} · ${worst.c.conf!=null?"Conformidade "+pct(worst.c.conf)+" · "+worst.c.nok+" pontos a corrigir · ":""}${worst.c.rot} roturas · ${worst.c.pr} prolongadas · visita de ${fmtD(worst.v.data)}`:""}</div></div>
+   <div class="focus"><b>Onde focar a atenção</b><ol>${foco.map(f=>`<li>${f}</li>`).join("")}</ol></div>
+  </div>
+  ${(()=>{const rows=C.map(x=>{const s=score(x.v);const prev=db.visitas.filter(y=>(y.loja||"").trim()===(x.v.loja||"").trim()&&y.data<x.v.data).sort((a,b)=>b.data.localeCompare(a.data))[0];return {x,s,ps:prev?score(prev):null}}).sort((a,b)=>a.s-b.s);
+   return `<div class="sec"><h3>Score semanal de todas as lojas</h3><p class="note">De 0 a 100. Verde a partir de 80, amarelo de 60 a 79, vermelho abaixo de 60 (loja em crise). Ordenado da pior para a melhor.</p>
+   <table class="stack"><thead><tr><th>Loja</th><th>Semana</th><th>Score</th><th class="num">Variação</th><th class="num">Roturas</th><th class="num">Prolongadas</th><th class="num">Corte MRP</th></tr></thead><tbody>${rows.map(o=>`<tr><td><a href="#relatorio-${esc(o.x.v.id)}"><b>${esc(o.x.v.loja)}</b></a></td><td>${semana(o.x.v.data)}</td><td style="white-space:nowrap"><span class="dbar" style="width:${o.s}px;background:${o.s>=80?"var(--ok)":o.s>=60?"#e0a800":"var(--bad)"}"></span><span class="pill ${scCls(o.s)}">${o.s}</span></td><td class="num">${o.ps==null?"—":(o.s-o.ps>0?"▲ +":o.s-o.ps<0?"▼ ":"= ")+(o.s-o.ps)}</td><td class="num">${o.x.c.rot}</td><td class="num">${o.x.c.pr}</td><td class="num">${o.x.c.mrpRot}</td></tr>`).join("")}</tbody></table>
+   <details style="margin-top:8px"><summary>Modelo de avaliação</summary><table><thead><tr><th>Critério</th><th class="num">Peso</th><th>Como conta</th></tr></thead><tbody>
+   <tr><td>Checklist (conformidade)</td><td class="num">40</td><td>% de pontos OK</td></tr><tr><td>Roturas prolongadas</td><td class="num">25</td><td>perde tudo com 30 ou mais</td></tr><tr><td>Roturas por corte de MRP</td><td class="num">15</td><td>perde tudo com 5 ou mais</td></tr><tr><td>Total de roturas</td><td class="num">10</td><td>perde tudo com 100 ou mais</td></tr><tr><td>Entregas e forecast certos</td><td class="num">10</td><td>% dos 10 artigos conferidos sem erro (desvio do forecast até 15%)</td></tr></tbody></table><p class="note">Se um critério não foi preenchido, o score é calculado com os restantes.</p></details></div>`})()}
+  ${(()=>{const cr=C.map(x=>{const m=[];const sc=score(x.v);if(sc<60)m.push("score "+sc);if(x.v.aval==="Crítico")m.push("avaliação Crítico");if(x.c.conf!=null&&x.c.conf<0.7)m.push("conformidade "+pct(x.c.conf));if(x.c.pr>=20)m.push(x.c.pr+" roturas prolongadas");if(x.c.mrpRot>=3)m.push(x.c.mrpRot+" roturas por corte de MRP");return {x,m}}).filter(o=>o.m.length).sort((a,b)=>b.m.length-a.m.length||b.x.c.pr-a.x.c.pr);
+   return `<div class="sec" style="border-color:var(--bad)"><h3>Lojas em crise <span class="pill p-bad">${cr.length}</span></h3><p class="note">Entra aqui a loja com score abaixo de 60, avaliação Crítico, conformidade abaixo de 70%, 20 ou mais roturas prolongadas ou 3 ou mais roturas por corte de MRP.</p>${cr.length?`<div class="kpis">${cr.map(o=>`<a class="k" style="text-decoration:none;color:inherit;border-left:5px solid var(--bad)" href="#relatorio-${esc(o.x.v.id)}"><b>${esc(o.x.v.loja)}</b><span>${o.m.map(esc).join(" · ")}</span></a>`).join("")}</div>`:`<div class="empty">Nenhuma loja em crise</div>`}</div>`})()}
+  <h3>Como estão as lojas (última visita a cada uma)</h3>
+  <table class="stack"><thead><tr><th>Loja</th><th>Avaliação</th><th class="num">Conformidade</th><th class="num">Roturas</th><th class="num">Com stock</th><th class="num">Prolongadas</th><th class="num">MRP</th><th>Data</th></tr></thead><tbody>
+  ${C.sort((a,b)=>(a.c.conf??2)-(b.c.conf??2)).map(x=>`<tr><td><a href="#relatorio-${esc(x.v.id)}">${esc(x.v.loja)}</a></td><td>${pAval(x.v.aval)}</td><td class="num">${pct(x.c.conf)}</td><td class="num">${x.c.rot}</td><td class="num">${x.c.cs}</td><td class="num">${x.c.pr}</td><td class="num">${x.c.mrpT}</td><td>${fmtD(x.v.data)}</td></tr>`).join("")}
+  </tbody></table>
+  <div class="two">
+   <div><h3>Pontos da checklist a corrigir</h3>${areaTot.some(a=>a[1])?barsC(areaTot.filter(a=>a[1]),"red"):`<div class="empty">Checklist ainda não preenchida</div>`}</div>
+   <div><h3>Roturas por causa</h3>${motTot.length?barsC(motTot,motCls):`<div class="empty">Sem roturas</div>`}</div>
+  </div>
+  <div class="two">
+   <div class="sec"><h3>Roturas por área</h3>${barsC(SEC.map(sc=>[sc,C.reduce((s,x)=>s+x.v.roturas.filter(r=>r.sec===sc).length,0)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]))}</div>
+   <div class="sec"><h3>Há quanto tempo estão em rotura</h3>${barsC(faixas(C.flatMap(x=>x.v.roturas)),fxCls)}</div>
+  </div>
+  <div class="sec"><h3>As 10 roturas mais antigas</h3>${rotTable(C.flatMap(x=>x.v.roturas.map(r=>Object.assign({_loja:x.v.loja},r))),L.length>1,10)}</div>
+  <div class="sec"><h3>Roturas por corte de MRP</h3>${rotTable(C.flatMap(x=>x.v.roturas.filter(r=>r.mot===MRPM).map(r=>Object.assign({_loja:x.v.loja},r))),L.length>1,20)}</div>
+  <h3>Alterações de MRP por área</h3>${secTot.length?bars(secTot):`<div class="empty">Sem alterações</div>`}
+  `;
+}
+
+function opts(list,val,ph){return `<option value="">${ph||"Escolher"}</option>`+list.map(o=>`<option${o===val?" selected":""}>${esc(o)}</option>`).join("")}
+function field(k,l,type){return `<div><label for="f-${k}">${esc(l)}</label><input id="f-${k}" data-k="${k}" type="${type||"text"}" value="${esc(cur[k])}"></div>`}
+function visita(){
+  if(!cur)cur=blank();norm(cur);
+  const c=calc(cur),lim=+db.limite||3;
+  let last=-1;
+  return `
+  <h2>${cur.loja?esc(cur.loja):"Nova visita"}</h2>
+  <div class="kpis"><div class="k"><b>${pct(c.conf)}</b><span>conformidade</span></div><div class="k"><b>${c.rot}</b><span>roturas</span></div><div class="k"><b>${c.cs}</b><span>com stock</span></div><div class="k"><b>${c.pr}</b><span>prolongadas</span></div><div class="k"><b>${c.mrpT}</b><span>alterações MRP</span></div></div>
+  <h3>BI da Loja</h3>
+  <div class="grid">${BI.map(([k,l])=>field(k,l)).join("")}</div>
+  <h3>Visita</h3>
+  <div class="grid">${field("data","Data da visita","date")}${field("visitante","Visitante")}${field("acomp","Acompanhado por")}${field("quebras","Quebras (% da venda)")}${field("cobertura","Cobertura de stock (dias)")}</div>
+  <h3>Checklist</h3>
+  <div class="note">Nos pontos «Não OK», escreva a observação, o responsável e o prazo: passam para o plano de ação do relatório.</div>
+  ${CHECK.map(([a,t],i)=>{const h=a!==last?`<div class="area"><b>${esc(AREAS[a])}</b></div>`:"";last=a;const s=cur.check[i];
+   return h+`<div class="ci"><p>${esc(t)}</p><div class="seg">${[["OK","OK"],["NOK","Não OK"],["NA","N.A."]].map(([v,l])=>`<button type="button" data-ck="${i}" data-v="${v}" class="${s.e===v?"s-"+v:""}" aria-pressed="${s.e===v}">${l}</button>`).join("")}</div>
+   ${s.e==="NOK"?`<div class="extra"><input aria-label="Observação" placeholder="Observação" data-cx="${i}" data-f="obs" value="${esc(s.obs)}"><input aria-label="Responsável" placeholder="Responsável" data-cx="${i}" data-f="resp" value="${esc(s.resp)}"><input aria-label="Prazo" type="date" data-cx="${i}" data-f="prazo" value="${esc(s.prazo)}"></div>`:""}</div>`}).join("")}
+  <h3>Roturas</h3>
+  <div class="note">Rotura com stock: stock de sistema acima de zero ou mercadoria encontrada no armazém. Prolongada: ${lim} ou mais dias.</div>
+  ${cur.roturas.map((r,i)=>`<div class="card"><div class="rot">
+   <div><label>Área</label><select data-rx="${i}" data-f="sec">${opts(SEC,r.sec)}</select></div>
+   <div><label>Código</label><input inputmode="numeric" data-rx="${i}" data-f="cod" value="${esc(r.cod)}"></div>
+   <div><label>Artigo</label><input data-rx="${i}" data-f="art" value="${esc(r.art)}"></div>
+   <div><label>Motivo</label><select data-rx="${i}" data-f="mot">${opts(MOT,r.mot)}</select></div>
+   <div><label>Stock sistema</label><input type="number" inputmode="numeric" data-rx="${i}" data-f="stock" value="${esc(r.stock)}"></div>
+   <div><label>Stock no armazém?</label><select data-rx="${i}" data-f="arm">${opts(["Sim","Não"],r.arm)}</select></div>
+   <div><label>Dias em rotura</label><input type="number" inputmode="numeric" data-rx="${i}" data-f="dias" value="${esc(r.dias)}"></div>
+   <div style="grid-column:1/-1"><label>Ação corretiva</label><input data-rx="${i}" data-f="acao" value="${esc(r.acao)}"></div></div>
+   <div class="row" style="margin-top:8px">${+r.stock>0||r.arm==="Sim"?`<span class="pill p-bad">Rotura com stock</span>`:""}${+r.dias>=lim?`<span class="pill p-mid">Rotura prolongada</span>`:""}<button type="button" class="warn" data-rdel="${i}">Remover</button></div></div>`).join("")}
+  <div class="row"><button type="button" id="addRot">+ Adicionar rotura</button></div>
+  <details class="card"><summary><b>Colar lista de roturas</b> (do relatório do sistema ou da app da loja)</summary>
+  <p class="note">Uma rotura por linha, separada por ponto e vírgula ou tabulação: código; artigo; área; dias em rotura; causa. Pode colar diretamente do Excel.</p>
+  <textarea id="colarRot" placeholder="899088;Esponja Calçado 1un;Deterg. e Prod. Limpeza;25;Atraso na entrega"></textarea>
+  <button type="button" id="importRot">Acrescentar roturas</button></details>
+  <h3>Alterações de MRP por área</h3>
+  <div class="scroll"><table><thead><tr><th>Área</th><th class="num">Nº alterações</th><th>Artigos (exemplos)</th><th>Motivo</th><th>Justificadas?</th></tr></thead><tbody>
+  ${SEC.map(s=>{const m=cur.mrp[s]||(cur.mrp[s]={n:0,art:"",mot:"",just:""});return `<tr><td>${esc(s)}</td><td><input type="number" inputmode="numeric" style="width:90px" data-mx="${esc(s)}" data-f="n" value="${esc(m.n)}"></td><td><input data-mx="${esc(s)}" data-f="art" value="${esc(m.art)}"></td><td><input data-mx="${esc(s)}" data-f="mot" value="${esc(m.mot)}"></td><td><select data-mx="${esc(s)}" data-f="just">${opts(["Sim","Parcialmente","Não"],m.just,"—")}</select></td></tr>`}).join("")}
+  </tbody></table></div>
+  <h3>Conferência de entregas – 5 artigos</h3>
+  <div class="note">Escolha 5 artigos da última entrega e confirme se a quantidade recebida está certa, ao nível da palete ou da unidade.</div>
+  ${(cur.ent||(cur.ent=Array.from({length:5},()=>({})))).map((r,i)=>{const d=r.enc!==""&&r.ent!==""&&r.enc!=null&&r.ent!=null?(+r.ent)-(+r.enc):null;return `<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
+   <div><label>Código</label><input inputmode="numeric" data-en="${i}" data-f="cod" value="${esc(r.cod)}"></div>
+   <div><label>Artigo</label><input data-en="${i}" data-f="art" value="${esc(r.art)}"></div>
+   <div><label>Nível</label><select data-en="${i}" data-f="nivel">${opts(["Palete","Caixa","Unidade"],r.nivel)}</select></div>
+   <div><label>Quantidade na guia</label><input type="number" inputmode="decimal" data-en="${i}" data-f="enc" value="${esc(r.enc)}"></div>
+   <div><label>Quantidade contada</label><input type="number" inputmode="decimal" data-en="${i}" data-f="ent" value="${esc(r.ent)}"></div>
+   <div style="grid-column:1/-1"><label>Observação</label><input data-en="${i}" data-f="obs" value="${esc(r.obs)}"></div></div>
+   ${d!=null?`<div class="row" style="margin-top:8px">${d===0?`<span class="pill p-ok">Entrega correta</span>`:`<span class="pill p-bad">Diferença de ${d>0?"+":""}${d}</span>`}</div>`:""}</div>`}).join("")}
+  <h3>Forecast e vendas reais – 5 artigos</h3>
+  <div class="note">Confirme se o MRP trabalha com históricos ajustados: compare o forecast com a venda real da semana, veja se os incrementos (promoção, sazonalidade, eventos) estão certos e se o histórico tem dias de rotura ou atípicos por limpar.</div>
+  ${cur.fc.map((r,i)=>{const d=+r.fc>0&&r.real!==""&&r.real!=null?Math.round(((+r.real)-(+r.fc))/(+r.fc)*100):null;return `<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
+   <div><label>Código</label><input inputmode="numeric" data-fc="${i}" data-f="cod" value="${esc(r.cod)}"></div>
+   <div><label>Artigo</label><input data-fc="${i}" data-f="art" value="${esc(r.art)}"></div>
+   <div><label>Forecast da semana</label><input type="number" inputmode="decimal" data-fc="${i}" data-f="fc" value="${esc(r.fc)}"></div>
+   <div><label>Venda real da semana</label><input type="number" inputmode="decimal" data-fc="${i}" data-f="real" value="${esc(r.real)}"></div>
+   <div><label>Incremento aplicado?</label><select data-fc="${i}" data-f="inc">${opts(["Sim, correto","Sim, exagerado","Não, mas devia","Não aplicável"],r.inc)}</select></div>
+   <div><label>Histórico ajustado?</label><select data-fc="${i}" data-f="hist">${opts(["Sim","Não – tem dias de rotura","Não – tem promoção/atípicos"],r.hist)}</select></div>
+   <div style="grid-column:1/-1"><label>Ajuste à encomenda / ação</label><input data-fc="${i}" data-f="acao" value="${esc(r.acao)}"></div></div>
+   ${d!=null?`<div class="row" style="margin-top:8px"><span class="pill ${Math.abs(d)<=15?"p-ok":"p-bad"}">Desvio ${d>0?"+":""}${d}% face ao forecast</span></div>`:""}</div>`}).join("")}
+  <h3>Coberturas altas – 5 artigos</h3>
+  <div class="note">Escolha os 5 artigos com a cobertura mais alta (rotação mais baixa). Compare o stock mínimo com a venda e registe porque é que o stock está alto.</div>
+  ${(cur.cob||(cur.cob=Array.from({length:5},()=>({})))).map((r,i)=>`<div class="card"><b>Artigo ${i+1}</b><div class="rot" style="margin-top:6px">
+   <div><label>Código</label><input inputmode="numeric" data-cb="${i}" data-f="cod" value="${esc(r.cod)}"></div>
+   <div><label>Artigo</label><input data-cb="${i}" data-f="art" value="${esc(r.art)}"></div>
+   <div><label>Área</label><select data-cb="${i}" data-f="sec">${opts(SEC,r.sec)}</select></div>
+   <div><label>Stock mínimo (MRP)</label><input type="number" inputmode="decimal" data-cb="${i}" data-f="minimo" value="${esc(r.minimo)}"></div>
+   <div><label>Venda média por dia</label><input type="number" inputmode="decimal" data-cb="${i}" data-f="venda" value="${esc(r.venda)}"></div>
+   <div><label>Cobertura (dias)</label><input type="number" inputmode="decimal" data-cb="${i}" data-f="cobertura" value="${esc(r.cobertura)}"></div>
+   <div><label>Porquê?</label><select data-cb="${i}" data-f="porque">${opts(PORQ,r.porque)}</select></div>
+   <div style="grid-column:1/-1"><label>Ação</label><input data-cb="${i}" data-f="acao" value="${esc(r.acao)}"></div></div>
+   ${+r.minimo>0&&+r.venda>0?`<div class="note" style="margin-top:6px">O stock mínimo cobre ${Math.round(r.minimo/r.venda)} dias de venda.</div>`:""}</div>`).join("")}
+  <h3>Avaliação</h3>
+  <div class="grid"><div><label for="f-fortes">Pontos fortes</label><textarea id="f-fortes" data-k="fortes">${esc(cur.fortes)}</textarea></div><div><label for="f-melhorar">Pontos a melhorar</label><textarea id="f-melhorar" data-k="melhorar">${esc(cur.melhorar)}</textarea></div><div><label for="f-aval">Avaliação global</label><select id="f-aval" data-k="aval">${opts(AVAL,cur.aval)}</select></div></div>
+  <div class="row" style="margin-top:18px"><button type="button" class="pri" id="guardar">Guardar visita e ver relatório</button><button type="button" id="limpar">Começar de novo</button></div>
+  ${msg?`<p class="note">${esc(msg)}</p>`:""}`;
+}
+
+function relTexto(v){
+  const c=calc(v),lim=+db.limite||3;
+  const L=[];
+  L.push(`RELATÓRIO DE VISITA – ${v.loja||"—"}${v.num?" (loja "+v.num+")":""}`);
+  L.push(`Data: ${fmtD(v.data)} · Visitante: ${v.visitante||"—"} · Acompanhado por: ${v.acomp||"—"}`);
+  L.push(`Para: Gerência da loja e Replenishment Planning`,``);
+  L.push(`RESUMO`,`Score da semana (${semana(v.data)}): ${score(v)}/100`,`Avaliação global: ${v.aval||"—"}`,`Conformidade da checklist: ${pct(c.conf)} (${c.nok} pontos a corrigir)`,`Roturas: ${c.rot} · com stock: ${c.cs} · prolongadas (${lim}+ dias): ${c.pr} · por corte de MRP: ${c.mrpRot}`,`Alterações de MRP: ${c.mrpT}${c.top?" · área que mais altera: "+c.top:""}`,`Quebras: ${v.quebras?v.quebras+"%":"—"}`,`Pontos fortes: ${v.fortes||"—"}`,`Pontos a melhorar: ${v.melhorar||"—"}`,``);
+  const mot=MOT.map(m=>[m,v.roturas.filter(r=>r.mot===m).length]).filter(x=>x[1]);
+  L.push(`ROTURAS POR MOTIVO`);mot.length?mot.forEach(m=>L.push(`- ${m[0]}: ${m[1]}`)):L.push("- Sem roturas registadas");L.push("");
+  const crit=v.roturas.filter(r=>+r.stock>0||r.arm==="Sim"||+r.dias>=lim).sort((a,b)=>(+b.dias||0)-(+a.dias||0));
+  L.push(`ROTURAS COM STOCK OU PROLONGADAS`);crit.length?crit.forEach(r=>L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · ${r.sec||"—"} · ${r.dias||0} dias · ${r.mot||"—"}${r.acao?" · ação: "+r.acao:""}`)):L.push("- Nenhuma");L.push("");
+  const mr=SEC.filter(s=>+v.mrp[s]?.n>0);
+  L.push(`ALTERAÇÕES DE MRP POR ÁREA`);mr.length?mr.forEach(s=>{const m=v.mrp[s];L.push(`- ${s}: ${m.n}${m.mot?" · "+m.mot:""}${m.just?" · justificadas: "+m.just:""}`)}):L.push("- Sem alterações");L.push("");
+  const en=(v.ent||[]).filter(r=>r.art||r.cod);
+  L.push(`CONFERÊNCIA DE ENTREGAS – 5 ARTIGOS`);en.length?en.forEach(r=>{const d=(r.enc!==""&&r.ent!=="")?(+r.ent)-(+r.enc):null;L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · ${r.nivel||"—"} · guia ${r.enc||"—"} · contado ${r.ent||"—"} · ${d==null?"—":d===0?"correta":"diferença "+(d>0?"+":"")+d}${r.obs?" · "+r.obs:""}`)}):L.push("- Não conferidas");L.push("");
+  const fc=(v.fc||[]).filter(r=>r.art||r.cod);
+  L.push(`FORECAST E VENDAS REAIS – 5 ARTIGOS`);fc.length?fc.forEach(r=>{const d=+r.fc>0&&r.real!==""?Math.round(((+r.real)-(+r.fc))/(+r.fc)*100):null;L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · forecast ${r.fc||"—"} · venda real ${r.real||"—"}${d!=null?" · desvio "+(d>0?"+":"")+d+"%":""} · incremento: ${r.inc||"—"} · histórico: ${r.hist||"—"}${r.acao?" · ação: "+r.acao:""}`)}):L.push("- Não analisados");L.push("");
+  const cb=(v.cob||[]).filter(r=>r.art||r.cod);
+  L.push(`COBERTURAS ALTAS – ARTIGOS ANALISADOS`);cb.length?cb.forEach(r=>L.push(`- ${r.cod?r.cod+" ":""}${r.art||"—"} · ${r.sec||"—"} · mínimo ${r.minimo||"—"} · venda/dia ${r.venda||"—"} · cobertura ${r.cobertura||"—"} dias · porquê: ${r.porque||"—"}${r.acao?" · ação: "+r.acao:""}`)):L.push("- Não analisados");L.push("");
+  const pa=v.check.map((s,i)=>[s,i]).filter(([s])=>s.e==="NOK");
+  L.push(`PLANO DE AÇÃO`);pa.length?pa.forEach(([s,i])=>L.push(`- [${AREAS[CHECK[i][0]]}] ${CHECK[i][1]}${s.obs?" — "+s.obs:""}${s.resp?" · resp.: "+s.resp:""}${s.prazo?" · prazo: "+fmtD(s.prazo):""}`)):L.push("- Sem pontos a corrigir");
+  return L.join("\n");
+}
+function relatorio(id){
+  const v=db.visitas.find(x=>x.id===id);if(!v)return `<div class="empty">Visita não encontrada.</div>`;
+  const t=relTexto(v),subj=`Relatório de visita – ${v.loja||""} – ${fmtD(v.data)}`;
+  const href=`mailto:${encodeURIComponent(db.emails.replace(/\s/g,"")).replace(/%3B/gi,";").replace(/%40/g,"@")}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(t)}`;
+  return `<h2>Relatório – ${esc(v.loja||"—")}</h2>
+  <div class="row"><button type="button" class="pri" id="copiar">Copiar relatório</button><a href="${esc(href)}"><button type="button">Abrir no email</button></a><button type="button" id="editar" data-id="${esc(v.id)}">Editar visita</button></div>
+  <p class="note">Destinatários: ${esc(db.emails)} (alterar em Definições). Se o botão de email não abrir, use «Copiar relatório» e cole no email.</p>
+  ${msg?`<p class="note">${esc(msg)}</p>`:""}
+  ${relVisual(v)}
+  <details class="card"><summary><b>Ver o texto do relatório</b> (para copiar)</summary><pre class="rep">${esc(t)}</pre></details>`;
+}
+function relVisual(v){
+  const c=calc(v),lim=+db.limite||3;
+  const mot=MOT.map(m=>[m,v.roturas.filter(r=>r.mot===m).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  const area=SEC.map(s=>[s,v.roturas.filter(r=>r.sec===s).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  const chk=AREAS.map((a,i)=>{const it=v.check.map((s,j)=>[s,j]).filter(([s,j])=>CHECK[j]&&CHECK[j][0]===i);const ok=it.filter(([s])=>s.e==="OK").length,nok=it.filter(([s])=>s.e==="NOK").length;return [a,ok,nok]}).filter(x=>x[1]+x[2]);
+  const pa=v.check.map((s,i)=>[s,i]).filter(([s])=>s.e==="NOK");
+  const en=(v.ent||[]).filter(r=>r.art||r.cod),fc=(v.fc||[]).filter(r=>r.art||r.cod),cb=(v.cob||[]).filter(r=>r.art||r.cod);
+  return `<div class="kpis"><div class="k"><b><span class="pill ${scCls(score(v))}" style="font-size:24px">${score(v)}</span></b><span>score da semana ${semana(v.data)}</span></div><div class="k"><b>${pAval(v.aval)}</b><span>avaliação</span></div><div class="k"><b>${pct(c.conf)}</b><span>conformidade</span></div><div class="k"><b>${c.rot}</b><span>roturas</span></div><div class="k"><b>${c.pr}</b><span>prolongadas (${lim}+ dias)</span></div><div class="k"><b>${c.mrpRot}</b><span>por corte de MRP</span></div><div class="k"><b>${c.cs}</b><span>com stock</span></div></div>
+  <div class="two"><div class="sec"><h3>Roturas por causa</h3>${mot.length?barsC(mot,motCls):`<div class="empty">Sem roturas</div>`}</div><div class="sec"><h3>Roturas por área</h3>${area.length?barsC(area):`<div class="empty">Sem roturas</div>`}</div></div>
+  <div class="two"><div class="sec"><h3>Há quanto tempo estão em rotura</h3>${barsC(faixas(v.roturas),fxCls)}</div>
+  <div class="sec"><h3>Checklist por área</h3>${chk.length?`<table><thead><tr><th>Área</th><th class="num">OK</th><th class="num">Não OK</th></tr></thead><tbody>${chk.map(x=>`<tr><td>${esc(x[0])}</td><td class="num"><span class="pill p-ok">${x[1]}</span></td><td class="num">${x[2]?`<span class="pill p-bad">${x[2]}</span>`:"0"}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Checklist ainda não preenchida</div>`}</div></div>
+  <div class="sec"><h3>Roturas mais antigas</h3>${rotTable(v.roturas,false,15)}</div>
+  ${pa.length?`<div class="sec"><h3>Plano de ação</h3><table class="stack"><thead><tr><th>Área</th><th>Ponto</th><th>Observação</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>${pa.map(([s,i])=>`<tr><td>${esc(AREAS[CHECK[i][0]])}</td><td>${esc(CHECK[i][1])}</td><td>${esc(s.obs||"—")}</td><td>${esc(s.resp||"—")}</td><td>${fmtD(s.prazo)}</td></tr>`).join("")}</tbody></table></div>`:""}
+  ${en.length?`<div class="sec"><h3>Conferência de entregas</h3><table class="stack"><thead><tr><th>Artigo</th><th>Nível</th><th class="num">Guia</th><th class="num">Contado</th><th>Resultado</th></tr></thead><tbody>${en.map(r=>{const d=(r.enc!==""&&r.ent!=="")?(+r.ent)-(+r.enc):null;return `<tr><td>${esc(r.art)}</td><td>${esc(r.nivel||"—")}</td><td class="num">${esc(r.enc||"—")}</td><td class="num">${esc(r.ent||"—")}</td><td>${d==null?"—":d===0?`<span class="pill p-ok">Correta</span>`:`<span class="pill p-bad">${d>0?"+":""}${d}</span>`}</td></tr>`}).join("")}</tbody></table></div>`:""}
+  ${fc.length?`<div class="sec"><h3>Forecast e vendas reais</h3><table class="stack"><thead><tr><th>Artigo</th><th class="num">Forecast</th><th class="num">Venda real</th><th>Desvio</th><th>Incremento</th><th>Histórico</th></tr></thead><tbody>${fc.map(r=>{const d=+r.fc>0&&r.real!==""?Math.round(((+r.real)-(+r.fc))/(+r.fc)*100):null;return `<tr><td>${esc(r.art)}</td><td class="num">${esc(r.fc||"—")}</td><td class="num">${esc(r.real||"—")}</td><td>${d==null?"—":`<span class="pill ${Math.abs(d)<=15?"p-ok":"p-bad"}">${d>0?"+":""}${d}%</span>`}</td><td>${esc(r.inc||"—")}</td><td>${esc(r.hist||"—")}</td></tr>`}).join("")}</tbody></table></div>`:""}
+  ${cb.length?`<div class="sec"><h3>Coberturas altas</h3><table class="stack"><thead><tr><th>Artigo</th><th class="num">Mínimo</th><th class="num">Venda/dia</th><th class="num">Cobertura</th><th>Porquê</th></tr></thead><tbody>${cb.map(r=>`<tr><td>${esc(r.art)}</td><td class="num">${esc(r.minimo||"—")}</td><td class="num">${esc(r.venda||"—")}</td><td class="num">${r.cobertura?`<span class="pill p-mid">${esc(r.cobertura)} dias</span>`:"—"}</td><td>${esc(r.porque||"—")}</td></tr>`).join("")}</tbody></table></div>`:""}`;
+}
+function alertaTexto(v){
+  const lim=+db.limite||3,c=calc(v);
+  const pr=v.roturas.filter(r=>+r.dias>=lim).sort((a,b)=>(+b.dias||0)-(+a.dias||0));
+  const mr=v.roturas.filter(r=>r.mot===MRPM);
+  const L=[`ALERTA SEMANAL DE ROTURAS – ${v.loja||"—"}${v.num?" (loja "+v.num+")":""}`,`Dados de ${fmtD(v.data)} · Replenishment Planning`,``,
+  `Roturas: ${c.rot} · prolongadas (${lim}+ dias): ${pr.length} · por corte de MRP: ${mr.length}`,``];
+  if(mr.length){L.push("ROTURAS POR CORTE DE MRP – rever o parâmetro:");mr.forEach(r=>L.push(`- ${r.cod?r.cod+" ":""}${r.art} · ${r.dias||0} dias`));L.push("")}
+  const top=pr.filter(r=>r.mot!==MRPM).slice(0,15);
+  if(top.length){L.push(`ROTURAS PROLONGADAS (as ${top.length} mais antigas):`);top.forEach(r=>L.push(`- ${r.cod?r.cod+" ":""}${r.art} · ${r.dias} dias · ${r.mot||"sem causa"}`));if(pr.length-mr.length>top.length)L.push(`… e mais ${pr.length-mr.length-top.length}.`);L.push("")}
+  L.push("Pedimos que confirme até sexta-feira a causa e a ação de cada artigo. Obrigado.");
+  return L.join("\n");
+}
+function alertas(){
+  const L=latest();if(!L.length)return `<div class="empty">Sem visitas guardadas.</div>`;
+  const lim=+db.limite||3;
+  return `<h2>Alertas semanais às lojas</h2><p class="note">Um alerta por loja com as roturas prolongadas (${lim}+ dias) e as roturas por corte de MRP da última visita ou da última lista colada. Copie e envie por email ou WhatsApp.</p>
+  ${L.map(v=>{const c=calc(v),t=alertaTexto(v);return `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(v.loja)}</b><span><span class="pill p-mid">${c.pr} prolongadas</span> <span class="pill p-bad">${c.mrpRot} corte MRP</span></span></div>
+  <div class="row" style="margin:10px 0"><button type="button" class="pri" data-al="${esc(v.id)}">Copiar alerta</button><a href="https://wa.me/?text=${encodeURIComponent(t)}">Enviar por WhatsApp</a><a href="mailto:?subject=${encodeURIComponent("Alerta semanal de roturas – "+(v.loja||""))}&body=${encodeURIComponent(t)}">Enviar por email</a></div>
+  <div class="two"><div><h3>Roturas por causa</h3>${barsC(MOT.map(m=>[m,v.roturas.filter(r=>r.mot===m).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),motCls)}</div><div><h3>Há quanto tempo</h3>${barsC(faixas(v.roturas),fxCls)}</div></div>
+  <h3>Cortes de MRP e roturas mais antigas</h3>${rotTable(v.roturas.filter(r=>r.mot===MRPM||+r.dias>=lim),false,15)}
+  <details style="margin-top:10px"><summary>Ver o texto do alerta</summary><pre class="rep">${esc(t)}</pre></details></div>`}).join("")}
+  ${msg?`<p class="note">${esc(msg)}</p>`:""}`;
+}
+function gcal(r){const d=(r.data||"").replace(/-/g,""),t=(r.hora||"10:00").replace(":","")+"00";const [hh,mm]=(r.hora||"10:00").split(":").map(Number);const end=new Date(2000,0,1,hh,mm+(+r.dur||60));const t2=String(end.getHours()).padStart(2,"0")+String(end.getMinutes()).padStart(2,"0")+"00";return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(r.tema||"Reunião")}&dates=${d}T${t}/${d}T${t2}&details=${encodeURIComponent((r.lojas?"Lojas: "+r.lojas+"\n":"")+(r.link?"Ligação: "+r.link:""))}&ctz=Europe/Lisbon`}
+function convite(r){return `REUNIÃO – ${r.tema||"—"}\nData: ${fmtD(r.data)} às ${r.hora||"—"} (${r.dur||60} min)\nLojas: ${r.lojas||"todas"}\n${r.link?"Ligação: "+r.link+"\n":""}${r.notas?"\n"+r.notas:""}`}
+function partilha(){
+  const ps=(db.partilhas||[]).slice().reverse(),rs=(db.reunioes||[]).slice().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
+  return `<h2>Partilha com as lojas</h2><p class="note">Boas práticas, alterações de processo ou resultados que sejam úteis para todas as lojas. Cada partilha fica com texto pronto a enviar.</p>
+  <div class="card"><div class="grid"><div><label for="p-tit">Título</label><input id="p-tit" placeholder="Ex.: Como Portuzelo reduziu as roturas com stock"></div><div><label for="p-tipo">Tipo</label><select id="p-tipo">${opts(["Boa prática","Alteração de processo","Resultado / indicador","Aviso importante"],"")}</select></div></div>
+  <label for="p-txt" style="margin-top:10px">Mensagem</label><textarea id="p-txt"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="addP">Guardar partilha</button></div></div>
+  ${ps.length?ps.map(x=>{const t=`${x.tipo?x.tipo.toUpperCase()+" – ":""}${x.tit}\n\n${x.txt}`;return `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(x.tit)}</b><span class="note">${esc(x.tipo||"")} · ${fmtD(x.data)}</span></div><p style="white-space:pre-wrap">${esc(x.txt)}</p><div class="row"><button type="button" data-cp="p${esc(x.id)}">Copiar</button><a href="https://wa.me/?text=${encodeURIComponent(t)}">WhatsApp</a><a href="mailto:?subject=${encodeURIComponent(x.tit)}&body=${encodeURIComponent(t)}">Email</a><button type="button" class="warn" data-dp="${esc(x.id)}">${delId==="p"+x.id?"Confirmar apagar":"Apagar"}</button></div></div>`}).join(""):`<div class="empty">Ainda não há partilhas.</div>`}
+  <h2>Reuniões</h2>
+  <div class="card"><div class="grid"><div><label for="r-tema">Tema</label><input id="r-tema" placeholder="Ex.: Roturas prolongadas e MRP"></div><div><label for="r-data">Data</label><input id="r-data" type="date"></div><div><label for="r-hora">Hora</label><input id="r-hora" type="time" value="10:00"></div><div><label for="r-dur">Duração (min)</label><input id="r-dur" type="number" value="60"></div><div><label for="r-lojas">Lojas</label><input id="r-lojas" placeholder="Ex.: Portuzelo, Loja Exemplo Norte"></div><div><label for="r-link">Ligação Teams (opcional)</label><input id="r-link"></div></div>
+  <label for="r-notas" style="margin-top:10px">Assuntos</label><textarea id="r-notas"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="addR">Agendar reunião</button></div></div>
+  ${rs.length?`<table class="stack"><thead><tr><th>Data</th><th>Tema</th><th>Lojas</th><th>Ações</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${fmtD(r.data)} ${esc(r.hora)}</td><td>${esc(r.tema)}</td><td>${esc(r.lojas||"Todas")}</td><td><div class="row"><a href="${esc(gcal(r))}">Pôr no calendário</a><button type="button" data-cp="r${esc(r.id)}">Copiar convite</button><a href="https://wa.me/?text=${encodeURIComponent(convite(r))}">WhatsApp</a><button type="button" class="warn" data-dr="${esc(r.id)}">${delId==="r"+r.id?"Confirmar":"Apagar"}</button></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Sem reuniões agendadas.</div>`}
+  ${msg?`<p class="note">${esc(msg)}</p>`:""}`;
+}
+function historico(){
+  if(!db.visitas.length)return `<div class="empty">Sem visitas guardadas.</div>`;
+  const vs=db.visitas.slice().sort((a,b)=>b.data.localeCompare(a.data));
+  return `<h2>Visitas guardadas</h2><table class="stack"><thead><tr><th>Data</th><th>Loja</th><th>Avaliação</th><th class="num">Conformidade</th><th class="num">Roturas</th><th>Ações</th></tr></thead><tbody>
+  ${vs.map(v=>{const c=calc(v);return `<tr><td>${fmtD(v.data)}</td><td>${esc(v.loja||"—")}</td><td>${pAval(v.aval)}</td><td class="num">${pct(c.conf)}</td><td class="num">${c.rot}</td><td><div class="row"><a href="#relatorio-${esc(v.id)}">Relatório</a><button type="button" data-ed="${esc(v.id)}">Editar</button><button type="button" class="warn" data-del="${esc(v.id)}">${delId===v.id?"Confirmar apagar":"Apagar"}</button></div></td></tr>`}).join("")}
+  </tbody></table>`;
+}
+function ajuda(){return `<h2>Como fazer a visita</h2>
+<div class="card"><b>1. Início</b><p>Preencher o BI da Loja e os dados da visita. Os indicadores calculam-se sozinhos.</p></div>
+<div class="card"><b>2. Contar roturas</b><p>Percorrer todos os corredores, secção a secção, de preferência sempre à mesma hora, para as visitas serem comparáveis. Rotura é um espaço vazio ou uma etiqueta sem produto. Registar cada artigo com a secção e o motivo.</p></div>
+<div class="card"><b>3. Rotura com stock</b><p>O linear está vazio mas a loja tem o artigo. Para detetar: ler a etiqueta com o terminal e ver o stock de sistema; se for maior que zero, procurar no armazém, cais, câmaras e topos. Se encontrar a mercadoria, é falha de reposição. Se não encontrar, o stock de sistema está errado: pedir contagem e acerto, senão a encomenda automática não volta a gerar.</p></div>
+<div class="card"><b>4. Rotura prolongada</b><p>Artigo em rotura há ${+db.limite||3} ou mais dias seguidos. Para detetar: consultar o histórico de stock e vendas (vendas a zero vários dias com stock a zero), comparar com a visita anterior e perguntar ao responsável da secção. Identificar a causa e escalar ao Replenishment com o código do artigo e a data de início.</p></div>
+<div class="card"><b>Conferência de entregas</b><p>Escolha 5 artigos da última entrega. Confirme o nível (palete, caixa ou unidade), a quantidade na guia e a quantidade contada. A app mostra se a entrega está correta ou qual é a diferença.</p></div>
+<div class="card"><b>5. Alertas semanais</b><p>No separador Alertas, cada loja tem uma mensagem pronta com as roturas prolongadas e as roturas por corte de MRP. Envie-a uma vez por semana por email ou WhatsApp e peça a causa e a ação de cada artigo.</p></div>
+<div class="card"><b>6. MRP, forecast e coberturas altas</b><p>Confirme que o MRP trabalha com históricos ajustados: escolha 5 artigos e compare o forecast com a venda real da semana (um desvio acima de 15% é sinal de alerta), veja se os incrementos de promoção, sazonalidade ou eventos estão certos e se o histórico tem dias de rotura ou atípicos por limpar. Ajuste as encomendas à realidade da loja. Escolha os 5 artigos com a cobertura mais alta (rotação mais baixa) e compare o stock mínimo com a venda média: se o mínimo cobre muitos dias de venda, o stock está alto. Registe o porquê (MRP acima da venda, caixa grande, linear demasiado grande, rotação baixa, sobra de promoção) e a ação. Consultar as alterações de MRP feitas pela loja no período, por secção, e quantas vezes. Sinais de alerta: o mesmo artigo alterado várias vezes, MRP acima da capacidade do linear (excesso no armazém), MRP abaixo da venda (roturas) e alterações sem motivo.</p></div>
+<div class="card"><b>Partilha e reuniões</b><p>Em «Partilha e reuniões» guarde boas práticas e avisos úteis para todas as lojas, com texto pronto a enviar, e agende reuniões. Cada reunião tem um botão para a pôr no calendário e um convite para copiar ou enviar por WhatsApp.</p></div>
+<div class="card"><b>Score semanal</b><p>Cada loja recebe um score de 0 a 100 por semana: checklist 40 pontos, roturas prolongadas 25, cortes de MRP 15, total de roturas 10, entregas e forecast certos 10. Abaixo de 60 a loja fica em crise. O painel mostra todas as lojas, da pior para a melhor, com a variação face à visita anterior.</p></div>
+<div class="card"><b>7. Checklist e relatório</b><p>Marcar cada ponto como OK, Não OK ou N.A. No fim, «Guardar visita» gera o relatório para enviar à loja e ao Replenishment, e o Painel atualiza-se com a pior loja e onde focar a atenção.</p></div>`}
+function definicoes(){return `<h2>Definições</h2>
+<div class="grid"><div><label for="emails">Enviar relatórios para (separar com ;)</label><input id="emails" value="${esc(db.emails)}"></div><div><label for="limite">Rotura prolongada a partir de (dias)</label><input id="limite" type="number" value="${esc(db.limite)}"></div></div>
+<div class="row" style="margin-top:12px"><button type="button" class="pri" id="guardarDef">Guardar definições</button></div>
+<h3>Cópia de segurança</h3>
+<p class="note">Os dados ficam guardados só neste aparelho e neste navegador. Copie a cópia de segurança com regularidade.</p>
+<div class="row"><button type="button" id="exportar">Copiar dados</button><label style="margin:0"><span class="note">Importar dados (ficheiro .json)</span><input type="file" id="importar" accept=".json,application/json"></label></div>
+<h3>Dados de exemplo</h3>
+<div class="row"><button type="button" class="warn" id="apagarTudo">${delId==="all"?"Confirmar: apagar todas as visitas":"Apagar todas as visitas"}</button><button type="button" id="repor">Repor dados de exemplo</button></div>
+${msg?`<p class="note">${esc(msg)}</p>`:""}`}
+
+const app=document.getElementById("app");
+function route(){
+  const h=(location.hash||"#painel").slice(1);
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h.split("-")[0]));
+  let html;
+  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
+  app.innerHTML=html;msg="";
+}
+function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
+app.addEventListener("input",e=>{
+  const t=e.target;if(!cur)return;
+  if(t.dataset.k){cur[t.dataset.k]=t.value}
+  else if(t.dataset.cx){cur.check[+t.dataset.cx][t.dataset.f]=t.value}
+  else if(t.dataset.rx){cur.roturas[+t.dataset.rx][t.dataset.f]=t.value}
+  else if(t.dataset.mx){cur.mrp[t.dataset.mx][t.dataset.f]=t.value}
+  else if(t.dataset.en){cur.ent[+t.dataset.en][t.dataset.f]=t.value}
+  else if(t.dataset.fc){cur.fc[+t.dataset.fc][t.dataset.f]=t.value}
+  else if(t.dataset.cb){cur.cob[+t.dataset.cb][t.dataset.f]=t.value}
+  else return;
+  try{sessionStorage.setItem(KEY+"_rascunho",JSON.stringify(cur))}catch(e){}
+});
+app.addEventListener("change",e=>{const t=e.target;
+  if(t.dataset.rx||t.dataset.mx||t.dataset.cb||t.dataset.en||t.dataset.fc)rerender();
+  if(t.id==="importar"&&t.files[0]){t.files[0].text().then(x=>{try{const d=JSON.parse(x);if(!Array.isArray(d.visitas))throw 0;db=Object.assign(db,d);save();msg="Dados importados."}catch(err){msg="Ficheiro inválido."}rerender()})}
+});
+app.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.ck){const s=cur.check[+b.dataset.ck];s.e=s.e===b.dataset.v?"":b.dataset.v;rerender();return}
+  if(b.dataset.rdel){cur.roturas.splice(+b.dataset.rdel,1);rerender();return}
+  const gv=id=>{const e=document.getElementById(id);return e?e.value.trim():""};
+  if(b.id==="addP"){if(!gv("p-tit")||!gv("p-txt")){msg="Escreva o título e a mensagem.";rerender();return}db.partilhas.push({id:Date.now()+"",tit:gv("p-tit"),tipo:gv("p-tipo"),txt:gv("p-txt"),data:new Date().toISOString().slice(0,10)});save();msg="Partilha guardada.";rerender();return}
+  if(b.id==="addR"){if(!gv("r-tema")||!gv("r-data")){msg="Escreva o tema e a data.";rerender();return}db.reunioes.push({id:Date.now()+"",tema:gv("r-tema"),data:gv("r-data"),hora:gv("r-hora"),dur:gv("r-dur"),lojas:gv("r-lojas"),link:gv("r-link"),notas:gv("r-notas")});save();msg="Reunião agendada. Use «Pôr no calendário» para a guardar no Google Calendar.";rerender();return}
+  if(b.dataset.cp){const k=b.dataset.cp,id=k.slice(1);let t="";if(k[0]==="p"){const x=db.partilhas.find(y=>y.id===id);t=`${x.tipo?x.tipo.toUpperCase()+" – ":""}${x.tit}\n\n${x.txt}`}else{t=convite(db.reunioes.find(y=>y.id===id))}navigator.clipboard.writeText(t).then(()=>{msg="Copiado."},()=>{msg="Não foi possível copiar."}).then(rerender);return}
+  if(b.dataset.dp){const k="p"+b.dataset.dp;if(delId===k){db.partilhas=db.partilhas.filter(x=>x.id!==b.dataset.dp);delId=null;save()}else delId=k;rerender();return}
+  if(b.dataset.dr){const k="r"+b.dataset.dr;if(delId===k){db.reunioes=db.reunioes.filter(x=>x.id!==b.dataset.dr);delId=null;save()}else delId=k;rerender();return}
+  if(b.dataset.al){const v=db.visitas.find(x=>x.id===b.dataset.al);navigator.clipboard.writeText(alertaTexto(v)).then(()=>{msg="Alerta copiado."},()=>{msg="Não foi possível copiar."}).then(rerender);return}
+  if(b.id==="importRot"){const t=document.getElementById("colarRot").value;let n=0;t.split(/\r?\n/).forEach(l=>{const p=l.split(/\t|;/).map(s=>s.trim());if(p.length<2||!p[1])return;const sec=SEC.find(s=>s.toLowerCase().replace(/[^a-z]/g,"").slice(0,12)===(p[2]||"").toLowerCase().normalize("NFD").replace(/[^a-z]/g,"").slice(0,12))||p[2]||"";const mot=MOT.find(m=>(p[4]||"").toLowerCase()&&m.toLowerCase().startsWith((p[4]||"").toLowerCase().slice(0,6)))||(p[4]?p[4]:"");cur.roturas.push({cod:p[0],art:p[1],sec,dias:p[3]||"",mot,stock:"",arm:"",acao:""});n++});msg=n+" roturas acrescentadas.";rerender();return}
+  if(b.id==="addRot"){cur.roturas.push({cod:"",sec:"",art:"",mot:"",stock:"",arm:"",dias:"",acao:""});rerender();return}
+  if(b.id==="guardar"){if(!cur.loja){msg="Escreva o nome da loja antes de guardar.";rerender();return}const i=db.visitas.findIndex(v=>v.id===cur.id);if(i>=0)db.visitas[i]=cur;else db.visitas.push(cur);save();const id=cur.id;cur=null;try{sessionStorage.removeItem(KEY+"_rascunho")}catch(e){}msg="Visita guardada.";location.hash="relatorio-"+id;return}
+  if(b.id==="limpar"){cur=blank();rerender();return}
+  if(b.id==="editar"||b.dataset.ed){const v=db.visitas.find(x=>x.id===(b.dataset.ed||b.dataset.id));cur=JSON.parse(JSON.stringify(v));location.hash="visita";return}
+  if(b.dataset.del){if(delId===b.dataset.del){db.visitas=db.visitas.filter(v=>v.id!==delId);delId=null;save()}else delId=b.dataset.del;rerender();return}
+  if(b.id==="copiar"){const v=db.visitas.find(x=>"relatorio-"+x.id===location.hash.slice(1));navigator.clipboard.writeText(relTexto(v)).then(()=>{msg="Relatório copiado.";rerender()},()=>{msg="Não foi possível copiar. Selecione o texto e copie à mão.";rerender()});return}
+  if(b.id==="guardarDef"){db.emails=document.getElementById("emails").value;db.limite=+document.getElementById("limite").value||3;save();msg="Definições guardadas.";rerender();return}
+  if(b.id==="exportar"){navigator.clipboard.writeText(JSON.stringify(db)).then(()=>{msg="Dados copiados. Cole num ficheiro de texto e guarde com o nome visitas.json."},()=>{msg="Não foi possível copiar."}).then(rerender);return}
+  if(b.id==="apagarTudo"){if(delId==="all"){db.visitas=[];delId=null;save();msg="Todas as visitas foram apagadas."}else delId="all";rerender();return}
+  if(b.id==="repor"){db.visitas=seed();save();msg="Dados de exemplo repostos.";rerender();return}
+});
+load();
+try{const r=sessionStorage.getItem(KEY+"_rascunho");if(r)cur=JSON.parse(r)}catch(e){}
+window.addEventListener("hashchange",()=>{delId=null;route();window.scrollTo(0,0)});
+route();
+}
+</script>
+</body>
+</html>
