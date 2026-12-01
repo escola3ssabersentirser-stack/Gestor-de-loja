@@ -157,7 +157,7 @@ nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
 <header class="top"><div>
 <div class="brand"><img class="logo" src="logo.svg" alt=""><div><h1>Valter Canhita</h1><div class="note" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div></div></div>
 <div class="grp"><a href="#painel" id="gJM">Jerónimo Martins</a><a href="#arbitragem" id="gFPF">Federação Portuguesa de Futebol</a></div>
-<nav id="nav"><a data-g="jm" href="#painel">Painel</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Jogos</a><a data-g="fpf" href="#arb-novo">Novo jogo</a><a data-g="fpf" href="#arbitros">BI árbitros</a><a data-g="fpf" href="#arb-resumo">Resumo e km</a><a data-g="fpf" href="#fpf-agenda">Agenda</a></nav>
+<nav id="nav"><a data-g="jm" href="#painel">Painel</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#mapas">Mapas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Jogos</a><a data-g="fpf" href="#arb-novo">Novo jogo</a><a data-g="fpf" href="#arbitros">BI árbitros</a><a data-g="fpf" href="#arb-resumo">Resumo e km</a><a data-g="fpf" href="#fpf-agenda">Agenda</a></nav>
 </div></header>
 <main id="app"></main>
 <script>
@@ -216,6 +216,7 @@ function calc(v){
   let mrpT=0,top="",topN=0;for(const s in v.mrp){const n=+v.mrp[s].n||0;mrpT+=n;if(n>topN){topN=n;top=s}}
   const areaN=AREAS.map((a,i)=>v.check.filter((c,j)=>CHECK[j][0]===i&&c.e==="NOK").length);
   const mrpRot=v.roturas.filter(r=>r.mot===MRPM).length;
+  if(v.agg&&!v.roturas.length)return{ok,nok,conf:v.agg.conf!=null?v.agg.conf:(ok+nok?ok/(ok+nok):null),rot:+v.agg.rot||0,cs:+v.agg.cs||0,pr:+v.agg.pr||0,mrpT:+v.agg.mrpT||mrpT,top,areaN,mrpRot:+v.agg.mrp||0};
   return{ok,nok,conf:ok+nok?ok/(ok+nok):null,rot:v.roturas.length,cs,pr,mrpT,top,areaN,mrpRot};
 }
 const PESOS=[["Checklist (conformidade)",40],["Roturas prolongadas",25],["Roturas por corte de MRP",15],["Total de roturas",10],["Entregas e forecast certos",10]];
@@ -289,6 +290,35 @@ function vScore(){
   <div class="sec"><h3>Ranking da semana</h3>${com.length?`<table><thead><tr><th class="num">#</th><th>Loja</th><th>Score</th><th class="num">Variação</th></tr></thead><tbody>${com.map((r,k)=>`<tr><td class="num"><b>${k+1}</b></td><td><a href="#relatorio-${esc(r.v.id)}">${esc(r.l)}</a></td><td style="white-space:nowrap"><span class="dbar" style="width:${Math.round(r.s*0.6)}px;background:${r.s>=80?"var(--ok)":r.s>=60?"#e08a00":"var(--bad)"}"></span><span class="pill ${scCls(r.s)}">${r.s}</span></td><td class="num">${r.ps==null?"—":(r.s-r.ps>0?"▲ +":r.s-r.ps<0?"▼ ":"= ")+(r.s-r.ps)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Nenhuma loja visitada nesta semana.</div>`}
   ${rows.filter(r=>r.s==null).length?`<p class="note">Sem visita nesta semana: ${rows.filter(r=>r.s==null).map(r=>esc(r.l)).join(", ")}.</p>`:""}</div>
   <div class="sec"><h3>Evolução semanal</h3><div class="scroll"><table><thead><tr><th>Loja</th>${ult.map(s=>`<th class="num">S${s.split("-S")[1]}</th>`).join("")}</tr></thead><tbody>${lojas.map(l=>`<tr><td>${esc(l)}</td>${ult.map(s=>{const v=at(l,s);return cell(v?score(v):null)}).join("")}</tr>`).join("")}</tbody></table></div></div>`}
+const norm1=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9%]/g,"");
+const COLS={loja:["loja","nomeloja","store","nomedaloja"],num:["nloja","numloja","numero","nºloja","nloja","codloja","numerodaloja"],data:["data","dia","date"],cod:["codigo","material","cod","artigocod","codartigo"],art:["artigo","descricao","designacao","produto"],sec:["area","divisao","seccao","secao"],dias:["dias","diasemrotura","diasrotura","streak"],mot:["causa","motivo","causaprincipal"],rot:["roturas","totalroturas","nroturas"],pr:["prolongadas","roturasprolongadas"],mrp:["cortemrp","mrp","roturascortemrp","altmrp"],quebras:["quebras","quebra","quebras%","%quebra"],conf:["conformidade","conformidade%"],cs:["comstock","roturascomstock"]};
+const MAPMOT=[[/mrp|alt/,MRPM],[/nivel|serv|entreposto/,"Nível de serviço (entreposto)"],[/atras/,"Atraso na entrega"],[/regul|reg_stock|stock errado/,"Regularização de stock"],[/promo/,"Promoção"],[/pico/,"Pico de vendas"],[/react|novo/,"Reativação / artigo novo"],[/forecast|previs/,"Previsão de vendas"],[/cobert|cob_/,"Cobertura em risco"],[/armaz|repor/,"Mercadoria no armazém por repor"]];
+function lerTabela(rows){
+  if(!rows.length)throw new Error("O ficheiro está vazio.");
+  let hi=rows.findIndex(r=>r.some(c=>COLS.loja.includes(norm1(c))));if(hi<0)throw new Error("Não encontrei a coluna «Loja».");
+  const hd=rows[hi].map(norm1),idx={};for(const k in COLS){const i=hd.findIndex(c=>COLS[k].includes(c));if(i>=0)idx[k]=i}
+  const get=(r,k)=>idx[k]!=null?r[idx[k]]:"";const hoje=new Date().toISOString().slice(0,10);
+  const toD=x=>{if(x==null||x==="")return hoje;if(typeof x==="number")return new Date(Math.round((x-25569)*864e5)).toISOString().slice(0,10);const s=String(x).trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:hoje};
+  const num=x=>{if(x===""||x==null)return null;const n=+String(x).replace("%","").replace(",",".");return isNaN(n)?null:n};
+  const det=idx.art!=null||idx.cod!=null;const G={};
+  rows.slice(hi+1).forEach(r=>{const loja=String(get(r,"loja")||"").trim();if(!loja)return;const d=toD(get(r,"data"));const k=loja+"|"+d;
+    const g=G[k]||(G[k]={loja,num:String(get(r,"num")||""),data:d,roturas:[],agg:null,quebras:""});
+    if(det){const mt=norm1(get(r,"mot"));const mot=(MAPMOT.find(([re])=>re.test(mt))||[,get(r,"mot")?String(get(r,"mot")):"Sem causa identificada"])[1];
+      const sec=SEC.find(s=>norm1(s).slice(0,10)===norm1(get(r,"sec")).slice(0,10))||String(get(r,"sec")||"");
+      g.roturas.push({cod:String(get(r,"cod")||""),art:String(get(r,"art")||""),sec,dias:String(num(get(r,"dias"))??""),mot,stock:"",arm:"",acao:""})}
+    else{const c=num(get(r,"conf"));g.agg={rot:num(get(r,"rot"))||0,pr:num(get(r,"pr"))||0,mrp:num(get(r,"mrp"))||0,cs:num(get(r,"cs"))||0,conf:c==null?null:(c>1?c/100:c)}}
+    const q=num(get(r,"quebras"));if(q!=null)g.quebras=String(q)});
+  return Object.values(G);
+}
+function importarMapa(grupos){let n=0;grupos.forEach(g=>{const id="m"+norm1(g.loja)+g.data.replace(/-/g,"");const v=norm(Object.assign(blank(),{id,loja:g.loja,num:g.num,data:g.data,visitante:"Mapa importado",fonte:"mapa",roturas:g.roturas,agg:g.agg,quebras:g.quebras}));
+  const old=db.visitas.find(x=>(x.loja||"").trim()===g.loja&&x.data===g.data&&x.fonte!=="mapa");if(old){old.roturas=g.roturas.length?g.roturas:old.roturas;if(g.agg)old.agg=g.agg;if(g.quebras)old.quebras=g.quebras}else{const i=db.visitas.findIndex(x=>x.id===id);if(i>=0)db.visitas[i]=v;else db.visitas.push(v)}n++});save();return n}
+let ultImport=null;
+function mapas(){
+  return `<h2>Mapas</h2><p class="note">Carregue o mapa do sistema (Excel ou CSV) ou cole as linhas. A app agrupa por loja e calcula o score de cada uma, com os mesmos critérios do score semanal.</p>
+  <div class="sec"><h3>Carregar ficheiro</h3><input type="file" id="mapaF" accept=".xlsx,.xls,.csv,.txt"><p class="note">Aceita dois tipos de mapa:<br>• <b>Lista de roturas</b>: Loja; Data; Código; Artigo; Área; Dias em rotura; Causa — uma linha por artigo.<br>• <b>Resumo por loja</b>: Loja; Data; Roturas; Prolongadas; Corte MRP; Quebras %; Conformidade % — uma linha por loja.</p></div>
+  <details class="sec"><summary><b>Colar dados</b> (copiados do Excel)</summary><textarea id="mapaT" style="min-height:140px" placeholder="Loja;Data;Roturas;Prolongadas;Corte MRP;Quebras %\nPortuzelo;10/12/2026;94;66;4;1,8"></textarea><div class="row" style="margin-top:8px"><button type="button" class="pri" id="mapaC">Importar</button></div></details>
+  ${ultImport?`<div class="sec" style="border-color:var(--brand2)"><h3>Score calculado</h3><table><thead><tr><th>Loja</th><th>Data</th><th class="num">Roturas</th><th class="num">Prolong.</th><th class="num">Corte MRP</th><th>Score</th></tr></thead><tbody>${ultImport.map(id=>db.visitas.find(v=>v.id===id)).filter(Boolean).sort((a,b)=>score(a)-score(b)).map(v=>{const c=calc(v),s=score(v);return `<tr><td><a href="#relatorio-${esc(v.id)}">${esc(v.loja)}</a></td><td>${fmtD(v.data)}</td><td class="num">${c.rot}</td><td class="num">${c.pr}</td><td class="num">${c.mrpRot}</td><td><span class="pill ${scCls(s)}">${s}</span></td></tr>`}).join("")}</tbody></table><div class="row" style="margin-top:10px"><a href="#painel"><button type="button" class="pri">Ver dashboard</button></a><a href="#crise"><button type="button">Lojas em crise</button></a><a href="#score">Score semanal</a><a href="#objetivos">Alertas de objetivos</a></div></div>`:""}
+  ${msg?`<p class="note">${esc(msg)}</p>`:""}`}
 function objetivos(){const A=alertasAuto(),L=latest();
   return `<h2>Objetivos e alertas</h2>
   <div class="sec"><h3>Os meus objetivos</h3><p class="note">Defina os objetivos para todas as lojas. Sempre que uma loja não os cumprir, aparece um alerta aqui e no painel.</p>
@@ -646,6 +676,7 @@ function ajuda(){return `<h2>Como fazer a visita</h2>
 <div class="card"><b>Partilha e reuniões</b><p>Em «Partilha e reuniões» guarde boas práticas e avisos úteis para todas as lojas, com texto pronto a enviar, e agende reuniões. Cada reunião tem um botão para a pôr no calendário e um convite para copiar ou enviar por WhatsApp.</p></div>
 <div class="card"><b>Score semanal</b><p>Cada loja recebe um score de 0 a 100 por semana: checklist 40 pontos, roturas prolongadas 25, cortes de MRP 15, total de roturas 10, entregas e forecast certos 10. Abaixo de 60 a loja fica em crise. O painel mostra todas as lojas, da pior para a melhor, com a variação face à visita anterior.</p></div>
 <div class="card"><b>Arbitragem</b><p>Em «Arbitragem» registe cada nomeação: equipas, competição, função, campo e morada. «Ver caminho» abre o Google Maps com a distância e o tempo. Copie-os para a app, que calcula a hora de saída. Depois do jogo, preencha o resultado, os cartões, os incidentes e os documentos a entregar, e copie ou envie o relatório para a federação. Em «BI árbitros» guarde a ficha de cada colega e em «Resumo e km» veja os km, as portagens e os jogos por competição.</p></div>
+<div class="card"><b>Mapas</b><p>Em «Mapas», carregue o mapa do sistema em Excel ou CSV, ou cole as linhas. Pode ser a lista de roturas (uma linha por artigo, com Loja, Data, Código, Artigo, Área, Dias e Causa) ou o resumo por loja (Roturas, Prolongadas, Corte MRP, Quebras, Conformidade). A app agrupa por loja, calcula o score de cada uma e atualiza o score semanal, os alertas de objetivos e as lojas em crise.</p></div>
 <div class="card"><b>Objetivos e alertas</b><p>Em «Objetivos», defina o score mínimo, a conformidade mínima e os máximos de roturas, prolongadas, cortes de MRP, quebras e desvio do forecast. A app compara cada loja com esses objetivos, mostra a verde ou a vermelho e cria os alertas automaticamente, prontos a enviar por WhatsApp ou email.</p></div>
 <div class="card"><b>7. Checklist e relatório</b><p>Marcar cada ponto como OK, Não OK ou N.A. No fim, «Guardar visita» gera o relatório para enviar à loja e ao Replenishment, e o Painel atualiza-se com a pior loja e onde focar a atenção.</p></div>`}
 function definicoes(){return `<h2>Definições</h2>
@@ -666,7 +697,7 @@ function route(){
   document.querySelectorAll("#nav a").forEach(a=>{a.style.display=(a.dataset.g==="fpf")===fpf?"":"none"});
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(/^jogo/.test(h)?"arbitragem":/^(roturas|mrp|crise|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?"__":h.split("-")[0])));
   let html;
-  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="objetivos")html=objetivos();else if(h==="score")html=vScore();else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
+  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="objetivos")html=objetivos();else if(h==="score")html=vScore();else if(h==="mapas")html=mapas();else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
   app.innerHTML=html;msg="";
 }
 function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
@@ -688,6 +719,13 @@ app.addEventListener("input",e=>{
 app.addEventListener("change",e=>{const t=e.target;
   if(t.dataset.jd&&jg){jg.docs[t.dataset.jd]=t.checked;return}
   if((t.dataset.rx||t.dataset.mx||t.dataset.cb||t.dataset.en||t.dataset.fc||t.dataset.ex)&&t.tagName==="SELECT")rerender();
+  if(t.id==="mapaF"&&t.files[0]){const f=t.files[0];msg="A ler o ficheiro…";rerender();
+    const fim=gr=>{const n=importarMapa(gr);ultImport=gr.map(g=>{const id="m"+norm1(g.loja)+g.data.replace(/-/g,"");const o=db.visitas.find(x=>(x.loja||"").trim()===g.loja&&x.data===g.data);return o?o.id:id});msg=n+" loja(s) importada(s) de «"+f.name+"».";rerender()};
+    const erro=e=>{msg="Não consegui ler o ficheiro: "+(e.message||e);rerender()};
+    if(/\.(csv|txt)$/i.test(f.name)){f.text().then(x=>fim(lerTabela(x.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/;|\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.replace(/^"|"$/g,"").trim()))))).catch(erro)}
+    else{const go=()=>f.arrayBuffer().then(b=>{const wb=XLSX.read(b,{type:"array"});const ws=wb.Sheets[wb.SheetNames[0]];fim(lerTabela(XLSX.utils.sheet_to_json(ws,{header:1,defval:""})))}).catch(erro);
+      if(window.XLSX)go();else{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=go;s.onerror=()=>erro(new Error("sem ligação para ler Excel; grave como CSV"));document.head.appendChild(s)}}
+    return}
   if(t.id==="importar"&&t.files[0]){t.files[0].text().then(x=>{try{const d=JSON.parse(x);if(!Array.isArray(d.visitas))throw 0;db=Object.assign(db,d);save();msg="Dados importados."}catch(err){msg="Ficheiro inválido."}rerender()})}
 });
 app.addEventListener("click",e=>{
@@ -704,6 +742,7 @@ app.addEventListener("click",e=>{
   if(b.id==="addB"){if(!gv("b-nome")){msg="Escreva o nome.";rerender();return}db.arb.arbitros.push({id:Date.now()+"",nome:gv("b-nome"),cat:gv("b-cat"),assoc:gv("b-assoc"),fun:gv("b-fun"),tel:gv("b-tel"),mail:gv("b-mail"),notas:gv("b-notas")});save();msg="Árbitro guardado.";rerender();return}
   if(b.dataset.bdel){const k="b"+b.dataset.bdel;if(delId===k){db.arb.arbitros=db.arb.arbitros.filter(x=>x.id!==b.dataset.bdel);delId=null;save()}else delId=k;rerender();return}
   if(b.id==="semAnt"||b.id==="semSeg"){const sems=[...new Set(db.visitas.filter(v=>v.data).map(v=>semana(v.data)))].sort();const i=sems.indexOf(semV)+(b.id==="semSeg"?1:-1);if(sems[i])semV=sems[i];rerender();return}
+  if(b.id==="mapaC"){try{const rows=gv("mapaT").split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/;|\t/).map(c=>c.trim()));const gr=lerTabela(rows);const n=importarMapa(gr);ultImport=gr.map(g=>{const o=db.visitas.find(x=>(x.loja||"").trim()===g.loja&&x.data===g.data);return o?o.id:""});msg=n+" loja(s) importada(s).";}catch(e){msg="Não consegui ler: "+e.message}rerender();return}
   if(b.id==="gObj"){OBJ.forEach(([k])=>{const v=gv("o-"+k);if(v!=="")db.obj[k]=+v});save();msg="Objetivos guardados.";rerender();return}
   if(b.id==="cpAuto"){navigator.clipboard.writeText(alertaAutoTexto(alertasAuto())).then(()=>{msg="Alertas copiados."},()=>{msg="Não foi possível copiar."}).then(rerender);return}
   if(b.id==="mesAnt"||b.id==="mesSeg"){let [y,m]=mesV.split("-").map(Number);m+=b.id==="mesSeg"?1:-1;if(m<1){m=12;y--}if(m>12){m=1;y++}mesV=y+"-"+String(m).padStart(2,"0");rerender();return}
