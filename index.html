@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-01-1610a';
+const APP_V='2026-12-01-1700b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -14947,8 +14947,9 @@ async function rhGuardarGozo(){
 }
 
 async function rhCarregar(input, tipo){
-  const f = input.files && input.files[0]; input.value = ''; if(!f || !soDona('atualizar os dados de RH')) return;
+  const todos = [...(input.files || [])], f = todos[0]; input.value = ''; if(!f || !soDona('atualizar os dados de RH')) return;
   const est = document.getElementById('rh-estado-' + tipo); const msg = t => { if(est) est.innerHTML = t; };
+  if(tipo === 'form' && todos.some(x => /^image\//.test(x.type) || /\.(png|jpe?g|heic|webp)$/i.test(x.name))) return formLerImagens(todos.filter(x => /^image\//.test(x.type) || /\.(png|jpe?g|heic|webp)$/i.test(x.name)), msg);
   try{
     if(!/\.(xlsx|xls|xlsm|csv)$/i.test(f.name)) throw new Error('use o ficheiro Excel (.xlsx). As fotografias de ecrã não ficam bem lidas — envie-as no chat ao Claude.');
     const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
@@ -15007,7 +15008,7 @@ async function rhGuardar(){
 }
 function rhBotaoUpload(tipo, texto){
   if(!souDona()) return '';
-  return `<div class="card" style="margin-bottom:10px;"><input type="file" id="rh-fich-${tipo}" class="hidden" accept=".xlsx,.xls,.xlsm,.csv" onchange="rhCarregar(this,'${tipo}')"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#rh-fich-${tipo}')).click()">📎 ${texto}</button><div id="rh-estado-${tipo}" style="font-size:12.5px;margin-top:6px;"></div></div>`;
+  return `<div class="card" style="margin-bottom:10px;"><input type="file" id="rh-fich-${tipo}" class="hidden" ${tipo === 'form' ? 'multiple accept=".xlsx,.xls,.xlsm,.csv,image/*"' : 'accept=".xlsx,.xls,.xlsm,.csv"'} onchange="rhCarregar(this,'${tipo}')"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#rh-fich-${tipo}')).click()">📎 ${texto}</button><div id="rh-estado-${tipo}" style="font-size:12.5px;margin-top:6px;"></div></div>`;
 }
 
 // ===== Fundação Jerónimo Martins — inscrições na formação (cartão Recursos Humanos) =====
@@ -15784,6 +15785,7 @@ async function renderFormacoesScreen(){
       impTodos('loja_picagens_manuais?select=data,n').catch(() => []), sb('loja_formacao_compliance?select=codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []),
       sb('loja_colaboradores?select=numero_pessoal,bh_positivo,bh_gozo,data_prevista_gozar_horas').catch(() => []), sb('loja_rh_indicadores?select=data_extracao,dados&order=data_extracao.desc&limit=1').catch(() => []),
       sb('loja_alteracoes_horario?assinado=eq.false&select=id').catch(() => [])]);
+    let marc = '', nMarc = 0; try{ marc = await blocoFormacoesMarcadas(); const R = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${impISO(new Date())}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
     const hojeM = impISO(new Date()).slice(0, 7), mesesP = [...new Set((pR || []).map(r => String(r.data).slice(0, 7)))].sort(), mP = mesesP.includes(hojeM) ? hojeM : mesesP[mesesP.length - 1];
     const nPic = (pR || []).filter(r => String(r.data).slice(0, 7) === mP).reduce((t, r) => t + (Number(r.n) || 1), 0);
     const nForm = (fR || []).filter(i => ['codigo_conduta', 'data_privacy', 'politica_anticorrupcao', 'seguranca_protecao'].some(k => i[k] === 'a formar')).length;
@@ -15796,7 +15798,7 @@ async function renderFormacoesScreen(){
     const mesN = m => m ? IMP_MESES[Number(m.slice(5, 7)) - 1].toLowerCase() : '';
     const T = [
       {id: 'pic', ic: '🖐️', t: 'Picagens manuais', v: nPic, ok: !nPic, s: mP ? 'em ' + mesN(mP) : 'sem dados', html: pic},
-      {id: 'form', ic: '🎓', t: 'Formação pendente', v: nForm, ok: !nForm, s: nForm === 1 ? 'pessoa por formar' : 'pessoas por formar', html: rhBotaoUpload('form', 'Atualizar Formações (ficheiro Excel)') + form},
+      {id: 'form', ic: '🎓', t: 'Formação pendente', v: nForm + nMarc, ok: !(nForm + nMarc), s: nMarc ? `${nMarc} marcadas por fazer · ${nForm} compliance` : (nForm === 1 ? 'pessoa por formar' : 'pessoas por formar'), html: rhBotaoUpload('form', 'Atualizar Formações (Excel ou imagens)') + marc + form},
       {id: 'bh', ic: '⏰', t: 'Banco de horas a gozar', v: cB.length, ok: !semDias, s: `com horas · ${semDias} sem dias marcados`, html: rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bh},
       {id: 'ass', ic: '✍️', t: 'Horários por assinar', v: nAss, ok: !nAss, s: 'no Hello', html: alt},
       {id: 'dom', ic: '☀️', t: 'Domingos', v: nDom, ok: !nDom, s: 'abaixo do ritmo', html: dom},
@@ -16012,6 +16014,98 @@ async function marcarPercursoJaFeito(id){
   }catch(e){ console.error('Erro ao guardar', e); }
 }
 
+// ===== Formações marcadas: ler as imagens da plataforma de formação (SAP ID, Nome, Loja, Curso, …, Data Início, Data Fim) =====
+const FORM_CURSOS = [
+  [/masterc|microsoft|excel/i, 'Masterclass de Microsoft Excel'],
+  [/menos\s*ru|vizinhan/i, 'Menos ruído, melhor vizinhança (e-learning)'],
+  [/geral\s*refresh|f[o0]?2[o0]249/i, 'Resposta à Emergência – Geral Refresh 2026'],
+  [/estrutura\s*de|f[o0]2[o0]223|pd\/lnd/i, 'Resposta à Emergência – Estrutura de Emergência'],
+  [/bairro.*frutas|frutas\s*e\s*legumes/i, 'Alimenta o Bairro – Frutas e Legumes'],
+  [/bairro.*talho/i, 'Alimenta o Bairro – Talho'],
+  [/bairro.*caf/i, 'Alimenta o Bairro – Cafetaria'],
+  [/bairro.*(ta\s*&|restaur)/i, 'Alimenta o Bairro – TA & Restaurante'],
+  [/alimenta\s*o\s*bairro/i, 'Alimenta o Bairro'],
+  [/percurso.*livre|livre\s*servi/i, 'Percurso formativo Livre Serviço'],
+  [/percurso.*pronto|pronto\s*a\s*comer/i, 'Percurso formativo Pronto a Comer'],
+  [/percurso.*talho/i, 'Percurso formativo Talho'],
+  [/percurso.*peixaria/i, 'Percurso formativo Peixaria'],
+  [/manipulador.*refresh|refresh\s*4h/i, 'Cartão de Manipulador – Refresh 4h'],
+  [/manipulador.*inicial|inicial.*12h|f[o0]1[o0]2175/i, 'Cartão de Manipulador – Inicial 12h'],
+  [/higiene|seguran[çc]a\s*alimentar|f[o0]1[o0]11[o0]4|^\W*alimentar\s*\(/i, 'Curso de Higiene e Segurança Alimentar']];
+function formNomeCurso(t){ const s = String(t || '').replace(/\s+/g, ' ').trim(); for(const [re, n] of FORM_CURSOS) if(re.test(s)) return n; return s.replace(/[|_]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+async function formOcrUma(f){
+  await infoCarregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+  const img = await createImageBitmap(f), k = Math.max(1, Math.min(3, Math.round(3600 / img.width) || 1));
+  const cv = document.createElement('canvas'); cv.width = img.width * k; cv.height = img.height * k;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, cv.width, cv.height);
+  const linhas = r => { const L = []; ((r && r.data && r.data.blocks) || []).forEach(b => (b.paragraphs || []).forEach(pp => (pp.lines || []).forEach(l => L.push({t: (l.text || '').trim(), y0: l.bbox.y0, y1: l.bbox.y1})))); return L; };
+  const L = linhas(await Tesseract.recognize(cv, 'por', {tessedit_pageseg_mode: '6'}, {blocks: true}));
+  // linhas de pessoa: número SAP + nome + loja + datas
+  const rows = [];
+  L.forEach(l => { const m = l.t.match(/^\W*(\d{5,9})\s+(.+?)\s+V\s*[cC]ast/); const d = l.t.match(/(\d{2}\/\d{2}\/\d{4})\D+(\d{2}\/\d{2}\/\d{4})/);
+    if(m && d) rows.push({sap: m[1], nome: m[2].replace(/[^A-Za-zÀ-ÿ' ]/g, '').replace(/\s+/g, ' ').trim(), di: d[1].split('/').reverse().join('-'), df: d[2].split('/').reverse().join('-'), y0: l.y0, y1: l.y1, curso: '', bruto: l.t}); });
+  if(!rows.length) return [];
+  // coluna do curso lida à parte (o texto do curso vem em 2 linhas e baralha a leitura da tabela)
+  const W = cv.width, x0 = Math.round(W * 0.262), x1 = Math.round(W * 0.41), c2 = document.createElement('canvas'); c2.width = x1 - x0; c2.height = cv.height;
+  c2.getContext('2d').drawImage(cv, x0, 0, x1 - x0, cv.height, 0, 0, x1 - x0, cv.height);
+  const C = linhas(await Tesseract.recognize(c2, 'por', {tessedit_pageseg_mode: '6'}, {blocks: true}));
+  C.forEach(c => { if(!c.t || /^(filtrar\s*curso|curso\b)/i.test(c.t)) return; const yc = (c.y0 + c.y1) / 2;
+    let best = null; rows.forEach(r => { const rc = (r.y0 + r.y1) / 2, dist = Math.abs(rc - yc), h = Math.max(30, r.y1 - r.y0); if(dist <= h * 0.75 && (!best || dist < best.dist)) best = {r, dist}; });
+    if(best) best.r.curso += ' ' + c.t; });
+  rows.forEach(r => { r.curso = formNomeCurso(r.curso || r.bruto.replace(/^.*?Portu\w*\s*[—-]?\s*/i, '').replace(/\bo?k\b.*$/i, '')); });
+  return rows;
+}
+let formLidas = [];
+async function formLerImagens(files, msg){
+  try{
+    let todas = [];
+    for(let i = 0; i < files.length; i++){ msg(`A ler a imagem ${i + 1} de ${files.length}… (pode demorar 20 a 40 segundos cada)`); todas = todas.concat(await formOcrUma(files[i])); }
+    // nome certo e número SAP pela lista de colaboradores
+    const cols = await sb('loja_colaboradores?select=numero_pessoal,nome').catch(() => []) || [];
+    const nN = t => impNorm(t || '').replace(/[^a-z ]/g, '').trim();
+    todas.forEach(r => { const pp = nN(r.nome).split(' '), pr = pp[0], ul = pp[pp.length - 1];
+      const c = cols.find(c => String(c.numero_pessoal) === String(r.sap)) || cols.find(c => { const q = nN(c.nome).split(' '); return q[0] === pr && q.includes(ul); });
+      if(c){ r.sap = String(c.numero_pessoal); r.nomeApp = c.nome; } });
+    const vistos = new Set(); formLidas = todas.filter(r => { const k = (r.nomeApp ? r.sap : nN(r.nome)) + '|' + r.curso + '|' + r.di; if(vistos.has(k)) return false; vistos.add(k); return r.curso && r.di; });
+    if(!formLidas.length) throw new Error('não encontrei linhas de formação nestas imagens (SAP ID, Nome, Curso, Data Início, Data Fim)');
+    const porCurso = {}; formLidas.forEach(r => { const k = r.curso + ' · até ' + impDDMM(r.df); (porCurso[k] = porCurso[k] || []).push(r); });
+    msg(`<div class="card" style="margin-top:8px;"><b style="font-size:13px;">${formLidas.length} formações lidas · ${Object.keys(porCurso).length} cursos</b>
+      <div style="max-height:300px;overflow:auto;margin:6px 0;font-size:12px;">${Object.entries(porCurso).map(([c, L]) => `<div style="padding:6px 0;border-top:1px solid var(--line);"><b>${rpEsc(c)}</b><div style="color:var(--ink-soft);">${L.map(r => rpEsc(r.nomeApp || r.nome)).join(', ')}</div></div>`).join('')}</div>
+      <button class="btn-primary" onclick="formGuardarLidas()">Guardar</button></div>`);
+  }catch(e){ msg('✕ ' + (e && e.message || e)); }
+}
+async function formGuardarLidas(){
+  if(!formLidas.length || !soDona('guardar formações')) return;
+  const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString()}));
+  try{ await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
+  catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
+  formLidas = []; renderFormacoesScreen();
+}
+async function formMarcarFeita(id, v){
+  if(!soDona('marcar formações')) return;
+  try{ await sb('loja_formacao_agendada?id=eq.' + id, {method: 'PATCH', body: JSON.stringify({feita: !!v, feita_em: v ? new Date().toISOString() : null})}); }catch(e){ return alert('Não consegui guardar.'); }
+  renderFormacoesScreen();
+}
+async function blocoFormacoesMarcadas(){
+  const hoje = impISO(new Date()), lim = impISO(new Date(Date.now() - 7 * 86400000));
+  const R = await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || [];
+  if(!R.length) return '';
+  const dona = currentUser && souDona(), porCurso = {};
+  R.forEach(r => { const k = r.curso + '|' + r.data_fim; (porCurso[k] = porCurso[k] || []).push(r); });
+  const pend = R.filter(r => !r.feita && r.data_fim >= hoje).length;
+  let h = `<div class="section-title">📅 Formações marcadas <span class="count">· ${pend} por fazer</span></div>`;
+  h += Object.values(porCurso).map(L => { const c = L[0], dias = Math.round((new Date(c.data_fim + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 86400000), fim = dias < 0;
+    const falta = L.filter(r => !r.feita).length, cor = fim ? '#6B7785' : dias <= 2 ? '#B4231A' : '#C77F12';
+    return `<div class="card" style="padding:10px 12px;margin-bottom:8px;border-left:5px solid ${falta ? cor : '#1F7A33'};">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><b style="font-size:13.5px;">${rpEsc(c.curso)}</b>
+        <span style="font-size:11.5px;font-weight:700;color:${cor};white-space:nowrap;">${fim ? 'terminou ' + impDDMM(c.data_fim) : dias === 0 ? 'termina hoje' : 'até ' + impDDMM(c.data_fim) + (dias <= 2 ? ' ⚠' : '')}</span></div>
+      <div style="font-size:11px;color:var(--ink-soft);margin:2px 0 4px;">de ${impDDMM(c.data_inicio)} a ${impDDMM(c.data_fim)} · ${falta} de ${L.length} por fazer</div>
+      ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px;">
+        ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} onchange="formMarcarFeita(${r.id},this.checked)" style="width:20px;height:20px;accent-color:#1F7A33;">` : (r.feita ? '✅' : '⬜')}
+        <span style="${r.feita ? 'color:var(--ink-soft);text-decoration:line-through;' : ''}">${rpEsc(r.nome)}</span></div>`).join('')}</div>`; }).join('');
+  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Marque ✓ quando a pessoa fizer a formação. As que terminaram há mais de 7 dias deixam de aparecer.</div>`;
+  return h;
+}
 async function blocoFormacaoCompliance(){
   const [itens, colaboradores] = await Promise.all([
     sb('loja_formacao_compliance?select=*&order=nome.asc'),
