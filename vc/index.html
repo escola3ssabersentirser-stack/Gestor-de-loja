@@ -157,7 +157,7 @@ nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
 <header class="top"><div>
 <div class="brand"><img class="logo" src="logo.svg" alt=""><div><h1>Valter Canhita</h1><div class="note" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div></div></div>
 <div class="grp"><a href="#painel" id="gJM">Jerónimo Martins</a><a href="#arbitragem" id="gFPF">Federação Portuguesa de Futebol</a></div>
-<nav id="nav"><a data-g="jm" href="#painel">Painel</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Jogos</a><a data-g="fpf" href="#arb-novo">Novo jogo</a><a data-g="fpf" href="#arbitros">BI árbitros</a><a data-g="fpf" href="#arb-resumo">Resumo e km</a><a data-g="fpf" href="#fpf-agenda">Agenda</a></nav>
+<nav id="nav"><a data-g="jm" href="#painel">Painel</a><a data-g="jm" href="#visita">Nova visita</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#partilha">Partilha e reuniões</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arbitragem">Jogos</a><a data-g="fpf" href="#arb-novo">Novo jogo</a><a data-g="fpf" href="#arbitros">BI árbitros</a><a data-g="fpf" href="#arb-resumo">Resumo e km</a><a data-g="fpf" href="#fpf-agenda">Agenda</a></nav>
 </div></header>
 <main id="app"></main>
 <script>
@@ -186,8 +186,8 @@ const KEY="visitasReplenishment_v4";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtD=d=>d?d.split("-").reverse().join("/"):"—";
 const pct=x=>x==null?"—":Math.round(x*100)+"%";
-let db={arb:{casa:"",jogos:[],arbitros:[]},agenda:[],visitas:[],partilhas:[],reunioes:[],emails:"conceicao.alves1986@hotmail.com; valter.canhita@jeronimo-martins.com",limite:3};
-let cur=null,delId=null,msg="",mesV=null,jg=null;
+let db={obj:{score:80,conf:85,rot:20,pr:10,mrp:2,quebras:2,desvio:15},arb:{casa:"",jogos:[],arbitros:[]},agenda:[],visitas:[],partilhas:[],reunioes:[],emails:"conceicao.alves1986@hotmail.com; valter.canhita@jeronimo-martins.com",limite:3};
+let cur=null,delId=null,msg="",mesV=null,jg=null,semV=null;
 
 function seed(){
   let s=7;const r=()=>(s=(s*9301+49297)%233280)/233280;
@@ -206,7 +206,7 @@ function seed(){
 }
 function blank(){const v={id:"v"+Date.now(),data:new Date().toISOString().slice(0,10),visitante:"",acomp:"",quebras:"",cobertura:"",fortes:"",melhorar:"",aval:"",roturas:[],ent:Array.from({length:5},()=>({cod:"",art:"",nivel:"",enc:"",ent:"",obs:""})),ex:Array.from({length:5},()=>({cod:"",art:"",sec:"",stock:"",cap:"",causa:"",acao:""})),fc:Array.from({length:5},()=>({cod:"",art:"",fc:"",real:"",inc:"",hist:"",acao:""})),cob:Array.from({length:5},()=>({cod:"",art:"",sec:"",minimo:"",cobertura:"",venda:"",porque:"",acao:""})),mrp:{},check:CHECK.map(()=>({e:"",obs:"",resp:"",prazo:""}))};BI.forEach(([k])=>v[k]="");SEC.forEach(s=>v.mrp[s]={n:0,art:"",mot:"",just:""});return v}
 function norm(v){v.check=v.check||[];while(v.check.length<CHECK.length)v.check.push({e:"",obs:"",resp:"",prazo:""});v.check.length=CHECK.length;["ent","cob","fc","ex"].forEach(k=>{v[k]=v[k]||[];while(v[k].length<5)v[k].push({})});v.roturas=v.roturas||[];v.mrp=v.mrp||{};SEC.forEach(s=>v.mrp[s]=v.mrp[s]||{n:0,art:"",mot:"",just:""});return v}
-function load(){try{const t=localStorage.getItem(KEY);if(t){db=Object.assign(db,JSON.parse(t));db.visitas.forEach(norm);db.arb=Object.assign({casa:"",jogos:[],arbitros:[]},db.arb||{});return}}catch(e){}db.visitas=seed()}
+function load(){try{const t=localStorage.getItem(KEY);if(t){db=Object.assign(db,JSON.parse(t));db.visitas.forEach(norm);db.arb=Object.assign({casa:"",jogos:[],arbitros:[]},db.arb||{});db.obj=Object.assign({score:80,conf:85,rot:20,pr:10,mrp:2,quebras:2,desvio:15},db.obj||{});return}}catch(e){}db.visitas=seed()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 
 function calc(v){
@@ -237,7 +237,7 @@ const fxCls=r=>/21|11/.test(r[0])?"red":/6/.test(r[0])?"amb":"grn";
 function faixas(rs){const F=[["1–2 dias",0,2],["3–5 dias",3,5],["6–10 dias",6,10],["11–20 dias",11,20],["21+ dias",21,9999]];return F.map(([l,a,b])=>[l,rs.filter(r=>(+r.dias||0)>=a&&(+r.dias||0)<=b).length])}
 function rotTable(rs,showLoja,n){const mx=Math.max(1,...rs.map(r=>+r.dias||0));const top=rs.slice().sort((a,b)=>(+b.dias||0)-(+a.dias||0)).slice(0,n||10);
   return top.length?`<table class="stack"><thead><tr>${showLoja?"<th>Loja</th>":""}<th>Artigo</th><th>Área</th><th>Dias em rotura</th><th>Causa</th></tr></thead><tbody>${top.map(r=>`<tr>${showLoja?`<td>${esc(r._loja||"")}</td>`:""}<td>${r.cod?`<span class="note">${esc(r.cod)}</span><br>`:""}${esc(r.art)}</td><td>${esc(r.sec)}</td><td style="white-space:nowrap"><span class="dbar" style="width:${Math.max(6,(+r.dias||0)/mx*90)}px"></span><b>${esc(r.dias||0)}</b></td><td>${r.mot===MRPM?`<span class="pill p-bad">${esc(r.mot)}</span>`:esc(r.mot||"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Sem roturas</div>`}
-function crise(v){const c=calc(v),m=[],sc=score(v);if(sc<60)m.push("score "+sc);if(v.aval==="Crítico")m.push("avaliação Crítico");if(c.conf!=null&&c.conf<0.7)m.push("conformidade "+pct(c.conf));if(c.pr>=20)m.push(c.pr+" roturas prolongadas");if(c.mrpRot>=3)m.push(c.mrpRot+" roturas por corte de MRP");return m}
+function crise(v){const c=calc(v),m=[],sc=score(v);if(sc<Math.min(60,+db.obj.score||60))m.push("score "+sc);if(v.aval==="Crítico")m.push("avaliação Crítico");if(c.conf!=null&&c.conf<0.7)m.push("conformidade "+pct(c.conf));if(c.pr>=20)m.push(c.pr+" roturas prolongadas");if(c.mrpRot>=3)m.push(c.mrpRot+" roturas por corte de MRP");return m}
 function back(){return `<p><a href="#painel">‹ Voltar ao painel</a></p>`}
 function vRoturas(){const C=latest().map(v=>({v,c:calc(v)}));const all=C.flatMap(x=>x.v.roturas.map(r=>Object.assign({_loja:x.v.loja},r)));const lim=+db.limite||3;
   return `${back()}<h2>Roturas</h2>
@@ -268,6 +268,36 @@ function vBILojas(){const L=latest().sort((a,b)=>(a.loja||"").localeCompare(b.lo
    <table style="margin-top:6px"><tbody>${BI.filter(([k])=>k!=="loja").map(([k,l])=>`<tr><td class="note" style="width:46%">${esc(l)}</td><td>${esc(v[k]||"—")}</td></tr>`).join("")}
    <tr><td class="note">Última visita</td><td>${fmtD(v.data)} · ${esc(v.visitante||"—")}</td></tr><tr><td class="note">Roturas</td><td>${c.rot} (${c.pr} prolongadas, ${c.mrpRot} corte MRP)</td></tr><tr><td class="note">Avaliação</td><td>${pAval(v.aval)}</td></tr></tbody></table>
    <div class="row" style="margin-top:8px"><a href="#relatorio-${esc(v.id)}">Relatório</a><button type="button" data-ed="${esc(v.id)}">Editar BI</button></div></div>`}).join("")}</div>`:`<div class="empty">Sem lojas. Comece em «Nova visita».</div>`}`}
+const OBJ=[["score","Score mínimo","≥",""],["conf","Conformidade mínima","≥","%"],["rot","Roturas máximas por loja","≤",""],["pr","Roturas prolongadas máximas","≤",""],["mrp","Roturas por corte de MRP máximas","≤",""],["quebras","Quebras máximas (% da venda)","≤","%"],["desvio","Desvio máximo do forecast","≤","%"]];
+function medir(v){const c=calc(v);const fc=(v.fc||[]).filter(r=>+r.fc>0&&r.real!==""&&r.real!=null).map(r=>Math.abs(((+r.real)-(+r.fc))/(+r.fc)*100));
+  return {score:score(v),conf:c.conf==null?null:Math.round(c.conf*100),rot:c.rot,pr:c.pr,mrp:c.mrpRot,quebras:v.quebras===""||v.quebras==null?null:+String(v.quebras).replace(",","."),desvio:fc.length?Math.round(Math.max(...fc)):null}}
+function falha(k,val){const o=+db.obj[k];if(val==null||isNaN(o))return false;return (k==="score"||k==="conf")?val<o:val>o}
+function alertasAuto(){const out=[];latest().forEach(v=>{const m=medir(v);OBJ.forEach(([k,l,s,u])=>{if(falha(k,m[k]))out.push({loja:v.loja,id:v.id,k,l,val:m[k],obj:db.obj[k],u,s})})});return out}
+function alertaAutoTexto(a){const g=a.filter((x,i,arr)=>arr.findIndex(y=>y.loja===x.loja)===i).map(x=>x.loja);return g.map(l=>`ALERTA – ${l}\n`+a.filter(x=>x.loja===l).map(x=>`- ${x.l.replace(/ (mínim[oa]|máxim[oa]s?)/,"")}: ${x.val}${x.u} (objetivo ${x.s} ${x.obj}${x.u})`).join("\n")).join("\n\n")+"\n\nPedimos a análise da causa e a ação até sexta-feira. Obrigado."}
+function vScore(){
+  const sems=[...new Set(db.visitas.filter(v=>v.data).map(v=>semana(v.data)))].sort();if(!sems.length)return `${back()}<div class="empty">Sem visitas.</div>`;
+  if(!semV||!sems.includes(semV))semV=sems[sems.length-1];
+  const lojas=[...new Set(db.visitas.map(v=>(v.loja||"").trim()).filter(Boolean))];
+  const at=(l,s)=>db.visitas.filter(v=>(v.loja||"").trim()===l&&semana(v.data)===s).sort((a,b)=>b.data.localeCompare(a.data))[0];
+  const i=sems.indexOf(semV),prev=sems[i-1];
+  const rows=lojas.map(l=>{const v=at(l,semV),p=prev?at(l,prev):null;return {l,v,s:v?score(v):null,ps:p?score(p):null}}).sort((a,b)=>(a.s==null)-(b.s==null)||(b.s??0)-(a.s??0));
+  const com=rows.filter(r=>r.s!=null),media=com.length?Math.round(com.reduce((t,r)=>t+r.s,0)/com.length):null;
+  const ult=sems.slice(-8);const cell=s=>s==null?`<td class="num note">—</td>`:`<td class="num"><span class="pill ${scCls(s)}">${s}</span></td>`;
+  return `${back()}<h2>Score semanal das lojas</h2>
+  <div style="display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-bottom:10px"><button type="button" id="semAnt" ${i?"":"disabled"} aria-label="Semana anterior">‹</button><b style="text-align:center;font-size:18px">Semana ${semV.split("-S")[1]} de ${semV.split("-")[0]}</b><button type="button" id="semSeg" ${i<sems.length-1?"":"disabled"} aria-label="Semana seguinte">›</button></div>
+  <div class="kpis"><div class="k"><b>${media??"—"}</b><span>score médio da semana</span></div><div class="k"><b>${com.length}</b><span>lojas avaliadas</span></div><div class="k"><b style="color:var(--ok)">${com.filter(r=>r.s>=+db.obj.score).length}</b><span>no objetivo (≥ ${esc(db.obj.score)})</span></div><div class="k"><b style="color:var(--bad)">${com.filter(r=>r.s<+db.obj.score).length}</b><span>abaixo do objetivo</span></div></div>
+  <div class="sec"><h3>Ranking da semana</h3>${com.length?`<table><thead><tr><th class="num">#</th><th>Loja</th><th>Score</th><th class="num">Variação</th></tr></thead><tbody>${com.map((r,k)=>`<tr><td class="num"><b>${k+1}</b></td><td><a href="#relatorio-${esc(r.v.id)}">${esc(r.l)}</a></td><td style="white-space:nowrap"><span class="dbar" style="width:${Math.round(r.s*0.6)}px;background:${r.s>=80?"var(--ok)":r.s>=60?"#e08a00":"var(--bad)"}"></span><span class="pill ${scCls(r.s)}">${r.s}</span></td><td class="num">${r.ps==null?"—":(r.s-r.ps>0?"▲ +":r.s-r.ps<0?"▼ ":"= ")+(r.s-r.ps)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Nenhuma loja visitada nesta semana.</div>`}
+  ${rows.filter(r=>r.s==null).length?`<p class="note">Sem visita nesta semana: ${rows.filter(r=>r.s==null).map(r=>esc(r.l)).join(", ")}.</p>`:""}</div>
+  <div class="sec"><h3>Evolução semanal</h3><div class="scroll"><table><thead><tr><th>Loja</th>${ult.map(s=>`<th class="num">S${s.split("-S")[1]}</th>`).join("")}</tr></thead><tbody>${lojas.map(l=>`<tr><td>${esc(l)}</td>${ult.map(s=>{const v=at(l,s);return cell(v?score(v):null)}).join("")}</tr>`).join("")}</tbody></table></div></div>`}
+function objetivos(){const A=alertasAuto(),L=latest();
+  return `<h2>Objetivos e alertas</h2>
+  <div class="sec"><h3>Os meus objetivos</h3><p class="note">Defina os objetivos para todas as lojas. Sempre que uma loja não os cumprir, aparece um alerta aqui e no painel.</p>
+  <div class="grid">${OBJ.map(([k,l,s,u])=>`<div><label for="o-${k}">${esc(l)} (${s}${u?" "+u:""})</label><input id="o-${k}" type="number" inputmode="decimal" value="${esc(db.obj[k])}"></div>`).join("")}</div>
+  <div class="row" style="margin-top:10px"><button type="button" class="pri" id="gObj">Guardar objetivos</button></div></div>
+  <div class="sec"><h3>Objetivos por loja</h3>${L.length?`<div class="scroll"><table><thead><tr><th>Loja</th>${OBJ.map(([k,l,s,u])=>`<th class="num">${esc(l.split(" ")[0])}<br><span class="note">${s} ${esc(db.obj[k])}${u}</span></th>`).join("")}</tr></thead><tbody>${L.map(v=>{const m=medir(v);return `<tr><td><a href="#relatorio-${esc(v.id)}">${esc(v.loja)}</a></td>${OBJ.map(([k,,,u])=>`<td class="num">${m[k]==null?"—":`<span class="pill ${falha(k,m[k])?"p-bad":"p-ok"}">${m[k]}${u}</span>`}</td>`).join("")}</tr>`}).join("")}</tbody></table></div>`:`<div class="empty">Sem lojas.</div>`}</div>
+  <div class="sec" style="border-color:var(--bad)"><h3>Alertas ativos <span class="pill p-bad">${A.length}</span></h3>${A.length?`<table class="stack"><thead><tr><th>Loja</th><th>Objetivo</th><th class="num">Real</th><th class="num">Objetivo</th></tr></thead><tbody>${A.map(a=>`<tr><td><b>${esc(a.loja)}</b></td><td>${esc(a.l)}</td><td class="num"><span class="pill p-bad">${esc(a.val)}${a.u}</span></td><td class="num">${a.s} ${esc(a.obj)}${a.u}</td></tr>`).join("")}</tbody></table>
+  <div class="row" style="margin-top:10px"><button type="button" class="pri" id="cpAuto">Copiar alertas</button><a href="https://wa.me/?text=${encodeURIComponent(alertaAutoTexto(A))}">Enviar por WhatsApp</a><a href="mailto:?subject=${encodeURIComponent("Alertas de objetivos – lojas")}&body=${encodeURIComponent(alertaAutoTexto(A))}">Enviar por email</a></div>`:`<div class="empty">Todas as lojas cumprem os objetivos.</div>`}</div>
+  ${msg?`<p class="note">${esc(msg)}</p>`:""}`}
 function painel(){
   const L=latest();if(!L.length)return `<div class="empty">Ainda não há visitas. Comece em «Nova visita».</div>`;
   const C=L.map(v=>({v,c:calc(v)}));
@@ -290,6 +320,8 @@ function painel(){
   const nCrise=C.filter(x=>crise(x.v).length).length;
   return `
   <div class="tiles">
+   ${(()=>{const sc=C.map(x=>score(x.v)),m=sc.length?Math.round(sc.reduce((a,b)=>a+b,0)/sc.length):0;return `<a class="tile" href="#score" style="--c:${m>=80?"#1f7a4d":m>=60?"#e08a00":"#c0392b"}"><div class="tn">${m}</div><div class="tt">Score semanal</div><div class="ts">média das lojas · ranking e evolução</div><div class="go">Ver score semanal ›</div></a>`})()}
+   ${(()=>{const A=alertasAuto(),n=new Set(A.map(a=>a.loja)).size;return `<a class="tile" href="#objetivos" style="--c:${A.length?"#c0392b":"#1f7a4d"}"><div class="tn">${A.length}</div><div class="tt">Alertas de objetivos</div><div class="ts">${A.length?n+" loja(s) fora dos objetivos":"todas as lojas dentro dos objetivos"}</div><div class="go">Ver objetivos e alertas ›</div></a>`})()}
    <a class="tile" href="#mrp" style="--c:#c0392b"><div class="tn">${tot("mrpRot")}</div><div class="tt">MRP</div><div class="ts">roturas por corte de MRP · ${tot("mrpT")} alterações</div><div class="go">Ver MRP ›</div></a>
    <a class="tile" href="#roturas" style="--c:#0b5d63"><div class="tn">${tot("rot")}</div><div class="tt">Roturas</div><div class="ts">${tot("pr")} prolongadas · ${tot("cs")} com stock</div><div class="go">Ver roturas ›</div></a>
    <a class="tile" href="#crise" style="--c:#e08a00"><div class="tn">${nCrise}</div><div class="tt">Lojas em crise</div><div class="ts">de ${L.length} lojas visitadas</div><div class="go">Ver lojas em crise ›</div></a>
@@ -614,6 +646,7 @@ function ajuda(){return `<h2>Como fazer a visita</h2>
 <div class="card"><b>Partilha e reuniões</b><p>Em «Partilha e reuniões» guarde boas práticas e avisos úteis para todas as lojas, com texto pronto a enviar, e agende reuniões. Cada reunião tem um botão para a pôr no calendário e um convite para copiar ou enviar por WhatsApp.</p></div>
 <div class="card"><b>Score semanal</b><p>Cada loja recebe um score de 0 a 100 por semana: checklist 40 pontos, roturas prolongadas 25, cortes de MRP 15, total de roturas 10, entregas e forecast certos 10. Abaixo de 60 a loja fica em crise. O painel mostra todas as lojas, da pior para a melhor, com a variação face à visita anterior.</p></div>
 <div class="card"><b>Arbitragem</b><p>Em «Arbitragem» registe cada nomeação: equipas, competição, função, campo e morada. «Ver caminho» abre o Google Maps com a distância e o tempo. Copie-os para a app, que calcula a hora de saída. Depois do jogo, preencha o resultado, os cartões, os incidentes e os documentos a entregar, e copie ou envie o relatório para a federação. Em «BI árbitros» guarde a ficha de cada colega e em «Resumo e km» veja os km, as portagens e os jogos por competição.</p></div>
+<div class="card"><b>Objetivos e alertas</b><p>Em «Objetivos», defina o score mínimo, a conformidade mínima e os máximos de roturas, prolongadas, cortes de MRP, quebras e desvio do forecast. A app compara cada loja com esses objetivos, mostra a verde ou a vermelho e cria os alertas automaticamente, prontos a enviar por WhatsApp ou email.</p></div>
 <div class="card"><b>7. Checklist e relatório</b><p>Marcar cada ponto como OK, Não OK ou N.A. No fim, «Guardar visita» gera o relatório para enviar à loja e ao Replenishment, e o Painel atualiza-se com a pior loja e onde focar a atenção.</p></div>`}
 function definicoes(){return `<h2>Definições</h2>
 <div class="grid"><div><label for="emails">Enviar relatórios para (separar com ;)</label><input id="emails" value="${esc(db.emails)}"></div><div><label for="limite">Rotura prolongada a partir de (dias)</label><input id="limite" type="number" value="${esc(db.limite)}"></div></div>
@@ -631,9 +664,9 @@ function route(){
   const fpf=/^(arb|jogo|arbitros|fpf)/.test(h);
   document.getElementById("gJM").classList.toggle("on",!fpf);document.getElementById("gFPF").classList.toggle("on",fpf);
   document.querySelectorAll("#nav a").forEach(a=>{a.style.display=(a.dataset.g==="fpf")===fpf?"":"none"});
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(/^jogo/.test(h)?"arbitragem":/^(roturas|mrp|crise|bilojas)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?"__":h.split("-")[0])));
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(/^jogo/.test(h)?"arbitragem":/^(roturas|mrp|crise|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?"__":h.split("-")[0])));
   let html;
-  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
+  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda("jm");else if(h==="objetivos")html=objetivos();else if(h==="score")html=vScore();else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
   app.innerHTML=html;msg="";
 }
 function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
@@ -670,6 +703,9 @@ app.addEventListener("click",e=>{
   if(b.dataset.jdel){const k="j"+b.dataset.jdel;if(delId===k){db.arb.jogos=db.arb.jogos.filter(x=>x.id!==b.dataset.jdel);delId=null;jg=null;save();location.hash="arbitragem"}else{delId=k;rerender()}return}
   if(b.id==="addB"){if(!gv("b-nome")){msg="Escreva o nome.";rerender();return}db.arb.arbitros.push({id:Date.now()+"",nome:gv("b-nome"),cat:gv("b-cat"),assoc:gv("b-assoc"),fun:gv("b-fun"),tel:gv("b-tel"),mail:gv("b-mail"),notas:gv("b-notas")});save();msg="Árbitro guardado.";rerender();return}
   if(b.dataset.bdel){const k="b"+b.dataset.bdel;if(delId===k){db.arb.arbitros=db.arb.arbitros.filter(x=>x.id!==b.dataset.bdel);delId=null;save()}else delId=k;rerender();return}
+  if(b.id==="semAnt"||b.id==="semSeg"){const sems=[...new Set(db.visitas.filter(v=>v.data).map(v=>semana(v.data)))].sort();const i=sems.indexOf(semV)+(b.id==="semSeg"?1:-1);if(sems[i])semV=sems[i];rerender();return}
+  if(b.id==="gObj"){OBJ.forEach(([k])=>{const v=gv("o-"+k);if(v!=="")db.obj[k]=+v});save();msg="Objetivos guardados.";rerender();return}
+  if(b.id==="cpAuto"){navigator.clipboard.writeText(alertaAutoTexto(alertasAuto())).then(()=>{msg="Alertas copiados."},()=>{msg="Não foi possível copiar."}).then(rerender);return}
   if(b.id==="mesAnt"||b.id==="mesSeg"){let [y,m]=mesV.split("-").map(Number);m+=b.id==="mesSeg"?1:-1;if(m<1){m=12;y--}if(m>12){m=1;y++}mesV=y+"-"+String(m).padStart(2,"0");rerender();return}
   if(b.id==="addA"){if(!gv("a-data")){msg="Escolha a data.";rerender();return}db.agenda=db.agenda||[];db.agenda.push({id:Date.now()+"",tipo:gv("a-tipo")||"Outro",loja:gv("a-loja"),data:gv("a-data"),hora:gv("a-hora"),dur:gv("a-dur"),notas:gv("a-notas")});mesV=gv("a-data").slice(0,7);save();msg="Guardado na agenda.";rerender();return}
   if(b.dataset.da){const k="a"+b.dataset.da;if(delId===k){db.agenda=db.agenda.filter(x=>x.id!==b.dataset.da);delId=null;save()}else delId=k;rerender();return}
