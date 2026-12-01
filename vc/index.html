@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#101418">
+<meta name="theme-color" content="#0b1f4d">
 <meta name="apple-mobile-web-app-title" content="V.C.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -131,6 +131,25 @@ button.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 input,select,textarea{background:var(--card)}
 .empty{background:var(--card);border:1px dashed var(--line)}
 pre.rep{background:var(--card);border:1px solid var(--line)}
+
+/* Azul real: substitui o amarelo e o azul-petróleo */
+:root{--brand:#1e4fd8;--brand2:light-dark(#1e4fd8,#8db4ff)}
+.top{background:#0b1f4d}
+.grp{background:#14306f}
+.grp a.on,.grp a#gFPF.on{background:#ffffff;color:#0b1f4d}
+.logo{box-shadow:0 0 0 2px #2c4a8f}
+.big{background:light-dark(#dbe6ff,#1a2f66);color:var(--ink);box-shadow:none;border:1px solid light-dark(#b9cdfb,#2c4a8f)}
+.bars .t i.amb{background:#f0a020}
+.ev.Visita{background:#cfe0ff}.ev.Reunião{background:#bfe7ff}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline-color:#8db4ff}
+.tile .go{color:var(--brand2)}
+
+/* Dourado como destaque */
+.grp a.on,.grp a#gFPF.on{background:linear-gradient(135deg,#f3dc8a,#d4af37 55%,#b8891f);color:#0b1f4d}
+.logo{box-shadow:0 0 0 2px #d4af37}
+.big{border-left:6px solid #d4af37}
+.top{border-bottom:3px solid #d4af37}
+nav a.on{box-shadow:inset 0 3px 0 #d4af37}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -272,9 +291,9 @@ function painel(){
   return `
   <div class="tiles">
    <a class="tile" href="#mrp" style="--c:#c0392b"><div class="tn">${tot("mrpRot")}</div><div class="tt">MRP</div><div class="ts">roturas por corte de MRP · ${tot("mrpT")} alterações</div><div class="go">Ver MRP ›</div></a>
-   <a class="tile" href="#roturas" style="--c:#0b5d63"><div class="tn">${tot("rot")}</div><div class="tt">Roturas</div><div class="ts">${tot("pr")} prolongadas · ${tot("cs")} com stock</div><div class="go">Ver roturas ›</div></a>
-   <a class="tile" href="#crise" style="--c:#e0a800"><div class="tn">${nCrise}</div><div class="tt">Lojas em crise</div><div class="ts">de ${L.length} lojas visitadas</div><div class="go">Ver lojas em crise ›</div></a>
-   ${(()=>{const hj=new Date().toISOString().slice(0,10);const ev=eventos().filter(e=>e.data>=hj&&e.tipo!=="Jogo");const n=ev[0];return `<a class="tile" href="#agenda" style="--c:#7b5cc4"><div class="tn">${ev.length}</div><div class="tt">Agenda</div><div class="ts">${n?"Próximo: "+esc(fmtD(n.data))+" "+esc(n.hora||"")+" · "+esc(evTit(n)):"sem compromissos marcados"}</div><div class="go">Ver agenda ›</div></a>`})()}
+   <a class="tile" href="#roturas" style="--c:#1e4fd8"><div class="tn">${tot("rot")}</div><div class="tt">Roturas</div><div class="ts">${tot("pr")} prolongadas · ${tot("cs")} com stock</div><div class="go">Ver roturas ›</div></a>
+   <a class="tile" href="#crise" style="--c:#e08a00"><div class="tn">${nCrise}</div><div class="tt">Lojas em crise</div><div class="ts">de ${L.length} lojas visitadas</div><div class="go">Ver lojas em crise ›</div></a>
+   ${(()=>{const hj=new Date().toISOString().slice(0,10);const ev=eventos().filter(e=>e.data>=hj&&e.tipo!=="Jogo");const n=ev[0];return `<a class="tile" href="#agenda" style="--c:#5b7fe0"><div class="tn">${ev.length}</div><div class="tt">Agenda</div><div class="ts">${n?"Próximo: "+esc(fmtD(n.data))+" "+esc(n.hora||"")+" · "+esc(evTit(n)):"sem compromissos marcados"}</div><div class="go">Ver agenda ›</div></a>`})()}
    <a class="tile" href="#bilojas" style="--c:#5b6672"><div class="tn">${L.length}</div><div class="tt">BI das lojas</div><div class="ts">ficha de cada loja e última visita</div><div class="go">Ver BI das lojas ›</div></a>
   </div>
   <h2>${worst?esc(worst.v.loja)+" é a loja que precisa de mais atenção":"Visão geral das lojas"}</h2>
