@@ -269,6 +269,7 @@ function painel(){
    <a class="tile" href="#mrp" style="--c:#c0392b"><div class="tn">${tot("mrpRot")}</div><div class="tt">MRP</div><div class="ts">roturas por corte de MRP · ${tot("mrpT")} alterações</div><div class="go">Ver MRP ›</div></a>
    <a class="tile" href="#roturas" style="--c:#0b5d63"><div class="tn">${tot("rot")}</div><div class="tt">Roturas</div><div class="ts">${tot("pr")} prolongadas · ${tot("cs")} com stock</div><div class="go">Ver roturas ›</div></a>
    <a class="tile" href="#crise" style="--c:#e0a800"><div class="tn">${nCrise}</div><div class="tt">Lojas em crise</div><div class="ts">de ${L.length} lojas visitadas</div><div class="go">Ver lojas em crise ›</div></a>
+   ${(()=>{const hj=new Date().toISOString().slice(0,10);const ev=eventos().filter(e=>e.data>=hj);const n=ev[0];return `<a class="tile" href="#agenda" style="--c:#7b5cc4"><div class="tn">${ev.length}</div><div class="tt">Agenda</div><div class="ts">${n?"Próximo: "+esc(fmtD(n.data))+" "+esc(n.hora||"")+" · "+esc(evTit(n)):"sem compromissos marcados"}</div><div class="go">Ver agenda ›</div></a>`})()}
    <a class="tile" href="#bilojas" style="--c:#5b6672"><div class="tn">${L.length}</div><div class="tt">BI das lojas</div><div class="ts">ficha de cada loja e última visita</div><div class="go">Ver BI das lojas ›</div></a>
   </div>
   <h2>${worst?esc(worst.v.loja)+" é a loja que precisa de mais atenção":"Visão geral das lojas"}</h2>
