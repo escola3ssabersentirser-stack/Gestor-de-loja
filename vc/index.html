@@ -94,6 +94,11 @@ body{background:var(--bg)}
 .ev{display:block;border-radius:6px;padding:1px 4px;margin-top:2px;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#101418}
 .ev.Jogo{background:#c9b6f2}.ev.Visita{background:#ffd84a}
 .map{width:100%;height:240px;border:0;border-radius:12px;background:var(--soft)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:14px 0}
+.tile{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 1px 3px rgba(16,20,24,.06);border-top:6px solid var(--c,var(--brand2))}
+.tile .tn{font-size:clamp(30px,5vw,40px);font-weight:800;line-height:1.05;color:var(--c,var(--brand2))}
+.tile .tt{font-weight:800;font-size:18px;margin-top:2px}.tile .ts{font-size:13px;color:var(--mut)}
+.tile .go{font-size:13px;font-weight:700;margin-top:8px;color:var(--brand2)}
 .subnav{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}.subnav a{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}.subnav a.on{background:var(--brand);color:#fff;border-color:var(--brand)}.ev.Reunião{background:#9fe0e4}.ev.Outro{background:light-dark(#dfe5ea,#3a4650);color:var(--ink)}
 @media(max-width:600px){.cal .d{min-height:54px}.ev{font-size:10px}}
 header h1{color:#fff;font-size:clamp(24px,3.4vw,32px);margin:0}
@@ -208,6 +213,37 @@ const fxCls=r=>/21|11/.test(r[0])?"red":/6/.test(r[0])?"amb":"grn";
 function faixas(rs){const F=[["1–2 dias",0,2],["3–5 dias",3,5],["6–10 dias",6,10],["11–20 dias",11,20],["21+ dias",21,9999]];return F.map(([l,a,b])=>[l,rs.filter(r=>(+r.dias||0)>=a&&(+r.dias||0)<=b).length])}
 function rotTable(rs,showLoja,n){const mx=Math.max(1,...rs.map(r=>+r.dias||0));const top=rs.slice().sort((a,b)=>(+b.dias||0)-(+a.dias||0)).slice(0,n||10);
   return top.length?`<table class="stack"><thead><tr>${showLoja?"<th>Loja</th>":""}<th>Artigo</th><th>Área</th><th>Dias em rotura</th><th>Causa</th></tr></thead><tbody>${top.map(r=>`<tr>${showLoja?`<td>${esc(r._loja||"")}</td>`:""}<td>${r.cod?`<span class="note">${esc(r.cod)}</span><br>`:""}${esc(r.art)}</td><td>${esc(r.sec)}</td><td style="white-space:nowrap"><span class="dbar" style="width:${Math.max(6,(+r.dias||0)/mx*90)}px"></span><b>${esc(r.dias||0)}</b></td><td>${r.mot===MRPM?`<span class="pill p-bad">${esc(r.mot)}</span>`:esc(r.mot||"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Sem roturas</div>`}
+function crise(v){const c=calc(v),m=[],sc=score(v);if(sc<60)m.push("score "+sc);if(v.aval==="Crítico")m.push("avaliação Crítico");if(c.conf!=null&&c.conf<0.7)m.push("conformidade "+pct(c.conf));if(c.pr>=20)m.push(c.pr+" roturas prolongadas");if(c.mrpRot>=3)m.push(c.mrpRot+" roturas por corte de MRP");return m}
+function back(){return `<p><a href="#painel">‹ Voltar ao painel</a></p>`}
+function vRoturas(){const C=latest().map(v=>({v,c:calc(v)}));const all=C.flatMap(x=>x.v.roturas.map(r=>Object.assign({_loja:x.v.loja},r)));const lim=+db.limite||3;
+  return `${back()}<h2>Roturas</h2>
+  <div class="kpis"><div class="k"><b>${all.length}</b><span>roturas</span></div><div class="k"><b>${all.filter(r=>+r.dias>=lim).length}</b><span>prolongadas (${lim}+ dias)</span></div><div class="k"><b>${all.filter(r=>+r.stock>0||r.arm==="Sim").length}</b><span>com stock</span></div><div class="k"><b>${all.filter(r=>r.mot==="Sem causa identificada"||!r.mot).length}</b><span>sem causa</span></div></div>
+  <div class="two"><div class="sec"><h3>Por loja</h3>${barsC(C.map(x=>[x.v.loja,x.c.rot]).sort((a,b)=>b[1]-a[1]))}</div><div class="sec"><h3>Por causa</h3>${barsC(MOT.map(m=>[m,all.filter(r=>r.mot===m).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),motCls)}</div>
+  <div class="sec"><h3>Por área</h3>${barsC(SEC.map(s=>[s,all.filter(r=>r.sec===s).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]))}</div><div class="sec"><h3>Há quanto tempo</h3>${barsC(faixas(all),fxCls)}</div></div>
+  <div class="sec"><h3>Roturas prolongadas (${lim}+ dias)</h3>${rotTable(all.filter(r=>+r.dias>=lim),C.length>1,50)}</div>`}
+function vMRP(){const C=latest().map(v=>({v,c:calc(v)}));const cortes=C.flatMap(x=>x.v.roturas.filter(r=>r.mot===MRPM).map(r=>Object.assign({_loja:x.v.loja},r)));
+  const fc=C.flatMap(x=>(x.v.fc||[]).filter(r=>+r.fc>0&&r.real!==""&&r.real!=null).map(r=>Object.assign({_loja:x.v.loja,d:Math.round(((+r.real)-(+r.fc))/(+r.fc)*100)},r)));
+  const cb=C.flatMap(x=>(x.v.cob||[]).filter(r=>r.art||r.cod).map(r=>Object.assign({_loja:x.v.loja},r)));
+  return `${back()}<h2>MRP</h2>
+  <div class="kpis"><div class="k"><b style="color:var(--bad)">${cortes.length}</b><span>roturas por corte de MRP</span></div><div class="k"><b>${C.reduce((s,x)=>s+x.c.mrpT,0)}</b><span>alterações de MRP</span></div><div class="k"><b>${fc.filter(r=>Math.abs(r.d)>15).length}</b><span>artigos com forecast desviado (+15%)</span></div><div class="k"><b>${cb.length}</b><span>coberturas altas analisadas</span></div></div>
+  <div class="sec"><h3>Roturas por corte de MRP</h3>${rotTable(cortes,C.length>1,50)}</div>
+  <div class="two"><div class="sec"><h3>Alterações de MRP por loja</h3>${barsC(C.map(x=>[x.v.loja,x.c.mrpT]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]))||""}</div><div class="sec"><h3>Alterações de MRP por área</h3>${barsC(SEC.map(s=>[s,C.reduce((t,x)=>t+(+x.v.mrp[s]?.n||0),0)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]))}</div></div>
+  <div class="sec"><h3>Forecast e vendas reais</h3>${fc.length?`<table class="stack"><thead><tr><th>Loja</th><th>Artigo</th><th class="num">Forecast</th><th class="num">Venda real</th><th>Desvio</th><th>Histórico</th></tr></thead><tbody>${fc.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).map(r=>`<tr><td>${esc(r._loja)}</td><td>${esc(r.art)}</td><td class="num">${esc(r.fc)}</td><td class="num">${esc(r.real)}</td><td><span class="pill ${Math.abs(r.d)<=15?"p-ok":"p-bad"}">${r.d>0?"+":""}${r.d}%</span></td><td>${esc(r.hist||"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Ainda sem artigos analisados nas visitas.</div>`}</div>
+  <div class="sec"><h3>Coberturas altas</h3>${cb.length?`<table class="stack"><thead><tr><th>Loja</th><th>Artigo</th><th class="num">Mínimo</th><th class="num">Cobertura</th><th>Porquê</th></tr></thead><tbody>${cb.map(r=>`<tr><td>${esc(r._loja)}</td><td>${esc(r.art)}</td><td class="num">${esc(r.minimo||"—")}</td><td class="num">${r.cobertura?`<span class="pill p-mid">${esc(r.cobertura)} dias</span>`:"—"}</td><td>${esc(r.porque||"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Ainda sem artigos analisados nas visitas.</div>`}</div>`}
+function vCrise(){const C=latest().map(v=>({v,c:calc(v),m:crise(v),s:score(v)})).filter(x=>x.m.length).sort((a,b)=>a.s-b.s);
+  return `${back()}<h2>Lojas em crise</h2><p class="note">Entra aqui a loja com score abaixo de 60, avaliação Crítico, conformidade abaixo de 70%, 20 ou mais roturas prolongadas ou 3 ou mais roturas por corte de MRP.</p>
+  ${C.length?C.map(x=>{const top=x.v.roturas.slice().sort((a,b)=>(+b.dias||0)-(+a.dias||0)).slice(0,3);const pa=x.v.check.map((s,i)=>[s,i]).filter(([s,i])=>s.e==="NOK"&&CHECK[i]).slice(0,3);
+   return `<div class="sec" style="border-left:6px solid var(--bad)"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(x.v.loja)}</h3><span class="pill ${scCls(x.s)}" style="font-size:18px">Score ${x.s}</span></div>
+   <p>${x.m.map(m=>`<span class="pill p-bad" style="margin:2px">${esc(m)}</span>`).join(" ")}</p>
+   <div class="kpis"><div class="k"><b>${x.c.rot}</b><span>roturas</span></div><div class="k"><b>${x.c.pr}</b><span>prolongadas</span></div><div class="k"><b>${x.c.mrpRot}</b><span>corte MRP</span></div><div class="k"><b>${pct(x.c.conf)}</b><span>conformidade</span></div></div>
+   ${top.length?`<h3>Roturas mais antigas</h3>${rotTable(top,false,3)}`:""}
+   ${pa.length?`<h3>Pontos a corrigir</h3><ul>${pa.map(([s,i])=>`<li>${esc(CHECK[i][1])}${s.resp?" — "+esc(s.resp):""}</li>`).join("")}</ul>`:""}
+   <div class="row"><a href="#relatorio-${esc(x.v.id)}">Ver relatório</a><a href="#alertas">Enviar alerta</a></div></div>`}).join(""):`<div class="empty">Nenhuma loja em crise.</div>`}`}
+function vBILojas(){const L=latest().sort((a,b)=>(a.loja||"").localeCompare(b.loja||""));
+  return `${back()}<h2>BI das lojas</h2>${L.length?`<div class="tiles">${L.map(v=>{const s=score(v),c=calc(v);return `<div class="tile" style="--c:${s>=80?"var(--ok)":s>=60?"#e0a800":"var(--bad)"}"><div class="row" style="justify-content:space-between"><div class="tt" style="font-size:20px">${esc(v.loja)}</div><span class="pill ${scCls(s)}">Score ${s}</span></div>
+   <table style="margin-top:6px"><tbody>${BI.filter(([k])=>k!=="loja").map(([k,l])=>`<tr><td class="note" style="width:46%">${esc(l)}</td><td>${esc(v[k]||"—")}</td></tr>`).join("")}
+   <tr><td class="note">Última visita</td><td>${fmtD(v.data)} · ${esc(v.visitante||"—")}</td></tr><tr><td class="note">Roturas</td><td>${c.rot} (${c.pr} prolongadas, ${c.mrpRot} corte MRP)</td></tr><tr><td class="note">Avaliação</td><td>${pAval(v.aval)}</td></tr></tbody></table>
+   <div class="row" style="margin-top:8px"><a href="#relatorio-${esc(v.id)}">Relatório</a><button type="button" data-ed="${esc(v.id)}">Editar BI</button></div></div>`}).join("")}</div>`:`<div class="empty">Sem lojas. Comece em «Nova visita».</div>`}`}
 function painel(){
   const L=latest();if(!L.length)return `<div class="empty">Ainda não há visitas. Comece em «Nova visita».</div>`;
   const C=L.map(v=>({v,c:calc(v)}));
@@ -227,7 +263,14 @@ function painel(){
   if(tot("cs")>=tot("pr")&&tot("cs"))foco.push(`${tot("cs")} roturas com stock: o problema está na reposição em loja e na organização do armazém.`);
   else if(tot("pr"))foco.push(`${tot("pr")} roturas prolongadas: rever encomendas, entreposto e MRP.`);
   if(secTot[0])foco.push(`Secção que mais altera MRP: <b>${esc(secTot[0][0])}</b> (${secTot[0][1]} alterações). Confirmar se são justificadas.`);
+  const nCrise=C.filter(x=>crise(x.v).length).length;
   return `
+  <div class="tiles">
+   <a class="tile" href="#mrp" style="--c:#c0392b"><div class="tn">${tot("mrpRot")}</div><div class="tt">MRP</div><div class="ts">roturas por corte de MRP · ${tot("mrpT")} alterações</div><div class="go">Ver MRP ›</div></a>
+   <a class="tile" href="#roturas" style="--c:#0b5d63"><div class="tn">${tot("rot")}</div><div class="tt">Roturas</div><div class="ts">${tot("pr")} prolongadas · ${tot("cs")} com stock</div><div class="go">Ver roturas ›</div></a>
+   <a class="tile" href="#crise" style="--c:#e0a800"><div class="tn">${nCrise}</div><div class="tt">Lojas em crise</div><div class="ts">de ${L.length} lojas visitadas</div><div class="go">Ver lojas em crise ›</div></a>
+   <a class="tile" href="#bilojas" style="--c:#5b6672"><div class="tn">${L.length}</div><div class="tt">BI das lojas</div><div class="ts">ficha de cada loja e última visita</div><div class="go">Ver BI das lojas ›</div></a>
+  </div>
   <h2>${worst?esc(worst.v.loja)+" é a loja que precisa de mais atenção":"Visão geral das lojas"}</h2>
   <div class="kpis">
    <div class="k"><b>${L.length}</b><span>lojas visitadas</span></div>
@@ -558,9 +601,9 @@ ${msg?`<p class="note">${esc(msg)}</p>`:""}`}
 const app=document.getElementById("app");
 function route(){
   const h=(location.hash||"#painel").slice(1);
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+(/^(arb|jogo|arbitros)/.test(h)?"arbitragem":h.split("-")[0])));
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+(/^(arb|jogo|arbitros)/.test(h)?"arbitragem":/^(roturas|mrp|crise|bilojas)$/.test(h)?"painel":h.split("-")[0])));
   let html;
-  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
+  if(h==="visita")html=visita();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="partilha")html=partilha();else if(h==="agenda")html=agenda();else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
   app.innerHTML=html;msg="";
 }
 function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
