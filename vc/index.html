@@ -156,6 +156,11 @@ nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
 
 /* Jerónimo Martins: estilo da assinatura (letra manuscrita azul-marinho, fundo branco, cidade) */
 .cidade,.jmr{display:none}
+.grp a{display:flex;align-items:center;justify-content:center;gap:8px}
+.gimg{width:34px;height:34px;object-fit:contain;flex:none;background:#fff;border-radius:8px;padding:2px}
+body.jm header h1{font-size:clamp(34px,6vw,48px)!important}
+body.jm #papel{font-size:clamp(24px,4.4vw,32px)!important}
+#avisoJM{font-size:12px}
 .logo{border-radius:50%!important}
 body.jm .brand{align-items:flex-start}
 body.jm{--brand:#273b56;--brand2:light-dark(#273b56,#9fb7d6)}
@@ -165,7 +170,7 @@ body.jm #papel{font-family:"Allura",cursive;font-weight:400!important;color:#273
 body.jm #avisoJM{color:#5b6b7d}
 body.jm .jmr{display:block;font-weight:800;color:#111;margin-top:6px;font-size:15px}
 body.jm .cidade{display:block;position:absolute;right:max(4vw,10px);top:10px;width:clamp(84px,18vw,150px);height:auto;opacity:.95;pointer-events:none}
-body.jm .brand{padding-right:clamp(90px,20vw,170px)}
+
 body.jm .logo{box-shadow:0 0 0 2px #273b56}
 body.jm .grp{background:#e7edf4}
 body.jm .grp a{color:#273b56}
@@ -174,17 +179,41 @@ body.jm nav a{color:#273b56}
 body.jm nav a.on{background:var(--bg);color:#273b56;box-shadow:inset 0 3px 0 #273b56}
 body.jm .big{border-left-color:#273b56}
 body.jm h2{color:#273b56}
+
+/* Federação: azul e bege como o ícone */
+body:not(.jm) .top{background:#123f73}
+body:not(.jm) .grp{background:#1c4f8a}
+body:not(.jm){--brand:#123f73;--brand2:light-dark(#123f73,#9fc0ea)}
+/* Navegação com ícones e menu «Mais» */
+nav a,#maisBtn{display:flex;align-items:center;gap:6px}
+.ni{font-size:17px;line-height:1}.ns{display:none}
+nav a[data-m="1"]{display:none!important}
+#maisBtn{flex:none;background:transparent;border:0;font:inherit;font-weight:700;padding:11px 16px;border-radius:12px 12px 0 0;color:#c9d1d9;cursor:pointer;min-height:0}
+body.jm #maisBtn{color:#273b56}#maisBtn.on{background:var(--bg);color:var(--ink);box-shadow:inset 0 3px 0 currentColor}
+#maisSheet{position:fixed;z-index:60;right:max(4vw,10px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:230px}
+#maisSheet a{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700}
+#maisSheet a:hover,#maisSheet a.on{background:var(--soft)}
+@media(max-width:760px){
+ nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08);padding:4px 2px calc(4px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;gap:0;overflow:visible}
+ nav#nav a,#maisBtn{flex:1 1 0;flex-direction:column;gap:2px;padding:6px 2px;border-radius:12px;font-size:11px;min-width:0;color:var(--mut)!important;background:transparent!important;box-shadow:none!important}
+ nav#nav a.on,#maisBtn.on{color:var(--brand)!important;background:var(--soft)!important}
+ .nl{display:none}.ns{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ni{font-size:21px}
+ main{padding-bottom:96px}
+ #maisSheet{left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom))}
+ header .brand .logo{width:52px;height:52px}
+ #avisoJM{display:none}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="top"><div>
 <div class="brand"><img class="logo" src="logo.svg" alt=""><div style="flex:1"><h1>Valter Canhita</h1><div class="note" id="papel" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note" id="avisoJM">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div><div class="jmr" id="jmr">JMR-Prest. Serviços Distribuição</div></div></div>
-<img class="cidade" src="cidade.svg" alt="">
-<div class="grp"><a href="#painel" id="gJM">Jerónimo Martins</a><a href="#arb-dash" id="gFPF">Federação Portuguesa de Futebol</a></div>
-<nav id="nav"><a data-g="jm" href="#painel">Dashboard</a><a data-g="jm" href="#trabalho">O meu trabalho</a><a data-g="jm" href="#crise">Lojas em crise</a><a data-g="jm" href="#aberturas">Lojas a abrir</a><a data-g="jm" href="#checklist">Checklist</a><a data-g="jm" href="#evolucao">Evolução de objetivos</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#mapas">Mapas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arb-dash">Dashboard</a><a data-g="fpf" href="#arbitros">Árbitros</a><a data-g="fpf" href="#arb-jogos">Jogos</a><a data-g="fpf" href="#arb-terreno">Observação no terreno</a><a data-g="fpf" href="#arb-bi">B.I</a><a data-g="fpf" href="#fpf-agenda">Agenda</a><a data-g="all" href="#curriculo">Currículo</a></nav>
+<div class="grp"><a href="#painel" id="gJM"><img src="cidade.svg" alt="" class="gimg">Jerónimo Martins</a><a href="#arb-dash" id="gFPF">Federação Portuguesa de Futebol</a></div>
+<nav id="nav"><a data-g="jm" href="#painel" data-m="0"><span class="ni" aria-hidden="true">📊</span><span class="nl">Dashboard</span><span class="ns">Dashboard</span></a><a data-g="jm" href="#trabalho" data-m="0"><span class="ni" aria-hidden="true">🧭</span><span class="nl">O meu trabalho</span><span class="ns">Trabalho</span></a><a data-g="jm" href="#historico" data-m="0"><span class="ni" aria-hidden="true">🏪</span><span class="nl">Visitas</span><span class="ns">Visitas</span></a><a data-g="jm" href="#crise" data-m="0"><span class="ni" aria-hidden="true">🚨</span><span class="nl">Lojas em crise</span><span class="ns">Crise</span></a><a data-g="jm" href="#aberturas" data-m="0"><span class="ni" aria-hidden="true">🏗️</span><span class="nl">Lojas a abrir</span><span class="ns">Aberturas</span></a><a data-g="fpf" href="#arb-dash" data-m="0"><span class="ni" aria-hidden="true">📊</span><span class="nl">Dashboard</span><span class="ns">Dashboard</span></a><a data-g="fpf" href="#arbitros" data-m="0"><span class="ni" aria-hidden="true">👥</span><span class="nl">Árbitros</span><span class="ns">Árbitros</span></a><a data-g="fpf" href="#arb-jogos" data-m="0"><span class="ni" aria-hidden="true">⚽</span><span class="nl">Jogos</span><span class="ns">Jogos</span></a><a data-g="fpf" href="#arb-terreno" data-m="0"><span class="ni" aria-hidden="true">⏱️</span><span class="nl">Observação no terreno</span><span class="ns">Terreno</span></a><a data-g="fpf" href="#arb-bi" data-m="0"><span class="ni" aria-hidden="true">📈</span><span class="nl">B.I</span><span class="ns">B.I</span></a><a data-g="jm" href="#checklist" data-m="1"><span class="ni" aria-hidden="true">✅</span><span class="nl">Checklist</span><span class="ns">Checklist</span></a><a data-g="jm" href="#evolucao" data-m="1"><span class="ni" aria-hidden="true">📈</span><span class="nl">Evolução de objetivos</span><span class="ns">Evolução de objetivos</span></a><a data-g="jm" href="#alertas" data-m="1"><span class="ni" aria-hidden="true">🔔</span><span class="nl">Alertas</span><span class="ns">Alertas</span></a><a data-g="jm" href="#objetivos" data-m="1"><span class="ni" aria-hidden="true">🎯</span><span class="nl">Objetivos</span><span class="ns">Objetivos</span></a><a data-g="jm" href="#mapas" data-m="1"><span class="ni" aria-hidden="true">📥</span><span class="nl">Mapas</span><span class="ns">Mapas</span></a><a data-g="jm" href="#agenda" data-m="1"><span class="ni" aria-hidden="true">📅</span><span class="nl">Agenda</span><span class="ns">Agenda</span></a><a data-g="jm" href="#ajuda" data-m="1"><span class="ni" aria-hidden="true">❓</span><span class="nl">Como fazer</span><span class="ns">Como fazer</span></a><a data-g="jm" href="#definicoes" data-m="1"><span class="ni" aria-hidden="true">⚙️</span><span class="nl">Definições</span><span class="ns">Definições</span></a><a data-g="fpf" href="#fpf-agenda" data-m="1"><span class="ni" aria-hidden="true">📅</span><span class="nl">Agenda</span><span class="ns">Agenda</span></a><a data-g="all" href="#curriculo" data-m="1"><span class="ni" aria-hidden="true">👤</span><span class="nl">Currículo</span><span class="ns">Currículo</span></a><button type="button" id="maisBtn" aria-expanded="false"><span class="ni" aria-hidden="true">☰</span><span class="nl">Mais</span><span class="ns">Mais</span></button></nav>
 </div></header>
 <main id="app"></main>
+<div id="maisSheet" hidden></div>
 <script>
 {
 const AREAS=["Entregas","Excessos","Roturas","Linear","MRP e reposição","Frescos","Quebras e inventário","Promoções e folheto","Não sortido","Equipa","Fecho"];
@@ -1199,6 +1228,8 @@ function route(){
   const fpf=/^(arb|jogo|arbitros|fpf|assist)/.test(h);
   document.getElementById("gJM").classList.toggle("on",!fpf);document.body.classList.toggle("jm",!fpf);document.getElementById("papel").textContent=fpf?"Observador de árbitros · Federação Portuguesa de Futebol":"Replenishment Planning";document.getElementById("avisoJM").style.display=fpf?"none":"";document.getElementById("gFPF").classList.toggle("on",fpf);
   document.querySelectorAll("#nav a").forEach(a=>{a.style.display=a.dataset.g==="all"||(a.dataset.g==="fpf")===fpf?"":"none"});
+  setTimeout(()=>{const ms=[...document.querySelectorAll('#nav a[data-m="1"]')].filter(a=>a.style.display!=="none");const sh=document.getElementById("maisSheet");sh.hidden=true;document.getElementById("maisBtn").setAttribute("aria-expanded","false");
+   sh.innerHTML=ms.map(a=>`<a href="${a.getAttribute("href")}" class="${a.classList.contains("on")?"on":""}">${a.querySelector(".ni").outerHTML}<span>${a.querySelector(".nl").textContent}</span></a>`).join("");document.getElementById("maisBtn").classList.toggle("on",ms.some(a=>a.classList.contains("on")))},0);
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(h==="visita"?"historico":/^arb(rel|mod)-/.test(h)||h==="arb-pend"?"arb-terreno":/^(jogo|assist)/.test(h)||h==="arb-novo"?"arb-jogos":h==="arbitragem"||h==="arb-resumo"||h==="arb-obs"?"arb-bi":/^(roturas|mrp|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?h:h.split("-")[0])));
   let html;
   if(h==="visita")html=visita();else if(h==="aberturas")html=aberturas();else if(h==="trabalho")html=trabalho();else if(h==="historico")html=historico();else if(h==="ajuda")html=ajuda();else if(h==="alertas")html=alertas();else if(h==="agenda")html=agenda("jm");else if(h==="objetivos")html=objetivos();else if(h==="score")html=vScore();else if(h==="mapas")html=mapas();else if(h==="checklist")html=vChecklist();else if(h==="evolucao")html=vEvolucao();else if(h==="curriculo")html=curriculo();else if(h==="fpf-agenda")html=agenda("fpf");else if(h==="roturas")html=vRoturas();else if(h==="mrp")html=vMRP();else if(h==="crise")html=vCrise();else if(h==="bilojas")html=vBILojas();else if(h==="arbitragem")html=arbitragem();else if(h==="arb-novo")html=jogoForm(null);else if(h==="arbitros")html=arbitros();else if(h==="arb-resumo")html=arbResumo();else if(h==="arb-jogos")html=arbJogos();else if(h==="arb-pend")html=arbPend();else if(h==="arb-obs")html=arbObs();else if(h==="arb-terreno")html=terreno();else if(h==="arb-dash")html=arbDash();else if(h==="arb-bi")html=arbBI();else if(h.startsWith("arbrel-"))html=arbRel(h.slice(7));else if(h.startsWith("arbmod-"))html=modeloFPF(decodeURIComponent(h.slice(7)));else if(h.startsWith("assist-"))html=assistente(h.slice(7));else if(h.startsWith("jogo-"))html=jogoForm(h.slice(5));else if(h==="definicoes")html=definicoes();else if(h.startsWith("relatorio-"))html=relatorio(h.slice(10));else html=painel();
@@ -1343,6 +1374,7 @@ window.addEventListener("hashchange",()=>{delId=null;route();window.scrollTo(0,0
 route();
 }
 </script>
+<script>(function(){const b=document.getElementById("maisBtn"),s=document.getElementById("maisSheet");b.addEventListener("click",e=>{e.stopPropagation();s.hidden=!s.hidden;b.setAttribute("aria-expanded",String(!s.hidden));if(!s.hidden&&window.innerWidth>760){const r=b.getBoundingClientRect();s.style.top=(r.bottom+window.scrollY+4)+"px";s.style.position="absolute"}else{s.style.top="";s.style.position=""}});document.addEventListener("click",e=>{if(!s.hidden&&!s.contains(e.target))s.hidden=true});s.addEventListener("click",e=>{if(e.target.closest("a"))s.hidden=true})})();</script>
 <script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>
