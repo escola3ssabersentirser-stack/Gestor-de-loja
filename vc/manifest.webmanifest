@@ -1,13 +1,17 @@
 {
-  "name": "V.C. – Visitas e Score das Lojas",
+  "id": "./",
+  "name": "V.C. – Valter Canhita",
   "short_name": "V.C.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#08363b",
+  "orientation": "portrait",
+  "background_color": "#0b5d63",
   "theme_color": "#08363b",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
