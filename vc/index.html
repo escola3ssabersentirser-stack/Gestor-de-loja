@@ -419,7 +419,12 @@ function trabalho(){if(!semT)semT=semana(new Date().toISOString().slice(0,10));d
  const ss=Array.from({length:8},(_,i)=>semAdd(semT,i-7));const I=indic();
  const kp=(v,l,c)=>`<div class="k"><b ${c?`style="color:${c}"`:""}>${v}</b><span>${l}</span></div>`;const cor=x=>x==null?"":x>=80?"var(--ok)":x>=60?"#e08a00":"var(--bad)";
  const ult=I.porS[I.porS.length-1],ant=I.porS[I.porS.length-2];const tend=(a,b,menos)=>a==null||b==null||a===b?"":((menos?a<b:a>b)?`<span style="color:var(--ok)"> ▲ melhor</span>`:`<span style="color:var(--bad)"> ▼ pior</span>`);
- return `<h2>O meu trabalho</h2><p class="note">A rotina do gestor de aprovisionamento e os indicadores que mostram o resultado do trabalho.</p>
+ const VV=[...db.visitas].filter(v=>v.data).sort((a,b)=>b.data.localeCompare(a.data)).slice(0,5);
+ return `<h2>O meu trabalho</h2>
+ <div class="sec" style="border-top:6px solid var(--brand)"><h3>🏪 Visita a lojas</h3><p class="note">Checklist pergunta a pergunta. No fim aparece a nota da visita e pode enviá-la por email.</p>
+ <button type="button" class="pri" id="pNova" style="width:100%;min-height:56px;font-size:17px">▶ Começar checklist da visita</button>
+ ${VV.length?`<div style="margin-top:12px"><b>Últimas visitas</b>${VV.map(v=>{const n=notaQ(v).tot;const sc=score(v);return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><a href="#relatorio-${esc(v.id)}" style="color:inherit;text-decoration:none"><b>${esc(v.loja||"—")}</b><div class="note">${fmtD(v.data)} · ${n!=null?"nota "+n+"/100 – "+classeNota(n):"score "+sc}</div></a><a class="btn" href="${mailVisita(v)}" aria-label="Enviar por email">📧</a></div>`}).join("")}</div>`:""}</div>
+ <p class="note">A rotina do gestor de aprovisionamento e os indicadores que mostram o resultado do trabalho.</p>
  <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Rotina da semana</h3><div class="row" style="gap:6px;align-items:center"><button type="button" data-semt="-1" aria-label="Semana anterior">◀</button><b>${esc(semT)}</b><button type="button" data-semt="1" aria-label="Semana seguinte">▶</button></div></div>
  <div style="margin:10px 0"><div class="t" style="height:12px;background:var(--soft);border-radius:8px;overflow:hidden"><i style="display:block;height:100%;width:${p}%;background:${cor(p)||"var(--brand)"}"></i></div><div class="note">${feitos}/${ROT_N} tarefas feitas · <b>${p}%</b></div></div>
  ${ROTINA.map(([t,it],a)=>`<div class="area"><b>${esc(t)}</b></div>${it.map((q,i)=>{const k=a+"."+i;return `<label style="display:flex;gap:10px;align-items:center;font-weight:400;margin:8px 0"><input type="checkbox" data-rot="${k}" ${R[k]?"checked":""} style="width:22px;height:22px;min-height:0">${esc(q)}</label>`}).join("")}`).join("")}
@@ -578,7 +583,7 @@ function passo(){if(!cur)cur=blank();norm(cur);const N=QUEST.length;let i=cur._q
   return `<h2>Resultado da visita</h2><div class="sec" style="text-align:center;border-top:6px solid ${cor}"><div class="note">${esc(cur.loja||"Loja")} · ${cur.data?fmtD(cur.data):""}</div><div style="font-size:64px;font-weight:800;color:${cor};line-height:1.1">${nota==null?"—":nota}<span style="font-size:24px">/100</span></div><div style="font-size:22px;font-weight:800">${esc(cl||"Sem respostas")}</div><div class="note">${nq.resp} de ${N} perguntas respondidas</div></div>
   <div class="sec"><h3>Nota por tema</h3>${bars(AREAS.map((a,k)=>nq.area[k]?[a,Math.round(nq.area[k][0]/nq.area[k][1])]:null).filter(Boolean))}</div>
   <div class="sec"><h3>Plano de ação (${plano.length})</h3>${plano.length?plano.map(([q,k,x])=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="pill ${x.r==="N"?"p-bad":"p-mid"}">${x.r==="N"?"Não":"Em parte"}</span> <b>${esc(AREAS[q[0]])}</b><div>${esc(q[1])}</div>${x.obs?`<div class="note">Loja: ${esc(x.obs)}</div>`:""}${q[2].length&&((cur.check[q[2][0]]||{}).resp||(cur.check[q[2][0]]||{}).prazo)?`<div class="note">Responsável: ${esc((cur.check[q[2][0]]||{}).resp||"—")} · prazo ${(cur.check[q[2][0]]||{}).prazo?fmtD(cur.check[q[2][0]].prazo):"—"}</div>`:""}<button type="button" data-pgo="${k}" style="margin-top:4px">Alterar</button></div>`).join(""):`<div class="empty">Tudo certo. Sem pontos a corrigir.</div>`}</div>
-  <div class="row"><button type="button" class="pri" id="guardar" style="min-height:52px">Guardar visita e ver relatório</button><button type="button" data-pnav="prev">← Voltar às perguntas</button><a class="btn" href="#visita">Formulário completo (5 artigos, roturas…)</a></div>${msg?`<p class="note">${esc(msg)}</p>`:""}`}
+  <div class="row"><a class="btn pri" id="pMail" href="${mailVisita(cur)}" style="min-height:52px">📧 Guardar e enviar por email</a><button type="button" id="guardar" style="min-height:52px">Guardar e ver relatório</button><button type="button" data-pnav="prev">← Voltar às perguntas</button><a class="btn" href="#visita">Formulário completo (5 artigos, roturas…)</a></div>${msg?`<p class="note">${esc(msg)}</p>`:""}`}
  const [a,t,lk]=QUEST[i];const x=(cur.q||{})[i]||{};const nova=i===0||QUEST[i-1][0]!==a;
  return `<div style="display:flex;justify-content:space-between;align-items:center"><span class="note">${esc(cur.loja||"")}</span><span class="note"><b>${i+1}</b> / ${N}</span></div>${barra}
  <div class="sec" style="border-top:6px solid var(--brand)"><div class="note" style="font-weight:800;color:var(--brand);text-transform:uppercase;letter-spacing:.5px">${esc(AREAS[a])}${nova?" · novo tema":""}</div>
@@ -702,6 +707,7 @@ function relTexto(v){
   L.push(`PLANO DE AÇÃO`);pa.length?pa.forEach(([s,i])=>L.push(`- [${AREAS[CHECK[i][0]]}] ${CHECK[i][1]}${s.obs?" — "+s.obs:""}${s.resp?" · resp.: "+s.resp:""}${s.prazo?" · prazo: "+fmtD(s.prazo):""}`)):L.push("- Sem pontos a corrigir");
   return L.join("\n");
 }
+function mailVisita(v){const subj=`Relatório de visita – ${v.loja||""} – ${fmtD(v.data)}${notaQ(v).tot!=null?" – nota "+notaQ(v).tot+"/100":""}`;return `mailto:${encodeURIComponent((db.emails||"").replace(/\s/g,"")).replace(/%3B/gi,";").replace(/%40/g,"@")}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(relTexto(v))}`}
 function relatorio(id){
   const v=db.visitas.find(x=>x.id===id);if(!v)return `<div class="empty">Visita não encontrada.</div>`;
   const t=relTexto(v),subj=`Relatório de visita – ${v.loja||""} – ${fmtD(v.data)}`;
@@ -1401,6 +1407,7 @@ window.addEventListener("hashchange",()=>{delId=null;route();window.scrollTo(0,0
 route();
 }
 </script>
+<script>document.getElementById("app").addEventListener("click",e=>{const a=e.target.closest("#pMail");if(!a)return;setTimeout(()=>{const g=document.getElementById("guardar");if(g)g.click()},400)});</script>
 <script>(function(){const b=document.getElementById("maisBtn"),s=document.getElementById("maisSheet");b.addEventListener("click",e=>{e.stopPropagation();s.hidden=!s.hidden;b.setAttribute("aria-expanded",String(!s.hidden));if(!s.hidden&&window.innerWidth>760){const r=b.getBoundingClientRect();s.style.top=(r.bottom+window.scrollY+4)+"px";s.style.position="absolute"}else{s.style.top="";s.style.position=""}});document.addEventListener("click",e=>{if(!s.hidden&&!s.contains(e.target))s.hidden=true});s.addEventListener("click",e=>{if(e.target.closest("a"))s.hidden=true})})();</script>
 <script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
