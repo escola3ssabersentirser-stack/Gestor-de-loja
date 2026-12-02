@@ -1416,6 +1416,6 @@ route();
 </script>
 <script>document.getElementById("app").addEventListener("click",e=>{const a=e.target.closest("#pMail");if(!a)return;setTimeout(()=>{const g=document.getElementById("guardar");if(g)g.click()},400)});</script>
 <script>(function(){const b=document.getElementById("maisBtn"),s=document.getElementById("maisSheet");b.addEventListener("click",e=>{e.stopPropagation();s.hidden=!s.hidden;b.setAttribute("aria-expanded",String(!s.hidden));if(!s.hidden&&window.innerWidth>760){const r=b.getBoundingClientRect();s.style.top=(r.bottom+window.scrollY+4)+"px";s.style.position="absolute"}else{s.style.top="";s.style.position=""}});document.addEventListener("click",e=>{if(!s.hidden&&!s.contains(e.target))s.hidden=true});s.addEventListener("click",e=>{if(e.target.closest("a"))s.hidden=true})})();</script>
-<script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{}));</script>
 </body>
 </html>
