@@ -156,6 +156,8 @@ nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
 
 /* Jerónimo Martins: estilo da assinatura (letra manuscrita azul-marinho, fundo branco, cidade) */
 .cidade,.jmr{display:none}
+body.jm #papel{display:none}
+body.jm .brand{align-items:center}
 .grp a{display:flex;align-items:center;justify-content:center;gap:8px}
 .gimg{width:34px;height:34px;object-fit:contain;flex:none;background:#fff;border-radius:8px;padding:2px}
 body.jm header h1{font-size:clamp(34px,6vw,48px)!important}
@@ -168,7 +170,7 @@ body.jm .top{background:#fff;border-bottom:3px solid #273b56;position:relative}
 body.jm header h1{font-family:"Allura",cursive;font-weight:400;color:#273b56;font-size:clamp(40px,7vw,56px);line-height:1;letter-spacing:.5px}
 body.jm #papel{font-family:"Allura",cursive;font-weight:400!important;color:#273b56!important;font-size:clamp(28px,5vw,38px);line-height:1.1;margin-top:4px}
 body.jm #avisoJM{color:#5b6b7d}
-body.jm .jmr{display:block;font-weight:800;color:#111;margin-top:6px;font-size:15px}
+body.jm .jmr{display:none!important;font-weight:800;color:#111;margin-top:6px;font-size:15px}
 body.jm .cidade{display:block;position:absolute;right:max(4vw,10px);top:10px;width:clamp(84px,18vw,150px);height:auto;opacity:.95;pointer-events:none}
 
 body.jm .logo{box-shadow:0 0 0 2px #273b56}
@@ -415,6 +417,26 @@ function indic(){const V=db.visitas.filter(v=>v.data).sort((a,b)=>a.data.localeC
  let res=0,tot=0;const evol=[];Object.entries(lojas).forEach(([l,vs])=>{for(let i=1;i<vs.length;i++){const a=vs[i-1],b=vs[i];a.check.forEach((s,j)=>{if(s.e==="NOK"){tot++;if(b.check[j]&&b.check[j].e==="OK")res++}})}if(vs.length>1){const r0=calc(vs[0]).rot,r1=calc(vs[vs.length-1]).rot;evol.push([l,r0,r1])}});
  const sems=[...new Set(V.map(v=>semana(v.data)))].sort().slice(-8);const porS=sems.map(s=>{const vs=V.filter(v=>semana(v.data)===s);const c=vs.map(calc);return {s,n:vs.length,rot:vs.length?Math.round(c.reduce((t,x)=>t+x.rot,0)/vs.length*10)/10:0,pr:c.reduce((t,x)=>t+x.pr,0),cs:c.reduce((t,x)=>t+x.cs,0),sc:vs.length?Math.round(vs.reduce((t,v)=>t+score(v),0)/vs.length):null}});
  return {nV:V.length,nMes:V.filter(v=>v.data.startsWith(mo)).length,nL:Object.keys(lojas).length,prec,nfc:fc.length,entOk,nen:en.length,exAc,nex:ex.length,cob,resol:tot?Math.round(res/tot*100):null,tot,evol,porS}}
+function semSeg(s){const [y,w]=s.split("-S").map(Number);const d=new Date(Date.UTC(y,0,4));d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)+(w-1)*7);return d.toISOString().slice(0,10)}
+const DIAS=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+const PL_TIPO=[["visita","🏪","Visita a loja"],["tarefa","📝","Tarefa"],["reuniao","👥","Reunião"],["analise","📊","Análise"]];
+const PL_SUG=[[0,"analise","Analisar roturas prolongadas e roturas com stock da semana anterior"],[0,"tarefa","Rever encomendas automáticas e forecast"],[1,"visita","Visita a loja"],[2,"visita","Visita a loja"],[2,"tarefa","Rever MRP e coberturas dos artigos críticos"],[3,"visita","Visita a loja"],[3,"tarefa","Confirmar entregas e horários com o centro de distribuição"],[4,"tarefa","Tratar excessos (devolver, transferir, baixar mínimo)"],[4,"analise","Fechar indicadores e reportar à chefia"]];
+let plDia=null;
+function planoSec(){db.plano=db.plano||{};const P=db.plano[semT]||{};const seg=semSeg(semT);const hoje=hojeISO();
+ const all=Object.values(P).flat();const feitos=all.filter(x=>x.feito).length;const lojas=[...new Set(db.visitas.map(v=>v.loja).filter(Boolean))];
+ return `<div class="sec" style="border-top:6px solid var(--brand)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">📅 Planeamento da semana</h3><div class="row" style="gap:6px;align-items:center"><button type="button" data-semt="-1" aria-label="Semana anterior">◀</button><b>${esc(semT)}</b><button type="button" data-semt="1" aria-label="Semana seguinte">▶</button></div></div>
+ <div class="note" style="margin:6px 0">${fmtD(seg)} a ${fmtD(addDias(seg,5))} · ${all.length?`${feitos}/${all.length} feitos`:"semana por planear"}</div>
+ ${all.length?`<div style="height:10px;background:var(--soft);border-radius:8px;overflow:hidden;margin-bottom:8px"><i style="display:block;height:100%;width:${Math.round(feitos/all.length*100)}%;background:var(--ok)"></i></div>`:`<div class="row" style="margin:6px 0 10px"><button type="button" id="plSug">✨ Preencher com a semana-tipo</button>${Object.keys(db.plano).some(k=>k<semT&&Object.values(db.plano[k]).flat().length)?`<button type="button" id="plCopia">Copiar a semana anterior</button>`:""}</div>`}
+ ${DIAS.map((dn,d)=>{const ds=addDias(seg,d);const L=(P[d]||[]);const ehHoje=ds===hoje;const open=plDia===d||(plDia==null&&ehHoje);
+  return `<details class="pl-dia" ${open?"open":""} style="border:1px solid var(--line);border-radius:12px;margin:8px 0;${ehHoje?"border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)":""}"><summary style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;cursor:pointer"><span><b>${dn}</b> <span class="note">${fmtD(ds).slice(0,5)}${ehHoje?" · hoje":""}</span></span><span class="pill ${L.length&&L.every(x=>x.feito)?"p-ok":L.length?"p-na":""}">${L.length?L.filter(x=>x.feito).length+"/"+L.length:"—"}</span></summary>
+  <div style="padding:0 12px 10px">${L.map((x,i)=>{const T=PL_TIPO.find(t=>t[0]===x.tipo)||PL_TIPO[1];return `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><input type="checkbox" data-plf="${d}|${i}" ${x.feito?"checked":""} aria-label="Feito" style="width:22px;height:22px;min-height:0;flex:none"><span style="flex:1;min-width:0;${x.feito?"text-decoration:line-through;color:#888":""}">${T[1]} ${x.hora?`<b>${esc(x.hora)}</b> `:""}${esc(x.t)}${x.loja?` · <b>${esc(x.loja)}</b>`:""}</span>${x.tipo==="visita"&&!x.feito?`<button type="button" data-plvis="${d}|${i}" title="Começar a checklist desta visita" style="flex:none">▶</button>`:""}<select data-plmv="${d}|${i}" aria-label="Mudar de dia" style="max-width:74px;min-height:36px;flex:none">${DIAS.map((n,k)=>`<option value="${k}" ${k===d?"selected":""}>${n.slice(0,3)}</option>`).join("")}</select><button type="button" class="warn" data-pldel="${d}|${i}" aria-label="Apagar" style="flex:none">✕</button></div>`}).join("")||`<div class="note" style="padding:6px 0">Nada planeado.</div>`}
+  <div class="grid" style="margin-top:6px"><div><label for="plt-${d}">Tipo</label><select id="plt-${d}">${PL_TIPO.map(t=>`<option value="${t[0]}">${t[1]} ${t[2]}</option>`).join("")}</select></div><div><label for="plh-${d}">Hora</label><input type="time" id="plh-${d}"></div><div><label for="pll-${d}">Loja (opcional)</label><input id="pll-${d}" list="plLojas"></div></div>
+  <div class="row" style="margin-top:6px"><input id="pltx-${d}" placeholder="O que vai fazer" style="flex:1;min-width:150px"><button type="button" class="pri" data-pladd="${d}">+ Juntar</button></div></div></details>`}).join("")}
+ <datalist id="plLojas">${lojas.map(l=>`<option value="${esc(l)}">`).join("")}</datalist>
+ ${all.length?`<div class="row" style="margin-top:6px"><a class="btn" href="${mailPlano()}">📧 Enviar plano por email</a></div>`:""}</div>`}
+function mailPlano(){const P=(db.plano||{})[semT]||{};const seg=semSeg(semT);const L=[`PLANEAMENTO DA SEMANA ${semT} (${fmtD(seg)} a ${fmtD(addDias(seg,5))})`,""];DIAS.forEach((dn,d)=>{const xs=P[d]||[];if(!xs.length)return;L.push(`${dn} ${fmtD(addDias(seg,d))}`);xs.forEach(x=>L.push(`- [${x.feito?"x":" "}] ${x.hora?x.hora+" ":""}${x.t}${x.loja?" – "+x.loja:""}`));L.push("")});L.push("Valter Canhita · Replenishment Planning");
+ return `mailto:${encodeURIComponent((db.emails||"").replace(/\s/g,"")).replace(/%3B/gi,";").replace(/%40/g,"@")}?subject=${encodeURIComponent("Planeamento da semana "+semT)}&body=${encodeURIComponent(L.join("\n"))}`}
+
 function trabalho(){if(!semT)semT=semana(new Date().toISOString().slice(0,10));db.rotina=db.rotina||{};const R=db.rotina[semT]||{};const feitos=Object.values(R).filter(Boolean).length;const p=Math.round(feitos/ROT_N*100);
  const ss=Array.from({length:8},(_,i)=>semAdd(semT,i-7));const I=indic();
  const kp=(v,l,c)=>`<div class="k"><b ${c?`style="color:${c}"`:""}>${v}</b><span>${l}</span></div>`;const cor=x=>x==null?"":x>=80?"var(--ok)":x>=60?"#e08a00":"var(--bad)";
@@ -424,6 +446,7 @@ function trabalho(){if(!semT)semT=semana(new Date().toISOString().slice(0,10));d
  <div class="sec" style="border-top:6px solid var(--brand)"><h3>🏪 Visita a lojas</h3><p class="note">Checklist pergunta a pergunta. No fim aparece a nota da visita e pode enviá-la por email.</p>
  <button type="button" class="pri" id="pNova" style="width:100%;min-height:56px;font-size:17px">▶ Começar checklist da visita</button>
  ${VV.length?`<div style="margin-top:12px"><b>Últimas visitas</b>${VV.map(v=>{const n=notaQ(v).tot;const sc=score(v);return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><a href="#relatorio-${esc(v.id)}" style="color:inherit;text-decoration:none"><b>${esc(v.loja||"—")}</b><div class="note">${fmtD(v.data)} · ${n!=null?"nota "+n+"/100 – "+classeNota(n):"score "+sc}</div></a><a class="btn" href="${mailVisita(v)}" aria-label="Enviar por email">📧</a></div>`}).join("")}</div>`:""}</div>
+ ${planoSec()}
  <p class="note">A rotina do gestor de aprovisionamento e os indicadores que mostram o resultado do trabalho.</p>
  <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Rotina da semana</h3><div class="row" style="gap:6px;align-items:center"><button type="button" data-semt="-1" aria-label="Semana anterior">◀</button><b>${esc(semT)}</b><button type="button" data-semt="1" aria-label="Semana seguinte">▶</button></div></div>
  <div style="margin:10px 0"><div class="t" style="height:12px;background:var(--soft);border-radius:8px;overflow:hidden"><i style="display:block;height:100%;width:${p}%;background:${cor(p)||"var(--brand)"}"></i></div><div class="note">${feitos}/${ROT_N} tarefas feitas · <b>${p}%</b></div></div>
@@ -1296,6 +1319,8 @@ app.addEventListener("change",e=>{const t=e.target;
   if(t.dataset.obav){const o=db.arb.obsv.find(x=>x.id===t.dataset.obav);if(o){o.av=t.value;save();rerender()}return}
   if(t.id==="arbCatSel"){arbCat=t.value;arbMax=40;rerender();return}
   if(t.dataset.abt||t.dataset.abp){const [ai,ti]=(t.dataset.abt||t.dataset.abp).split("|");const a=(db.aberturas||[]).find(x=>x.id===ai);const x=a&&a.tar.find(y=>y.id===ti);if(!x)return;if(t.dataset.abt){x.feito=t.checked;x.feitoEm=t.checked?hojeISO():""}else x.prazo=t.value;save();rerender();return}
+  if(t.dataset.plf){const [d,i]=t.dataset.plf.split("|").map(Number);db.plano[semT][d][i].feito=t.checked;plDia=d;save();rerender();return}
+  if(t.dataset.plmv){const [d,i]=t.dataset.plmv.split("|").map(Number);const P=db.plano[semT];const x=P[d].splice(i,1)[0];const nd=+t.value;(P[nd]=P[nd]||[]).push(x);plDia=nd;save();rerender();return}
   if(t.dataset.rot){db.rotina=db.rotina||{};const R=db.rotina[semT]=db.rotina[semT]||{};R[t.dataset.rot]=t.checked;save();rerender();return}
   if(t.classList.contains("rck")){const aid=location.hash.slice(8);const a=db.arb.arbitros.find(x=>x.id===aid);if(t.id==="rj-fun"&&a){const ed=a.relDraft&&a.relDraft.editId;a.relDraft=lerRel();if(ed)a.relDraft.editId=ed;save();rerender();return}
     if(t.type==="radio")t.closest("[role=radiogroup]").querySelectorAll("label").forEach(l=>{const inp=l.querySelector("input");l.style.background=inp.checked?(inp.value==="+"?"#d6f0df":inp.value==="-"?"#fbdcd6":"var(--soft)"):"transparent"});
@@ -1334,6 +1359,10 @@ app.addEventListener("click",e=>{
   if(b.dataset.abadd){const a=db.aberturas.find(x=>x.id===b.dataset.abadd);const t=(document.getElementById("nt-"+a.id)||{}).value||"";if(!t.trim()){msg="Escreva a tarefa.";rerender();return}a.tar.push({id:"t"+Date.now(),t:t.trim(),prazo:(document.getElementById("np-"+a.id)||{}).value||a.data,feito:false});save();msg="";rerender();return}
   if(b.dataset.abdel){const [ai,ti]=b.dataset.abdel.split("|");const a=db.aberturas.find(x=>x.id===ai);a.tar=a.tar.filter(t=>t.id!==ti);save();rerender();return}
   if(b.dataset.abrm){const id=b.dataset.abrm;if(delId!=="ab"+id){delId="ab"+id;rerender();return}db.aberturas=db.aberturas.filter(x=>x.id!==id);delId=null;save();rerender();return}
+  if(b.id==="plSug"||b.id==="plCopia"){db.plano=db.plano||{};let P={};if(b.id==="plSug"){PL_SUG.forEach(([d,tipo,t])=>{(P[d]=P[d]||[]).push({tipo,t,hora:"",loja:"",feito:false})})}else{const ks=Object.keys(db.plano).filter(k=>k<semT&&Object.values(db.plano[k]).flat().length).sort();const src=db.plano[ks[ks.length-1]]||{};Object.entries(src).forEach(([d,xs])=>P[d]=xs.map(x=>Object.assign({},x,{feito:false})))}db.plano[semT]=P;save();rerender();return}
+  if(b.dataset.pladd){const d=+b.dataset.pladd;const g=i=>(document.getElementById(i)||{}).value||"";const tipo=g("plt-"+d);const loja=g("pll-"+d).trim();let t=g("pltx-"+d).trim();if(!t)t=tipo==="visita"?"Visita a loja":"";if(!t){msg="Escreva o que vai fazer.";rerender();return}db.plano=db.plano||{};const P=db.plano[semT]=db.plano[semT]||{};(P[d]=P[d]||[]).push({tipo,t,hora:g("plh-"+d),loja,feito:false});P[d].sort((a,b)=>(a.hora||"99").localeCompare(b.hora||"99"));plDia=d;save();msg="";rerender();return}
+  if(b.dataset.pldel){const [d,i]=b.dataset.pldel.split("|").map(Number);const P=db.plano[semT];P[d].splice(i,1);plDia=d;save();rerender();return}
+  if(b.dataset.plvis){const [d,i]=b.dataset.plvis.split("|").map(Number);const x=db.plano[semT][d][i];cur=blank();cur.loja=x.loja||"";cur.data=addDias(semSeg(semT),d);cur._qi=cur.loja?0:-1;cur._plano=[semT,d,i];location.hash="passo";return}
   if(b.dataset.semt){semT=semAdd(semT,+b.dataset.semt);rerender();return}
   if(b.id==="cpTrab"){navigator.clipboard.writeText(trabTexto()).then(()=>{msg="Resumo copiado."},()=>{msg="Não foi possível copiar."}).then(rerender);return}
   if(b.dataset.modo){cur.modo=b.dataset.modo;rerender();return}
@@ -1390,7 +1419,7 @@ app.addEventListener("click",e=>{
   if(b.dataset.pnav){if(!cur)cur=blank();const N=QUEST.length;let i=cur._qi==null?-1:cur._qi;const v=b.dataset.pnav;if(v==="start"){if(!cur.loja){msg="Escreva o nome da loja.";rerender();return}msg="";i=0}else if(v==="next")i=Math.min(N,i+1);else if(v==="prev")i=Math.max(-1,i-1);else if(v==="end")i=N;cur._qi=i;try{sessionStorage.setItem(KEY+"_rascunho",JSON.stringify(cur))}catch(e){}rerender();window.scrollTo(0,0);return}
   if(b.dataset.pgo){cur._qi=+b.dataset.pgo;rerender();window.scrollTo(0,0);return}
   if(b.id==="pNova"){cur=blank();cur._qi=-1;location.hash="passo";return}
-  if(b.id==="guardar"){if(!cur.loja){msg="Escreva o nome da loja antes de guardar.";rerender();return}const i=db.visitas.findIndex(v=>v.id===cur.id);if(i>=0)db.visitas[i]=cur;else db.visitas.push(cur);save();const id=cur.id;cur=null;try{sessionStorage.removeItem(KEY+"_rascunho")}catch(e){}msg="Visita guardada.";location.hash="relatorio-"+id;return}
+  if(b.id==="guardar"){if(!cur.loja){msg="Escreva o nome da loja antes de guardar.";rerender();return}const i=db.visitas.findIndex(v=>v.id===cur.id);if(i>=0)db.visitas[i]=cur;else db.visitas.push(cur);if(cur._plano){const [s,d,k]=cur._plano;const x=((db.plano||{})[s]||{})[d]&&db.plano[s][d][k];if(x)x.feito=true}save();const id=cur.id;cur=null;try{sessionStorage.removeItem(KEY+"_rascunho")}catch(e){}msg="Visita guardada.";location.hash="relatorio-"+id;return}
   if(b.id==="limpar"){cur=blank();rerender();return}
   if(b.id==="novaV"){cur=null;location.hash="visita";return}
   if(b.id==="editar"||b.dataset.ed){const v=db.visitas.find(x=>x.id===(b.dataset.ed||b.dataset.id));cur=JSON.parse(JSON.stringify(v));location.hash="visita";return}
