@@ -187,6 +187,7 @@ body.jm h2{color:#273b56}
 body:not(.jm) .top{background:#123f73}
 body:not(.jm) .grp{background:#1c4f8a}
 body:not(.jm){--brand:#123f73;--brand2:light-dark(#123f73,#9fc0ea)}
+#app{overflow-wrap:anywhere}#app .sec,#app details{min-width:0;max-width:100%}
 button.s-OK{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}button.s-NOK{background:var(--bad)!important;color:#fff!important;border-color:var(--bad)!important}button.s-NA{background:#6b7785!important;color:#fff!important}
 /* Navegação com ícones e menu «Mais» */
 nav a,#maisBtn{display:flex;align-items:center;gap:6px}
@@ -1162,7 +1163,7 @@ function cartSec(r){const c=r.cart||{};const av=c.av||{},ok=c.ok||{},ctx=c.ctx||
  <div class="grid">${[["ini1","Início 1.ª parte","time"],["fim1","Fim 1.ª parte","time"],["ini2","Início 2.ª parte","time"],["fim2","Fim 2.ª parte","time"],["comp1","Compensação 1.ª parte (min)","number"],["comp2","Compensação 2.ª parte (min)","number"]].map(([k,l,t])=>`<div><label for="cx-jg${k}">${l}</label><input type="${t}" class="cart" id="cx-jg${k}" value="${esc(jg[k]||"")}"></div>`).join("")}
  ${[1,2].map(p=>`<div><label for="cx-jgps${p}">Pontapé de saída ${p}.ª parte</label><select class="cart" id="cx-jgps${p}">${["","A","B"].map(o=>`<option ${jg["ps"+p]===o?"selected":""}>${o}</option>`).join("")}</select></div>`).join("")}</div></details>
  <details class="sec"${L.some(x=>QUICK.some(q=>q[0]===x.tipo))?" open":""}><summary><b>⚡ Faltas e vantagens (toque rápido)</b></summary>
- <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">${QUICK.map(([k,l])=>`<button type="button" data-quick="${k}" style="min-height:52px">${l}</button>`).join("")}</div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:8px 0">${QUICK.map(([k,l])=>`<button type="button" data-quick="${k}" style="min-height:52px;white-space:normal;line-height:1.2">${l}</button>`).join("")}</div>
  <div style="overflow-x:auto"><table><thead><tr><th>Período</th>${QUICK.map(q=>`<th class="num">${q[0]}</th>`).join("")}<th class="num">CA</th><th class="num">CV</th><th class="num">PP</th></tr></thead><tbody>${PER.map(([a,b])=>`<tr><td>${a}'–${b}'</td>${QUICK.map(q=>`<td class="num">${cnt(q[0],a,b)||""}</td>`).join("")}<td class="num">${cnt("CA",a,b)||""}</td><td class="num">${cnt("CV",a,b)||""}</td><td class="num">${cnt("PP",a,b)||""}</td></tr>`).join("")}</tbody></table></div>
  ${L.some(x=>QUICK.some(q=>q[0]===x.tipo))?`<div class="row"><button type="button" data-quickundo="1">↶ Desfazer último toque</button></div>`:""}</details>
  <details class="sec"><summary><b>⭐ Avaliação de −2 a +2</b></summary>${AV_K.map(([k,l])=>`<div style="margin:8px 0"><div style="font-size:14px;margin-bottom:4px">${l}</div>${rg("av-"+k,[-2,-1,0,1,2],av[k])}</div>`).join("")}</details>
