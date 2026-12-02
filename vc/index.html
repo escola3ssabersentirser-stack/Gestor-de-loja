@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#08363b">
 <meta name="apple-mobile-web-app-title" content="V.C.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Allura&display=swap" rel="stylesheet">
 <style>
 /* VOICE: claro e operacional, como um relatório de auditoria de loja
    IDEA: a prancheta de visita — percorre-se de cima a baixo, e o painel é a folha-resumo do gestor
@@ -153,12 +153,34 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .big{border-left:6px solid #0b5d63}
 .top{border-bottom:3px solid #efe4cc}
 nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
+
+/* Jerónimo Martins: estilo da assinatura (letra manuscrita azul-marinho, fundo branco, cidade) */
+.cidade,.jmr{display:none}
+.logo{border-radius:50%!important}
+body.jm .brand{align-items:flex-start}
+body.jm{--brand:#273b56;--brand2:light-dark(#273b56,#9fb7d6)}
+body.jm .top{background:#fff;border-bottom:3px solid #273b56;position:relative}
+body.jm header h1{font-family:"Allura",cursive;font-weight:400;color:#273b56;font-size:clamp(40px,7vw,56px);line-height:1;letter-spacing:.5px}
+body.jm #papel{font-family:"Allura",cursive;font-weight:400!important;color:#273b56!important;font-size:clamp(28px,5vw,38px);line-height:1.1;margin-top:4px}
+body.jm #avisoJM{color:#5b6b7d}
+body.jm .jmr{display:block;font-weight:800;color:#111;margin-top:6px;font-size:15px}
+body.jm .cidade{display:block;position:absolute;right:max(4vw,10px);top:10px;width:clamp(84px,18vw,150px);height:auto;opacity:.95;pointer-events:none}
+body.jm .brand{padding-right:clamp(90px,20vw,170px)}
+body.jm .logo{box-shadow:0 0 0 2px #273b56}
+body.jm .grp{background:#e7edf4}
+body.jm .grp a{color:#273b56}
+body.jm .grp a.on{background:#273b56;color:#fff}
+body.jm nav a{color:#273b56}
+body.jm nav a.on{background:var(--bg);color:#273b56;box-shadow:inset 0 3px 0 #273b56}
+body.jm .big{border-left-color:#273b56}
+body.jm h2{color:#273b56}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="top"><div>
-<div class="brand"><img class="logo" src="logo.svg" alt=""><div><h1>Valter Canhita</h1><div class="note" id="papel" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note" id="avisoJM">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div></div></div>
+<div class="brand"><img class="logo" src="logo.svg" alt=""><div style="flex:1"><h1>Valter Canhita</h1><div class="note" id="papel" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note" id="avisoJM">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div><div class="jmr" id="jmr">JMR-Prest. Serviços Distribuição</div></div></div>
+<img class="cidade" src="cidade.svg" alt="">
 <div class="grp"><a href="#painel" id="gJM">Jerónimo Martins</a><a href="#arb-dash" id="gFPF">Federação Portuguesa de Futebol</a></div>
 <nav id="nav"><a data-g="jm" href="#painel">Dashboard</a><a data-g="jm" href="#trabalho">O meu trabalho</a><a data-g="jm" href="#crise">Lojas em crise</a><a data-g="jm" href="#aberturas">Lojas a abrir</a><a data-g="jm" href="#checklist">Checklist</a><a data-g="jm" href="#evolucao">Evolução de objetivos</a><a data-g="jm" href="#historico">Visitas</a><a data-g="jm" href="#alertas">Alertas</a><a data-g="jm" href="#objetivos">Objetivos</a><a data-g="jm" href="#mapas">Mapas</a><a data-g="jm" href="#agenda">Agenda</a><a data-g="jm" href="#ajuda">Como fazer</a><a data-g="jm" href="#definicoes">Definições</a><a data-g="fpf" href="#arb-dash">Dashboard</a><a data-g="fpf" href="#arbitros">Árbitros</a><a data-g="fpf" href="#arb-jogos">Jogos</a><a data-g="fpf" href="#arb-terreno">Observação no terreno</a><a data-g="fpf" href="#arb-bi">B.I</a><a data-g="fpf" href="#fpf-agenda">Agenda</a><a data-g="all" href="#curriculo">Currículo</a></nav>
 </div></header>
@@ -1175,7 +1197,7 @@ const app=document.getElementById("app");
 function route(){
   const h=(location.hash||"#painel").slice(1);
   const fpf=/^(arb|jogo|arbitros|fpf|assist)/.test(h);
-  document.getElementById("gJM").classList.toggle("on",!fpf);document.getElementById("papel").textContent=fpf?"Observador de árbitros · Federação Portuguesa de Futebol":"Gestor Operacional Replenishment · Replenishment Planning (JMR)";document.getElementById("avisoJM").style.display=fpf?"none":"";document.getElementById("gFPF").classList.toggle("on",fpf);
+  document.getElementById("gJM").classList.toggle("on",!fpf);document.body.classList.toggle("jm",!fpf);document.getElementById("papel").textContent=fpf?"Observador de árbitros · Federação Portuguesa de Futebol":"Replenishment Planning";document.getElementById("avisoJM").style.display=fpf?"none":"";document.getElementById("gFPF").classList.toggle("on",fpf);
   document.querySelectorAll("#nav a").forEach(a=>{a.style.display=a.dataset.g==="all"||(a.dataset.g==="fpf")===fpf?"":"none"});
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+h||a.getAttribute("href")==="#"+(h==="visita"?"historico":/^arb(rel|mod)-/.test(h)||h==="arb-pend"?"arb-terreno":/^(jogo|assist)/.test(h)||h==="arb-novo"?"arb-jogos":h==="arbitragem"||h==="arb-resumo"||h==="arb-obs"?"arb-bi":/^(roturas|mrp|bilojas|score)$/.test(h)?"painel":/^(arb|fpf|arbitros)/.test(h)?h:h.split("-")[0])));
   let html;
