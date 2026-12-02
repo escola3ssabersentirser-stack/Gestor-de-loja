@@ -550,21 +550,7 @@ function painel(){
    ${(()=>{const hj=new Date().toISOString().slice(0,10);const ev=eventos().filter(e=>e.data>=hj&&e.tipo!=="Jogo");const n=ev[0];return `<a class="tile" href="#agenda" style="--c:#3c8a90"><div class="tn">${ev.length}</div><div class="tt">Agenda</div><div class="ts">${n?"Próximo: "+esc(fmtD(n.data))+" "+esc(n.hora||"")+" · "+esc(evTit(n)):"sem compromissos marcados"}</div><div class="go">Ver agenda ›</div></a>`})()}
    <a class="tile" href="#bilojas" style="--c:#5b6672"><div class="tn">${L.length}</div><div class="tt">BI das lojas</div><div class="ts">ficha de cada loja e última visita</div><div class="go">Ver BI das lojas ›</div></a>
   </div>
-  <h2>${worst?esc(worst.v.loja)+" é a loja que precisa de mais atenção":"Visão geral das lojas"}</h2>
-  <div class="kpis">
-   <div class="k"><b>${L.length}</b><span>lojas visitadas</span></div>
-   <div class="k"><b>${Math.round(C.reduce((s,x)=>s+score(x.v),0)/C.length)}</b><span>score médio</span></div>
-   <div class="k"><b>${pct(avg)}</b><span>conformidade média</span></div>
-   <div class="k"><b>${tot("rot")}</b><span>roturas</span></div>
-   <div class="k"><b>${tot("cs")}</b><span>roturas com stock</span></div>
-   <div class="k"><b>${tot("pr")}</b><span>roturas prolongadas</span></div>
-   <div class="k"><b>${tot("mrpRot")}</b><span>roturas por corte de MRP</span></div>
-   <div class="k"><b>${tot("mrpT")}</b><span>alterações de MRP</span></div>
-  </div>
-  <div class="hero">
-   <div class="big"><div>${L.length>1?"Pior loja (score mais baixo)":"Loja"}</div><div class="n">${worst?esc(worst.v.loja):"—"}</div><div>${worst?`Score ${score(worst.v)} · ${worst.c.conf!=null?"Conformidade "+pct(worst.c.conf)+" · "+worst.c.nok+" pontos a corrigir · ":""}${worst.c.rot} roturas · ${worst.c.pr} prolongadas · visita de ${fmtD(worst.v.data)}`:""}</div></div>
-   <div class="focus"><b>Onde focar a atenção</b><ol>${foco.map(f=>`<li>${f}</li>`).join("")}</ol></div>
-  </div>
+  <div class="sec"><h3>Onde focar a atenção</h3><ol>${foco.map(f=>`<li>${f}</li>`).join("")}</ol></div>
   ${(()=>{const rows=C.map(x=>{const s=score(x.v);const prev=db.visitas.filter(y=>(y.loja||"").trim()===(x.v.loja||"").trim()&&y.data<x.v.data).sort((a,b)=>b.data.localeCompare(a.data))[0];return {x,s,ps:prev?score(prev):null}}).sort((a,b)=>a.s-b.s);
    return `<div class="sec"><h3>Score semanal de todas as lojas</h3><p class="note">De 0 a 100. Verde a partir de 80, amarelo de 60 a 79, vermelho abaixo de 60 (loja em crise). Ordenado da pior para a melhor.</p>
    <table class="stack"><thead><tr><th>Loja</th><th>Semana</th><th>Score</th><th class="num">Variação</th><th class="num">Roturas</th><th class="num">Prolongadas</th><th class="num">Corte MRP</th></tr></thead><tbody>${rows.map(o=>`<tr><td><a href="#relatorio-${esc(o.x.v.id)}"><b>${esc(o.x.v.loja)}</b></a></td><td>${semana(o.x.v.data)}</td><td style="white-space:nowrap"><span class="dbar" style="width:${o.s}px;background:${o.s>=80?"var(--ok)":o.s>=60?"#e0a800":"var(--bad)"}"></span><span class="pill ${scCls(o.s)}">${o.s}</span></td><td class="num">${o.ps==null?"—":(o.s-o.ps>0?"▲ +":o.s-o.ps<0?"▼ ":"= ")+(o.s-o.ps)}</td><td class="num">${o.x.c.rot}</td><td class="num">${o.x.c.pr}</td><td class="num">${o.x.c.mrpRot}</td></tr>`).join("")}</tbody></table>
