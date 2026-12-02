@@ -290,7 +290,7 @@ function syDialog(){const d=document.createElement("div");d.setAttribute("role",
  const sug=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>"abcdefghjkmnpqrstuvwxyz23456789"[b%31]).join("");
  d.innerHTML=`<div style="background:var(--card,#fff);color:var(--ink,#111);max-width:440px;width:100%;border-radius:16px;padding:18px;max-height:90vh;overflow:auto"><h3 style="margin:0 0 6px">☁️ Partilha online</h3>
  <p class="note">Com o mesmo código de partilha, o Valter e a Conceição veem os mesmos dados (visitas, jogos, árbitros, relatórios, planeamento). Combinem o código entre os dois, sem o pôr em lado nenhum público.</p>
- ${SY.cod?`<p><b>Ligado</b>${SY.t?" · última sincronização "+SY.t:""}${SY.por?" · última alteração por "+esc(SY.por):""}</p>`:""}
+ ${SY.cod?`<p><b>Ligado</b>${SY.t?" · última sincronização "+SY.t:""}${SY.por?" · última alteração por "+esc(SY.por):""}</p><p class="note">Para ligar outro telemóvel sem escrever nada, envie-lhe este link (só a quem deve ver os dados):</p><div class="row"><button type="button" id="syLinkBtn">📋 Copiar link de ligação</button></div>`:""}
  <label for="syNome">O seu nome</label><input id="syNome" value="${esc(SY.nome||"")}" placeholder="Ex.: Valter">
  <label for="syCod" style="margin-top:8px">Código de partilha (mínimo 8 caracteres)</label><input id="syCod" value="${esc(SY.cod||"")}" placeholder="Ex.: vc-${sug}" autocomplete="off" autocapitalize="off">
  ${SY.cod?"":`<p class="note">Sugestão: <b>vc-${sug}</b> (pode usar outro).</p>`}
@@ -299,6 +299,7 @@ function syDialog(){const d=document.createElement("div");d.setAttribute("role",
  d.addEventListener("click",async e=>{const b=e.target.closest("button");if(e.target===d||(b&&b.id==="syX"))return d.remove();if(!b)return;
   if(b.id==="syOff"){SY.cod="";SY.v=0;SY.sujo=false;SY.erro="";sySave();syChip();return d.remove()}
   if(b.id==="syAgora"){syPull(true);return d.remove()}
+  if(b.id==="syLinkBtn"){const u=location.origin+location.pathname+"#ligar="+encodeURIComponent(SY.cod);navigator.clipboard.writeText(u).then(()=>{b.textContent="✓ Link copiado"},()=>{prompt("Copie o link:",u)});return}
   if(b.id==="syOk"){const c=d.querySelector("#syCod").value.trim(),n=d.querySelector("#syNome").value.trim();if(c.length<8){d.querySelector("#syMsg").textContent="O código tem de ter pelo menos 8 caracteres.";return}
    const mudou=c!==SY.cod;SY.nome=n;if(mudou){SY.cod=c;SY.v=0;SY.sujo=false}sySave();syChip();d.remove();if(mudou)syPull(true)}});
  document.body.appendChild(d)}
@@ -1452,7 +1453,9 @@ app.addEventListener("click",e=>{
 });
 load();
 try{const r=sessionStorage.getItem(KEY+"_rascunho");if(r)cur=JSON.parse(r)}catch(e){}
-window.addEventListener("hashchange",()=>{delId=null;route();window.scrollTo(0,0)});
+function syLink(){const m=location.hash.match(/^#ligar=([^&]{8,})/);if(!m)return false;const c=decodeURIComponent(m[1]);if(c!==SY.cod){SY.cod=c;SY.v=0;SY.sujo=false;sySave()}history.replaceState(null,"",location.pathname+"#painel");syPull(true);return true}
+syLink();
+window.addEventListener("hashchange",()=>{if(syLink())return;delId=null;route();window.scrollTo(0,0)});
 route();
 document.getElementById("syncChip").addEventListener("click",syDialog);syChip();syPull(false);
 }
