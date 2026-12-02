@@ -156,6 +156,7 @@ nav a.on{box-shadow:inset 0 3px 0 #0b5d63}
 
 /* Jerónimo Martins: estilo da assinatura (letra manuscrita azul-marinho, fundo branco, cidade) */
 .cidade,.jmr{display:none}
+header.top{position:relative}
 body.jm #papel{display:none}
 body.jm .brand{align-items:center}
 .grp a{display:flex;align-items:center;justify-content:center;gap:8px}
@@ -211,6 +212,7 @@ body.jm #maisBtn{color:#273b56}#maisBtn.on{background:var(--bg);color:var(--ink)
 </head>
 <body>
 <header class="top"><div>
+<button type="button" id="syncChip" style="position:absolute;right:max(4vw,12px);top:12px;z-index:5;min-height:34px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:13px">☁️ Partilhar</button>
 <div class="brand"><img class="logo" src="logo.svg" alt=""><div style="flex:1"><h1>Valter Canhita</h1><div class="note" id="papel" style="color:#efe4cc;font-weight:700">Gestor Operacional Replenishment · Replenishment Planning (JMR)</div><div class="note" id="avisoJM">Protótipo com dados fictícios. Não introduzir dados reais sem autorização da empresa.</div><div class="jmr" id="jmr">JMR-Prest. Serviços Distribuição</div></div></div>
 <div class="grp"><a href="#painel" id="gJM"><img src="cidade.svg" alt="" class="gimg">Jerónimo Martins</a><a href="#arb-dash" id="gFPF"><img src="arbitragem.svg" alt="" class="gimg">Federação Portuguesa de Futebol</a></div>
 <nav id="nav"><a data-g="jm" href="#painel" data-m="0"><span class="ni" aria-hidden="true">📊</span><span class="nl">Dashboard</span><span class="ns">Dashboard</span></a><a data-g="jm" href="#trabalho" data-m="0"><span class="ni" aria-hidden="true">🧭</span><span class="nl">O meu trabalho</span><span class="ns">Trabalho</span></a><a data-g="jm" href="#historico" data-m="0"><span class="ni" aria-hidden="true">🏪</span><span class="nl">Visitas</span><span class="ns">Visitas</span></a><a data-g="jm" href="#crise" data-m="0"><span class="ni" aria-hidden="true">🚨</span><span class="nl">Lojas em crise</span><span class="ns">Crise</span></a><a data-g="jm" href="#aberturas" data-m="0"><span class="ni" aria-hidden="true">🏗️</span><span class="nl">Lojas a abrir</span><span class="ns">Aberturas</span></a><a data-g="fpf" href="#arb-dash" data-m="0"><span class="ni" aria-hidden="true">📊</span><span class="nl">Dashboard</span><span class="ns">Dashboard</span></a><a data-g="fpf" href="#arbitros" data-m="0"><span class="ni" aria-hidden="true">👥</span><span class="nl">Árbitros</span><span class="ns">Árbitros</span></a><a data-g="fpf" href="#arb-jogos" data-m="0"><span class="ni" aria-hidden="true">⚽</span><span class="nl">Jogos</span><span class="ns">Jogos</span></a><a data-g="fpf" href="#arb-terreno" data-m="0"><span class="ni" aria-hidden="true">⏱️</span><span class="nl">Observação no terreno</span><span class="ns">Terreno</span></a><a data-g="jm" href="#agenda" data-m="1"><span class="ni" aria-hidden="true">📅</span><span class="nl">Agenda</span><span class="ns">Agenda</span></a><a data-g="fpf" href="#fpf-agenda" data-m="1"><span class="ni" aria-hidden="true">📅</span><span class="nl">Agenda</span><span class="ns">Agenda</span></a><a data-g="fpf" href="#curriculo" data-m="1"><span class="ni" aria-hidden="true">👤</span><span class="nl">Currículo</span><span class="ns">Currículo</span></a><button type="button" id="maisBtn" aria-expanded="false"><span class="ni" aria-hidden="true">☰</span><span class="nl">Mais</span><span class="ns">Mais</span></button></nav>
@@ -265,7 +267,44 @@ function blank(){const v={id:"v"+Date.now(),data:new Date().toISOString().slice(
 function norm(v){v.check=v.check||[];while(v.check.length<CHECK.length)v.check.push({e:"",obs:"",resp:"",prazo:""});v.check.length=CHECK.length;["ent","cob","fc","ex"].forEach(k=>{v[k]=v[k]||[];while(v[k].length<5)v[k].push({})});v.roturas=v.roturas||[];v.mrp=v.mrp||{};SEC.forEach(s=>v.mrp[s]=v.mrp[s]||{n:0,art:"",mot:"",just:""});return v}
 function load(){try{const t=localStorage.getItem(KEY);if(t){db=Object.assign(db,JSON.parse(t));db.visitas.forEach(norm);db.arb=Object.assign({casa:"Leiria",jogos:[],arbitros:[],clubes:[]},db.arb||{});if(!db.arb.casa)db.arb.casa="Leiria";semRef();db.obj=Object.assign({score:80,conf:85,rot:20,pr:10,mrp:2,quebras:2,desvio:15},db.obj||{});return}}catch(e){}db.visitas=seed();semRef()}
 function semProvas(){if(!Array.isArray(db.provas))db.provas=[{id:"p1",nome:"Triatlo de Costa Nova",data:"2026",tipo:"Triatlo",equipa:"Alpha Infinity",tempo:"02:45:52",geral:209,esc:29,escNome:"45-49",part:"",fonte:"Desafio Norte"}]}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}syMarca()}
+const SB_URL="https://gorgtbazhfzndhdpmuct.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdvcmd0YmF6aGZ6bmRoZHBtdWN0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMjI2MzksImV4cCI6MjExMTc5ODYzOX0.w_KnS9V8N8N7ymYZtOGy8ZNfLiBEJ7a83TpRn4zkUzc";
+const SY=(()=>{let o={};try{o=JSON.parse(localStorage.getItem("vc_sync")||"{}")}catch(e){}return Object.assign({cod:"",nome:"",v:0,sujo:false,t:"",por:"",erro:""},o)})();
+let syTimer=null,syBusy=false,syQuiet=false;
+const sySave=()=>{try{localStorage.setItem("vc_sync",JSON.stringify(SY))}catch(e){}};
+async function sbRpc(fn,body){const r=await fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+function mg(L,R){if(Array.isArray(L)&&Array.isArray(R)){const all=L.concat(R);if(all.length&&all.every(x=>x&&typeof x==="object"&&x.id!=null)){const m=new Map(R.map(x=>[x.id,x]));L.forEach(x=>m.set(x.id,m.has(x.id)?mg(x,m.get(x.id)):x));return [...m.values()]}return L.length?L:R}
+ if(L&&R&&typeof L==="object"&&typeof R==="object"&&!Array.isArray(L)&&!Array.isArray(R)){const o=Object.assign({},R);for(const k in L)o[k]=k in R?mg(L[k],R[k]):L[k];return o}return L===undefined?R:L}
+function syChip(){const el=document.getElementById("syncChip");if(!el)return;if(!SY.cod){el.textContent="☁️ Partilhar";el.title="Ligar a partilha online";return}el.textContent=SY.erro?"⚠️ Sem ligação":SY.sujo?"☁️ A guardar…":"☁️ Online"+(SY.t?" · "+SY.t:"");el.title=SY.erro||"Dados partilhados online"}
+async function syPull(merge){if(!SY.cod||syBusy)return;syBusy=true;try{const r=await sbRpc("vc_ler",{codigo:SY.cod});SY.erro="";
+  if(!r.length){syBusy=false;SY.sujo=true;sySave();return syPush()}
+  const R=r[0];if(R.versao>SY.v||merge){const remote=R.dados||{};
+   if(merge||SY.sujo||SY.v===0){db=Object.assign(db,mg(JSON.parse(JSON.stringify(db)),remote));SY.v=R.versao;SY.sujo=true}else{for(const k of Object.keys(remote))db[k]=remote[k];SY.v=R.versao}
+   syQuiet=true;save();syQuiet=false;SY.t=new Date().toTimeString().slice(0,5);SY.por=R.por||"";sySave();syBusy=false;if(SY.sujo)syPush();try{rerender()}catch(e){}}else{syBusy=false}
+ }catch(e){SY.erro="Sem ligação à internet";syBusy=false}sySave();syChip()}
+async function syPush(){if(!SY.cod)return;if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500);return}syBusy=true;try{const v=await sbRpc("vc_gravar",{codigo:SY.cod,novos:db,versao_base:SY.v||null,autor:SY.nome||""});SY.erro="";
+  if(v>0){SY.v=v;SY.sujo=false;SY.t=new Date().toTimeString().slice(0,5);syBusy=false}else{syBusy=false;sySave();return syPull(true)}
+ }catch(e){SY.erro="Sem ligação à internet";syBusy=false}sySave();syChip()}
+function syMarca(){if(!SY.cod||syQuiet)return;SY.sujo=true;sySave();syChip();clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)}
+function syDialog(){const d=document.createElement("div");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px";
+ const sug=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>"abcdefghjkmnpqrstuvwxyz23456789"[b%31]).join("");
+ d.innerHTML=`<div style="background:var(--card,#fff);color:var(--ink,#111);max-width:440px;width:100%;border-radius:16px;padding:18px;max-height:90vh;overflow:auto"><h3 style="margin:0 0 6px">☁️ Partilha online</h3>
+ <p class="note">Com o mesmo código de partilha, o Valter e a Conceição veem os mesmos dados (visitas, jogos, árbitros, relatórios, planeamento). Combinem o código entre os dois, sem o pôr em lado nenhum público.</p>
+ ${SY.cod?`<p><b>Ligado</b>${SY.t?" · última sincronização "+SY.t:""}${SY.por?" · última alteração por "+esc(SY.por):""}</p>`:""}
+ <label for="syNome">O seu nome</label><input id="syNome" value="${esc(SY.nome||"")}" placeholder="Ex.: Valter">
+ <label for="syCod" style="margin-top:8px">Código de partilha (mínimo 8 caracteres)</label><input id="syCod" value="${esc(SY.cod||"")}" placeholder="Ex.: vc-${sug}" autocomplete="off" autocapitalize="off">
+ ${SY.cod?"":`<p class="note">Sugestão: <b>vc-${sug}</b> (pode usar outro).</p>`}
+ <p id="syMsg" class="note" style="color:var(--bad)"></p>
+ <div class="row" style="margin-top:8px"><button type="button" class="pri" id="syOk">${SY.cod?"Guardar":"Ligar"}</button>${SY.cod?`<button type="button" id="syAgora">Sincronizar agora</button><button type="button" class="warn" id="syOff">Desligar</button>`:""}<button type="button" id="syX">Fechar</button></div></div>`;
+ d.addEventListener("click",async e=>{const b=e.target.closest("button");if(e.target===d||(b&&b.id==="syX"))return d.remove();if(!b)return;
+  if(b.id==="syOff"){SY.cod="";SY.v=0;SY.sujo=false;SY.erro="";sySave();syChip();return d.remove()}
+  if(b.id==="syAgora"){syPull(true);return d.remove()}
+  if(b.id==="syOk"){const c=d.querySelector("#syCod").value.trim(),n=d.querySelector("#syNome").value.trim();if(c.length<8){d.querySelector("#syMsg").textContent="O código tem de ter pelo menos 8 caracteres.";return}
+   const mudou=c!==SY.cod;SY.nome=n;if(mudou){SY.cod=c;SY.v=0;SY.sujo=false}sySave();syChip();d.remove();if(mudou)syPull(true)}});
+ document.body.appendChild(d)}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syPull(false)});
+setInterval(()=>{if(document.visibilityState==="visible")syPull(false)},60000);
+
 
 function calc(v){
   const ok=v.check.filter(c=>c.e==="OK").length,nok=v.check.filter(c=>c.e==="NOK").length;
@@ -1415,6 +1454,7 @@ load();
 try{const r=sessionStorage.getItem(KEY+"_rascunho");if(r)cur=JSON.parse(r)}catch(e){}
 window.addEventListener("hashchange",()=>{delId=null;route();window.scrollTo(0,0)});
 route();
+document.getElementById("syncChip").addEventListener("click",syDialog);syChip();syPull(false);
 }
 </script>
 <script>document.getElementById("app").addEventListener("click",e=>{const a=e.target.closest("#pMail");if(!a)return;setTimeout(()=>{const g=document.getElementById("guardar");if(g)g.click()},400)});</script>
