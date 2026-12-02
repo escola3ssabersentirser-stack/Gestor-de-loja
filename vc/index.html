@@ -292,12 +292,16 @@ function syLogin(){if(document.getElementById("loginVC"))return;const d=document
  d.innerHTML=`<form style="background:#fff;color:#111;max-width:380px;width:100%;border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)" autocomplete="on">
  <div style="text-align:center"><img src="logo.svg" alt="" style="width:84px;height:84px"><h2 style="margin:8px 0 2px">V.C.</h2><div class="note">Entre com o seu utilizador e código</div></div>
  <label for="lgU" style="margin-top:14px">Utilizador</label><select id="lgU" autocomplete="username"><option value="valter">Valter Canhita</option><option value="conceicao">Conceição Alves</option></select>
- <label for="lgC" style="margin-top:8px">Código</label><input type="password" id="lgC" autocomplete="current-password" placeholder="O seu código">
+ <label for="lgC" style="margin-top:8px" id="lgCl">Código</label><input type="password" id="lgC" autocomplete="current-password" placeholder="O seu código">
+ <div id="lgNovo" style="display:none"><label for="lgC2" style="margin-top:8px">Repetir o código</label><input type="password" id="lgC2" autocomplete="new-password" placeholder="Escreva outra vez"><p class="note">Primeira entrada: crie o seu código (mínimo 6 caracteres). Só você o fica a saber.</p></div>
  <p id="lgMsg" style="color:#c0392b;min-height:20px;margin:8px 0;font-size:14px"></p>
- <button type="submit" class="pri" style="width:100%;min-height:52px;font-size:17px">Entrar</button></form>`;
+ <button type="submit" class="pri" id="lgBtn" style="width:100%;min-height:52px;font-size:17px">Entrar</button></form>`;
+ let novo=false;const verif=async()=>{const u=d.querySelector("#lgU").value;try{const tem=await sbRpc("vc_tem_codigo",{p_utilizador:u});novo=tem===false}catch(e){novo=false}d.querySelector("#lgNovo").style.display=novo?"":"none";d.querySelector("#lgCl").textContent=novo?"Crie o seu código":"Código";d.querySelector("#lgC").autocomplete=novo?"new-password":"current-password";d.querySelector("#lgBtn").textContent=novo?"Criar código e entrar":"Entrar"};
+ d.querySelector("#lgU").addEventListener("change",verif);verif();
  d.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();const u=d.querySelector("#lgU").value,c=d.querySelector("#lgC").value,m=d.querySelector("#lgMsg");if(!c){m.textContent="Escreva o seu código.";return}m.style.color="#555";m.textContent="A entrar…";
-  try{const r=await sbRpc("vc_entrar",{p_utilizador:u,p_codigo:c});if(!r.length){m.style.color="#c0392b";m.textContent="Utilizador ou código errado.";return}
-   SY.tok=r[0].token;SY.nome=r[0].nome;SY.v=0;SY.sujo=false;SY.erro="";sySave();d.remove();syChip();syPull(true)}catch(err){m.style.color="#c0392b";m.textContent=/tentativas/.test(err.message)?err.message:"Sem ligação à internet. Tente outra vez."}});
+  if(novo){if(c.length<6){m.style.color="#c0392b";m.textContent="O código tem de ter pelo menos 6 caracteres.";return}if(c!==d.querySelector("#lgC2").value){m.style.color="#c0392b";m.textContent="Os dois códigos não são iguais.";return}}
+  try{const r=await sbRpc(novo?"vc_criar_codigo":"vc_entrar",{p_utilizador:u,p_codigo:c});if(!r.length){m.style.color="#c0392b";m.textContent="Utilizador ou código errado.";return}
+   SY.tok=r[0].token;SY.nome=r[0].nome;SY.v=0;SY.sujo=false;SY.erro="";sySave();d.remove();syChip();syPull(true)}catch(err){m.style.color="#c0392b";m.textContent=/tentativas|código|Utilizador/.test(err.message)?err.message:"Sem ligação à internet. Tente outra vez."}});
  document.body.appendChild(d);setTimeout(()=>d.querySelector("#lgC").focus(),50)}
 function syDialog(){if(!SY.tok)return syLogin();const d=document.createElement("div");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px";
  d.innerHTML=`<div style="background:var(--card,#fff);color:var(--ink,#111);max-width:420px;width:100%;border-radius:16px;padding:18px"><h3 style="margin:0 0 6px">☁️ ${esc(SY.nome)}</h3>
