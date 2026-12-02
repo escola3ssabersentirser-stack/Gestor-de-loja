@@ -269,39 +269,45 @@ function load(){try{const t=localStorage.getItem(KEY);if(t){db=Object.assign(db,
 function semProvas(){if(!Array.isArray(db.provas))db.provas=[{id:"p1",nome:"Triatlo de Costa Nova",data:"2026",tipo:"Triatlo",equipa:"Alpha Infinity",tempo:"02:45:52",geral:209,esc:29,escNome:"45-49",part:"",fonte:"Desafio Norte"}]}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}syMarca()}
 const SB_URL="https://gorgtbazhfzndhdpmuct.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdvcmd0YmF6aGZ6bmRoZHBtdWN0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMjI2MzksImV4cCI6MjExMTc5ODYzOX0.w_KnS9V8N8N7ymYZtOGy8ZNfLiBEJ7a83TpRn4zkUzc";
-const SY=(()=>{let o={};try{o=JSON.parse(localStorage.getItem("vc_sync")||"{}")}catch(e){}return Object.assign({cod:"",nome:"",v:0,sujo:false,t:"",por:"",erro:""},o)})();
+const SY=(()=>{let o={};try{o=JSON.parse(localStorage.getItem("vc_sessao")||"{}")}catch(e){}return Object.assign({tok:"",nome:"",v:0,sujo:false,t:"",por:"",erro:""},o)})();
 let syTimer=null,syBusy=false,syQuiet=false;
-const sySave=()=>{try{localStorage.setItem("vc_sync",JSON.stringify(SY))}catch(e){}};
-async function sbRpc(fn,body){const r=await fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+const sySave=()=>{try{localStorage.setItem("vc_sessao",JSON.stringify(SY))}catch(e){}};
+async function sbRpc(fn,body){const r=await fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok){let m="HTTP "+r.status;try{const j=await r.json();m=j.message||m}catch(e){}const er=new Error(m);er.http=r.status;throw er}return r.json()}
 function mg(L,R){if(Array.isArray(L)&&Array.isArray(R)){const all=L.concat(R);if(all.length&&all.every(x=>x&&typeof x==="object"&&x.id!=null)){const m=new Map(R.map(x=>[x.id,x]));L.forEach(x=>m.set(x.id,m.has(x.id)?mg(x,m.get(x.id)):x));return [...m.values()]}return L.length?L:R}
  if(L&&R&&typeof L==="object"&&typeof R==="object"&&!Array.isArray(L)&&!Array.isArray(R)){const o=Object.assign({},R);for(const k in L)o[k]=k in R?mg(L[k],R[k]):L[k];return o}return L===undefined?R:L}
-function syChip(){const el=document.getElementById("syncChip");if(!el)return;if(!SY.cod){el.textContent="☁️ Partilhar";el.title="Ligar a partilha online";return}el.textContent=SY.erro?"⚠️ Sem ligação":SY.sujo?"☁️ A guardar…":"☁️ Online"+(SY.t?" · "+SY.t:"");el.title=SY.erro||"Dados partilhados online"}
-async function syPull(merge){if(!SY.cod||syBusy)return;syBusy=true;try{const r=await sbRpc("vc_ler",{codigo:SY.cod});SY.erro="";
-  if(!r.length){syBusy=false;SY.sujo=true;sySave();return syPush()}
-  const R=r[0];if(R.versao>SY.v||merge){const remote=R.dados||{};
-   if(merge||SY.sujo||SY.v===0){db=Object.assign(db,mg(JSON.parse(JSON.stringify(db)),remote));SY.v=R.versao;SY.sujo=true}else{for(const k of Object.keys(remote))db[k]=remote[k];SY.v=R.versao}
-   syQuiet=true;save();syQuiet=false;SY.t=new Date().toTimeString().slice(0,5);SY.por=R.por||"";sySave();syBusy=false;if(SY.sujo)syPush();try{rerender()}catch(e){}}else{syBusy=false}
- }catch(e){SY.erro="Sem ligação à internet";syBusy=false}sySave();syChip()}
-async function syPush(){if(!SY.cod)return;if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500);return}syBusy=true;try{const v=await sbRpc("vc_gravar",{codigo:SY.cod,novos:db,versao_base:SY.v||null,autor:SY.nome||""});SY.erro="";
+function syChip(){const el=document.getElementById("syncChip");if(!el)return;if(!SY.tok){el.textContent="🔒 Entrar";return}el.textContent=SY.erro?"⚠️ Sem ligação":SY.sujo?"☁️ A guardar…":"☁️ "+(SY.nome||"").split(" ")[0]+(SY.t?" · "+SY.t:"");el.title=SY.erro||"Dados guardados online"}
+function sySessaoFim(e){if(e&&/sessao/.test(e.message||"")){SY.tok="";SY.v=0;SY.sujo=false;sySave();syChip();syLogin();return true}return false}
+async function syPull(merge){if(!SY.tok||syBusy)return;syBusy=true;try{const r=await sbRpc("vc_ler_dados",{p_token:SY.tok});SY.erro="";const R=r[0]||{dados:{},versao:0};
+  if(R.versao===0&&!merge){syBusy=false;SY.sujo=true;sySave();return syPush()}
+  if(R.versao>SY.v||merge){const remote=R.dados||{};
+   if(merge||SY.sujo||SY.v===0){db=Object.assign(db,mg(JSON.parse(JSON.stringify(db)),remote));SY.sujo=true}else{for(const k of Object.keys(remote))db[k]=remote[k]}
+   SY.v=R.versao;syQuiet=true;save();syQuiet=false;SY.t=new Date().toTimeString().slice(0,5);SY.por=R.por||"";sySave();syBusy=false;if(SY.sujo)syPush();try{rerender()}catch(e){}}else syBusy=false
+ }catch(e){syBusy=false;if(!sySessaoFim(e))SY.erro="Sem ligação à internet"}sySave();syChip()}
+async function syPush(){if(!SY.tok)return;if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500);return}syBusy=true;try{const v=await sbRpc("vc_gravar_dados",{p_token:SY.tok,novos:db,versao_base:SY.v});SY.erro="";
   if(v>0){SY.v=v;SY.sujo=false;SY.t=new Date().toTimeString().slice(0,5);syBusy=false}else{syBusy=false;sySave();return syPull(true)}
- }catch(e){SY.erro="Sem ligação à internet";syBusy=false}sySave();syChip()}
-function syMarca(){if(!SY.cod||syQuiet)return;SY.sujo=true;sySave();syChip();clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)}
-function syDialog(){const d=document.createElement("div");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px";
- const sug=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>"abcdefghjkmnpqrstuvwxyz23456789"[b%31]).join("");
- d.innerHTML=`<div style="background:var(--card,#fff);color:var(--ink,#111);max-width:440px;width:100%;border-radius:16px;padding:18px;max-height:90vh;overflow:auto"><h3 style="margin:0 0 6px">☁️ Partilha online</h3>
- <p class="note">Com o mesmo código de partilha, o Valter e a Conceição veem os mesmos dados (visitas, jogos, árbitros, relatórios, planeamento). Combinem o código entre os dois, sem o pôr em lado nenhum público.</p>
- ${SY.cod?`<p><b>Ligado</b>${SY.t?" · última sincronização "+SY.t:""}${SY.por?" · última alteração por "+esc(SY.por):""}</p><p class="note">Para ligar outro telemóvel sem escrever nada, envie-lhe este link (só a quem deve ver os dados):</p><div class="row"><button type="button" id="syLinkBtn">📋 Copiar link de ligação</button></div>`:""}
- <label for="syNome">O seu nome</label><input id="syNome" value="${esc(SY.nome||"")}" placeholder="Ex.: Valter">
- <label for="syCod" style="margin-top:8px">Código de partilha (mínimo 8 caracteres)</label><input id="syCod" value="${esc(SY.cod||"")}" placeholder="Ex.: vc-${sug}" autocomplete="off" autocapitalize="off">
- ${SY.cod?"":`<p class="note">Sugestão: <b>vc-${sug}</b> (pode usar outro).</p>`}
- <p id="syMsg" class="note" style="color:var(--bad)"></p>
- <div class="row" style="margin-top:8px"><button type="button" class="pri" id="syOk">${SY.cod?"Guardar":"Ligar"}</button>${SY.cod?`<button type="button" id="syAgora">Sincronizar agora</button><button type="button" class="warn" id="syOff">Desligar</button>`:""}<button type="button" id="syX">Fechar</button></div></div>`;
+ }catch(e){syBusy=false;if(!sySessaoFim(e))SY.erro="Sem ligação à internet"}sySave();syChip()}
+function syMarca(){if(!SY.tok||syQuiet)return;SY.sujo=true;sySave();syChip();clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)}
+function syLogin(){if(document.getElementById("loginVC"))return;const d=document.createElement("div");d.id="loginVC";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
+ d.style.cssText="position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#123f73,#0b2a4d);display:flex;align-items:center;justify-content:center;padding:18px";
+ d.innerHTML=`<form style="background:#fff;color:#111;max-width:380px;width:100%;border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)" autocomplete="on">
+ <div style="text-align:center"><img src="logo.svg" alt="" style="width:84px;height:84px"><h2 style="margin:8px 0 2px">V.C.</h2><div class="note">Entre com o seu utilizador e código</div></div>
+ <label for="lgU" style="margin-top:14px">Utilizador</label><select id="lgU" autocomplete="username"><option value="valter">Valter Canhita</option><option value="conceicao">Conceição Alves</option></select>
+ <label for="lgC" style="margin-top:8px">Código</label><input type="password" id="lgC" autocomplete="current-password" placeholder="O seu código">
+ <p id="lgMsg" style="color:#c0392b;min-height:20px;margin:8px 0;font-size:14px"></p>
+ <button type="submit" class="pri" style="width:100%;min-height:52px;font-size:17px">Entrar</button></form>`;
+ d.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();const u=d.querySelector("#lgU").value,c=d.querySelector("#lgC").value,m=d.querySelector("#lgMsg");if(!c){m.textContent="Escreva o seu código.";return}m.style.color="#555";m.textContent="A entrar…";
+  try{const r=await sbRpc("vc_entrar",{p_utilizador:u,p_codigo:c});if(!r.length){m.style.color="#c0392b";m.textContent="Utilizador ou código errado.";return}
+   SY.tok=r[0].token;SY.nome=r[0].nome;SY.v=0;SY.sujo=false;SY.erro="";sySave();d.remove();syChip();syPull(true)}catch(err){m.style.color="#c0392b";m.textContent=/tentativas/.test(err.message)?err.message:"Sem ligação à internet. Tente outra vez."}});
+ document.body.appendChild(d);setTimeout(()=>d.querySelector("#lgC").focus(),50)}
+function syDialog(){if(!SY.tok)return syLogin();const d=document.createElement("div");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px";
+ d.innerHTML=`<div style="background:var(--card,#fff);color:var(--ink,#111);max-width:420px;width:100%;border-radius:16px;padding:18px"><h3 style="margin:0 0 6px">☁️ ${esc(SY.nome)}</h3>
+ <p class="note">${SY.erro?esc(SY.erro):"Os dados estão guardados online e são os mesmos para a Conceição e o Valter."}${SY.t?" Última sincronização às "+SY.t+".":""}${SY.por?" Última alteração por "+esc(SY.por)+".":""}</p>
+ <details style="margin:8px 0"><summary><b>Mudar o meu código</b></summary><label for="mcA">Código atual</label><input type="password" id="mcA"><label for="mcN">Código novo (mínimo 6)</label><input type="password" id="mcN"><p id="mcMsg" class="note"></p><button type="button" id="mcOk">Guardar código novo</button></details>
+ <div class="row" style="margin-top:8px"><button type="button" class="pri" id="syAgora">Sincronizar agora</button><button type="button" class="warn" id="sySair">Sair</button><button type="button" id="syX">Fechar</button></div></div>`;
  d.addEventListener("click",async e=>{const b=e.target.closest("button");if(e.target===d||(b&&b.id==="syX"))return d.remove();if(!b)return;
-  if(b.id==="syOff"){SY.cod="";SY.v=0;SY.sujo=false;SY.erro="";sySave();syChip();return d.remove()}
   if(b.id==="syAgora"){syPull(true);return d.remove()}
-  if(b.id==="syLinkBtn"){const u=location.origin+location.pathname+"#ligar="+encodeURIComponent(SY.cod);navigator.clipboard.writeText(u).then(()=>{b.textContent="✓ Link copiado"},()=>{prompt("Copie o link:",u)});return}
-  if(b.id==="syOk"){const c=d.querySelector("#syCod").value.trim(),n=d.querySelector("#syNome").value.trim();if(c.length<8){d.querySelector("#syMsg").textContent="O código tem de ter pelo menos 8 caracteres.";return}
-   const mudou=c!==SY.cod;SY.nome=n;if(mudou){SY.cod=c;SY.v=0;SY.sujo=false}sySave();syChip();d.remove();if(mudou)syPull(true)}});
+  if(b.id==="sySair"){try{await sbRpc("vc_sair",{p_token:SY.tok})}catch(x){}SY.tok="";SY.v=0;SY.sujo=false;sySave();syChip();d.remove();return syLogin()}
+  if(b.id==="mcOk"){const m=d.querySelector("#mcMsg");try{const ok=await sbRpc("vc_mudar_codigo",{p_token:SY.tok,p_atual:d.querySelector("#mcA").value,p_novo:d.querySelector("#mcN").value});m.textContent=ok?"✓ Código mudado.":"O código atual está errado."}catch(x){m.textContent=x.message}}});
  document.body.appendChild(d)}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syPull(false)});
 setInterval(()=>{if(document.visibilityState==="visible")syPull(false)},60000);
@@ -1453,11 +1459,10 @@ app.addEventListener("click",e=>{
 });
 load();
 try{const r=sessionStorage.getItem(KEY+"_rascunho");if(r)cur=JSON.parse(r)}catch(e){}
-function syLink(){const m=location.hash.match(/^#ligar=([^&]{8,})/);if(!m)return false;const c=decodeURIComponent(m[1]);if(c!==SY.cod){SY.cod=c;SY.v=0;SY.sujo=false;sySave()}history.replaceState(null,"",location.pathname+"#painel");syPull(true);return true}
-syLink();
-window.addEventListener("hashchange",()=>{if(syLink())return;delId=null;route();window.scrollTo(0,0)});
+if(/^#ligar=/.test(location.hash))history.replaceState(null,"",location.pathname+"#painel");
+window.addEventListener("hashchange",()=>{delId=null;route();window.scrollTo(0,0)});
 route();
-document.getElementById("syncChip").addEventListener("click",syDialog);syChip();syPull(false);
+document.getElementById("syncChip").addEventListener("click",syDialog);syChip();if(SY.tok)syPull(false);else syLogin();
 }
 </script>
 <script>document.getElementById("app").addEventListener("click",e=>{const a=e.target.closest("#pMail");if(!a)return;setTimeout(()=>{const g=document.getElementById("guardar");if(g)g.click()},400)});</script>
