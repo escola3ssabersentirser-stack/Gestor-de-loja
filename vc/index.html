@@ -982,13 +982,6 @@ function jogoForm(id){
   ${jg.morada||jg.campo?`<iframe class="map" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(jg.morada||jg.campo)}&output=embed"></iframe>`:""}</div>
   ${autoSec()}
   ${id?`<div class="sec" style="border-left:6px solid var(--brand2)"><h3>Assistente de relatório</h3><p class="note">Responda a ${PERG.length} perguntas rápidas (pré-jogo, jogo, disciplina, ocorrências e observação). As respostas preenchem o relatório de imediato.</p><a href="#assist-${esc(id)}"><button type="button" class="pri">${Object.keys(jg.chk||{}).filter(k=>k!=="_i").length?"Continuar o assistente":"Começar o assistente"}</button></a></div>`:""}
-  <div class="sec"><h3>Observação e nota</h3><div class="grid">
-   <div><label>Observador presente?</label><select data-jo="presente">${opts(["Sim","Não"],(jg.ob||{}).presente)}</select></div>
-   <div><label>Observador</label><input data-jo="observador" value="${esc((jg.ob||{}).observador)}"></div>
-   <div><label>Nota atribuída</label><input data-jo="nota" inputmode="decimal" value="${esc((jg.ob||{}).nota)}" placeholder="Ex.: 8,4"></div>
-   <div><label>Classificação</label><select data-jo="classif">${opts(["Muito bom","Bom","Satisfatório","Insuficiente"],(jg.ob||{}).classif)}</select></div></div>
-   <label style="margin-top:10px">Resumo da observação</label><textarea data-jo="resumo">${esc((jg.ob||{}).resumo)}</textarea>
-   <div class="grid" style="margin-top:10px"><div><label>Pontos fortes</label><textarea data-jo="fortes">${esc((jg.ob||{}).fortes)}</textarea></div><div><label>A melhorar</label><textarea data-jo="melhorar">${esc((jg.ob||{}).melhorar)}</textarea></div></div></div>
   <div class="sec"><h3>Relatório para a federação</h3><div class="grid">${jf("gc","Golos da casa","number")}${jf("gf","Golos do visitante","number")}</div>
   <h3 style="margin-top:14px">Disciplina</h3>
   ${jg.cartoes.map((c,i)=>`<div class="card"><div class="rot"><div><label>Cartão</label><select data-jc="${i}" data-f="tipo">${opts(["Amarelo","2.º amarelo","Vermelho direto"],c.tipo)}</select></div><div><label>Equipa</label><select data-jc="${i}" data-f="eq">${opts([jg.casa||"Casa",jg.fora||"Visitante"],c.eq)}</select></div><div><label>Jogador</label><input data-jc="${i}" data-f="jog" value="${esc(c.jog)}"></div><div><label>N.º</label><input data-jc="${i}" data-f="num" inputmode="numeric" value="${esc(c.num)}"></div><div><label>Minuto</label><input data-jc="${i}" data-f="min" inputmode="numeric" value="${esc(c.min)}"></div><div style="grid-column:1/-1"><label>Motivo</label><input data-jc="${i}" data-f="mot" value="${esc(c.mot)}"></div></div><button type="button" class="warn" data-jcdel="${i}" style="margin-top:8px">Remover</button></div>`).join("")}
