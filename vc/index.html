@@ -1171,11 +1171,9 @@ function liveSec(r){const L=r.live||[];const by=(t,e,p)=>L.filter(x=>x.tipo===t&
   <div id="chrCompTag${p}" style="${comp?"":"display:none;"}font-size:11px;font-weight:800;color:#e08a00">⏱ COMPENSAÇÃO</div>
   <div style="font-size:13px;margin-top:2px;white-space:nowrap">Jogado <b id="chrDur${p}" style="font-variant-numeric:tabular-nums">${durTxt(ms)}</b></div>
   <button type="button" data-chrgo="${p}" style="width:100%;margin-top:6px;min-height:50px;font-size:16px;font-weight:800;background:${run?"#fff":cor};color:${run?cor:"#fff"};border:2px solid ${cor}">${run?"⏸ Pausar":ms?"▶ Retomar":"▶ Iniciar"}</button>
-  <button type="button" data-compp="${p}" style="width:100%;margin-top:6px;min-height:44px;font-size:13px;line-height:1.15;${jgc["comp"+p]?"background:#fff4e0;border-color:#e08a00":""}">⏱ Compensação${jgc["comp"+p]?` <b>+${esc(jgc["comp"+p])}’</b>`:""}</button>
-  <div style="margin-top:6px"><span class="note">Resultado</span> <b style="font-size:18px">${res(p)}</b></div></div>`};
+  <button type="button" data-compp="${p}" style="width:100%;margin-top:6px;min-height:44px;font-size:13px;line-height:1.15;${jgc["comp"+p]?"background:#fff4e0;border-color:#e08a00":""}">⏱ Compensação${jgc["comp"+p]?` <b>+${esc(jgc["comp"+p])}’</b>`:""}</button></div>`};
  const pb=p=>{const on=chr.p===p,run=on&&chr.run;return `<button type="button" data-chrgo="${p}" class="${on?"s-OK":""}" style="min-height:48px;padding:4px 2px;min-width:0;font-weight:800;line-height:1.15">${p===3?"Prol. 1":p===4?"Prol. 2":"Penáltis"}${on&&p!==5?`<div style="font-size:12px">${run?"⏸ ":""}${chrTxt()}</div>`:""}</button>`};
- return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">${col(1)}${col(2)}</div>
- <div style="text-align:center;margin:8px 0 4px"><span class="note">Resultado final</span> <b style="font-size:22px">${res(0)}</b></div>
+ return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">${col(1)}${col(2)}</div><div style="height:8px"></div>
  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${pb(3)}${pb(5)}${pb(4)}</div>`})()}
  <div style="height:8px"></div>${msg?`<p class="note">${esc(msg)}</p>`:""}
  ${L.some(x=>QUICK.some(q=>q[0]===x.tipo)||x.tipo==="AA1"||x.tipo==="AA2")?`<div class="row" style="margin-top:6px"><button type="button" data-quickundo="1">↶ Desfazer último toque</button></div>`:""}
