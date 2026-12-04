@@ -240,7 +240,7 @@ const CHECK=[
 [10,"O plano de ação foi acordado com a gerência"],[10,"A data da próxima visita está marcada"]];
 const SEC=["Mercearia + Pet Food","Bebidas","Perecíveis Especializados","Perecíveis Não Especializados","Deterg. e Prod. Limpeza","Produtos Pessoais","Bazar"];
 const MRPM="Corte / alteração de MRP";
-const MOT=[MRPM,"Nível de serviço (centro de distribuição)","Atraso na entrega","Regularização de stock","Promoção","Pico de vendas","Reativação / artigo novo","Previsão de vendas","Cobertura em risco","Mercadoria no armazém por repor","Sem causa identificada"];
+const MOT=[MRPM,"Planograma (espaço / frentes)","Falha na reposição","Pedido ou corte de alocação da loja","Nível de serviço (centro de distribuição)","Atraso na entrega","Regularização de stock","Promoção","Pico de vendas","Reativação / artigo novo","Previsão de vendas","Cobertura em risco","Mercadoria no armazém por repor","Sem causa identificada"];
 const EXC=["Encomenda acima da venda","MRP / stock mínimo alto","Entrega a mais do que o pedido","Palete ou meia palete forçada","Sobra de promoção","Venda abaixo do previsto","Outro"];
 const PORQ=["Stock mínimo (MRP) acima da venda","Apresentação / caixa grande","Capacidade do linear demasiado grande","Artigo de rotação baixa (rever sortido)","Sobra de promoção","Previsão de vendas alta","Outro"];
 const AVAL=["Muito bom","Bom","A melhorar","Crítico"];
@@ -355,6 +355,25 @@ function back(){return `<p><a href="#painel">‹ Voltar ao dashboard</a></p>`}
 function vRoturas(){const C=latest().map(v=>({v,c:calc(v)}));const all=C.flatMap(x=>x.v.roturas.map(r=>Object.assign({_loja:x.v.loja},r)));const lim=+db.limite||3;
   return `${back()}<h2>Roturas</h2>
   <div class="kpis"><div class="k"><b>${all.length}</b><span>roturas</span></div><div class="k"><b>${all.filter(r=>+r.dias>=lim).length}</b><span>prolongadas (${lim}+ dias)</span></div><div class="k"><b>${all.filter(r=>+r.stock>0||r.arm==="Sim").length}</b><span>com stock</span></div><div class="k"><b>${all.filter(r=>r.mot==="Sem causa identificada"||!r.mot).length}</b><span>sem causa</span></div></div>
+  <details class="sec" style="border-left:5px solid #c62828"><summary><b>🔎 Porque acontecem as roturas – e como ajudar a loja</b></summary>
+  <p style="margin:8px 0 4px">As roturas raramente têm uma só causa. Na maior parte dos casos ligam-se diretamente a:</p>
+  <ul style="margin:0 0 8px;padding-left:20px;line-height:1.5">
+   <li><b>Planogramas</b> – espaço ou frentes insuficientes para a venda do artigo, planograma desatualizado ou não cumprido.</li>
+   <li><b>Falhas na reposição</b> – mercadoria no armazém que não chega à prateleira a tempo.</li>
+   <li><b>Regularizações</b> mal feitas ou feitas fora do timing – o stock teórico fica errado e o sistema deixa de encomendar.</li>
+   <li><b>Cortes no MRP</b> – parâmetros reduzidos ou alterados sem análise da venda real.</li>
+   <li><b>Pedidos ou cortes de alocação das lojas</b> – quantidades pedidas abaixo da necessidade ou alocações cortadas.</li>
+  </ul>
+  <div style="background:#fdecea;border-radius:10px;padding:8px 10px;margin:8px 0"><b>No fundo, a causa comum é a falta de supervisão.</b> Cada uma destas falhas é detetável e corrigível no dia a dia, se alguém olhar para ela com regularidade.</div>
+  <p style="margin:8px 0 4px"><b>Supervisão na rotina – como ajudar a loja</b></p>
+  <ul style="margin:0;padding-left:20px;line-height:1.5">
+   <li><b>Todos os dias</b>: rever as roturas do dia por secção e confirmar a causa de cada uma; verificar se há mercadoria no armazém por repor.</li>
+   <li><b>Antes de cada regularização</b>: confirmar a contagem e fazê-la no timing certo, antes da encomenda.</li>
+   <li><b>Todas as semanas</b>: rever as alterações e cortes de MRP com o responsável de secção, e validar os pedidos e alocações.</li>
+   <li><b>Planogramas</b>: confirmar que o espaço e as frentes acompanham a venda dos artigos com roturas repetidas.</li>
+   <li><b>Responsáveis</b>: cada causa tem um dono na loja (reposição, stock, MRP, encomendas) e um prazo para corrigir.</li>
+   <li><b>Na visita seguinte</b>: verificar se as roturas registadas foram resolvidas e se a rotina está a ser cumprida.</li>
+  </ul></details>
   <div class="two"><div class="sec"><h3>Por loja</h3>${barsC(C.map(x=>[x.v.loja,x.c.rot]).sort((a,b)=>b[1]-a[1]))}</div><div class="sec"><h3>Por causa</h3>${barsC(MOT.map(m=>[m,all.filter(r=>r.mot===m).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),motCls)}</div>
   <div class="sec"><h3>Por área</h3>${barsC(SEC.map(s=>[s,all.filter(r=>r.sec===s).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]))}</div><div class="sec"><h3>Há quanto tempo</h3>${barsC(faixas(all),fxCls)}</div></div>
   <div class="sec"><h3>Roturas prolongadas (${lim}+ dias)</h3>${rotTable(all.filter(r=>+r.dias>=lim),C.length>1,50)}</div>`}
