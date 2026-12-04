@@ -352,6 +352,39 @@ function rotTable(rs,showLoja,n){const mx=Math.max(1,...rs.map(r=>+r.dias||0));c
   return top.length?`<table class="stack"><thead><tr>${showLoja?"<th>Loja</th>":""}<th>Artigo</th><th>Área</th><th>Dias em rotura</th><th>Causa</th></tr></thead><tbody>${top.map(r=>`<tr>${showLoja?`<td>${esc(r._loja||"")}</td>`:""}<td>${r.cod?`<span class="note">${esc(r.cod)}</span><br>`:""}${esc(r.art)}</td><td>${esc(r.sec)}</td><td style="white-space:nowrap"><span class="dbar" style="width:${Math.max(6,(+r.dias||0)/mx*90)}px"></span><b>${esc(r.dias||0)}</b></td><td>${r.mot===MRPM?`<span class="pill p-bad">${esc(r.mot)}</span>`:esc(r.mot||"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Sem roturas</div>`}
 function crise(v){const c=calc(v),m=[],sc=score(v);if(sc<Math.min(60,+db.obj.score||60))m.push("score "+sc);if(v.aval==="Crítico")m.push("avaliação Crítico");if(c.conf!=null&&c.conf<0.7)m.push("conformidade "+pct(c.conf));if(c.pr>=20)m.push(c.pr+" roturas prolongadas");if(c.mrpRot>=3)m.push(c.mrpRot+" roturas por corte de MRP");return m}
 function back(){return `<p><a href="#painel">‹ Voltar ao dashboard</a></p>`}
+
+const SAP_C=[["Alt. MRP","Corte / alteração de MRP","Rever com a loja os cortes e alterações de MRP: foram analisados com a venda real?"],["Cob. Risco","Cobertura em risco","Stock abaixo da cobertura necessária: rever parâmetros de MRP, encomendas e o espaço no planograma."],["Pico Vds","Pico de vendas","Venda acima do previsto: confirmar frentes do planograma e stock de segurança dos artigos repetidos."],["React/Novo","Reativação / artigo novo","Artigos novos ou reativados sem histórico: acompanhar pedidos e alocações nas primeiras semanas."],["Atrasos","Atraso na entrega","Escalar ao Replenishment e confirmar se a mercadoria chegou e foi reposta a tempo."],["Niv. Serv.","Nível de serviço (CD)","Falha do centro de distribuição: escalar ao Replenishment com a lista de artigos."],["Promoção","Promoção","Preparar as promoções com antecedência: pedidos, alocações e espaço."],["Reg.Stock","Regularização de stock","Confirmar se as regularizações foram bem feitas e no timing certo, antes da encomenda."],["S/Forecast","Sem previsão de vendas","Artigos sem forecast: pedir revisão ao Replenishment."],["Prob. DM","Problema de dados mestre","Corrigir os dados mestre do artigo (embalagem, unidade, estado)."]];
+function sapNorm(s){return String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function importSAP(wb,fname){const ws=wb.Sheets[wb.SheetNames[0]];const R=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
+ const hi=R.findIndex(r=>r.some(c=>sapNorm(c)==="material"));if(hi<0)throw new Error("Não encontrei a coluna «Material».");const H=R[hi].map(sapNorm);
+ const ix=k=>H.indexOf(sapNorm(k));const iMat=ix("Material"),iTxt=H.findIndex(x=>x.startsWith("txt")||x.includes("descr")),iArea=H.findIndex(x=>x.startsWith("areaneg")||x==="area"),iTot=ix("Totais"),iDt=ix("Criado em");
+ const iLoja=H.findIndex(x=>/^(loja|site|centro|estab|lj|store)/.test(x));const lojaF=((fname||"").match(/(\d{2,5})(?!.*\d)/)||[])[1]||"";
+ const cIx=SAP_C.map(c=>ix(c[0]));const out={};let n=0;
+ R.slice(hi+1).forEach(r=>{if(!r[iMat])return;const loja=String(iLoja>=0&&r[iLoja]!==""?r[iLoja]:lojaF||"?").replace(/^0+/,"")||"?";const L=out[loja]=out[loja]||{n:0,c:SAP_C.map(()=>0),areas:{},top:[],dt:"",multi:0};
+  const cs=cIx.map(i=>i>=0&&+r[i]>0?1:0);const tot=iTot>=0?+r[iTot]||cs.reduce((a,b)=>a+b,0):cs.reduce((a,b)=>a+b,0);
+  L.n++;n++;cs.forEach((v,k)=>L.c[k]+=v);const ar=iArea>=0?String(r[iArea]):"";if(ar)L.areas[ar]=(L.areas[ar]||0)+1;if(tot>=4)L.multi++;
+  const dt=iDt>=0&&r[iDt]?(r[iDt] instanceof Date?r[iDt].toISOString().slice(0,10):String(r[iDt]).slice(0,10)):"";if(dt>L.dt)L.dt=dt;
+  L.top.push([String(r[iMat]).replace(/^0+/,""),String(iTxt>=0?r[iTxt]:""),ar,tot,cs.map((v,k)=>v?k:-1).filter(k=>k>=0)])});
+ Object.values(out).forEach(L=>{L.top.sort((a,b)=>b[3]-a[3]);L.top=L.top.slice(0,15)});
+ db.sap=db.sap||{lojas:{}};Object.assign(db.sap.lojas,out);db.sap.imp=new Date().toISOString().slice(0,16).replace("T"," ");save();return {lojas:Object.keys(out).length,n,keys:Object.keys(out)}}
+let sapLoja="";
+function sapSec(){const S=db.sap&&db.sap.lojas||{};const ks=Object.keys(S).sort((a,b)=>S[b].n-S[a].n);const tot=ks.reduce((s,k)=>s+S[k].n,0);const C=SAP_C.map((c,i)=>[c[1],ks.reduce((s,k)=>s+S[k].c[i],0),i]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+ const leitura=(cs,n)=>cs.slice(0,3).map(x=>`<li><b>${esc(x[0])}</b> – ${Math.round(x[1]/n*100)}% dos artigos. ${esc(SAP_C[x[2]][2])}</li>`).join("");
+ const L=sapLoja&&S[sapLoja];
+ return `<div class="sec" style="border-left:5px solid #123f73"><h3 style="margin-top:0">📥 Mapa SAP de roturas</h3>
+ <p class="note" style="margin:0 0 6px">Escolha o Excel do SAP (uma loja ou todas as lojas). A app lê sozinha as causas de cada artigo. Se o ficheiro não tiver coluna de loja, usa o número no nome do ficheiro (ex.: SAP_796).</p>
+ <label class="btn" style="display:inline-block;padding:10px 14px;border-radius:10px;background:#123f73;color:#fff;font-weight:800;cursor:pointer">📂 Escolher ficheiro(s)<input type="file" id="sapFile" accept=".xlsx,.xls,.csv" multiple style="display:none"></label>
+ ${ks.length?`<button type="button" data-sapclear="1" style="margin-left:6px">Limpar mapa</button>
+ <div class="kpis" style="margin-top:10px"><div class="k"><b>${ks.length}</b><span>lojas lidas</span></div><div class="k"><b>${tot}</b><span>artigos em rotura</span></div><div class="k"><b>${ks.length?Math.round(tot/ks.length):0}</b><span>média por loja</span></div><div class="k"><b>${ks.reduce((s,k)=>s+S[k].multi,0)}</b><span>com 4+ causas</span></div></div>
+ <p class="note">Última importação: ${esc(db.sap.imp||"")}</p>
+ <div class="two"><div class="sec"><h3>Causas (todas as lojas)</h3>${barsC(C.map(x=>[x[0],x[1]]),r=>r[0]==="Corte / alteração de MRP"?"red":"")}</div>
+ <div class="sec"><h3>Lojas com mais roturas</h3>${barsC(ks.slice(0,15).map(k=>["Loja "+k,S[k].n]))}</div></div>
+ <div class="sec" style="background:#fdecea"><b>Leitura</b><ul style="margin:4px 0 0;padding-left:20px;line-height:1.45">${leitura(C,tot)}<li><b>No fundo:</b> estas causas detetam-se e corrigem-se com <b>supervisão na rotina</b> (roturas do dia, regularizações no timing, MRP, pedidos e planogramas).</li></ul></div>
+ <label for="sapSel" style="margin-top:8px">Ver uma loja</label><select id="sapSel"><option value="">— escolher —</option>${ks.map(k=>`<option value="${esc(k)}" ${k===sapLoja?"selected":""}>Loja ${esc(k)} · ${S[k].n} artigos</option>`).join("")}</select>
+ ${L?(()=>{const cs=SAP_C.map((c,i)=>[c[1],L.c[i],i]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);return `<h3>Loja ${esc(sapLoja)} – ${L.n} artigos em rotura${L.dt?` (${esc(L.dt)})`:""}</h3>
+ <div class="two"><div class="sec"><h3>Causas</h3>${barsC(cs.map(x=>[x[0],x[1]]),r=>r[0]==="Corte / alteração de MRP"?"red":"")}</div><div class="sec"><h3>Por área de negócio</h3>${barsC(Object.entries(L.areas).sort((a,b)=>b[1]-a[1]).map(([a,v])=>["Área "+a,v]))}</div></div>
+ <div class="sec" style="background:#fdecea"><b>O que trabalhar com esta loja</b><ul style="margin:4px 0 0;padding-left:20px;line-height:1.45">${leitura(cs,L.n)}</ul></div>
+ <div class="sec"><h3>Artigos com mais causas</h3><table style="width:100%;border-collapse:collapse;font-size:13px">${L.top.map(t=>`<tr style="border-top:1px solid var(--line)"><td style="padding:4px"><b>${esc(t[1]||t[0])}</b><div class="note">${esc(t[0])}${t[2]?" · área "+esc(t[2]):""} · ${t[4].map(k=>esc(SAP_C[k][1])).join(", ")}</div></td><td style="text-align:center;font-weight:800">${t[3]}</td></tr>`).join("")}</table></div>`})():""}`:""}</div>`}
 function vRoturas(){const C=latest().map(v=>({v,c:calc(v)}));const all=C.flatMap(x=>x.v.roturas.map(r=>Object.assign({_loja:x.v.loja},r)));const lim=+db.limite||3;
   return `${back()}<h2>Roturas</h2>
   <div class="kpis"><div class="k"><b>${all.length}</b><span>roturas</span></div><div class="k"><b>${all.filter(r=>+r.dias>=lim).length}</b><span>prolongadas (${lim}+ dias)</span></div><div class="k"><b>${all.filter(r=>+r.stock>0||r.arm==="Sim").length}</b><span>com stock</span></div><div class="k"><b>${all.filter(r=>r.mot==="Sem causa identificada"||!r.mot).length}</b><span>sem causa</span></div></div>
@@ -374,6 +407,7 @@ function vRoturas(){const C=latest().map(v=>({v,c:calc(v)}));const all=C.flatMap
    <li><b>Responsáveis</b>: cada causa tem um dono na loja (reposição, stock, MRP, encomendas) e um prazo para corrigir.</li>
    <li><b>Na visita seguinte</b>: verificar se as roturas registadas foram resolvidas e se a rotina está a ser cumprida.</li>
   </ul></details>
+  ${sapSec()}
   <div class="two"><div class="sec"><h3>Por loja</h3>${barsC(C.map(x=>[x.v.loja,x.c.rot]).sort((a,b)=>b[1]-a[1]))}</div><div class="sec"><h3>Por causa</h3>${barsC(MOT.map(m=>[m,all.filter(r=>r.mot===m).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),motCls)}</div>
   <div class="sec"><h3>Por área</h3>${barsC(SEC.map(s=>[s,all.filter(r=>r.sec===s).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]))}</div><div class="sec"><h3>Há quanto tempo</h3>${barsC(faixas(all),fxCls)}</div></div>
   <div class="sec"><h3>Roturas prolongadas (${lim}+ dias)</h3>${rotTable(all.filter(r=>+r.dias>=lim),C.length>1,50)}</div>`}
@@ -1645,6 +1679,8 @@ app.addEventListener("change",e=>{const t=e.target;
   if(t.id==="fotoObs"&&t.files[0]){fotoLer(t.files[0]);return}
   if(t.id==="chrAuto"){chr.auto=t.checked;chrSave();return}
   if(t.id==="liveObs"){const a=db.arb.arbitros.find(x=>x.id===location.hash.slice(8));if(a){const ed=a.relDraft&&a.relDraft.editId;a.relDraft=lerRel();if(ed)a.relDraft.editId=ed;save()}return}
+  if(t.id==="sapFile"&&t.files.length){const fs=[...t.files];msg="A ler o mapa SAP…";rerender();loadXLSX(()=>Promise.all(fs.map(f=>f.arrayBuffer().then(buf=>importSAP(XLSX.read(buf,{type:"array",cellDates:true}),f.name)))).then(rs=>{const l=rs.reduce((s,r)=>s+r.lojas,0),n=rs.reduce((s,r)=>s+r.n,0);if(l===1)sapLoja=rs[0].keys[0];msg=`Mapa SAP lido: ${l} loja${l===1?"":"s"}, ${n} artigos em rotura.`;rerender()}).catch(e=>{msg="Não foi possível ler o ficheiro: "+e.message;rerender()}),e=>{msg=e.message;rerender()});return}
+  if(t.id==="sapSel"){sapLoja=t.value;rerender();return}
   if(t.id==="qaFile"&&t.files[0]){const f=t.files[0];msg="A ler o ficheiro…";rerender();loadXLSX(()=>f.arrayBuffer().then(buf=>{const r=importQA(XLSX.read(buf,{type:"array"}));msg=`Importado: ${r.arb} árbitros do quadro (${r.novos} novos), ${r.cl} classificações e ${r.obs} observações novas.`;rerender()}).catch(e=>{msg="Não foi possível ler o ficheiro: "+e.message;rerender()}),e=>{msg=e.message;rerender()});return}
   if(t.dataset.obp){const [id,k]=t.dataset.obp.split("|");const o=db.arb.obsv.find(x=>x.id===id);if(o){o.passos=o.passos||{};o.passos[k]=t.checked;save();rerender()}return}
   if(t.dataset.obav){const o=db.arb.obsv.find(x=>x.id===t.dataset.obav);if(o){o.av=t.value;save();rerender()}return}
@@ -1682,6 +1718,7 @@ app.addEventListener("click",e=>{
     if(b.dataset.rpres){const s=new Set(c.rPres||[]);s.has(b.dataset.rpres)?s.delete(b.dataset.rpres):s.add(b.dataset.rpres);c.rPres=["A","AA1","AA2","4A"].filter(k=>s.has(k))}
     if(b.dataset.reunauto){const n=reunAuto(r,true);msg=n?"Reunião preenchida com os dados do jogo.":"Não havia campos vazios para preencher."}
     save();rerender();return}
+  if(b.dataset.sapclear){if(confirm("Limpar o mapa SAP importado?")){delete db.sap;sapLoja="";save();rerender()}return}
   if(b.id==="resumoToggle"){keepDraft();resumoAberto=!resumoAberto;save();rerender();return}
   if(b.dataset.reunhora){const el=document.getElementById("cx-"+b.dataset.reunhora);if(el){const n=new Date();el.value=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0")}keepDraft();save();rerender();return}
   if(b.dataset.reunmail){const a=db.arb.arbitros.find(x=>x.id===b.dataset.reunmail);if(!a||!a.relDraft)return;const r=a.relDraft,c=r.cart||{};const t=["REUNIÃO – "+(r.jogo||"")+(r.data?" ("+fmtD(r.data)+")":""),"",...(reunInfo(c)?[reunInfo(c),""]:[]),"TEMAS A ABORDAR",...reunTemas(c),...(c.rPos?["","PONTOS POSITIVOS",c.rPos]:[]),"","A: "+a.nome+(c.rA?" – "+c.rA:""),"AA1: "+(r.aa1||"")+(c.rAA1?" – "+c.rAA1:""),"AA2: "+(r.aa2||"")+(c.rAA2?" – "+c.rAA2:""),"","Valter Canhita"].join("\n");location.href="mailto:?subject="+encodeURIComponent("Reunião – "+(r.jogo||a.nome))+"&body="+encodeURIComponent(t);return}
