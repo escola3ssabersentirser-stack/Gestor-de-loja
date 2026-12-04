@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-04-1830a';
+const APP_V='2026-12-04-1845b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -18393,16 +18393,21 @@ async function partilhaSemanal(btn){
   finally{ if(btn){ btn.disabled = false; btn.innerHTML = txt0; } }
 }
 function mcResumoTexto(){
+  // texto simples (sem emojis: no WhatsApp alguns telemóveis mostravam «�»), arrumado por: números, horas com falhas, dia a dia, ruturas
   const R = window.__resumoRep; if(!R) return '';
-  const p2 = n => String(n).padStart(2, '0');
-  let t = `*📋 Resumo da reposição — ${R.periodo}*${R.col ? `\n👤 ${R.col}` : ''}\nLoja 747 Portuzelo\n\n`;
-  t += `🔁 *Automática:* ${R.totA.toLocaleString('pt-PT')} artigos repostos\n`;
-  t += `❌ *Lista falhou:* ${R.totF} hora${R.totF === 1 ? '' : 's'}${R.piores.length ? ` — piores: ${R.piores.map(x => `${x.h}h (${x.falhou.length} dia${x.falhou.length > 1 ? 's' : ''})`).join(', ')}` : ' — houve lista em todas as horas'}\n`;
-  t += `👀 *Visível:* ${R.totV.toLocaleString('pt-PT')} artigos picados\n\n`;
-  t += `*Hora a hora* (automática · lista falhou · visível)\n`;
-  t += R.L.map(x => `${p2(x.h)}h–${p2(x.h + 1)}h: ${x.aOk} · ${!x.dentro ? '—' : x.falhou.length ? `❌ ${x.falhou.length}× (${x.falhou.map(d => MC_SEM_CURTO[mcDow(d)] + ' ' + impDDMM(d)).join(', ')})` : '✓'} · ${x.v}`).join('\n');
-  t += `\n\n*🔴 Top 10 ruturas prolongadas (mais de 3 dias)*\n` + (R.top10.length ? R.top10.map((x, i) => `${i + 1}. ${x.artigo} — *${x.dias} dias* (${impDDMM(x.desde)} a ${impDDMM(x.picado)})`).join('\n') : 'Nenhuma rutura com mais de 3 dias.');
-  t += `\n\n«Lista falhou» = dias sem nenhuma lista automática nessa hora (${MC_H_INI}h–${MC_H_FIM}h). ${R.nd} dia${R.nd > 1 ? 's' : ''} com dados.`;
+  const p2 = n => String(n).padStart(2, '0'), nf = n => Number(n || 0).toLocaleString('pt-PT');
+  let t = `*RESUMO DA REPOSIÇÃO*\nLoja 747 Portuzelo · ${R.periodo}${R.col ? `\nColaborador: ${R.col}` : ''}\n\n`;
+  t += `*Números*\n• Automática: *${nf(R.totA)}* artigos repostos\n• Visível: *${nf(R.totV)}* artigos picados\n• Lista automática falhou: *${R.totF}* vez${R.totF === 1 ? '' : 'es'}\n\n`;
+  // horas agrupadas pelo número de dias em que falharam
+  const H = R.L.filter(x => x.dentro && x.falhou.length), grupos = {};
+  H.forEach(x => (grupos[x.falhou.length] = grupos[x.falhou.length] || []).push(p2(x.h) + 'h'));
+  const ord = Object.keys(grupos).map(Number).sort((a, b) => b - a);
+  t += `*Horas em que a lista falhou*\n` + (ord.length ? ord.map(n => `• ${grupos[n].join(', ')} – ${n === R.nd ? 'todos os dias' : `${n} de ${R.nd} dias`}`).join('\n') : '• Houve lista em todas as horas') + '\n\n';
+  // dia a dia: horas que falharam em cada dia
+  const D = {}; H.forEach(x => x.falhou.forEach(d => (D[d] = D[d] || []).push(x.h)));
+  const dias = Object.keys(D).sort();
+  if(dias.length) t += `*Dia a dia (horas sem lista)*\n` + dias.map(d => `• ${MC_SEM_CURTO[mcDow(d)]} ${impDDMM(d)}: ${D[d].sort((a, b) => a - b).map(h => h + 'h').join(', ')} (${D[d].length})`).join('\n') + '\n\n';
+  t += `*Ruturas há mais de 3 dias*\n` + (R.top10.length ? R.top10.map((x, i) => `${i + 1}. ${x.artigo} – ${x.dias} dias (desde ${impDDMM(x.desde)})`).join('\n') : 'Nenhuma.');
   return t;
 }
 async function mcResumoWhatsApp(){
