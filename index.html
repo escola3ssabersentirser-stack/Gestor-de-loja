@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-04-1845b';
+const APP_V='2026-12-04-1900c';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -18246,9 +18246,10 @@ function blocoResumoReposicao(RD){
   Object.entries(porArt).forEach(([k, a]) => { a.sort((x, y) => chv(x).localeCompare(chv(y))); let ant = null;
     a.forEach(x => { if(!mexe(x)) return; if(x.rutura && ant){ const d = Math.round((new Date(x.data + 'T12:00:00') - new Date(ant.data + 'T12:00:00')) / 86400000); if(d > 3 && (!prol[k] || d > prol[k].dias)) prol[k] = {k, artigo: x.artigo || k, dias: d, desde: ant.data, picado: x.data, quem: RD.nome ? RD.nome(x.numero) : x.numero}; } ant = x; }); });
   const top10 = Object.values(prol).sort((a, b) => b.dias - a.dias).slice(0, 10);
-  const M = mcMesIntervalo(); window.__resumoRep = {L, totA, totF, totV, piores, nd, top10, periodo: `${M.nome}${M.semana ? '' : ''} (${impDDMM(datas[0])} a ${impDDMM(datas[datas.length - 1])})`, col: mcColSel ? (RD.nome ? RD.nome(mcColSel) : mcColSel) : ''};
+  const M = mcMesIntervalo(); window.__resumoRep = {L, totA, totF, totV, piores, nd, top10, datas, periodo: `${M.nome}${M.semana ? '' : ''} (${impDDMM(datas[0])} a ${impDDMM(datas[datas.length - 1])})`, col: mcColSel ? (RD.nome ? RD.nome(mcColSel) : mcColSel) : ''};
   let h = `<div class="section-title">📋 Resumo da reposição</div><div class="card"><h3 style="margin:0 0 8px;">📋 Resumo da reposição</h3>
-    <button type="button" onclick="mcResumoWhatsApp()" style="width:100%;border:0;background:#25D366;color:#fff;border-radius:12px;padding:10px;font-size:14px;font-weight:800;margin-bottom:10px;cursor:pointer;">📤 Enviar pelo WhatsApp</button>
+    <button type="button" onclick="mcResumoImagem(this)" style="width:100%;border:0;background:#25D366;color:#fff;border-radius:12px;padding:10px;font-size:14px;font-weight:800;margin-bottom:6px;cursor:pointer;">📊 Enviar quadro com cores (imagem)</button>
+    <button type="button" onclick="mcResumoWhatsApp()" style="width:100%;border:1.5px solid #25D366;background:#fff;color:#128C4A;border-radius:12px;padding:8px;font-size:13px;font-weight:700;margin-bottom:10px;cursor:pointer;">💬 Enviar só o texto</button>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px;">
       <div style="background:#E8F4EA;border-radius:12px;padding:8px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#1F5C3A;">${totA.toLocaleString('pt-PT')}</div><div style="font-size:10.5px;color:var(--ink-soft);">artigos repostos<br>na automática</div></div>
       <div style="background:${totF ? '#FBEAEA' : '#E8F4EA'};border-radius:12px;padding:8px;text-align:center;"><div style="font-size:20px;font-weight:800;color:${totF ? 'var(--red)' : '#1F5C3A'};">${totF}</div><div style="font-size:10.5px;color:var(--ink-soft);">horas em que<br>a lista falhou</div></div>
@@ -18409,6 +18410,53 @@ function mcResumoTexto(){
   if(dias.length) t += `*Dia a dia (horas sem lista)*\n` + dias.map(d => `• ${MC_SEM_CURTO[mcDow(d)]} ${impDDMM(d)}: ${D[d].sort((a, b) => a - b).map(h => h + 'h').join(', ')} (${D[d].length})`).join('\n') + '\n\n';
   t += `*Ruturas há mais de 3 dias*\n` + (R.top10.length ? R.top10.map((x, i) => `${i + 1}. ${x.artigo} – ${x.dias} dias (desde ${impDDMM(x.desde)})`).join('\n') : 'Nenhuma.');
   return t;
+}
+// quadro com cores (imagem PNG) do resumo da reposição: horas × dias (verde = houve lista, vermelho = falhou)
+async function mcResumoImagem(btn){
+  const R = window.__resumoRep; if(!R){ alert('Sem resumo para enviar.'); return; }
+  const t0 = btn ? btn.innerHTML : ''; if(btn){ btn.disabled = true; btn.innerHTML = '⏳ A preparar o quadro…'; }
+  try{
+    const datas = (R.datas || []).slice(-7), H = R.L.filter(x => x.dentro), p2 = n => String(n).padStart(2, '0'), nf = n => Number(n || 0).toLocaleString('pt-PT');
+    const W = 1080, pad = 40, colH = 110, colN = 120, nD = datas.length, colD = Math.floor((W - pad * 2 - colH - colN * 2) / Math.max(1, nD)), rowH = 46;
+    const topT = R.top10.slice(0, 5), Ht = 250 + 60 + rowH * (H.length + 2) + 70 + (topT.length ? 60 + topT.length * 40 : 40) + 60;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = Ht; const g = cv.getContext('2d');
+    const txt = (t, x, y, o) => { o = o || {}; g.font = `${o.b ? '700' : '400'} ${o.s || 24}px Inter, Arial, sans-serif`; g.fillStyle = o.c || '#1F2937'; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+    const box = (x, y, w, h, c, r) => { g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r || 10) : g.rect(x, y, w, h); g.fill(); };
+    g.fillStyle = '#F4F6F9'; g.fillRect(0, 0, W, Ht);
+    box(0, 0, W, 120, '#1F5C3A', 0);
+    txt('Resumo da reposição', pad, 46, {b: 1, s: 40, c: '#fff'}); txt('Loja 747 Portuzelo · ' + R.periodo + (R.col ? ' · ' + R.col : ''), pad, 92, {s: 24, c: '#D7E8DC'});
+    // números
+    const K = [['Automática', nf(R.totA), 'artigos repostos', '#1F7A33', '#E7F3EA'], ['Visível', nf(R.totV), 'artigos picados', '#C77F12', '#FFF4DC'], ['Lista falhou', nf(R.totF), R.totF === 1 ? 'vez' : 'vezes', R.totF ? '#B4231A' : '#1F7A33', R.totF ? '#FBE9E6' : '#E7F3EA']];
+    const kw = (W - pad * 2 - 40) / 3;
+    K.forEach(([t, v, s2, c, bg], i) => { const x = pad + i * (kw + 20); box(x, 145, kw, 120, bg, 16); txt(t, x + kw / 2, 175, {a: 'center', s: 22, b: 1, c: '#4B5563'}); txt(v, x + kw / 2, 215, {a: 'center', s: 42, b: 1, c}); txt(s2, x + kw / 2, 250, {a: 'center', s: 19, c: '#6B7280'}); });
+    // tabela horas × dias
+    let y = 300; txt('Hora a hora — houve lista automática?', pad, y, {b: 1, s: 26}); y += 36;
+    const x0 = pad + colH;
+    datas.forEach((d, j) => { const x = x0 + j * colD; txt(MC_SEM_CURTO[mcDow(d)], x + colD / 2, y + 10, {a: 'center', b: 1, s: 20, c: '#374151'}); txt(impDDMM(d), x + colD / 2, y + 32, {a: 'center', s: 17, c: '#6B7280'}); });
+    const xr = x0 + nD * colD; txt('Repostos', xr + colN / 2, y + 20, {a: 'center', b: 1, s: 19, c: '#1F7A33'}); txt('Visível', xr + colN * 1.5, y + 20, {a: 'center', b: 1, s: 19, c: '#C77F12'});
+    y += 50;
+    const falhaDia = {}; datas.forEach(d => falhaDia[d] = 0);
+    H.forEach((x, i) => { const yy = y + i * rowH; if(i % 2) box(pad, yy, W - pad * 2, rowH, '#EEF1F4', 0);
+      const nF = x.falhou.length, corH = nF >= Math.max(3, Math.ceil(datas.length * 0.6)) ? '#B4231A' : '#1F2937';
+      txt(`${p2(x.h)}h–${p2(x.h + 1)}h`, pad + 8, yy + rowH / 2, {b: 1, s: 21, c: corH});
+      datas.forEach((d, j) => { const f = x.falhou.includes(d); if(f) falhaDia[d]++; const xx = x0 + j * colD + 4;
+        box(xx, yy + 5, colD - 8, rowH - 10, f ? '#E5584F' : '#7CC88E', 8); txt(f ? '✗' : '✓', xx + (colD - 8) / 2, yy + rowH / 2, {a: 'center', b: 1, s: 22, c: '#fff'}); });
+      txt(nf(x.aOk), xr + colN / 2, yy + rowH / 2, {a: 'center', s: 21, c: '#1F7A33', b: 1}); txt(x.v ? nf(x.v) : '–', xr + colN * 1.5, yy + rowH / 2, {a: 'center', s: 21, c: x.v ? '#C77F12' : '#9CA3AF', b: 1}); });
+    y += H.length * rowH + 8;
+    txt('Falhas no dia', pad + 8, y + 20, {b: 1, s: 19, c: '#B4231A'});
+    datas.forEach((d, j) => txt(String(falhaDia[d]), x0 + j * colD + colD / 2, y + 20, {a: 'center', b: 1, s: 24, c: falhaDia[d] ? '#B4231A' : '#1F7A33'}));
+    y += 60;
+    box(pad, y, 26, 26, '#7CC88E', 6); txt('houve lista', pad + 36, y + 13, {s: 19, c: '#4B5563'}); box(pad + 200, y, 26, 26, '#E5584F', 6); txt('lista falhou', pad + 236, y + 13, {s: 19, c: '#4B5563'});
+    y += 60;
+    txt('Ruturas há mais de 3 dias', pad, y, {b: 1, s: 26}); y += 36;
+    if(topT.length) topT.forEach((x, i) => { box(pad, y - 16, W - pad * 2, 34, i % 2 ? '#fff' : '#FBE9E6', 8); txt(`${i + 1}. ${String(x.artigo).slice(0, 52)}`, pad + 12, y + 1, {s: 21}); txt(`${x.dias} dias`, W - pad - 12, y + 1, {a: 'right', b: 1, s: 21, c: '#B4231A'}); y += 40; });
+    else { txt('Nenhuma.', pad, y, {s: 21, c: '#1F7A33'}); }
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], `resumo-reposicao-${(datas[0] || 'semana')}.png`, {type: 'image/png'});
+    if(navigator.canShare && navigator.canShare({files: [file]})){ try{ await navigator.share({files: [file], title: 'Resumo da reposição'}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    alert('O quadro foi guardado como imagem. Anexe-o no WhatsApp.');
+  }catch(e){ console.error(e); alert('Não consegui preparar o quadro.'); }
+  finally{ if(btn){ btn.disabled = false; btn.innerHTML = t0; } }
 }
 async function mcResumoWhatsApp(){
   const txt = mcResumoTexto(); if(!txt){ alert('Sem resumo para enviar.'); return; }
