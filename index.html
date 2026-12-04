@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-01-1700b';
+const APP_V='2026-12-04-1830a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -18894,15 +18894,20 @@ async function segDados(){
   const datas = Object.keys(porData).sort();
   const porMat = {}; (L || []).forEach(x => { (porMat[k(x.material)] = porMat[k(x.material)] || []).push(x); });
   const mais1 = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + 1); return impISO(x); };
-  // falta de descarga: reposição massiva e o mesmo artigo volta a ser picado na lista visível (mais tarde no mesmo dia ou no dia seguinte)
+  // regra da loja: a massiva de paletes conta para o dia D só se foi feita entre as 22:00 de D-1 e as 08:00 de D (reposição noturna) — assim cada massiva conta uma vez
+  const menos1 = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); return impISO(x); };
+  const ts = x => x.data + ' ' + String(x.hora || '00:00').slice(0, 5);
+  const diaMassiva = x => { const h = String(x.hora || '').slice(0, 5); if(h >= '22:00') return mais1(x.data); if(h && h < '08:00') return x.data; return null; };
+  // falta de descarga: massiva noturna e o mesmo artigo volta a ser picado na lista visível nesse dia, depois da massiva
   const fd = {}; Object.entries(porMat).forEach(([m, arr]) => {
-    arr.filter(x => x.tipo === 'Massiva' && Number(x.reposicao) > 0).forEach(a => {
-      const v = arr.find(v => v.tipo === 'Visível' && ((v.data === a.data && String(v.hora) > String(a.hora)) || v.data === mais1(a.data)));
-      if(v){ const l = fd[v.data] = fd[v.data] || []; if(!l.some(z => z.mat === m)) l.push({mat: m, artigo: a.artigo, massiva: a.data + ' ' + String(a.hora).slice(0, 5), rep: Number(a.reposicao), visivel: v.data + ' ' + String(v.hora).slice(0, 5), calc: Number(v.qtd_calc) || 0}); } }); });
+    arr.filter(x => x.tipo === 'Massiva' && Number(x.reposicao) > 0 && diaMassiva(x)).forEach(a => { const D = diaMassiva(a);
+      const v = arr.find(v => v.tipo === 'Visível' && v.data === D && ts(v) > ts(a));
+      if(v){ const l = fd[D] = fd[D] || []; if(!l.some(z => z.mat === m)) l.push({mat: m, artigo: a.artigo, massiva: a.data + ' ' + String(a.hora).slice(0, 5), rep: Number(a.reposicao), visivel: v.data + ' ' + String(v.hora).slice(0, 5), calc: Number(v.qtd_calc) || 0}); } }); });
   const dias = datas.map((d, i) => {
     const hoje = porData[d], prev = i ? porData[datas[i - 1]] : null, dPrev = i ? datas[i - 1] : null;
-    const linhasEntre = m => (porMat[m] || []).filter(x => dPrev && x.data >= dPrev && x.data <= d);
-    const repos = m => linhasEntre(m).filter(x => x.tipo !== 'Visível' && Number(x.reposicao) > 0);
+    // entre a lista de ontem (08:00 de dPrev) e a de hoje (08:00 de d); as massivas só na janela noturna (22:00–08:00) deste dia
+    const linhasEntre = m => (porMat[m] || []).filter(x => dPrev && ts(x) >= dPrev + ' 08:00' && ts(x) < d + ' 08:00');
+    const repos = m => (porMat[m] || []).filter(x => Number(x.reposicao) > 0 && (x.tipo === 'Massiva' ? diaMassiva(x) === d : (x.tipo !== 'Visível' && dPrev && ts(x) >= dPrev + ' 08:00' && ts(x) < d + ' 08:00')));
     const novas = prev ? [...hoje.keys()].filter(c => !prev.has(c)) : [];
     const elim = prev ? [...prev.keys()].filter(c => !hoje.has(c)) : [];
     const pers = prev ? [...hoje.keys()].filter(c => prev.has(c)) : [];
