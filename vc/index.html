@@ -1330,7 +1330,7 @@ function abrirCampo(aid,idx){const a=db.arb.arbitros.find(x=>x.id===aid);if(!a)r
 function eqCor(aid,e){const a=db.arb.arbitros.find(x=>x.id===aid);return (((a&&a.relDraft&&a.relDraft.cart||{}).eq||{})[e]||{}).cor||""}
 function eqTxt(aid,e){const c=eqCor(aid,e)||(e==="A"?"#123f73":"#9a7a10");const m=/^#([0-9a-f]{6})$/i.exec(c);let lum=0;if(m){const n=parseInt(m[1],16);lum=(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255}return `color:${c};${lum>0.72?"text-shadow:0 0 1px #000,0 0 1px #000,0 0 2px #000;":""}`}
 function eqBorda(aid,e){return eqCor(aid,e)||(e==="A"?"#123f73":"#c9a227")}
-function eqDot(aid,e){const c=eqCor(aid,e);return c?`<span aria-hidden="true" style="display:inline-block;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #333;background:${c};vertical-align:middle;margin-right:6px"></span>`:""}
+function eqDot(aid,e){const c=eqBorda(aid,e);return c?`<span aria-hidden="true" style="display:inline-block;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #333;background:${c};vertical-align:middle;margin-right:6px"></span>`:""}
 function nmEq(r,e){return (((r&&r.cart||{}).eq||{})[e]||{}).nome||("Equipa "+e)}
 function eqNome(aid,e){const a=db.arb.arbitros.find(x=>x.id===aid);const n=(((a&&a.relDraft&&a.relDraft.cart||{}).eq||{})[e]||{}).nome;return n?esc(n):"Equipa "+e}
 function livePop(r,i,tipo,aid){const ed=i!=null?r.live[i]:null;const T=LIVE_T.find(t=>t[0]===(ed?ed.tipo:tipo));const min=ed?ed.min:chrMin();const vaiParar=chr.auto&&!ed&&chr.run;
