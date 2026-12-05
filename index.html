@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-05-0545a';
+const APP_V='2026-12-05-0615b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -12735,6 +12735,118 @@ function vocPodeSupervisionar(){ return !!(currentUser && ['gestora','area','res
 function vocRefrescar(){ document.querySelectorAll('.voc-wrap').forEach(async w => { try{ w.innerHTML = await blocoVozCliente(); }catch(e){} }); }
 function vocSegunda(iso){ const d = new Date((iso || dataLocalISO(new Date())) + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dataLocalISO(d); }
 function vocPct(v){ return v == null || v === '' ? '—' : Number(v).toLocaleString('pt-PT', {maximumFractionDigits:1}) + '%'; }
+// ===== Voz do Cliente: só a avaliação semanal e as nossas avaliações (formulário) → relatório com o que foi observado, assinado, enviado por email =====
+const VOZ_SO = true;
+function vocBlocoAvaliacoes(sup){
+  const mes = dataLocalISO(new Date()).slice(0, 7), av = vocObs.filter(o => o.tipo === 'avaliacao');
+  const avMes = av.filter(o => String(o.data).slice(0, 7) === mes), avaliados = new Set(avMes.map(o => o.colaborador_id || o.colaborador));
+  const corPct = v => v == null ? 'var(--ink-soft)' : v >= 90 ? 'var(--green)' : v >= 75 ? '#C77F12' : 'var(--red)';
+  const med = avMes.filter(o => o.pontuacao != null), media = med.length ? Math.round(med.reduce((t, o) => t + Number(o.pontuacao), 0) / med.length) : null;
+  const porAssinar = av.filter(o => !o.assinado_em).length;
+  let h = `<div class="section-title">📋 As nossas avaliações AQUI para o Cliente</div><div class="card">
+    <div class="vs-detail-grid">
+      <div class="vs-box"><div class="vs-label">📋 Avaliados este mês</div><div class="vs-value" style="font-size:22px;color:${vocColabs.length && avaliados.size >= vocColabs.length ? 'var(--green)' : '#C77F12'};">${avaliados.size}${vocColabs.length ? `<span style="font-size:13px;color:var(--ink-soft);"> / ${vocColabs.length}</span>` : ''}</div></div>
+      <div class="vs-box"><div class="vs-label">⭐ Média</div><div class="vs-value" style="font-size:22px;color:${corPct(media)};">${media == null ? '—' : media + '%'}</div><div style="font-size:10.5px;color:var(--ink-soft);">${avMes.length} avaliações este mês</div></div>
+      <div class="vs-box"><div class="vs-label">✍️ Por assinar</div><div class="vs-value" style="font-size:22px;color:${porAssinar ? '#C77F12' : 'var(--green)'};">${porAssinar}</div></div>
+    </div>`;
+  if(sup) h += `<details class="lem-novo" style="margin-top:10px;"><summary>📋 Nova avaliação</summary>
+    <p class="com-ajuda" style="margin:6px 0;">Observe um atendimento real e marque o que viu. Ao guardar, abre o relatório para o colaborador e o avaliador assinarem e para enviar por email.</p>
+    <div class="com-duo"><div><label class="com-lbl" for="vav-col">Colaborador</label><select id="vav-col"><option value="">— escolher —</option>${vocColabs.map(c => `<option value="${c.id}">${rpEsc(c.nome)}${avaliados.has(c.id) ? ' ✓' : ''}</option>`).join('')}</select></div><div><label class="com-lbl" for="vav-data">Data</label><input id="vav-data" type="date" value="${dataLocalISO(new Date())}"></div></div>
+    ${VOC_CHECK.map((x, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);"><label for="vav-i${i}" style="font-size:12.5px;">${rpEsc(x)}</label><select id="vav-i${i}" style="flex:none;width:118px;" aria-label="Cumpre?"><option value="sim">✅ Sim</option><option value="nao">❌ Não</option><option value="na">— Não vi</option></select></div>`).join('')}
+    <label class="com-lbl" for="vav-bem">👏 O que correu bem</label><input id="vav-bem" placeholder="ex.: acompanhou a cliente até ao produto">
+    <label class="com-lbl" for="vav-mel">🔧 O que melhorar</label><input id="vav-mel" placeholder="ex.: lembrar de agradecer no fim">
+    <button class="btn-primary" onclick="vocGuardarAvaliacao()">Guardar e abrir o relatório</button></details>`;
+  const L = av.slice(0, 25);
+  h += L.length ? `<div style="font-size:12px;font-weight:700;color:var(--navy);margin-top:12px;">Avaliações feitas</div>` + L.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);">
+      <div style="min-width:0;"><b style="font-size:13.5px;">${rpEsc(o.colaborador)}</b><div style="font-size:11px;color:var(--ink-soft);">${impDDMM(o.data)}${o.registado_por ? ' · ' + rpEsc(o.registado_por) : ''} · ${o.assinado_em ? '<span style="color:var(--green);">✍️ assinado</span>' : '<span style="color:#C77F12;">por assinar</span>'}</div></div>
+      <div style="display:flex;align-items:center;gap:8px;"><b style="font-size:16px;color:${corPct(o.pontuacao == null ? null : Number(o.pontuacao))};">${o.pontuacao == null ? '—' : Math.round(o.pontuacao) + '%'}</b><button type="button" class="econ-btn" style="padding:6px 10px;" onclick="vocRelatorio(${o.id})">📄 Relatório</button></div></div>`).join('')
+    : `<div style="font-size:12.5px;color:var(--ink-soft);margin-top:10px;">Ainda sem avaliações.</div>`;
+  return h + `</div>`;
+}
+let vocRelAtual = null;
+async function vocRelatorio(id){
+  const r = ((await sb(`loja_voz_supervisao?id=eq.${id}&select=*`).catch(() => [])) || [])[0]; if(!r){ alert('Não encontrei a avaliação.'); return; }
+  vocRelAtual = r; const det = r.detalhe || {}, itens = det.itens || {};
+  let ov = document.getElementById('voc-rel-ov'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'voc-rel-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#F4F6F9;overflow:auto;padding:12px;';
+  const ico = v => v === 'sim' ? '<b style="color:#1F7A33;">✅ Sim</b>' : v === 'nao' ? '<b style="color:#B4231A;">❌ Não</b>' : '<span style="color:var(--ink-soft);">— Não visto</span>';
+  const pad = (k, t, img) => `<div style="flex:1;min-width:150px;"><div style="font-size:12px;font-weight:700;margin-bottom:4px;">${t}</div>
+      <canvas id="voc-sig-${k}" width="600" height="220" style="width:100%;height:110px;background:#fff;border:1.5px dashed #9AA6B2;border-radius:10px;touch-action:none;"></canvas>
+      <button type="button" class="econ-btn" style="margin-top:4px;padding:4px 10px;font-size:12px;" onclick="vocSigLimpar('${k}')">Limpar</button>${img ? '<span style="font-size:11px;color:var(--green);margin-left:6px;">✓ assinado</span>' : ''}</div>`;
+  ov.innerHTML = `<div style="max-width:640px;margin:0 auto;">
+    <div style="display:flex;gap:8px;margin-bottom:10px;"><button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;background:#6B7785;" onclick="document.getElementById('voc-rel-ov').remove()">✕ Fechar</button></div>
+    <div class="card" style="padding:16px;">
+      <div style="font-size:11px;color:var(--ink-soft);">Pingo Doce 747 · Viana do Castelo – Portuzelo</div>
+      <div style="font-size:19px;font-weight:800;color:var(--navy);">Avaliação AQUI para o Cliente</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;margin:10px 0;"><div><span style="color:var(--ink-soft);">Colaborador</span><br><b>${rpEsc(r.colaborador)}</b></div><div><span style="color:var(--ink-soft);">Data</span><br><b>${new Date(r.data + 'T12:00:00').toLocaleDateString('pt-PT')}</b></div>
+        <div><span style="color:var(--ink-soft);">Avaliador</span><br><b>${rpEsc(r.registado_por || '')}</b></div><div><span style="color:var(--ink-soft);">Resultado</span><br><b style="font-size:18px;">${r.pontuacao == null ? '—' : Math.round(r.pontuacao) + '%'}</b></div></div>
+      <div style="font-size:13px;font-weight:800;margin:8px 0 4px;">O que foi observado</div>
+      ${VOC_CHECK.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><span>${rpEsc(x)}</span>${ico(itens[x])}</div>`).join('')}
+      ${det.reconhecer ? `<div style="margin-top:10px;font-size:13px;"><b>👏 Correu bem:</b> ${rpEsc(det.reconhecer)}</div>` : ''}
+      ${det.melhorar ? `<div style="margin-top:6px;font-size:13px;"><b>🔧 A melhorar:</b> ${rpEsc(det.melhorar)}</div>` : ''}
+      <div style="font-size:13px;font-weight:800;margin:14px 0 6px;">Assinaturas</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">${pad('colab', 'Colaborador: ' + rpEsc(r.colaborador), r.assin_colab)}${pad('aval', 'Avaliador: ' + rpEsc(r.registado_por || ''), r.assin_aval)}</div>
+      <div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Assine com o dedo dentro de cada caixa.</div>
+      <button class="btn-primary" style="margin-top:12px;" onclick="vocGuardarAssinaturas()">✍️ Guardar assinaturas</button>
+      <button class="btn-primary" style="margin-top:8px;background:#1F7A33;" onclick="vocEnviarRelatorio(this)">📧 Enviar relatório por email</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  ['colab', 'aval'].forEach(k => vocSigIniciar(k, k === 'colab' ? r.assin_colab : r.assin_aval));
+}
+function vocSigIniciar(k, img){
+  const c = document.getElementById('voc-sig-' + k); if(!c) return; const g = c.getContext('2d'); g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1B2A3A';
+  c.dataset.vazio = '1';
+  if(img){ const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, c.width, c.height); c.dataset.vazio = ''; }; im.src = img; }
+  let desenha = false; const pos = e => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height]; };
+  c.onpointerdown = e => { desenha = true; c.setPointerCapture(e.pointerId); const [x, y] = pos(e); g.beginPath(); g.moveTo(x, y); c.dataset.vazio = ''; c.dataset.mudou = '1'; };
+  c.onpointermove = e => { if(!desenha) return; const [x, y] = pos(e); g.lineTo(x, y); g.stroke(); };
+  c.onpointerup = c.onpointercancel = () => { desenha = false; };
+}
+function vocSigLimpar(k){ const c = document.getElementById('voc-sig-' + k); if(!c) return; c.getContext('2d').clearRect(0, 0, c.width, c.height); c.dataset.vazio = '1'; c.dataset.mudou = '1'; }
+function vocSigDados(k){ const c = document.getElementById('voc-sig-' + k); return c && !c.dataset.vazio ? c.toDataURL('image/png') : null; }
+async function vocGuardarAssinaturas(silencio){
+  const r = vocRelAtual; if(!r) return false;
+  const a = vocSigDados('colab'), b = vocSigDados('aval');
+  if(!a || !b){ if(!silencio) alert('Faltam assinaturas: o colaborador e o avaliador têm de assinar.'); return false; }
+  try{ await sb(`loja_voz_supervisao?id=eq.${r.id}`, {method: 'PATCH', body: JSON.stringify({assin_colab: a, assin_aval: b, assinado_em: new Date().toISOString()}), prefer: 'return=minimal'}); r.assin_colab = a; r.assin_aval = b; r.assinado_em = new Date().toISOString(); }
+  catch(e){ alert('Não consegui guardar as assinaturas.'); return false; }
+  if(!silencio){ showToast(); vocRefrescar(); }
+  return true;
+}
+async function vocRelatorioPNG(r){
+  const det = r.detalhe || {}, itens = det.itens || {}, W = 1000, linhas = VOC_CHECK.length;
+  const H = 360 + linhas * 52 + 140 + 320;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const txt = (t, x, y, o) => { o = o || {}; g.font = `${o.b ? '700' : '400'} ${o.s || 24}px Arial, sans-serif`; g.fillStyle = o.c || '#1F2937'; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#1F5C3A'; g.fillRect(0, 0, W, 110);
+  txt('Avaliação AQUI para o Cliente', 40, 44, {b: 1, s: 36, c: '#fff'}); txt('Pingo Doce 747 · Viana do Castelo – Portuzelo', 40, 86, {s: 22, c: '#D7E8DC'});
+  txt('Colaborador: ' + r.colaborador, 40, 150, {b: 1, s: 26}); txt('Data: ' + new Date(r.data + 'T12:00:00').toLocaleDateString('pt-PT'), W - 40, 150, {a: 'right', s: 24});
+  txt('Avaliador: ' + (r.registado_por || ''), 40, 192, {s: 24}); txt('Resultado: ' + (r.pontuacao == null ? '—' : Math.round(r.pontuacao) + '%'), W - 40, 192, {a: 'right', b: 1, s: 26, c: r.pontuacao >= 90 ? '#1F7A33' : r.pontuacao >= 75 ? '#C77F12' : '#B4231A'});
+  txt('O que foi observado', 40, 250, {b: 1, s: 26});
+  let y = 290; VOC_CHECK.forEach((x, i) => { if(i % 2 === 0){ g.fillStyle = '#F4F6F9'; g.fillRect(30, y - 24, W - 60, 48); } const v = itens[x];
+    txt(x.length > 62 ? x.slice(0, 60) + '…' : x, 44, y, {s: 21}); txt(v === 'sim' ? '✓ Sim' : v === 'nao' ? '✗ Não' : '— Não visto', W - 44, y, {a: 'right', b: 1, s: 22, c: v === 'sim' ? '#1F7A33' : v === 'nao' ? '#B4231A' : '#9CA3AF'}); y += 52; });
+  y += 10; if(det.reconhecer){ txt('Correu bem: ' + det.reconhecer, 40, y, {s: 22}); y += 40; } if(det.melhorar){ txt('A melhorar: ' + det.melhorar, 40, y, {s: 22}); y += 40; }
+  y += 30; txt('Assinaturas', 40, y, {b: 1, s: 26}); y += 30;
+  const sig = (src, x, t) => new Promise(res => { g.strokeStyle = '#9AA6B2'; g.strokeRect(x, y, 440, 170); txt(t, x, y + 195, {s: 20, c: '#4B5563'}); if(!src) return res(); const im = new Image(); im.onload = () => { g.drawImage(im, x + 5, y + 5, 430, 160); res(); }; im.onerror = res; im.src = src; });
+  await sig(r.assin_colab, 40, 'Colaborador: ' + r.colaborador); await sig(r.assin_aval, 520, 'Avaliador: ' + (r.registado_por || ''));
+  return await new Promise(res => cv.toBlob(res, 'image/png'));
+}
+async function vocEnviarRelatorio(btn){
+  const r = vocRelAtual; if(!r) return;
+  const mudou = ['colab', 'aval'].some(k => { const c = document.getElementById('voc-sig-' + k); return c && c.dataset.mudou; });
+  if(mudou || !r.assinado_em){ const ok = await vocGuardarAssinaturas(true); if(!ok && !confirm('O relatório ainda não tem as duas assinaturas. Enviar assim mesmo?')) return; }
+  const t0 = btn.innerHTML; btn.disabled = true; btn.innerHTML = '⏳ A preparar…';
+  try{
+    const blob = await vocRelatorioPNG(r), nome = `avaliacao-aqui-${(r.colaborador || '').split(' ')[0].toLowerCase()}-${r.data}.png`, file = new File([blob], nome, {type: 'image/png'});
+    const det = r.detalhe || {}, itens = det.itens || {};
+    const texto = `Avaliação AQUI para o Cliente\nLoja 747 Portuzelo\n\nColaborador: ${r.colaborador}\nData: ${new Date(r.data + 'T12:00:00').toLocaleDateString('pt-PT')}\nAvaliador: ${r.registado_por || ''}\nResultado: ${r.pontuacao == null ? '—' : Math.round(r.pontuacao) + '%'}\n\nO que foi observado:\n${VOC_CHECK.map(x => `- ${x}: ${itens[x] === 'sim' ? 'Sim' : itens[x] === 'nao' ? 'Não' : 'Não visto'}`).join('\n')}${det.reconhecer ? `\n\nCorreu bem: ${det.reconhecer}` : ''}${det.melhorar ? `\nA melhorar: ${det.melhorar}` : ''}\n\n${r.assinado_em ? 'Assinado pelo colaborador e pelo avaliador (ver imagem em anexo).' : 'Ainda sem assinaturas.'}`;
+    const assunto = `Avaliação AQUI para o Cliente — ${r.colaborador} — ${new Date(r.data + 'T12:00:00').toLocaleDateString('pt-PT')}`;
+    if(navigator.canShare && navigator.canShare({files: [file]})){ try{ await navigator.share({files: [file], title: assunto, text: texto}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    location.href = `mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto + '\n\n(anexe a imagem do relatório que foi guardada)')}`;
+  }catch(e){ console.error(e); alert('Não consegui preparar o relatório.'); }
+  finally{ btn.disabled = false; btn.innerHTML = t0; }
+}
 async function blocoVozCliente(){
   const ini = new Date(); ini.setDate(ini.getDate() - 90);
   const [sem, plano, obs, colabs, assin] = await Promise.all([
@@ -12789,6 +12901,7 @@ async function blocoVozCliente(){
     <label class="com-lbl" for="voc-com">Comentários dos clientes</label><textarea id="voc-com" rows="3" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid var(--line);font-size:12.5px;" placeholder="Colar os comentários da semana"></textarea>
     <button class="btn-primary" onclick="vocGuardarSemana()">Guardar semana</button></details>`;
   h += `</div>`;
+  if(VOZ_SO){ h += vocBlocoAvaliacoes(sup); return h; }
 
   // 2) Plano de ação
   const P = plano || [];
@@ -13061,7 +13174,7 @@ async function vocGuardarAvaliacao(){
   const pont = Math.round(sim / (sim + nao) * 100);
   const nota = [v('vav-bem') ? '👏 ' + v('vav-bem') : '', v('vav-mel') ? '🔧 ' + v('vav-mel') : '', falhas.length ? 'A melhorar: ' + falhas.join('; ') : ''].filter(Boolean).join('\n');
   const dados = {colaborador_id: Number(id), colaborador: c ? c.nome : '', tipo: 'avaliacao', pontuacao: pont, detalhe: {itens, reconhecer: v('vav-bem') || null, melhorar: v('vav-mel') || null}, regra: falhas[0] || null, nota: nota || null, data: v('vav-data') || dataLocalISO(new Date()), registado_por: currentUser ? currentUser.name : null};
-  try{ await sb('loja_voz_supervisao', {method:'POST', body: JSON.stringify(dados), prefer:'return=minimal'}); showToast(); vocRefrescar(); }
+  try{ const r = await sb('loja_voz_supervisao', {method:'POST', body: JSON.stringify(dados)}); showToast(); vocRefrescar(); const novo = Array.isArray(r) ? r[0] : r; if(novo && novo.id) vocRelatorio(novo.id); }
   catch(e){ alert('Não consegui guardar.'); }
 }
 async function vocAssinou(id){
