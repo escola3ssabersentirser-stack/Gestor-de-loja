@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-05-0615b';
+const APP_V='2026-12-05-0730c';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -17714,6 +17714,7 @@ async function renderMelhoriaContinua(){
   try{ const RD = await reposDados();
     try{ const M = mcMesIntervalo(); const ag = await impTodos(`loja_automaticas_agg?data=gte.${M.ini}&data=lte.${M.fim}&select=linhas`); const esp = (ag || []).reduce((a, x) => a + (Number(x.linhas) || 0), 0);
       if(esp && !mcColSel && RD.l.length < esp * 0.98) html = `<div class="card" style="border:2px solid var(--red);background:#FBEAEA;"><b style="color:var(--red);">⚠️ Dados de ${M.nome} incompletos</b><div style="font-size:12.5px;margin-top:4px;">Só ficaram gravadas <b>${RD.l.length.toLocaleString('pt-PT')}</b> de <b>${esp.toLocaleString('pt-PT')}</b> linhas de reposição, por isso os números por dia, hora, colaborador e ruturas estão abaixo do real. Carregue outra vez o ficheiro do mês em «📥 Carregar relatórios» (com boa rede e sem sair da app até aparecer ✓).</div></div>` + html; }catch(e){}
+    try{ html += blocoTabelasMesSemana(RD); }catch(e){ console.error('tabelas mês/semana', e); }
     html += blocoEquipaRanking(RD); try{ html += await blocoSemanasReposicao(); }catch(e){ console.error('semanas', e); } html += blocoResumoReposicao(RD); html += await blocoReposicaoDia(RD); html += await blocoRuturasReposicao(RD); }catch(e){ console.error('reposição', e); }
 
   try{ html += `<div class="section-title">🏅 Score da rotina de validades</div>` + await blocoScoreMC(); }catch(e){ console.error('score', e); }
@@ -18193,6 +18194,65 @@ function mcMesBotoes(cols){
     <div>${lab('Semana (segunda a domingo)')}<select style="${sel}" onchange="mcSemSel=this.value;renderMelhoriaContinua()"><option value="">Mês todo</option>${semanas.map(([k, t]) => `<option value="${k}" ${mcSemSel === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div style="grid-column:1 / -1;"><button type="button" class="btn-primary" style="margin:2px 0 0;background:#1F7A33;" onclick="mcExportarExcel(this)">📊 Excel: paletes, reposição e ruturas</button></div>
     <div style="grid-column:1 / -1;">${lab('Colaborador')}<select style="${sel}" onchange="mcColSel=this.value;renderMelhoriaContinua()"><option value="">Todos os colaboradores</option>${(cols || []).map(([k, t, n]) => `<option value="${k}" ${mcColSel === k ? 'selected' : ''}>${rpEsc(t)}${n != null ? ' · ' + n.toLocaleString('pt-PT') + ' linhas' : ''}</option>`).join('')}</select></div></div>`; }
+// ===== Tabelas do mês / semana: listas por dia e hora, paletes por colaborador; relatório por colaborador =====
+let mcTabRD = null;
+function blocoTabelasMesSemana(RD){
+  mcTabRD = RD; const M = mcMesIntervalo(), L = RD.l || [], p2 = n => String(n).padStart(2, '0');
+  if(!L.length) return '';
+  const dias = []; { const x = new Date(M.ini + 'T12:00:00'), fim = M.fim < impISO(new Date()) ? M.fim : impISO(new Date()); while(impISO(x) <= fim){ dias.push(impISO(x)); x.setDate(x.getDate() + 1); } }
+  const comDados = new Set(L.map(x => x.data)), H = []; for(let h = 5; h <= 22; h++) H.push(h);
+  const auto = {}; L.filter(x => x.tipo === 'Automática').forEach(x => { const h = parseInt(String(x.hora || '').slice(0, 2), 10); const k = x.data + '|' + h; auto[k] = (auto[k] || 0) + 1; });
+  const th = 'padding:4px 3px;font-size:10px;color:var(--ink-soft);font-weight:700;text-align:center;white-space:nowrap;';
+  let h = `<div class="section-title">📋 Listas por dia e hora — ${rpEsc(M.nome)}</div><div class="card" style="padding:8px;"><div style="overflow-x:auto;"><table style="border-collapse:separate;border-spacing:2px;font-size:11px;">
+    <tr><th style="${th}text-align:left;">Dia</th>${H.map(x => `<th style="${th}">${p2(x)}h</th>`).join('')}<th style="${th}">Total</th><th style="${th}color:#B4231A;">Falhou</th></tr>`;
+  const totH = {}; let totG = 0, falG = 0;
+  dias.filter(d => comDados.has(d)).forEach(d => { let tot = 0, fal = 0;
+    const cel = H.map(x => { const n = auto[d + '|' + x] || 0; tot += n; totH[x] = (totH[x] || 0) + n; if(!n) fal++;
+      return `<td style="min-width:26px;text-align:center;padding:4px 2px;border-radius:5px;font-weight:700;background:${n ? '#DDF1E2' : '#F8D7D3'};color:${n ? '#1F7A33' : '#B4231A'};">${n || '✗'}</td>`; }).join('');
+    totG += tot; falG += fal;
+    h += `<tr><td style="padding:4px 6px 4px 0;white-space:nowrap;font-weight:700;">${MC_SEM_CURTO[mcDow(d)]} ${impDDMM(d)}</td>${cel}<td style="text-align:center;font-weight:800;">${tot}</td><td style="text-align:center;font-weight:800;color:${fal ? '#B4231A' : '#1F7A33'};">${fal}</td></tr>`; });
+  h += `<tr><td style="padding:4px 6px 4px 0;font-weight:800;">Total</td>${H.map(x => `<td style="text-align:center;font-weight:800;">${totH[x] || 0}</td>`).join('')}<td style="text-align:center;font-weight:800;">${totG}</td><td style="text-align:center;font-weight:800;color:#B4231A;">${falG}</td></tr></table></div>
+    <div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Número = artigos repostos pela lista automática nessa hora · ✗ vermelho = não houve lista automática nessa hora.</div></div>`;
+  // paletes por colaborador: semana → por dia; mês → por semana
+  const cols = M.semana ? dias.map(d => ({k: d, t: `${MC_SEM_CURTO[mcDow(d)]}<br>${impDDMM(d)}`, f: x => x.data === d}))
+    : (() => { const W = []; dias.forEach(d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const seg = impISO(x); if(!W.includes(seg)) W.push(seg); });
+      return W.map(seg => { const f = new Date(seg + 'T12:00:00'); f.setDate(f.getDate() + 6); const fim = impISO(f); return {k: seg, t: `Sem.<br>${impDDMM(seg)}`, f: x => x.data >= seg && x.data <= fim}; }); })();
+  const pess = {}; L.filter(x => x.palete).forEach(x => { const n = String(x.numero || '').replace(/^0+/, ''); if(!n) return; (pess[n] = pess[n] || []).push(x); });
+  const linhas = Object.entries(pess).map(([n, A]) => ({n, nome: RD.nome(n), por: cols.map(c => new Set(A.filter(c.f).map(x => x.palete)).size), tot: new Set(A.map(x => x.palete)).size})).sort((a, b) => b.tot - a.tot);
+  const mx = Math.max(1, ...linhas.flatMap(r => r.por));
+  h += `<div class="section-title">🟫 Paletes repostas por colaborador — ${M.semana ? 'por dia' : 'por semana'}</div><div class="card" style="padding:8px;">`;
+  if(!linhas.length) h += `<div style="font-size:12.5px;color:var(--ink-soft);">Sem paletes neste período.</div>`;
+  else h += `<div style="overflow-x:auto;"><table style="border-collapse:separate;border-spacing:2px;font-size:11.5px;width:100%;">
+    <tr><th style="${th}text-align:left;">Colaborador</th>${cols.map(c => `<th style="${th}">${c.t}</th>`).join('')}<th style="${th}">Total</th><th style="${th}"></th></tr>
+    ${linhas.map(r => `<tr><td style="padding:4px 6px 4px 0;white-space:nowrap;font-weight:700;">${rpEsc(r.nome)}</td>${r.por.map(v => `<td style="text-align:center;padding:5px 2px;border-radius:5px;font-weight:700;background:${v ? `rgba(122,78,45,${0.12 + 0.55 * v / mx})` : '#F4F6F9'};color:${v / mx > 0.6 ? '#fff' : '#1F2937'};">${v || ''}</td>`).join('')}
+      <td style="text-align:center;font-weight:800;">${r.tot}</td><td><button type="button" class="econ-btn" style="padding:4px 8px;font-size:11px;white-space:nowrap;" onclick="mcRelColab('${r.n}')">📄 Relatório</button></td></tr>`).join('')}</table></div>
+    <div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Número = paletes diferentes repostas. Toque em «Relatório» para ver e imprimir o relatório do colaborador.</div>`;
+  return h + `</div>`;
+}
+function mcRelColab(n){
+  const RD = mcTabRD; if(!RD) return; const M = mcMesIntervalo(), A = (RD.l || []).filter(x => String(x.numero || '').replace(/^0+/, '') === String(n));
+  const nome = RD.nome(n), dias = [...new Set(A.map(x => x.data))].sort(), TIP = ['Massiva', 'Automática', 'Visível', 'Sem Stock'];
+  const porTipo = {}; A.forEach(x => porTipo[x.tipo] = (porTipo[x.tipo] || 0) + 1);
+  const pal = new Set(A.filter(x => x.palete).map(x => x.palete)).size, artigos = A.filter(x => Number(x.reposicao) > 0).length, unid = Math.round(A.reduce((t, x) => t + (Number(x.reposicao) || 0), 0));
+  const td = 'padding:6px 5px;border-bottom:1px solid #E3E7EC;text-align:center;font-size:12.5px;', th = 'padding:6px 5px;background:#F1F4F8;font-size:11px;text-align:center;';
+  const linhas = dias.map(d => { const X = A.filter(x => x.data === d), hs = X.map(x => String(x.hora || '').slice(0, 5)).filter(Boolean).sort();
+    return `<tr><td style="${td}text-align:left;font-weight:700;">${MC_SEM_CURTO[mcDow(d)]} ${impDDMM(d)}</td><td style="${td}font-weight:800;color:#7A4E2D;">${new Set(X.filter(x => x.palete).map(x => x.palete)).size || ''}</td>${TIP.map(t => `<td style="${td}">${X.filter(x => x.tipo === t).length || ''}</td>`).join('')}<td style="${td}">${hs.length ? hs[0] + '–' + hs[hs.length - 1] : ''}</td></tr>`; }).join('');
+  let ov = document.getElementById('folha-ov'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'folha-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#F4F6F9;overflow:auto;padding:12px;';
+  const box = (t, v, c) => `<div style="flex:1;min-width:100px;background:#F6F7F9;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:11px;color:#6B7280;">${t}</div><div style="font-size:22px;font-weight:800;color:${c};">${v}</div></div>`;
+  ov.innerHTML = `<div class="nao-imprimir" style="display:flex;gap:8px;max-width:760px;margin:0 auto 10px;"><button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;background:#6B7785;" onclick="fecharFolhas()">✕ Fechar</button><button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;" onclick="imprimirFolhas()">🖨️ Imprimir / PDF</button></div>
+    <div class="folha card" style="max-width:760px;margin:0 auto;padding:16px;background:#fff;">
+      <div style="font-size:11px;color:#6B7280;">Pingo Doce 747 · Viana do Castelo – Portuzelo</div>
+      <div style="font-size:20px;font-weight:800;color:var(--navy);">Relatório de reposição · ${rpEsc(nome)}</div>
+      <div style="font-size:12.5px;color:#6B7280;margin-bottom:10px;">${rpEsc(M.nome)} · ${dias.length} dia${dias.length === 1 ? '' : 's'} com reposições</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">${box('Paletes repostas', pal, '#7A4E2D')}${box('Artigos repostos', artigos.toLocaleString('pt-PT'), '#1F7A33')}${box('Unidades', unid.toLocaleString('pt-PT'), '#1F5C3A')}${box('Visível', porTipo['Visível'] || 0, '#C77F12')}</div>
+      <table style="width:100%;border-collapse:collapse;"><tr><th style="${th}text-align:left;">Dia</th><th style="${th}">Paletes</th>${TIP.map(t => `<th style="${th}">${t}</th>`).join('')}<th style="${th}">Horas</th></tr>${linhas}
+      <tr><td style="${td}text-align:left;font-weight:800;">Total</td><td style="${td}font-weight:800;">${pal}</td>${TIP.map(t => `<td style="${td}font-weight:800;">${porTipo[t] || 0}</td>`).join('')}<td style="${td}"></td></tr></table>
+      <div style="font-size:11px;color:#6B7280;margin-top:8px;">Massiva, Automática, Visível e Sem Stock = número de artigos de cada tipo de reposição. Horas = primeira e última reposição do dia.</div>
+      <div style="font-size:12.5px;font-weight:800;margin:14px 0 4px;">Observações</div>${[1, 2].map(() => '<div style="border-bottom:1px solid #C9D2DC;height:24px;"></div>').join('')}
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#6B7280;margin-top:14px;"><span>Colaborador: ____________________</span><span>Responsável: ____________________</span></div></div>`;
+  document.body.appendChild(ov);
+}
 async function blocoAutomaticas(){
   let rows = [];
   const M = mcMesIntervalo();
