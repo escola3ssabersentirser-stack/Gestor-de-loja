@@ -1833,7 +1833,7 @@ async function autoJogo(force){if(!jg||autoBusy)return;const alvo=jg.morada||jg.
   if(jg.data){try{jg.meteo=await previsao(p,jg.data,jg.hora)}catch(e){erros.push(e.message.includes("16")?"previsão (só até 16 dias antes)":"previsão do tempo")}}
   try{jg.restSug=await restaurantes(p)}catch(e){erros.push("restaurantes")}
  }catch(e){erros.push("local do campo (escreva a morada com a localidade)")}
- jg.autoMsg=erros.length?"Não foi possível obter: "+erros.join(", ")+".":"";jg.autoFeito=alvo+"|"+jg.data+"|"+jg.hora;autoBusy=false;rerender()}
+ jg.autoMsg=erros.length?"Não foi possível obter: "+erros.join(", ")+".":"";jg.autoFeito=alvo+"|"+jg.data+"|"+jg.hora;autoBusy=false;{const dj=(db.arb.jogos||[]).find(x=>x.id===jg.id);if(dj){["km","min","geo","geoDe","meteo","restSug","campo","morada","autoFeito"].forEach(k=>{if(jg[k]!=null&&jg[k]!=="")dj[k]=jg[k]});save()}}rerender()}
 function autoSec(){const s=jg.restSug||[];return `<div class="sec" style="border-left:5px solid #e08a00"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">⚡ Automático</h3><button type="button" id="autoJ">${jg.autoFeito?"↻ Atualizar":"Calcular agora"}</button></div>
  <p class="note">Com o campo ou a morada, a data e a hora, a app calcula sozinha a distância e o tempo de viagem a partir de ${esc(db.arb.casa||"McDonald's Leiria")}, a previsão do tempo para a hora do jogo e sugere restaurantes perto do campo.</p>
  ${jg.autoMsg?`<p class="note">${esc(jg.autoMsg)}</p>`:""}
@@ -2115,9 +2115,9 @@ app.addEventListener("input",e=>{
   const t=e.target;if(t.dataset&&t.dataset.ru){const {r}=wzGet(t.dataset.rk);if(r){r.cart=r.cart||{};const P=t.dataset.ru.split(".");let o=r;for(let i=0;i<P.length-1;i++){if(o[P[i]]==null)o[P[i]]=/^\d+$/.test(P[i+1])?[]:{};o=o[P[i]]}o[P[P.length-1]]=t.value;clearTimeout(window._ruT);window._ruT=setTimeout(save,400)}return}
   if(t.dataset&&t.dataset.fj&&window._fichaJ){const J=window._fichaJ;J[t.dataset.fj]=t.value;if(t.dataset.fj==="casa"&&t.value.trim()){const ic=document.getElementById("fj-campo"),im=document.getElementById("fj-morada");if(ic&&!ic.value)J.campo="";if(im&&!im.value)J.morada="";if(ic)ic.placeholder="A procurar o estádio…";estPreencher(J,o=>{if(ic&&!ic.value)ic.value=J.campo||"";if(im&&!im.value)im.value=J.morada||"";if(ic)ic.placeholder=""})}if(t.dataset.fj==="campo"||t.dataset.fj==="morada"){J.km="";J.min="";J.deslK=""}return}
   if(!cur&&!t.dataset.jk&&!t.dataset.jc&&!t.dataset.jo)return;
-  if(t.dataset.jo&&jg){jg.ob=jg.ob||{};jg.ob[t.dataset.jo]=t.value;return}
+  if(t.dataset.jo&&jg){jg.ob=jg.ob||{};jg.ob[t.dataset.jo]=t.value;{const dj=(db.arb.jogos||[]).find(x=>x.id===jg.id);if(dj){dj.ob=dj.ob||{};dj.ob[t.dataset.jo]=t.value;save()}}return}
   if(t.dataset.jk==="casa"&&jg){const c=clubes().find(x=>x.nome===t.value);if(c){if(!jg.campo){jg.campo=c.campo;const e=document.getElementById("j-campo");if(e)e.value=c.campo}if(!jg.morada){jg.morada=[c.campo,c.morada].filter(Boolean).join(", ");const e=document.getElementById("j-morada");if(e)e.value=jg.morada}}}
-  if(t.dataset.jk&&jg){jg[t.dataset.jk]=t.value;{const ml=document.getElementById("mapsLink");if(ml)ml.href=mapsDir(jg)}const sp=document.getElementById("saidaP");if(sp){const s=saida(jg);sp.textContent=s?"Sair às "+s:"";sp.style.display=s?"":"none"}return}
+  if(t.dataset.jk&&jg){jg[t.dataset.jk]=t.value;{const dj=(db.arb.jogos||[]).find(x=>x.id===jg.id);if(dj){dj[t.dataset.jk]=t.value;if(t.dataset.jk==="km"||t.dataset.jk==="min"){dj.kmManual=1;jg.kmManual=1}save()}}{const ml=document.getElementById("mapsLink");if(ml)ml.href=mapsDir(jg)}const sp=document.getElementById("saidaP");if(sp){const s=saida(jg);sp.textContent=s?"Sair às "+s:"";sp.style.display=s?"":"none"}return}
   if(t.dataset.jc&&jg){jg.cartoes[+t.dataset.jc][t.dataset.f]=t.value;return}
   if(t.dataset.k){cur[t.dataset.k]=t.value}
   else if(t.dataset.cx){cur.check[+t.dataset.cx][t.dataset.f]=t.value}
@@ -2160,7 +2160,7 @@ app.addEventListener("change",e=>{const t=e.target;if(t.id==="manFile"&&t.files&
     if(t.type==="radio")t.closest("[role=radiogroup]").querySelectorAll("label").forEach(l=>{const inp=l.querySelector("input");const v=inp.value,c=inp.checked;l.style.background=c?(v==="+"?"#d6f0df":v==="-"?"#fbdcd6":"#e6edf6"):"transparent";l.style.border=c?"2px solid "+(v==="+"?"#1f7a4d":v==="-"?"#c0392b":"#123f73"):"1px solid var(--line)";l.style.fontWeight=c?800:600});
     atualNota();return}
   if(t.id==="rj-sel"){const j=db.arb.jogos.find(x=>x.id===t.value);if(j){const s=(i,v)=>{const el=document.getElementById(i);if(el)el.value=v||""};s("rj-jogo",(j.casa||"")+" – "+(j.fora||""));s("rj-data",j.data);s("rj-comp",[j.comp,j.escalao].filter(Boolean).join(" "));s("rj-hora",j.hora);s("rj-local",j.campo);if(j.idj)s("rj-idj",j.idj);if(j.gc!==""&&j.gc!=null)s("rj-res",j.gc+"-"+j.gf);atualNota()}return}
-  if(t.dataset.jo&&jg){jg.ob=jg.ob||{};jg.ob[t.dataset.jo]=t.value;return}
+  if(t.dataset.jo&&jg){jg.ob=jg.ob||{};jg.ob[t.dataset.jo]=t.value;{const dj=(db.arb.jogos||[]).find(x=>x.id===jg.id);if(dj){dj.ob=dj.ob||{};dj.ob[t.dataset.jo]=t.value;save()}}return}
   if(t.dataset.jd&&jg){jg.docs[t.dataset.jd]=t.checked;return}
   if((t.dataset.rx||t.dataset.mx||t.dataset.cb||t.dataset.en||t.dataset.fc||t.dataset.ex)&&t.tagName==="SELECT")rerender();
   if(t.id==="mapaF"&&t.files[0]){const f=t.files[0];msg="A ler o ficheiro…";rerender();
