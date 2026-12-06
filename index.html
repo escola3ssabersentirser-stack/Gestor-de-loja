@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1710a';
+const APP_V='2026-12-06-2120a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16389,7 +16389,7 @@ async function formMarcarFeita(id, v){
 }
 async function blocoFormacoesMarcadas(){
   const hoje = impISO(new Date()), lim = impISO(new Date(Date.now() - 30 * 86400000));
-  const R = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || []).filter(r => !r.feita || r.data_fim >= impISO(new Date(Date.now() - 7 * 86400000)));
+  const R = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || []).filter(r => !r.feita); // as feitas (✓) saem da lista
   if(!R.length) return '';
   const dona = currentUser && souDona(), porCurso = {};
   R.forEach(r => { const k = r.curso + '|' + r.data_fim; (porCurso[k] = porCurso[k] || []).push(r); });
@@ -16404,7 +16404,7 @@ async function blocoFormacoesMarcadas(){
       ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px;">
         ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} onchange="formMarcarFeita(${r.id},this.checked)" style="width:20px;height:20px;accent-color:#1F7A33;">` : (r.feita ? '✅' : '⬜')}
         <span style="${r.feita ? 'color:var(--ink-soft);text-decoration:line-through;' : ''}">${rpEsc(r.nome)}</span></div>`).join('')}</div>`; }).join('');
-  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">A lista é sempre a das últimas fotos enviadas (OK = feita, NOK = por fazer). Também pode marcar ✓ à mão quando a pessoa fizer a formação.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
+  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Só aparecem as formações por fazer. Toque no quadrado quando a pessoa fizer a formação e ela sai da lista.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
   return h;
 }
 async function blocoFormacaoCompliance(){
