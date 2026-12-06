@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-0840a';
+const APP_V='2026-12-06-0850a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16225,14 +16225,15 @@ async function formLerImagens(files, msg){
     const porCurso = {}; formLidas.forEach(r => { const k = r.curso + ' · até ' + impDDMM(r.df); (porCurso[k] = porCurso[k] || []).push(r); }); const nNok = formLidas.filter(r => r.ok === false).length;
     msg(`<div class="card" style="margin-top:8px;"><b style="font-size:13px;">${formLidas.length} formações lidas · ${Object.keys(porCurso).length} cursos · <span style="color:#B4231A;">${nNok} por fazer (NOK)</span></b>${formFotosSemLer.length ? `<div style="font-size:12px;color:#B4231A;margin-top:4px;">⚠ Não consegui ler a imagem ${formFotosSemLer.join(', ')}. Tire a foto de frente para o ecrã, sem inclinar, e carregue de novo.</div>` : ''}
       <div style="max-height:300px;overflow:auto;margin:6px 0;font-size:12px;">${Object.entries(porCurso).map(([c, L]) => `<div style="padding:6px 0;border-top:1px solid var(--line);"><b>${rpEsc(c)}</b><div style="color:var(--ink-soft);">${L.map(r => `${r.ok === false ? '<b style="color:#B4231A;">⏳ ' : r.ok ? '✓ ' : ''}${rpEsc(r.nomeApp || r.nome)}${r.ok === false ? '</b>' : ''}`).join(', ')}</div></div>`).join('')}</div>
-      <button class="btn-primary" onclick="formGuardarLidas()">Guardar</button></div>`);
+      <button class="btn-primary" onclick="formGuardarLidas()">Guardar (substitui a lista anterior)</button></div>`);
   }catch(e){ msg('✕ ' + (e && e.message || e)); }
 }
 async function formGuardarLidas(){
   if(!formLidas.length || !soDona('guardar formações')) return;
   // OK na plataforma = formação feita; NOK = por fazer (pendente)
-  const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString(), ...(r.ok != null ? {feita: r.ok, feita_em: r.ok ? new Date().toISOString() : null} : {})}));
-  try{ await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
+  const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString(), feita: r.ok === true, feita_em: r.ok === true ? new Date().toISOString() : null}));
+  // a lista fica sempre a do último envio: apaga a anterior e grava a nova
+  try{ await sb('loja_formacao_agendada?id=not.is.null', {method: 'DELETE'}); await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
   catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
   formLidas = []; renderFormacoesScreen();
 }
@@ -16258,7 +16259,7 @@ async function blocoFormacoesMarcadas(){
       ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px;">
         ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} onchange="formMarcarFeita(${r.id},this.checked)" style="width:20px;height:20px;accent-color:#1F7A33;">` : (r.feita ? '✅' : '⬜')}
         <span style="${r.feita ? 'color:var(--ink-soft);text-decoration:line-through;' : ''}">${rpEsc(r.nome)}</span></div>`).join('')}</div>`; }).join('');
-  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Marque ✓ quando a pessoa fizer a formação (ao carregar as fotos, OK = feita e NOK = por fazer). As feitas deixam de aparecer 7 dias depois do prazo; as por fazer ficam até 30 dias.</div>`;
+  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">A lista é sempre a das últimas fotos enviadas (OK = feita, NOK = por fazer). Também pode marcar ✓ à mão quando a pessoa fizer a formação.</div>`;
   return h;
 }
 async function blocoFormacaoCompliance(){
