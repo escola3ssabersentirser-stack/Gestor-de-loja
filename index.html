@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1040a';
+const APP_V='2026-12-06-1630a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16366,6 +16366,12 @@ async function formGuardarLidas(){
   catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
   formLidas = []; renderFormacoesScreen();
 }
+async function formLimparLista(){
+  if(!soDona('limpar a lista de formações')) return;
+  if(!confirm('Apagar a lista de formações marcadas? Depois carregue a foto ou o Excel com a lista nova.')) return;
+  try{ await sb('loja_formacao_agendada?id=not.is.null', {method: 'DELETE'}); }catch(e){ return alert('Não consegui apagar. Tente outra vez.'); }
+  alert('✓ Lista apagada. Já pode carregar a foto da formação pendente.'); renderFormacoesScreen();
+}
 async function formMarcarFeita(id, v){
   if(!soDona('marcar formações')) return;
   try{ await sb('loja_formacao_agendada?id=eq.' + id, {method: 'PATCH', body: JSON.stringify({feita: !!v, feita_em: v ? new Date().toISOString() : null})}); }catch(e){ return alert('Não consegui guardar.'); }
@@ -16388,7 +16394,7 @@ async function blocoFormacoesMarcadas(){
       ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px;">
         ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} onchange="formMarcarFeita(${r.id},this.checked)" style="width:20px;height:20px;accent-color:#1F7A33;">` : (r.feita ? '✅' : '⬜')}
         <span style="${r.feita ? 'color:var(--ink-soft);text-decoration:line-through;' : ''}">${rpEsc(r.nome)}</span></div>`).join('')}</div>`; }).join('');
-  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">A lista é sempre a das últimas fotos enviadas (OK = feita, NOK = por fazer). Também pode marcar ✓ à mão quando a pessoa fizer a formação.</div>`;
+  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">A lista é sempre a das últimas fotos enviadas (OK = feita, NOK = por fazer). Também pode marcar ✓ à mão quando a pessoa fizer a formação.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
   return h;
 }
 async function blocoFormacaoCompliance(){
