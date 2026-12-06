@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-0850a';
+const APP_V='2026-12-06-1010a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -3634,7 +3634,7 @@ async function importarFicheirosDia(input){
           const ehScore = /SCORE|Rotina\s+Di[áa]ria|M[êe]s:\s*[A-Za-zÀ-ÿ]+|Quebra\s+Evitada/i.test(texto);
           let lp = ehScore ? [] : picLerTexto(texto);
           if(!ehScore && lp.length < 2){ const t2 = await valOcrImagem(f, av, true); const l2 = picLerTexto(t2); if(l2.length > lp.length) lp = l2; if(/picage|N[ºo°]\s*SAP|Entrada|Sa[íi]da/i.test(t2)) l.__pic = true; }
-          if(!ehScore && (/picage/i.test(texto) || lp.length >= 1 || l.__pic)){ l.tipo = 'Mapa de controlo de picagens → Recursos Humanos'; l.k = 'picagens'; picManual(f, lp); l.msg = lp.length ? `${lp.length} linhas lidas — confirme ao lado da foto` : 'não deu para ler sozinha — preencha as linhas ao lado da foto'; }
+          if(!ehScore && (/picage/i.test(texto) || lp.length >= 1 || l.__pic)){ l.tipo = 'Mapa de controlo de picagens → Recursos Humanos'; l.k = 'picagens'; picManual(f, lp).then(() => { if(!lp.some(x => x.numero)) picLerFotoAtrasado(f, null, lp); }); l.msg = lp.length ? `${lp.length} linhas lidas — confirme ao lado da foto` : 'não deu para ler sozinha — preencha as linhas ao lado da foto'; }
           else { l.tipo = 'Imagem do Score Mensal de Validades'; l.k = 'scorevalidades'; l.msg = 'lida — a juntar com as outras imagens…'; scoreImgs.push({f, texto, l}); continue; }
           l.ok = true; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); }
         continue;
@@ -15729,6 +15729,108 @@ function picLerTexto(texto){
   });
   return out;
 }
+// ---- fotografia do mapa de picagens tirada ao ecrã: encontrar a tabela, limpar e ler ----
+function picBlur(G, W, H, r){ // média numa janela (2r+1)², por imagem integral
+  const I = new Float64Array((W + 1) * (H + 1));
+  for(let y = 0; y < H; y++){ let a = 0; for(let x = 0; x < W; x++){ a += G[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + a; } }
+  const O = new Float32Array(W * H);
+  for(let y = 0; y < H; y++){ const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+    for(let x = 0; x < W; x++){ const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
+      O[y * W + x] = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((y1 - y0) * (x1 - x0)); } }
+  return O;
+}
+function picCinza(src, sx, sy, sw, sh, W, H){
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(src, sx, sy, sw, sh, 0, 0, W, H); const p = g.getImageData(0, 0, W, H).data, G = new Float32Array(W * H);
+  for(let i = 0; i < W * H; i++) G[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
+  return G;
+}
+async function picOcrTabelaFoto(f, aviso){
+  await infoCarregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+  const img = await createImageBitmap(f);
+  // 1) encontrar a tabela pelas linhas horizontais compridas (imagem pequena)
+  const s = Math.min(1, 1100 / img.width), w = Math.round(img.width * s), h = Math.round(img.height * s);
+  const G = picCinza(img, 0, 0, img.width, img.height, w, h), M = picBlur(picBlur(G, w, h, 1), w, h, 12);
+  const B = picBlur(G, w, h, 1), linhas = []; let xMin = w;
+  for(let y = 0; y < h; y++){ let run = 0, best = 0, ini = 0, bIni = 0;
+    for(let x = 0; x < w; x++){ if(B[y * w + x] < M[y * w + x] - 8){ if(!run) ini = x; run++; if(run > best){ best = run; bIni = ini; } } else run = 0; }
+    if(best > w * 0.25){ if(linhas.length && y - linhas[linhas.length - 1] <= 7) linhas[linhas.length - 1] = y; else linhas.push(y); xMin = Math.min(xMin, bIni); } }
+  let sq = [0, 0]; // maior sequência de linhas com espaço parecido (as linhas da tabela)
+  for(let i = 0; i + 2 < linhas.length; i++){ const g0 = linhas[i + 1] - linhas[i]; if(g0 < h * 0.025) continue; let j = i + 1;
+    while(j + 1 < linhas.length){ const g = linhas[j + 1] - linhas[j]; if(g > g0 * 0.78 && g < g0 * 1.28) j++; else break; }
+    if(j - i > sq[1] - sq[0]) sq = [i, j]; }
+  let y0 = 0.3 * h, y1 = h; if(sq[1] - sq[0] >= 2){ y0 = linhas[sq[0]] - 3; y1 = linhas[sq[1]] + 4; }
+  const x0 = xMin < w ? Math.max(0, xMin - 4) : 0.02 * w, x1 = Math.min(w, x0 + 0.8 * (w - x0));
+  // 2) recortar em tamanho grande, tirar as riscas do monitor, preto e branco, apagar as linhas da tabela
+  const sx = x0 / s, sy = y0 / s, sw = (x1 - x0) / s, sh = (y1 - y0) / s;
+  let W = Math.round(Math.min(5000, sw * 3)), k = W / sw; if(W * sh * k > 14e6){ k = Math.sqrt(14e6 / (sw * sh)); W = Math.round(sw * k); } const H = Math.round(sh * k);
+  if(aviso) aviso('A limpar a fotografia…');
+  const C = picCinza(img, sx, sy, sw, sh, W, H), D = picBlur(picBlur(C, W, H, 2), W, H, 2), Mm = picBlur(picBlur(D, W, H, 10), W, H, 10);
+  const P = new Uint8Array(W * H); for(let i = 0; i < W * H; i++) P[i] = D[i] < Mm[i] - 15 ? 1 : 0;
+  const L = new Uint8Array(W * H), hMin = Math.round(260 * k / 2.9), vMin = Math.round(120 * k / 2.9);
+  for(let y = 0; y < H; y++){ let a = 0; for(let x = 0; x <= W; x++){ if(x < W && P[y * W + x]) a++; else { if(a >= hMin) for(let z = x - a; z < x; z++) L[y * W + z] = 1; a = 0; } } }
+  for(let x = 0; x < W; x++){ let a = 0; for(let y = 0; y <= H; y++){ if(y < H && P[y * W + x]) a++; else { if(a >= vMin) for(let z = y - a; z < y; z++) L[z * W + x] = 1; a = 0; } } }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), id = g.createImageData(W, H), q = id.data;
+  for(let i = 0; i < W * H; i++){ const v = P[i] && !L[i] ? 0 : 255; q[i * 4] = q[i * 4 + 1] = q[i * 4 + 2] = v; q[i * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0);
+  const cg = document.createElement('canvas'); cg.width = W; cg.height = H; { const g2 = cg.getContext('2d'), i2 = g2.createImageData(W, H), q2 = i2.data; const Mb = picBlur(D, W, H, 40);
+    for(let i = 0; i < W * H; i++){ const v = Math.max(0, Math.min(255, (D[i] / Math.max(1, Mb[i]) - 0.55) / 0.4 * 255)); q2[i * 4] = q2[i * 4 + 1] = q2[i * 4 + 2] = v; q2[i * 4 + 3] = 255; } g2.putImageData(i2, 0, 0); }
+  // 3) grelha: colunas pelas riscas verticais (perfil de escuro na imagem pequena) e linhas da tabela já encontradas
+  const K = new Float32Array(w * h), M2 = picBlur(B, w, h, 20); for(let i = 0; i < w * h; i++) K[i] = Math.max(0, M2[i] - B[i]);
+  const ya = Math.max(0, Math.round(y0)), yb = Math.min(h, Math.round(y1)), xa = Math.round(x0), xb = Math.round(x1), prof = [];
+  for(let x = xa; x < xb; x++){ let c = 0; for(let y = ya; y < yb; y++) c += K[y * w + x]; prof.push(c / Math.max(1, yb - ya)); }
+  const med = prof.reduce((a, v) => a + v, 0) / Math.max(1, prof.length), pk = [];
+  for(let i = 1; i + 1 < prof.length; i++) if(prof[i] > med * 2.5 && prof[i] >= prof[i - 1] && prof[i] >= prof[i + 1]){ if(pk.length && i - pk[pk.length - 1] < 8){ if(prof[i] > prof[pk[pk.length - 1]]) pk[pk.length - 1] = i; } else pk.push(i); }
+  const X = pk.map(i => Math.round(i / s * k)), Y = sq[1] - sq[0] >= 2 ? linhas.slice(sq[0], sq[1] + 1).map(y => Math.round((y - y0) / s * k)) : [];
+  // colunas das horas: a maior sequência de espaços iguais; antes dela vêm a Secção e o Nome
+  let hr = [0, 0]; for(let i = 0; i + 1 < X.length; i++){ const g0 = X[i + 1] - X[i]; let j = i + 1; while(j + 1 < X.length){ const gg = X[j + 1] - X[j]; if(gg > g0 * 0.8 && gg < g0 * 1.25) j++; else break; } if(j - i > hr[1] - hr[0]) hr = [i, j]; }
+  const hI = hr[0];
+  if(aviso) aviso('A ler os nomes… (cerca de 1 minuto)');
+  const wk = await window.Tesseract.createWorker('por'); await wk.setParameters({tessedit_pageseg_mode: '6'});
+  const ler = async (l, t, r, b, im) => { if(r - l < 10 || b - t < 10) return ''; const x = await wk.recognize(im || cv, {rectangle: {left: l + 6, top: t + 4, width: r - l - 12, height: b - t - 8}}); return ((x && x.data && x.data.text) || '').replace(/\s+/g, ' ').trim(); };
+  let txt = '';
+  try{
+    if(hr[1] - hr[0] >= 3 && hI >= 2 && Y.length >= 3){
+      const tinta = (l, t, r, b2) => { let c = 0, n = 0; for(let y = t + 6; y < b2 - 6; y += 2) for(let x = l + 6; x < r - 6; x += 2){ n++; c += P[y * W + x] && !L[y * W + x] ? 1 : 0; } return n ? c / n : 0; };
+      for(let i = 1; i + 1 < Y.length; i++){ const t = Y[i], b2 = Y[i + 1]; if(b2 - t < 30) continue;
+        const nome = await ler(X[hI - 2], t, X[hI - 1], b2) + ' / ' + await ler(X[hI - 2], t, X[hI - 1], b2, cg), sec = await ler(X[hI - 1], t, X[hI], b2);
+        const dt = hI >= 4 ? await ler(X[hI - 4], t, X[hI - 3], b2) : '';
+        const cheias = []; for(let j = hI; j < Math.min(hr[1], hI + 8); j++) if(tinta(X[j], t, X[j + 1], b2) > 0.01) cheias.push(j);
+        const horas = cheias.length ? await ler(X[cheias[0]], t, X[cheias[cheias.length - 1] + 1], b2) : '';
+        txt += `§ ${dt} ¦ ${nome} ¦ ${sec} ¦ ${horas} ¦ ${cheias.length}\n`; } }
+    if(!txt.trim()){ const r = await wk.recognize(cv); txt = (r && r.data && r.data.text) || ''; }
+  } finally { try{ await wk.terminate(); }catch(e){} }
+  return txt;
+}
+// texto da tabela lida da foto: cada linha da tabela tem a secção; o nome fica antes (e continua na linha de baixo)
+const PIC_SEC_FOTO = [[/\w{1,3}e?c+[çc][ãa]o\s+lo|dire[cç]+[çã]/i, 'Direcção Loja'], [/fr\w{1,3}e\s+\S{1,3}\s+lo[ijs]/i, 'Frente de Loja'], [/(livre|l\w{1,3})\s+se\w{0,3}[çc]o|se[mnr]{1,2}v?i[çc]o/i, 'Livre Serviço'], [/\bta(lho|ino|ro|i)\b/i, 'Talho'],
+  [/peix/i, 'Peixaria'], [/padar|pastel/i, 'Padaria'], [/frutas|vegeta/i, 'Frutas e Vegetais'], [/pronto\s+a\s+c/i, 'Pronto a Comer'], [/charcut/i, 'Charcutaria'], [/arma[zs]/i, 'Armazém']];
+function picLerFotoTexto(texto){
+  if(/^§ /m.test(texto || '')) return String(texto).split(/\n/).filter(l => /^§ /.test(l)).map(l => { const [dt, nome, sec, hs, n] = l.slice(2).split(' ¦ ');
+    const ps = PIC_SEC_FOTO.find(([re]) => re.test(sec || '')), horas = [...String(hs || '').matchAll(/\b([0-2]?\d)\s?[:.]\s?([0-5]\d)/g)].map(m => String(Math.min(23, Number(m[1]))).padStart(2, '0') + ':' + m[2]);
+    const d = String(dt || '').match(/(\d{2})[.\/](\d{2})[.\/](20\d{2})/);
+    return {data: d ? `${d[3]}-${d[2]}-${d[1]}` : '', numero: '', nome: String(nome || '').replace(/[^A-Za-zÀ-ÿ ]/g, ' ').replace(/\s+/g, ' ').trim(), secao: ps ? ps[1] : '', horas: horas.join(' · '), n: Math.max(1, Number(n) || horas.length || 1)}; }).filter(x => x.nome || x.horas);
+  const L = String(texto || '').split(/\n/).map(x => x.replace(/[|\[\]{}“”"'!]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean), out = [];
+  const hRe = /\b([0-2]?\d)\s?[:.]\s?([0-5]\d)(?:\s?[:.]\s?[0-5]?\d)?\b/g;
+  L.forEach((l, i) => { let sec = null, sm = null; for(const [re, n] of PIC_SEC_FOTO){ const m = l.match(re); if(m){ sec = n; sm = m; break; } } if(!sec) return;
+    const horas = [...l.slice(sm.index).matchAll(hRe)].map(m => String(Math.min(23, Number(m[1]) % 30)).padStart(2, '0') + ':' + m[2]);
+    let nome = l.slice(0, sm.index).replace(/\S*\d\S*/g, ' ');
+    const prox = L[i + 1] || ''; if(prox && !PIC_SEC_FOTO.some(([re]) => re.test(prox)) && !hRe.test(prox)) nome += ' ' + prox.replace(/\S*\d\S*/g, ' '); hRe.lastIndex = 0;
+    out.push({data: '', numero: '', nome: nome.replace(/[^A-Za-zÀ-ÿ ]/g, ' ').replace(/\s+/g, ' ').trim(), secao: sec, horas: horas.join(' · '), n: Math.max(1, horas.length)}); });
+  return out;
+}
+// escolhe o colaborador mais parecido com o nome lido (aceita letras trocadas pelo OCR); a secção desempata
+function picLev(a, b){ const m = a.length, n = b.length; let p = Array.from({length: n + 1}, (_, j) => j);
+  for(let i = 1; i <= m; i++){ const c = [i]; for(let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+function picColabParecido(nome, secao, cols){
+  const T = impNorm(nome || '').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length >= 3); if(!T.length) return null;
+  const sN = impNorm(secao || '').slice(0, 5); let best = null, bs = 0, seg = 0, bForte = 0;
+  cols.forEach(c => { const C = impNorm(c.nome).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !/^(das|dos)$/.test(w));
+    let sc = 0, forte = 0; C.forEach(w => { let b = 0; T.forEach(t => { const v = 1 - picLev(w, t) / Math.max(w.length, t.length); if(v > b) b = v; }); if(b >= 0.6) sc += b; if(b >= 0.75) forte++; });
+    if(sc && sN && impNorm(c.secao || '').startsWith(sN)) sc += 0.4;
+    if(sc > bs){ seg = bs; bs = sc; best = c; bForte = forte; } else if(sc > seg) seg = sc; });
+  return bs >= 1.2 && bForte >= 1 && bs - seg >= 0.3 ? best : null;
+}
 function picRevisao(linhas){
   window.__picRev = linhas.map(x => ({...x, ok: true}));
   let ov = document.getElementById('pic-rev'); if(ov) ov.remove();
@@ -15798,10 +15900,12 @@ async function picManual(foto, lidas){
   document.body.appendChild(ov); picManDesenhar();
 }
 // lê a foto enquanto a janela já está aberta; as linhas aparecem quando a leitura acaba
-async function picLerFotoAtrasado(f, msg){
+async function picLerFotoAtrasado(f, msg, ja){
   const av = t => { const e = document.getElementById('pic-man-aviso'); if(e) e.textContent = '⏳ ' + t; if(msg) msg(t); };
-  let l = [];
-  try{ av('A ler a fotografia… (cerca de 1 minuto)'); l = picLerTexto(await valOcrImagem(f, t => av(t), true)); }catch(e){ console.warn('picagens foto', e); }
+  let l = ja || [];
+  if(!ja) try{ av('A ler a fotografia… (cerca de 1 minuto)'); l = picLerTexto(await valOcrImagem(f, t => av(t), true)); }catch(e){ console.warn('picagens foto', e); }
+  try{ if(!l.some(x => x.numero) && document.getElementById('pic-man')){ const l2 = picLerFotoTexto(await picOcrTabelaFoto(f, t => av(t)));
+    if(l2.length){ const datas = l.map(x => x.data).filter(Boolean); l2.forEach((x, k) => { x.data = datas[k] || datas[0] || impISO(new Date(Date.now() - 86400000)); }); l = l2; } } }catch(e){ console.warn('picagens tabela', e); }
   if(!document.getElementById('pic-man')) return;
   if(l.length) picManAplicar(l);
   const e = document.getElementById('pic-man-aviso'); if(e) e.textContent = l.length ? `✓ ${l.length} linhas lidas — confira e acrescente as que faltam.` : 'Não deu para ler sozinha — preencha as linhas a olhar para a foto.';
@@ -15813,9 +15917,9 @@ function picManAplicar(lidas){
   const porNome = nome => { const T = tok(nome); if(!T.length) return null; let best = null, bs = 0;
     cols.forEach(c => { const C = tok(c.nome); const sc = T.filter(w => C.some(x => x === w || (w.length >= 5 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5)))))).length; if(sc > bs){ bs = sc; best = c; } });
     return bs >= 2 || (bs === 1 && T.length === 1) ? best : null; };
-  const novas = lidas.map(x => { const c = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)) || porNome(x.nome); return {data: x.data, numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || ''}; });
+  const novas = lidas.map(x => { const c = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)) || porNome(x.nome) || picColabParecido(x.nome, x.secao, cols); return {data: x.data, numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || '', lido: c ? '' : [x.nome, x.secao, x.horas].filter(Boolean).join(' · ')}; });
   const ja = (window.__picMan || []).filter(x => x.numero);
-  window.__picMan = ja.concat(novas.filter(n => !ja.some(j => j.data === n.data && j.numero === n.numero)));
+  window.__picMan = ja.concat(novas.filter(n => !n.numero || !ja.some(j => j.data === n.data && j.numero === n.numero)));
   if(!window.__picMan.length) window.__picMan = [{data: impISO(new Date()), numero: '', n: 1, horas: ''}];
   picManDesenhar();
 }
@@ -15826,7 +15930,7 @@ function picManDesenhar(){
     <input type="date" value="${x.data}" onchange="__picMan[${i}].data=this.value" style="border:1px solid var(--line);border-radius:6px;padding:4px;font-size:12px;">
     <select onchange="__picMan[${i}].numero=this.value" style="min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px;font-size:12px;"><option value="">— pessoa —</option>${cols.map(c => `<option value="${rpEsc(c.numero_pessoal)}" ${c.numero_pessoal === x.numero ? 'selected' : ''}>${rpEsc(c.nome)}</option>`).join('')}</select>
     <input type="number" min="1" max="8" value="${x.n}" title="nº de picagens manuais" onchange="__picMan[${i}].n=Number(this.value)||1" style="width:44px;border:1px solid var(--line);border-radius:6px;padding:4px;font-size:13px;text-align:center;">
-    <button class="econ-btn" style="margin:0;padding:4px;" title="Tirar linha" onclick="__picMan.splice(${i},1);picManDesenhar()">✕</button></div>`).join('') || '<div style="font-size:12px;color:var(--ink-soft);padding:6px 0;">Sem linhas.</div>';
+    <button class="econ-btn" style="margin:0;padding:4px;" title="Tirar linha" onclick="__picMan.splice(${i},1);picManDesenhar()">✕</button>${x.lido && !x.numero ? `<div style="grid-column:1/-1;font-size:11px;color:#B4231A;">Não reconheci o nome — lido na foto: «${rpEsc(x.lido)}». Escolha a pessoa.</div>` : x.horas ? `<div style="grid-column:1/-1;font-size:10.5px;color:var(--ink-soft);margin-top:-2px;">Horas na foto: ${rpEsc(x.horas)}</div>` : ''}</div>`).join('') || '<div style="font-size:12px;color:var(--ink-soft);padding:6px 0;">Sem linhas.</div>';
 }
 async function picManGuardar(btn){
   if(!soDona('carregar ficheiros')) return;
