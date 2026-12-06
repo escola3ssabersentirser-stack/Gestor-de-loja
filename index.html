@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1630a';
+const APP_V='2026-12-06-1640a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15963,6 +15963,9 @@ async function picManGuardar(btn){
     if(por[k]) por[k].n += Number(x.n) || 1; else por[k] = {data: x.data, numero: String(x.numero).padStart(8, '0'), nome: c.nome || '', secao: c.secao || null, horas: x.horas || null, n: Number(x.n) || 1}; });
   const l = Object.values(por);
   if(!l.length){ alert('Escolha pelo menos uma pessoa.'); return; }
+  // datas que ainda não chegaram são leituras erradas da foto
+  const hojeP = impISO(new Date()), fut = l.filter(x => x.data > hojeP);
+  if(fut.length){ alert(`⚠ ${fut.length} linha${fut.length === 1 ? ' tem' : 's têm'} data no futuro (${[...new Set(fut.map(x => impDDMM(x.data)))].join(', ')}). A leitura da foto enganou-se na data: corrija a data dessas linhas antes de guardar.`); return; }
   if(btn){ btn.disabled = true; btn.textContent = 'A guardar…'; }
   try{
     await sb('loja_picagens_manuais?on_conflict=data,numero', {method:'POST', headers:{'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(l)});
