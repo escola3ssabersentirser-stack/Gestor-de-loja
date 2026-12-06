@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1640a';
+const APP_V='2026-12-06-1700a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -18377,6 +18377,23 @@ function blocoTabelasMesSemana(RD){
     h += `<tr><td style="padding:4px 6px 4px 0;white-space:nowrap;font-weight:700;">${MC_SEM_CURTO[mcDow(d)]} ${impDDMM(d)}</td>${cel}<td style="text-align:center;font-weight:800;">${tot}</td><td style="text-align:center;font-weight:800;color:${fal ? '#B4231A' : '#1F7A33'};">${fal}</td></tr>`; });
   h += `<tr><td style="padding:4px 6px 4px 0;font-weight:800;">Total</td>${H.map(x => `<td style="text-align:center;font-weight:800;">${totH[x] || 0}</td>`).join('')}<td style="text-align:center;font-weight:800;">${totG}</td><td style="text-align:center;font-weight:800;color:#B4231A;">${falG}</td></tr></table></div>
     <div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Número = artigos repostos pela lista automática nessa hora · ✗ vermelho = não houve lista automática nessa hora.</div></div>`;
+  // mapa da massiva: paletes por operador e por noite (das 22h da véspera às 8h conta para o dia seguinte)
+  { const mais1 = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + 1); return impISO(x); };
+    const noite = x => { const hh = String(x.hora || '').slice(0, 5); if(hh >= '22:00') return mais1(x.data); if(hh && hh < '08:00') return x.data; return x.data; };
+    const MS = L.filter(x => x.tipo === 'Massiva' && x.palete).map(x => ({...x, dia: noite(x)})).filter(x => x.dia >= M.ini && x.dia <= M.fim);
+    const diasM = [...new Set(MS.map(x => x.dia))].sort(), op = {};
+    MS.forEach(x => { const n = String(x.numero || '').replace(/^0+/, ''); if(!n) return; (op[n] = op[n] || []).push(x); });
+    const LM = Object.entries(op).map(([n, A]) => ({n, nome: RD.nome(n), por: diasM.map(d => new Set(A.filter(x => x.dia === d).map(x => x.palete)).size), tot: new Set(A.map(x => x.dia + '|' + x.palete)).size, art: A.filter(x => Number(x.reposicao) > 0).length})).sort((a, b) => b.tot - a.tot);
+    const totD = diasM.map((d, i) => LM.reduce((t, r) => t + r.por[i], 0)), mxM = Math.max(1, ...LM.flatMap(r => r.por));
+    h += `<div class="section-title">🌙 Mapa da massiva — paletes por operador · ${rpEsc(M.nome)}</div><div class="card" style="padding:8px;">`;
+    if(!LM.length) h += `<div style="font-size:12.5px;color:var(--ink-soft);">Sem massiva carregada neste período.</div>`;
+    else h += `<div style="overflow-x:auto;"><table style="border-collapse:separate;border-spacing:2px;font-size:11.5px;width:100%;">
+      <tr><th style="${th}text-align:left;position:sticky;left:0;background:var(--card,#fff);">Operador</th>${diasM.map(d => `<th style="${th}">${MC_SEM_CURTO[mcDow(d)]}<br>${impDDMM(d)}</th>`).join('')}<th style="${th}">Paletes</th><th style="${th}">Artigos</th><th style="${th}">Média/noite</th></tr>
+      ${LM.map(r => { const noites = r.por.filter(v => v).length; return `<tr><td style="padding:4px 6px 4px 0;white-space:nowrap;font-weight:700;position:sticky;left:0;background:var(--card,#fff);">${rpEsc(r.nome)}</td>${r.por.map(v => `<td style="min-width:30px;text-align:center;padding:5px 2px;border-radius:5px;font-weight:700;background:${v ? `rgba(31,58,95,${0.12 + 0.6 * v / mxM})` : '#F3F4F6'};color:${v / mxM > 0.6 ? '#fff' : v ? '#1F3A5F' : '#B0B6BE'};">${v || '·'}</td>`).join('')}
+        <td style="text-align:center;font-weight:800;">${r.tot}</td><td style="text-align:center;">${r.art}</td><td style="text-align:center;">${noites ? (r.tot / noites).toLocaleString('pt-PT', {maximumFractionDigits: 1}) : '—'}</td></tr>`; }).join('')}
+      <tr><td style="padding:4px 6px 4px 0;font-weight:800;position:sticky;left:0;background:var(--card,#fff);">Total</td>${totD.map(v => `<td style="text-align:center;font-weight:800;">${v}</td>`).join('')}<td style="text-align:center;font-weight:800;">${totD.reduce((a, b) => a + b, 0)}</td><td style="text-align:center;font-weight:800;">${LM.reduce((a, r) => a + r.art, 0)}</td><td></td></tr></table></div>
+      <div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Número = paletes de massiva repostas nessa noite (das 22h da véspera às 8h). Só massiva — a seletiva e as automáticas não entram.</div>`;
+    h += `</div>`; }
   // paletes por colaborador: semana → por dia; mês → por semana
   const cols = M.semana ? dias.map(d => ({k: d, t: `${MC_SEM_CURTO[mcDow(d)]}<br>${impDDMM(d)}`, f: x => x.data === d}))
     : (() => { const W = []; dias.forEach(d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const seg = impISO(x); if(!W.includes(seg)) W.push(seg); });
