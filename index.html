@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-2140a';
+const APP_V='2026-12-06-2130b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16367,16 +16367,26 @@ async function formLerImagens(files, msg){
     const porCurso = {}; formLidas.forEach(r => { const k = r.curso + ' · até ' + impDDMM(r.df); (porCurso[k] = porCurso[k] || []).push(r); }); const nNok = formLidas.filter(r => r.ok === false).length;
     msg(`<div class="card" style="margin-top:8px;"><b style="font-size:13px;">${formLidas.length} formações lidas · ${Object.keys(porCurso).length} cursos · <span style="color:#B4231A;">${nNok} por fazer (NOK)</span></b>${formFotosSemLer.length ? `<div style="font-size:12px;color:#B4231A;margin-top:4px;">⚠ Não consegui ler a imagem ${formFotosSemLer.join(', ')}. Tire a foto de frente para o ecrã, sem inclinar, e carregue de novo.</div>` : ''}
       <div style="max-height:300px;overflow:auto;margin:6px 0;font-size:12px;">${Object.entries(porCurso).map(([c, L]) => `<div style="padding:6px 0;border-top:1px solid var(--line);"><b>${rpEsc(c)}</b><div style="color:var(--ink-soft);">${L.map(r => `${r.ok === false ? '<b style="color:#B4231A;">⏳ ' : r.ok ? '✓ ' : ''}${rpEsc(r.nomeApp || r.nome)}${r.ok === false ? '</b>' : ''}`).join(', ')}</div></div>`).join('')}</div>
-      <button class="btn-primary" onclick="formGuardarLidas()">Guardar (substitui a lista anterior)</button></div>`);
+      <button class="btn-primary" onclick="formGuardarLidas()">Guardar (atualiza a lista)</button></div>`);
   }catch(e){ msg('✕ ' + (e && e.message || e)); }
 }
 async function formGuardarLidas(){
   if(!formLidas.length || !soDona('guardar formações')) return;
   // OK na plataforma = formação feita; NOK = por fazer (pendente)
   const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString(), feita: r.ok !== false, feita_em: r.ok !== false ? new Date().toISOString() : null})); // só NOK fica por fazer
-  // a lista fica sempre a do último envio: apaga a anterior e grava a nova
-  try{ await sb('loja_formacao_agendada?id=not.is.null', {method: 'DELETE'}); await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
-  catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
+  // os dados mais recentes sobrepõem-se: a mesma pessoa no mesmo curso é atualizada; o resto da lista fica como está
+  const kP = r => String(r.sap || '').replace(/\D/g, '').replace(/^0+/, '') || impNorm(r.nome || ''), kC = c => impNorm(c || '');
+  let novos = 0, atual = 0;
+  try{
+    const ex = await impTodos('loja_formacao_agendada?select=id,sap,nome,curso').catch(() => []) || [];
+    const mapa = {}; ex.forEach(r => { (mapa[kP(r) + '|' + kC(r.curso)] = mapa[kP(r) + '|' + kC(r.curso)] || []).push(r.id); if(r.nome) (mapa[impNorm(r.nome) + '|' + kC(r.curso)] = mapa[impNorm(r.nome) + '|' + kC(r.curso)] || []).push(r.id); });
+    const ins = [];
+    for(const r of body){ const ids = [...new Set([...(mapa[kP(r) + '|' + kC(r.curso)] || []), ...(mapa[impNorm(r.nome) + '|' + kC(r.curso)] || [])])];
+      if(ids.length){ await sb(`loja_formacao_agendada?id=in.(${ids.join(',')})`, {method: 'PATCH', body: JSON.stringify({sap: r.sap || undefined, data_inicio: r.data_inicio, data_fim: r.data_fim, feita: r.feita, feita_em: r.feita_em, origem: 'imagem', atualizado_em: r.atualizado_em})}); atual++; }
+      else ins.push(r); }
+    if(ins.length){ await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(ins)}); novos = ins.length; }
+  }catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
+  alert(`✓ Guardado: ${atual} atualizada${atual === 1 ? '' : 's'} e ${novos} nova${novos === 1 ? '' : 's'}.`);
   formLidas = []; renderFormacoesScreen();
 }
 async function formLimparLista(){
