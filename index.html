@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1030a';
+const APP_V='2026-12-06-1040a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -19254,20 +19254,25 @@ async function rutExcelNovos(dC){
   try{
     if(typeof XLSX === 'undefined') throw new Error('sem ligação à internet para criar o Excel');
     const C = (await impTodos(`loja_ruturas_causas?data=eq.${dC}&react_novo=gt.0&select=*`)) || [];
-    if(!C.length){ alert('Não há ruturas por artigo novo neste dia.'); return; }
+    if(!C.length){ alert('Não há ruturas de artigos reativados ou novos neste dia.'); return; }
     const ini = (() => { const x = new Date(dC + 'T12:00:00'); x.setDate(x.getDate() - 30); return impISO(x); })();
     const R = (await impTodos(`loja_ruturas?data=gte.${ini}&data=lte.${dC}&select=data,artigo_cod,artigo,area`).catch(() => [])) || [];
     const nK = c => String(c || '').replace(/^0+/, ''), dias = {}, areaDe = {};
     R.forEach(r => { const k = nK(r.artigo_cod); (dias[k] = dias[k] || new Set()).add(r.data); if(r.area) areaDe[k] = r.area; });
-    const rows = C.map(x => { const k = nK(x.material);
+    // dias seguidos em rutura (= sem vender por falta de stock), contados nos dias com relatório carregado
+    const datasRel = [...new Set(R.map(r => r.data))].filter(d => d <= dC).sort().reverse();
+    const seguidos = k => { let n = 0; for(const d of datasRel){ if(dias[k] && dias[k].has(d)) n++; else if(n) break; } return n || 1; };
+    const rows = C.map(x => { const k = nK(x.material), sg = seguidos(k);
       return {'Código': k, 'Artigo': x.artigo || '', 'Área': areaDe[k] || x.area || '', 'Data do relatório': new Date(dC + 'T12:00:00').toLocaleDateString('pt-PT'),
+        'Dias seguidos sem vender (em rutura)': sg, 'Não vende há mais de 3 dias': sg > 3 ? 'SIM' : 'não',
         'Dias em rutura (últimos 30)': dias[k] ? dias[k].size : 1, 'Outras causas': RUT_CAUSAS.filter(([kk]) => kk !== 'react_novo' && x[kk] > 0).map(([, t]) => t).join(', ')}; })
-      .sort((a, b) => String(a['Área']).localeCompare(String(b['Área'])) || String(a['Artigo']).localeCompare(String(b['Artigo'])));
-    const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [{wch: 10}, {wch: 42}, {wch: 22}, {wch: 14}, {wch: 12}, {wch: 40}];
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Artigos novos em rutura');
-    const nome = `Ruturas_artigos_novos_747_${dC}.xlsx`; XLSX.writeFile(wb, nome); showToast();
+      .sort((a, b) => b['Dias seguidos sem vender (em rutura)'] - a['Dias seguidos sem vender (em rutura)'] || String(a['Área']).localeCompare(String(b['Área'])) || String(a['Artigo']).localeCompare(String(b['Artigo'])));
+    const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [{wch: 10}, {wch: 42}, {wch: 22}, {wch: 14}, {wch: 14}, {wch: 14}, {wch: 12}, {wch: 40}];
+    ws['!autofilter'] = {ref: XLSX.utils.encode_range({s: {r: 0, c: 0}, e: {r: rows.length, c: 7}})};
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Reativados e novos');
+    const nome = `Ruturas_reativados_novos_747_${dC}.xlsx`; XLSX.writeFile(wb, nome); showToast();
     setTimeout(() => { if(confirm(`Ficheiro «${nome}» descarregado (${rows.length} artigos). Abrir o email para pedir? Tem de anexar o ficheiro.`))
-      location.href = `mailto:?subject=${encodeURIComponent('Loja 747 Portuzelo — artigos novos em rutura (' + impDDMM(dC) + ')')}&body=${encodeURIComponent(`Bom dia,\n\nEnvio em anexo a lista de ${rows.length} artigos novos que estão em rutura na loja 747 Portuzelo (relatório de ${new Date(dC + 'T12:00:00').toLocaleDateString('pt-PT')}).\nPeço, por favor, o envio/abastecimento destes artigos.\n\nObrigada,\nConceição Alves`)}`; }, 400);
+      location.href = `mailto:?subject=${encodeURIComponent('Loja 747 Portuzelo — artigos reativados e novos em rutura (' + impDDMM(dC) + ')')}&body=${encodeURIComponent(`Bom dia,\n\nEnvio em anexo a lista de ${rows.length} artigos novos que estão em rutura na loja 747 Portuzelo (relatório de ${new Date(dC + 'T12:00:00').toLocaleDateString('pt-PT')}).\nPeço, por favor, o envio/abastecimento destes artigos.\n\nObrigada,\nConceição Alves`)}`; }, 400);
   }catch(e){ alert('Não consegui criar o Excel: ' + (e.message || e)); }
 }
 const RUT_PRIORIDADE = ['atrasos', 'niv_serv', 'reg_stock', 'promocao', 'pico_vds', 'react_novo', 's_forecast', 'cob_risco', 'alt_mrp', 'prob_dm'];
@@ -19479,8 +19484,7 @@ async function blocoRuturas(){
       const barra = (t, n, ex, cor, l) => `<details style="margin:7px 0;"><summary style="cursor:pointer;list-style:none;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span><b>${t}</b>${ex ? ` <span style="color:var(--ink-soft);font-size:11px;">· ${ex}</span>` : ''}</span><b>${n} ▾</b></div><div style="height:8px;border-radius:5px;background:var(--line);margin-top:3px;"><div style="height:100%;width:${(n / mx * 100).toFixed(0)}%;background:${cor};border-radius:5px;"></div></div></summary><div style="margin-top:4px;">${l ? artLista(l) : ''}</div></details>`;
       h += `<div class="card"><h3 style="margin-bottom:2px;">🔎 Porque estão em rutura <span style="font-weight:600;color:var(--ink-soft);font-size:12px;">· ${impDDMM(dC)} · ${C.length} artigos</span></h3>
         <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">Do ficheiro «Detalhes de ruturas». ${comCausa} dos ${D.hoje.length} artigos do relatório de ruturas têm causa registada.</div>
-        <button type="button" class="btn-primary" style="margin:6px 0 4px;background:var(--navy);" onclick="rutExcelCompleto('${dC}')">📊 Excel completo: artigos novos, risco de rutura, cortes MRP e reposição desta noite</button>
-        ${C.some(x => x.react_novo > 0) ? `<button type="button" class="btn-primary" style="margin:6px 0 4px;background:#1F7A33;" onclick="rutExcelNovos('${dC}')">📧 Excel dos artigos novos em rutura (${C.filter(x => x.react_novo > 0).length}) para pedir por email</button>` : ''}
+        ${C.some(x => x.react_novo > 0) ? `<button type="button" class="btn-primary" style="margin:6px 0 4px;background:#1F7A33;" onclick="rutExcelNovos('${dC}')">📧 Excel das ruturas reativadas e novas (${C.filter(x => x.react_novo > 0).length}) — com os que não vendem há mais de 3 dias</button>` : ''}
         <div style="font-size:12.5px;font-weight:800;margin-top:6px;">Causa principal · ${C.length} artigos</div>
         <div style="font-size:11px;color:var(--ink-soft);">Cada artigo conta uma só vez, pela causa mais forte. A soma dá o total de ruturas. Toque para ver os artigos.</div>
         ${(() => { const P = {}; C.forEach(x => { const k = RUT_PRIORIDADE.find(kk => x[kk] > 0) || '_sem'; (P[k] = P[k] || []).push(x); });
