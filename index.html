@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1010a';
+const APP_V='2026-12-06-1000b';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15079,6 +15079,11 @@ async function rhGuardarGozo(){
 async function rhCarregar(input, tipo){
   const todos = [...(input.files || [])], f = todos[0]; input.value = ''; if(!f || !soDona('atualizar os dados de RH')) return;
   const est = document.getElementById('rh-estado-' + tipo); const msg = t => { if(est) est.innerHTML = t; };
+  // Excel com capturas de ecrã coladas (ex.: formação pendente): tirar as imagens de dentro e lê-las
+  if(tipo === 'form' && /\.xlsx$/i.test(f.name)){ try{ await infoCarregarScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const z = await JSZip.loadAsync(await f.arrayBuffer()), ims = Object.keys(z.files).filter(n => /^xl\/media\/.+\.(png|jpe?g)$/i.test(n)).sort((a, b) => (Number((a.match(/(\d+)\.\w+$/) || [])[1]) || 0) - (Number((b.match(/(\d+)\.\w+$/) || [])[1]) || 0));
+    if(ims.length){ const fs = []; for(const n of ims){ const b = await z.file(n).async('blob'); fs.push(new File([b], n.split('/').pop(), {type: /png$/i.test(n) ? 'image/png' : 'image/jpeg'})); }
+      msg(`Encontrei ${fs.length} imagens dentro do Excel.`); return formLerImagens(fs, msg); } }catch(e){ console.warn('imagens no excel', e); } }
   if(tipo === 'form' && todos.some(x => /^image\//.test(x.type) || /\.(png|jpe?g|heic|webp)$/i.test(x.name))) return formLerImagens(todos.filter(x => /^image\//.test(x.type) || /\.(png|jpe?g|heic|webp)$/i.test(x.name)), msg);
   try{
     if(!/\.(xlsx|xls|xlsm|csv)$/i.test(f.name)) throw new Error('use o ficheiro Excel (.xlsx). As fotografias de ecrã não ficam bem lidas — envie-as no chat ao Claude.');
@@ -15731,8 +15736,8 @@ function picLerTexto(texto){
 }
 // ---- fotografia do mapa de picagens tirada ao ecrã: encontrar a tabela, limpar e ler ----
 function picBlur(G, W, H, r){ // média numa janela (2r+1)², por imagem integral
-  const I = new Float64Array((W + 1) * (H + 1));
-  for(let y = 0; y < H; y++){ let a = 0; for(let x = 0; x < W; x++){ a += G[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + a; } }
+  const I = new Uint32Array((W + 1) * (H + 1));
+  for(let y = 0; y < H; y++){ let a = 0; for(let x = 0; x < W; x++){ a += G[y * W + x] | 0; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + a; } }
   const O = new Float32Array(W * H);
   for(let y = 0; y < H; y++){ const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
     for(let x = 0; x < W; x++){ const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
@@ -15763,7 +15768,7 @@ async function picOcrTabelaFoto(f, aviso){
   const x0 = xMin < w ? Math.max(0, xMin - 4) : 0.02 * w, x1 = Math.min(w, x0 + 0.8 * (w - x0));
   // 2) recortar em tamanho grande, tirar as riscas do monitor, preto e branco, apagar as linhas da tabela
   const sx = x0 / s, sy = y0 / s, sw = (x1 - x0) / s, sh = (y1 - y0) / s;
-  let W = Math.round(Math.min(5000, sw * 3)), k = W / sw; if(W * sh * k > 14e6){ k = Math.sqrt(14e6 / (sw * sh)); W = Math.round(sw * k); } const H = Math.round(sh * k);
+  let W = Math.round(Math.min(4200, sw * 3)), k = W / sw; if(W * sh * k > 6e6){ k = Math.sqrt(6e6 / (sw * sh)); W = Math.round(sw * k); } const H = Math.round(sh * k);
   if(aviso) aviso('A limpar a fotografia…');
   const C = picCinza(img, sx, sy, sw, sh, W, H), D = picBlur(picBlur(C, W, H, 2), W, H, 2), Mm = picBlur(picBlur(D, W, H, 10), W, H, 10);
   const P = new Uint8Array(W * H); for(let i = 0; i < W * H; i++) P[i] = D[i] < Mm[i] - 15 ? 1 : 0;
@@ -15793,8 +15798,8 @@ async function picOcrTabelaFoto(f, aviso){
     if(hr[1] - hr[0] >= 3 && hI >= 2 && Y.length >= 3){
       const tinta = (l, t, r, b2) => { let c = 0, n = 0; for(let y = t + 6; y < b2 - 6; y += 2) for(let x = l + 6; x < r - 6; x += 2){ n++; c += P[y * W + x] && !L[y * W + x] ? 1 : 0; } return n ? c / n : 0; };
       for(let i = 1; i + 1 < Y.length; i++){ const t = Y[i], b2 = Y[i + 1]; if(b2 - t < 30) continue;
-        const nome = await ler(X[hI - 2], t, X[hI - 1], b2) + ' / ' + await ler(X[hI - 2], t, X[hI - 1], b2, cg), sec = await ler(X[hI - 1], t, X[hI], b2);
-        const dt = hI >= 4 ? await ler(X[hI - 4], t, X[hI - 3], b2) : '';
+        const nome = await ler(X[hI - 2], t, X[hI - 1], b2, cg), sec = await ler(X[hI - 1], t, X[hI], b2);
+        const dt = '';
         const cheias = []; for(let j = hI; j < Math.min(hr[1], hI + 8); j++) if(tinta(X[j], t, X[j + 1], b2) > 0.01) cheias.push(j);
         const horas = cheias.length ? await ler(X[cheias[0]], t, X[cheias[cheias.length - 1] + 1], b2) : '';
         txt += `§ ${dt} ¦ ${nome} ¦ ${sec} ¦ ${horas} ¦ ${cheias.length}\n`; } }
@@ -15903,9 +15908,9 @@ async function picManual(foto, lidas){
 async function picLerFotoAtrasado(f, msg, ja){
   const av = t => { const e = document.getElementById('pic-man-aviso'); if(e) e.textContent = '⏳ ' + t; if(msg) msg(t); };
   let l = ja || [];
-  if(!ja) try{ av('A ler a fotografia… (cerca de 1 minuto)'); l = picLerTexto(await valOcrImagem(f, t => av(t), true)); }catch(e){ console.warn('picagens foto', e); }
-  try{ if(!l.some(x => x.numero) && document.getElementById('pic-man')){ const l2 = picLerFotoTexto(await picOcrTabelaFoto(f, t => av(t)));
-    if(l2.length){ const datas = l.map(x => x.data).filter(Boolean); l2.forEach((x, k) => { x.data = datas[k] || datas[0] || impISO(new Date(Date.now() - 86400000)); }); l = l2; } } }catch(e){ console.warn('picagens tabela', e); }
+  try{ if(!l.some(x => x.numero)){ const l2 = picLerFotoTexto(await picOcrTabelaFoto(f, t => av(t)));
+    if(l2.length){ const datas = l.map(x => x.data).filter(Boolean); l2.forEach((x, k) => { x.data = x.data || datas[k] || datas[0] || impISO(new Date(Date.now() - 86400000)); }); l = l2; } } }catch(e){ console.warn('picagens tabela', e); }
+  if(!l.length && !ja) try{ av('A ler a fotografia de outra forma… (cerca de 1 minuto)'); l = picLerTexto(await valOcrImagem(f, t => av(t), true)); }catch(e){ console.warn('picagens foto', e); }
   if(!document.getElementById('pic-man')) return;
   if(l.length) picManAplicar(l);
   const e = document.getElementById('pic-man-aviso'); if(e) e.textContent = l.length ? `✓ ${l.length} linhas lidas — confira e acrescente as que faltam.` : 'Não deu para ler sozinha — preencha as linhas a olhar para a foto.';
