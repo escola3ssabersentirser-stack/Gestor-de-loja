@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-0410b';
+const APP_V='2026-12-06-0425c';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -19062,6 +19062,38 @@ async function blocoEconomatoSemanas(){
 }
 // ---------- DETALHES DAS RUTURAS: causa de cada rutura (Alt. MRP, Nível de serviço, Atrasos, Reg. Stock, Promoção) ----------
 // ordem para escolher a causa principal de cada artigo: primeiro o que aconteceu (entrega, acerto de stock, vendas), depois os parâmetros
+// Excel completo das ruturas: causas («Detalhes de ruturas») × relatório de ruturas × massiva da noite seguinte
+async function rutExcelCompleto(dC){
+  try{
+    if(typeof XLSX === 'undefined') throw new Error('sem ligação à internet para criar o Excel');
+    const d1 = (() => { const x = new Date(dC + 'T12:00:00'); x.setDate(x.getDate() + 1); return impISO(x); })(), ini = (() => { const x = new Date(dC + 'T12:00:00'); x.setDate(x.getDate() - 30); return impISO(x); })();
+    const [C, R, Lr] = await Promise.all([impTodos(`loja_ruturas_causas?data=eq.${dC}&select=*`), impTodos(`loja_ruturas?data=gte.${ini}&data=lte.${dC}&select=data,artigo_cod,artigo,area`).catch(() => []), impTodos(`loja_reposicao_linhas?data=gte.${dC}&data=lte.${d1}&tipo=eq.Massiva&select=data,hora,material,reposicao`).catch(() => [])]);
+    const nK = c => String(c || '').replace(/^0+/, ''), ts = x => x.data + ' ' + String(x.hora || '00:00').slice(0, 5);
+    const dias = {}, areaDe = {}, noRel = new Set(); (R || []).forEach(r => { const k = nK(r.artigo_cod); (dias[k] = dias[k] || new Set()).add(r.data); if(r.area) areaDe[k] = r.area; if(r.data === dC) noRel.add(k); });
+    const mas = {}; (Lr || []).filter(x => ts(x) >= dC + ' 22:00' && ts(x) < d1 + ' 08:00' && Number(x.reposicao) > 0).forEach(x => { const k = nK(x.material); mas[k] = (mas[k] || 0) + Number(x.reposicao); });
+    const temMassiva = (Lr || []).some(x => ts(x) >= dC + ' 22:00' && ts(x) < d1 + ' 08:00');
+    const linha = x => { const k = nK(x.material), pr = RUT_PRIORIDADE.find(kk => x[kk] > 0), cp = RUT_CAUSAS.find(z => z[0] === pr);
+      return {'Código': k, 'Artigo': x.artigo || '', 'Área': areaDe[k] || x.area || '', 'Causa principal': cp ? cp[1] : 'Sem causa', 'Todas as causas': RUT_CAUSAS.filter(([kk]) => x[kk] > 0).map(([, t]) => t).join(', '),
+        'Artigo novo': x.react_novo > 0 ? 'Sim' : '', 'Risco de rutura': x.cob_risco > 0 ? 'Sim' : '', 'Corte MRP': x.alt_mrp > 0 ? 'Sim' : '', 'No relatório de ruturas': noRel.has(k) ? 'Sim' : 'Não',
+        'Dias em rutura (últimos 30)': dias[k] ? dias[k].size : 0, 'Massiva esta noite (un)': temMassiva ? (mas[k] ? Math.round(mas[k]) : 0) : 'sem dados', 'Reposto esta noite': temMassiva ? (mas[k] ? 'Sim' : 'Não') : 'sem dados'}; };
+    const T = (C || []).map(linha).sort((a, b) => String(a['Área']).localeCompare(String(b['Área'])) || String(a['Artigo']).localeCompare(String(b['Artigo'])));
+    const so = f => T.filter(f), novos = so(x => x['Artigo novo']), risco = so(x => x['Risco de rutura']), mrp = so(x => x['Corte MRP']);
+    const relSemMassiva = T.filter(x => x['No relatório de ruturas'] === 'Sim' && x['Reposto esta noite'] === 'Não');
+    const W = [{wch: 10}, {wch: 42}, {wch: 24}, {wch: 20}, {wch: 44}, {wch: 8}, {wch: 8}, {wch: 8}, {wch: 10}, {wch: 10}, {wch: 12}, {wch: 10}];
+    const folha = (wb, nome, rows) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{Info: 'Sem artigos'}]); ws['!cols'] = W; XLSX.utils.book_append_sheet(wb, ws, nome); };
+    const wb = XLSX.utils.book_new();
+    const res = [['Loja 747 Viana do Castelo – Portuzelo'], ['Ruturas de ' + new Date(dC + 'T12:00:00').toLocaleDateString('pt-PT')], [],
+      ['Artigos no ficheiro de causas', T.length], ['Artigos novos (sem stock)', novos.length], ['Risco de ficar em rutura (cobertura de risco)', risco.length], ['Cortes MRP (alteração MRP)', mrp.length],
+      ['No relatório de ruturas', T.filter(x => x['No relatório de ruturas'] === 'Sim').length], ['Repostos pela massiva esta noite (22:00–08:00)', temMassiva ? T.filter(x => x['Reposto esta noite'] === 'Sim').length : 'sem dados de massiva'],
+      ['No relatório e não repostos esta noite', temMassiva ? relSemMassiva.length : 'sem dados de massiva'], [], ['Causa principal', 'Artigos']]
+      .concat(Object.entries(T.reduce((o, x) => (o[x['Causa principal']] = (o[x['Causa principal']] || 0) + 1, o), {})).sort((a, b) => b[1] - a[1]));
+    const wsR = XLSX.utils.aoa_to_sheet(res); wsR['!cols'] = [{wch: 48}, {wch: 14}]; XLSX.utils.book_append_sheet(wb, wsR, 'Resumo');
+    folha(wb, 'Artigos novos', novos); folha(wb, 'Risco de rutura', risco); folha(wb, 'Cortes MRP', mrp);
+    if(temMassiva) folha(wb, 'Não repostos esta noite', relSemMassiva);
+    folha(wb, 'Todas', T);
+    const nome = `Ruturas_completo_747_${dC}.xlsx`; XLSX.writeFile(wb, nome); showToast();
+  }catch(e){ alert('Não consegui criar o Excel: ' + (e.message || e)); }
+}
 // Excel das ruturas cuja causa é «artigo novo» (para enviar por email a pedir)
 async function rutExcelNovos(dC){
   try{
@@ -19292,6 +19324,7 @@ async function blocoRuturas(){
       const barra = (t, n, ex, cor, l) => `<details style="margin:7px 0;"><summary style="cursor:pointer;list-style:none;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span><b>${t}</b>${ex ? ` <span style="color:var(--ink-soft);font-size:11px;">· ${ex}</span>` : ''}</span><b>${n} ▾</b></div><div style="height:8px;border-radius:5px;background:var(--line);margin-top:3px;"><div style="height:100%;width:${(n / mx * 100).toFixed(0)}%;background:${cor};border-radius:5px;"></div></div></summary><div style="margin-top:4px;">${l ? artLista(l) : ''}</div></details>`;
       h += `<div class="card"><h3 style="margin-bottom:2px;">🔎 Porque estão em rutura <span style="font-weight:600;color:var(--ink-soft);font-size:12px;">· ${impDDMM(dC)} · ${C.length} artigos</span></h3>
         <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">Do ficheiro «Detalhes de ruturas». ${comCausa} dos ${D.hoje.length} artigos do relatório de ruturas têm causa registada.</div>
+        <button type="button" class="btn-primary" style="margin:6px 0 4px;background:var(--navy);" onclick="rutExcelCompleto('${dC}')">📊 Excel completo: artigos novos, risco de rutura, cortes MRP e reposição desta noite</button>
         ${C.some(x => x.react_novo > 0) ? `<button type="button" class="btn-primary" style="margin:6px 0 4px;background:#1F7A33;" onclick="rutExcelNovos('${dC}')">📧 Excel dos artigos novos em rutura (${C.filter(x => x.react_novo > 0).length}) para pedir por email</button>` : ''}
         <div style="font-size:12.5px;font-weight:800;margin-top:6px;">Causa principal · ${C.length} artigos</div>
         <div style="font-size:11px;color:var(--ink-soft);">Cada artigo conta uma só vez, pela causa mais forte. A soma dá o total de ruturas. Toque para ver os artigos.</div>
