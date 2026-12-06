@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1705a';
+const APP_V='2026-12-06-1710a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -4991,6 +4991,10 @@ async function carregarLembretes(){
   const formacao = [];
   (compliance||[]).forEach(r => Object.entries(CAMPOS_COMPL).forEach(([k, nome]) => { const v = String(r[k]||'').trim(); if(v && !/^formad/i.test(v)) formacao.push({numero: r.numero_pessoal, nome: r.nome, curso: nome, estado: v, data: null}); }));
   (percursos||[]).forEach(r => { if(!/conclu/i.test(r.observacoes||'')) formacao.push({numero: r.numero_pessoal, nome: r.nome, curso: r.curso, estado: r.data_prevista < hoje ? 'em atraso' : 'em breve', data: r.data_prevista}); });
+  // formações marcadas na plataforma (fotos/Excel da formação pendente) ainda por fazer: uma linha por pessoa
+  { const ag = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${dataLocalISO(new Date(Date.now() - 30*864e5))}&select=sap,nome,curso,data_fim&order=data_fim.asc`).catch(()=>[]) || [];
+    const pp = {}; ag.forEach(r => { const k = horNum(r.sap) || r.nome; (pp[k] = pp[k] || {numero: horNum(r.sap), nome: r.nome, cursos: [], fim: r.data_fim}).cursos.push(r.curso); if(r.data_fim < pp[k].fim) pp[k].fim = r.data_fim; });
+    Object.values(pp).forEach(x => formacao.push({numero: x.numero, nome: x.nome, curso: x.cursos.join(' + '), cursos: x.cursos, estado: x.fim < hoje ? 'prazo acabou' : 'por fazer', data: x.fim, agendada: true})); }
   (pedidos||[]).forEach(r => { if(!/conclu|recus|aprovad/i.test(r.estado||'')) formacao.push({numero: r.colaborador_numero, nome: r.colaborador_nome, curso: r.curso_desejado, estado: 'pedido por responder', data: null}); });
   const enviados = new Set((logs||[]).map(l => l.tipo + '|' + (l.chave||'')));
   const ausSemContacto = (ausencias||[]).filter(a => !a.ultimo_contacto || (new Date(hoje) - new Date(a.ultimo_contacto)) / 864e5 >= 7);
@@ -5075,7 +5079,7 @@ async function renderLembretes(){
   }).join('');
 
   // 5) formação
-  const form = d.formacao.map((f,i) => `<div class="card lem-item"><div><b>${rpEsc(f.nome)}</b><small>${rpEsc(f.curso)} · <b style="color:${/atraso|pedido/.test(f.estado) ? '#9B1C14' : '#7A4A00'}">${rpEsc(f.estado)}</b>${f.data ? ' · ' + lemFmtData(f.data) : ''}</small></div>${btnW(`lemMsgFormacao(${i})`,'Lembrar')}</div>`).join('');
+  const form = d.formacao.map((f,i) => `<div class="card lem-item"><div><b>${rpEsc(f.nome)}</b><small>${rpEsc(f.curso)} · <b style="color:${/atraso|pedido/.test(f.estado) ? '#9B1C14' : '#7A4A00'}">${rpEsc(f.estado)}</b>${f.data ? ' · ' + lemFmtData(f.data) : ''}</small>${f.agendada && d.enviados.has('formacao|' + (f.numero||'') + ':agendada') ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`lemMsgFormacao(${i})`,'Lembrar')}</div>`).join('');
 
   const diaTxt = a => a.faltam === 0 ? '<b style="color:#1F7A33">🎉 hoje!</b>' : a.faltam === 1 ? 'amanhã' : 'daqui a ' + a.faltam + ' dias';
   const anosHtml = d.anos.map(a => `<div class="card lem-item"><div><b>${rpEsc(a.nome)}</b><small>${String(a.dia_aniversario).padStart(2,'0')}/${String(a.mes_aniversario).padStart(2,'0')} · ${diaTxt(a)}${a.secao ? ' · ' + rpEsc(a.secao) : ''}</small>${d.enviados.has('aniversario|' + a.numero_pessoal) ? '<span class="lem-ok">✓ parabéns enviados</span>' : ''}</div>${btnW(`lemMsgAnos('${rpEsc(a.numero_pessoal)}')`, a.faltam === 0 ? '🎂 Dar os parabéns' : 'Mensagem')}</div>`).join('');
@@ -5145,6 +5149,9 @@ function lemMsgAlteracao(id){
 }
 function lemMsgFormacao(i){
   const f = lemDados.formacao[i];
+  if(f.agendada){ const n = lemPrimeiroNome(f.nome), um = f.cursos.length === 1;
+    lemWhats(lemTelDe(f.numero, f.nome) || lemTelDe(String(Number(f.numero)), f.nome), `Olá ${n} 😊 Lembrete de formação: tem ${um ? 'uma formação' : f.cursos.length + ' formações'} por fazer na plataforma EFJM:\n\n${f.cursos.map(c => '• ' + c).join('\n')}\n\n${f.estado === 'prazo acabou' ? `O prazo terminou a ${lemFmtData(f.data).slice(0, 5)}. Faça ${um ? 'a formação' : 'as formações'} o mais depressa possível, por favor.` : `Prazo até ${lemFmtData(f.data).slice(0, 5)}.`} Se precisar de ajuda ou de tempo para fazer, diga-me. Obrigada!`);
+    lemRegistar('formacao', (f.numero||'') + ':agendada'); setTimeout(() => { renderLembretes(); renderFaixaLembretes(); }, 800); return; }
   lemWhats(lemTelDe(f.numero, f.nome), `Olá ${lemPrimeiroNome(f.nome)} 😊 Lembrete de formação: "${f.curso}" está ${f.estado}${f.data ? ' (prevista para ' + lemFmtData(f.data) + ')' : ''}. Precisa de ajuda para marcar ou concluir? Obrigada!`);
   lemRegistar('formacao', (f.numero||'') + ':' + f.curso);
 }
