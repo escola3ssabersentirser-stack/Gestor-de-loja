@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-05-0745d';
+const APP_V='2026-12-06-0410a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -19221,6 +19221,28 @@ async function blocoSeguimentoRuturas(){
   }
   return h + `</div>`;
 }
+// último relatório de ruturas × reposição da noite seguinte (22:00 do dia do relatório até às 08:00 do dia a seguir): o que foi reposto
+async function blocoRuturasNoite(){
+  const u = await sb('loja_ruturas?select=data&order=data.desc&limit=1').catch(() => []); const R = u && u[0] && u[0].data; if(!R) return '';
+  const R1 = (() => { const x = new Date(R + 'T12:00:00'); x.setDate(x.getDate() + 1); return impISO(x); })();
+  const [rut, lin] = await Promise.all([impTodos(`loja_ruturas?data=eq.${R}&select=artigo_cod,artigo,area`).catch(() => []), impTodos(`loja_reposicao_linhas?data=gte.${R}&data=lte.${R1}&select=data,hora,material,tipo,reposicao,palete&order=data.asc,hora.asc`).catch(() => [])]);
+  const ts = x => x.data + ' ' + String(x.hora || '00:00').slice(0, 5), noite = (lin || []).filter(x => ts(x) >= R + ' 22:00' && ts(x) < R1 + ' 08:00' && x.tipo !== 'Visível' && Number(x.reposicao) > 0);
+  const nK = c => String(c || '').replace(/^0+/, ''), rep = {}; noite.forEach(x => { const k = nK(x.material); (rep[k] = rep[k] || []).push(x); });
+  const L = (rut || []).map(r => ({...r, k: nK(r.artigo_cod), r: rep[nK(r.artigo_cod)] || null})), ok = L.filter(x => x.r), nao = L.filter(x => !x.r);
+  const pct = L.length ? Math.round(ok.length / L.length * 100) : 0, temNoite = noite.length > 0;
+  const linha = x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:12px;"><span style="min-width:0;"><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(x.k)}</b> ${rpEsc(x.artigo || '')}<div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.area || '')}</div></span>
+    ${x.r ? `<span style="text-align:right;white-space:nowrap;color:#1F7A33;font-weight:700;">+${Math.round(x.r.reduce((t, y) => t + Number(y.reposicao || 0), 0))} un<div style="font-size:10.5px;font-weight:500;color:var(--ink-soft);">${[...new Set(x.r.map(y => y.tipo))].join(', ')} · ${String(x.r[0].hora || '').slice(0, 5)}</div></span>` : ''}</div>`;
+  let h = `<div class="section-title">🌙 Esta noite: o que foi reposto das ruturas</div><div class="card">
+    <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:8px;">Último relatório de ruturas (${impDDMM(R)}) cruzado com a reposição da noite: das 22:00 de ${impDDMM(R)} às 08:00 de ${impDDMM(R1)} (massiva e automática).</div>`;
+  if(!temNoite) return h + `<div style="font-size:13px;padding:8px 10px;border-radius:10px;background:#FFF4DC;">Ainda não há reposição carregada desta noite. Carregue o ficheiro de reposição de hoje para ver o que foi reposto.</div></div>`;
+  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:100px;background:#E7F3EA;border-radius:10px;padding:8px 10px;"><div style="font-size:22px;font-weight:800;color:#1F7A33;">${ok.length}</div><div style="font-size:11px;">repostas esta noite</div></div>
+      <div style="flex:1;min-width:100px;background:#FBE9E6;border-radius:10px;padding:8px 10px;"><div style="font-size:22px;font-weight:800;color:#B4231A;">${nao.length}</div><div style="font-size:11px;">não repostas</div></div>
+      <div style="flex:1;min-width:100px;background:#F1F4F8;border-radius:10px;padding:8px 10px;"><div style="font-size:22px;font-weight:800;color:var(--navy);">${pct}%</div><div style="font-size:11px;">das ${L.length} ruturas</div></div></div>
+    <details style="margin-top:10px;"><summary style="cursor:pointer;font-size:13px;font-weight:800;color:#1F7A33;">✅ Repostas esta noite (${ok.length}) ▾</summary>${ok.sort((a, b) => String(a.area).localeCompare(String(b.area)) || String(a.artigo).localeCompare(String(b.artigo))).map(linha).join('') || '<div class="note">Nenhuma.</div>'}</details>
+    <details style="margin-top:6px;"><summary style="cursor:pointer;font-size:13px;font-weight:800;color:#B4231A;">❌ Não repostas (${nao.length}) ▾</summary>${nao.sort((a, b) => String(a.area).localeCompare(String(b.area)) || String(a.artigo).localeCompare(String(b.artigo))).map(linha).join('') || '<div class="note">Nenhuma.</div>'}</details></div>`;
+  return h;
+}
 async function segRedesenhar(){ const el = document.getElementById('seg-ruturas'); if(el) el.innerHTML = await blocoSeguimentoRuturas(); }
 async function renderRuturasScreen(){
   const content = document.getElementById('markdown-content');
@@ -19228,6 +19250,7 @@ async function renderRuturasScreen(){
   const dona = currentUser && souDona();
   let h = dona ? `<div class="card" style="margin-bottom:12px;"><input type="file" id="rut-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.eml" onchange="rutCarregar(this)"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="document.getElementById('rut-fich').click()">📥 Carregar o KPI de Ruturas (stock teórico)</button><div id="rut-estado" style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;"></div></div>` : '';
   try{ h += await blocoRuturas(); }catch(e){ console.error('ruturas', e); h += `<div class="card">Não consegui ler as ruturas.</div>`; }
+  try{ h += await blocoRuturasNoite(); }catch(e){ console.error('ruturas desta noite', e); }
   try{ h += `<div id="seg-ruturas">${await blocoSeguimentoRuturas()}</div>`; }catch(e){ console.error('seguimento ruturas', e); }
   content.innerHTML = h;
 }
