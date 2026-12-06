@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-1000b';
+const APP_V='2026-12-06-1030a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -4975,6 +4975,11 @@ async function carregarLembretes(){
     sb(`loja_lembretes_log?semana=eq.${lemSemanaChave()}&select=tipo,chave`).catch(()=>[])
   ]);
   const pedidosAcesso = await sb('loja_pedidos_acesso?estado=eq.pendente&select=*&order=criado_em.desc').catch(()=>[]) || [];
+  // picagens manuais: mês atual (nos primeiros 5 dias do mês, também o mês anterior que acabou)
+  const mesPic = (() => { const d = new Date(); if(d.getDate() <= 5) d.setMonth(d.getMonth() - 1); return dataLocalISO(d).slice(0, 7); })();
+  const picRows = await sb(`loja_picagens_manuais?data=gte.${mesPic}-01&data=lte.${mesPic}-31&select=data,numero,nome,n&order=data.asc`).catch(()=>[]) || [];
+  const picPor = {}; picRows.forEach(r => { const k = horNum(r.numero) || r.nome; const x = picPor[k] = picPor[k] || {numero: horNum(r.numero), nome: r.nome, n: 0, dias: []}; x.n += Number(r.n) || 1; if(!x.dias.includes(r.data)) x.dias.push(r.data); });
+  const picagens = Object.values(picPor).sort((a, b) => b.n - a.n);
   const fixos = await sb(`loja_lembretes_log?tipo=in.(aniversario,bh-ok)&semana=gte.${new Date().getFullYear() - 1}&select=tipo,chave,semana`).catch(()=>[]);
   const tel = {}; (colabs||[]).forEach(c => { tel[c.numero_pessoal] = c.telefone; tel['n:' + c.nome] = c.telefone; });
   const bhOk = new Set((fixos||[]).filter(l => l.tipo === 'bh-ok').map(l => l.chave));
@@ -4997,13 +5002,14 @@ async function carregarLembretes(){
     return {...c, faltam: Math.round((d - hojeD) / 864e5), dataAnos: d};
   }).filter(c => c.faltam >= 0 && c.faltam <= 7 && !lemAnosEnviado(fixos, c)).sort((a,b) => a.faltam - b.faltam);
   const semData = (colabs||[]).filter(c => !c.dia_aniversario || !c.mes_aniversario);
-  lemDados = {pedidos: pedidosAcesso, bh, alteracoes: alteracoes||[], formacao, ausencias: ausencias||[], ausSemContacto, tel, colabs: colabs||[], enviados, anos, semDataAnos: semData};
+  horPendentes = alteracoes || [];
+  lemDados = {picagens, picMes: mesPic, pedidos: pedidosAcesso, bh, alteracoes: alteracoes||[], formacao, ausencias: ausencias||[], ausSemContacto, tel, colabs: colabs||[], enviados, anos, semDataAnos: semData};
   return lemDados;
 }
 
 function lemContagem(d){
   d = d || lemDados; if(!d) return 0;
-  return (d.pedidos||[]).length + d.anos.filter(a => a.faltam === 0).length + d.bh.length + d.alteracoes.length + d.formacao.length + d.ausSemContacto.length
+  return (d.pedidos||[]).length + d.anos.filter(a => a.faltam === 0).length + d.bh.length + d.alteracoes.length + (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length + d.formacao.length + d.ausSemContacto.length
     + (d.enviados.has('resumo-semanal|') ? 0 : 1) + (d.enviados.has('ata-semanal|') ? 0 : 1);
 }
 
@@ -5020,6 +5026,7 @@ async function renderFaixaLembretes(){
       [1,4].includes(new Date().getDay()) ? '🗓️ hoje há reunião semanal (ata já preenchida)' : '',
       anosHoje.length ? '🎂 hoje faz anos: ' + anosHoje.map(a => lemPrimeiroNome(a.nome)).join(', ') : '',
       d.alteracoes.length ? d.alteracoes.length + ' horários por assinar' : '',
+      (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length ? (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length + ' pessoas com picagens manuais por avisar' : '',
       d.formacao.length ? d.formacao.length + ' formações pendentes' : '',
       d.ausSemContacto.length ? d.ausSemContacto.length + ' ausências sem contacto esta semana' : '',
       !d.enviados.has('resumo-semanal|') ? (segunda ? 'é segunda: enviar o resumo semanal' : 'resumo semanal por enviar') : ''
@@ -5054,7 +5061,11 @@ async function renderLembretes(){
     <button class="btn-primary" onclick="lemGuardarAusencia()">Guardar</button></details>`;
 
   // 3) alterações de horário
-  const alt = d.alteracoes.map(a => `<div class="card lem-item"><div><b>${rpEsc(a.colaborador_nome)}</b><small>${rpEsc(a.descricao || 'Alteração de horário')} · ${lemFmtData(a.data_alteracao)}</small></div>${btnW(`lemMsgAlteracao(${a.id})`,'Lembrar')}</div>`).join('');
+  const altG = {}; d.alteracoes.forEach(a => { const k = horNum(a.colaborador_numero) || a.colaborador_nome; (altG[k] = altG[k] || []).push(a); });
+  const alt = Object.entries(altG).map(([k, L]) => `<div class="card lem-item"><div><b>${rpEsc(L[0].colaborador_nome)}</b><small>${L.length} troca${L.length === 1 ? '' : 's'} por assinar no Hello · ${L.map(a => lemFmtData(a.data_alteracao).slice(0, 5)).join(', ')}</small>${d.enviados.has('alteracao-horario|' + horNum(L[0].colaborador_numero)) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`horLembrar('${rpEsc(L[0].colaborador_numero || '')}')`,'Lembrar')}</div>`).join('');
+  // picagens manuais do mês
+  const mesPicNome = impTitulo(IMP_MESES[Number(d.picMes.slice(5, 7)) - 1]);
+  const pic = (d.picagens||[]).map((p, i) => `<div class="card lem-item"><div><b>${rpEsc(p.nome)}</b><small><b style="color:${p.n > 1 ? '#9B1C14' : '#7A4A00'}">${p.n} picage${p.n === 1 ? 'm manual' : 'ns manuais'}</b> em ${mesPicNome} · ${p.dias.map(x => lemFmtData(x).slice(0, 5)).join(', ')}</small>${d.enviados.has('picagem|' + p.numero) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`lemMsgPicagem(${i})`,'Lembrar')}</div>`).join('');
 
   // 4) banco de horas
   const bh = d.bh.map((c,i) => {
@@ -5077,7 +5088,8 @@ async function renderLembretes(){
     + sec('🎂','Aniversários (próximos 7 dias)', d.anos.filter(a => a.faltam === 0).length, anosHtml, formAnos)
     + sec('📲','Envios da semana', ['resumo-semanal|','ata-semanal|','comunicacao-semanal|'].filter(k => !d.enviados.has(k)).length, semanal)
     + sec('💙','Baixas e ausências', d.ausSemContacto.length, aus, formAus)
-    + sec('✍️','Alterações de horário por assinar', d.alteracoes.length, alt, souDona() ? `<div class="card" style="margin-bottom:8px;"><input type="file" id="hor-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.csv,image/*" onchange="horCarregar(this)"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#hor-fich')||document.getElementById('hor-fich')).click()">📎 Atualizar com o ficheiro do Hello (Excel ou foto)</button><div id="hor-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '')
+    + sec('🖐️','Picagens manuais do mês', (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length, pic, `<p class="com-ajuda" style="margin:0 4px 8px;">Lista do mapa de controlo de picagens carregado em Recursos Humanos. Carregue em Lembrar para abrir o WhatsApp com a mensagem pronta.</p>`)
+    + sec('✍️','Horários por assinar no Hello', Object.keys(altG).filter(k => !d.enviados.has('alteracao-horario|' + horNum(altG[k][0].colaborador_numero))).length, alt, souDona() ? `<div class="card" style="margin-bottom:8px;"><input type="file" id="hor-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.csv,image/*" onchange="horCarregar(this)"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#hor-fich')||document.getElementById('hor-fich')).click()">📎 Atualizar com o ficheiro do Hello (Excel ou foto)</button><div id="hor-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '')
     + sec('🕐','Banco de horas', d.bh.length, bh, `<p class="com-ajuda" style="margin:0 4px 8px;">Cada pessoa só aparece a partir do dia marcado para gozar. Depois de gozar, carregue em ✓ OK e sai da lista.</p>`)
     + sec('🎓','Formação pendente', d.formacao.length, form);
 }
@@ -5118,6 +5130,13 @@ function lemMsgBH(i){
     }
   }
   lemWhats(c.telefone, txt); lemRegistar('banco-horas', c.numero_pessoal);
+}
+async function lemMsgPicagem(i){
+  if(!soDona('enviar mensagens')) return;
+  const p = (lemDados.picagens || [])[i]; if(!p) return;
+  const txt = picMsg(p.nome, p.n, impTitulo(IMP_MESES[Number(lemDados.picMes.slice(5, 7)) - 1]), p.dias.map(x => lemFmtData(x).slice(0, 5)).join(', '));
+  lemWhats(lemTelDe(p.numero, p.nome) || lemTelDe(String(Number(p.numero)), p.nome), txt); await lemRegistar('picagem', p.numero);
+  setTimeout(() => { renderLembretes(); renderFaixaLembretes(); }, 800);
 }
 function lemMsgAlteracao(id){
   const a = lemDados.alteracoes.find(x => x.id === id); if(!a) return;
@@ -16156,6 +16175,7 @@ function horLembrar(numero){
   const n = lemPrimeiroNome(itens[0].colaborador_nome);
   lemWhats(c ? c.telefone : (lemDados ? lemTelDe(numero, itens[0].colaborador_nome) : ''), `Olá ${n} 😊 Tem ${itens.length === 1 ? 'uma troca de horário' : itens.length + ' trocas de horário'} por assinar no Hello:\n\n${itens.map(a => '• ' + a.descricao.replace('Troca de horário — ','')).join('\n')}\n\nQuando puder, entre no Hello e assine. Obrigada!`);
   lemRegistar('alteracao-horario', horNum(numero));
+  if(typeof currentScreen !== 'undefined' && currentScreen === 'lembretes') setTimeout(() => { renderLembretes(); renderFaixaLembretes(); }, 800);
 }
 async function blocoAlteracoesHorarioPendentes(){
   horPendentes = await sb('loja_alteracoes_horario?assinado=eq.false&select=*&order=colaborador_nome.asc,data_alteracao.asc') || [];
