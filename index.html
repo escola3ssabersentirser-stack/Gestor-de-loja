@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-0425c';
+const APP_V='2026-12-06-0840a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15915,7 +15915,7 @@ async function renderFormacoesScreen(){
       impTodos('loja_picagens_manuais?select=data,n').catch(() => []), sb('loja_formacao_compliance?select=codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []),
       sb('loja_colaboradores?select=numero_pessoal,bh_positivo,bh_gozo,data_prevista_gozar_horas').catch(() => []), sb('loja_rh_indicadores?select=data_extracao,dados&order=data_extracao.desc&limit=1').catch(() => []),
       sb('loja_alteracoes_horario?assinado=eq.false&select=id').catch(() => [])]);
-    let marc = '', nMarc = 0; try{ marc = await blocoFormacoesMarcadas(); const R = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${impISO(new Date())}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
+    let marc = '', nMarc = 0; try{ marc = await blocoFormacoesMarcadas(); const R = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${impISO(new Date(Date.now() - 30 * 86400000))}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
     const hojeM = impISO(new Date()).slice(0, 7), mesesP = [...new Set((pR || []).map(r => String(r.data).slice(0, 7)))].sort(), mP = mesesP.includes(hojeM) ? hojeM : mesesP[mesesP.length - 1];
     const nPic = (pR || []).filter(r => String(r.data).slice(0, 7) === mP).reduce((t, r) => t + (Number(r.n) || 1), 0);
     const nForm = (fR || []).filter(i => ['codigo_conduta', 'data_privacy', 'politica_anticorrupcao', 'seguranca_protecao'].some(k => i[k] === 'a formar')).length;
@@ -16154,7 +16154,10 @@ const FORM_CURSOS = [
   [/bairro.*talho/i, 'Alimenta o Bairro – Talho'],
   [/bairro.*caf/i, 'Alimenta o Bairro – Cafetaria'],
   [/bairro.*(ta\s*&|restaur)/i, 'Alimenta o Bairro – TA & Restaurante'],
+  [/(alimenta\s*o|\bb[aeio]\w{0,2}r+[oi]\b).*caf|\bcaf\w?tar/i, 'Alimenta o Bairro – Cafetaria'],
+  [/(alimenta\s*o|\bb[aeio]\w{0,2}r+[oi]\b).*(ta\s*&|\btab|restau)|\btab\s*res|restaur/i, 'Alimenta o Bairro – TA & Restaurante'],
   [/alimenta\s*o\s*bairro/i, 'Alimenta o Bairro'],
+  [/seguran[çc]a\s*e\s*sa[úu]de|sa[úu]de\s*no\s*trab|\w?r[ao]b[ae]lho\s*\(|f[o0]2[o0d]16[a4]/i, 'Curso de Segurança e Saúde no Trabalho'],
   [/percurso.*livre|livre\s*servi/i, 'Percurso formativo Livre Serviço'],
   [/percurso.*pronto|pronto\s*a\s*comer/i, 'Percurso formativo Pronto a Comer'],
   [/percurso.*talho/i, 'Percurso formativo Talho'],
@@ -16173,7 +16176,7 @@ async function formOcrUma(f){
   // linhas de pessoa: número SAP + nome + loja + datas
   const rows = [];
   L.forEach(l => { const m = l.t.match(/^\W*(\d{5,9})\s+(.+?)\s+V\s*[cC]ast/); const d = l.t.match(/(\d{2}\/\d{2}\/\d{4})\D+(\d{2}\/\d{2}\/\d{4})/);
-    if(m && d) rows.push({sap: m[1], nome: m[2].replace(/[^A-Za-zÀ-ÿ' ]/g, '').replace(/\s+/g, ' ').trim(), di: d[1].split('/').reverse().join('-'), df: d[2].split('/').reverse().join('-'), y0: l.y0, y1: l.y1, curso: '', bruto: l.t}); });
+    if(m && d) rows.push({sap: m[1], nome: m[2].replace(/[^A-Za-zÀ-ÿ' ]/g, '').replace(/\s+/g, ' ').trim(), di: d[1].split('/').reverse().join('-'), df: d[2].split('/').reverse().join('-'), y0: l.y0, y1: l.y1, curso: '', bruto: l.t, ok: formEstado(l.t)}); });
   if(!rows.length) return [];
   // coluna do curso lida à parte (o texto do curso vem em 2 linhas e baralha a leitura da tabela)
   const W = cv.width, x0 = Math.round(W * 0.262), x1 = Math.round(W * 0.41), c2 = document.createElement('canvas'); c2.width = x1 - x0; c2.height = cv.height;
@@ -16185,11 +16188,32 @@ async function formOcrUma(f){
   rows.forEach(r => { r.curso = formNomeCurso(r.curso || r.bruto.replace(/^.*?Portu\w*\s*[—-]?\s*/i, '').replace(/\bo?k\b.*$/i, '')); });
   return rows;
 }
-let formLidas = [];
+function formEstado(t){ const m = String(t || '').match(/\b(N\s?[O0]\s?K|[O0]\s?K)\b\s*\W*\s*Educa/i) || String(t || '').match(/\b(N[O0]K|[O0]K)\b/i); return m ? !/^N/i.test(m[1].replace(/\s/g, '')) : null; }
+async function formOcrFoto(f){
+  const txt = await valOcrImagem(f, null, true), L = String(txt || '').split(/\n/).map(x => x.trim()).filter(Boolean), rows = [];
+  const eRow = x => /\d{2,9}\s+[A-Za-zÀ-ÿ]+.+?V\s*[cC]ast/.test(x || '');
+  const iso = x => x.split('/').reverse().join('-');
+  L.forEach((l, i) => { const m = l.match(/(\d{2,9})\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]+?)\s+V\s*[cC]ast/); if(!m) return;
+    // datas: na linha; senão nas 2 linhas seguintes (sem passar a outra linha da tabela); senão as da linha anterior lida
+    const livre = x => x && !eRow(x) && !/\bN?[O0]K\b/.test(x), prox = livre(L[i + 1]) ? L[i + 1] : '';
+    let ds = l.match(/\d{2}\/\d{2}\/\d{4}/g) || [];
+    if(ds.length < 2){ const mais = [L[i + 1], L[i + 2]].filter((x, k) => livre(x) && (k === 0 || livre(L[i + 1]))).join(' ').match(/\d{2}\/\d{2}\/\d{4}/g) || []; if(!ds.length && mais.length) ds = mais; else if(ds.length === 1 && mais.length) ds.push(mais[mais.length - 1]); }
+    let di, df; if(ds.length){ di = iso(ds[0]); df = ds[1] ? iso(ds[1]) : impISO(new Date(new Date(di + 'T12:00').getTime() + 6 * 86400000)); }
+    else if(rows.length){ di = rows[rows.length - 1].di; df = rows[rows.length - 1].df; } else return;
+    if(df < di) [di, df] = [df, di];
+    const ant = eRow(L[i - 1]) || /SAP\s*ID|Filtrar/i.test(L[i - 1] || '') ? '' : (L[i - 1] || '');
+    const meio = l.replace(/^.*?V\s*[cC]ast\S*\s*/, '').replace(/\b(N?\s?[O0]\s?K)\b.*$/i, '');
+    let curso = formNomeCurso(ant + ' ' + meio); if(!FORM_CURSOS.some(([re, n]) => n === curso)) curso = formNomeCurso(ant + ' ' + meio + ' ' + prox.replace(/\d{2}\/.*$/, ''));
+    const ok = formEstado(l); if(!FORM_CURSOS.some(([re, n]) => n === curso)){ if(ok !== false) return; curso = 'Formação por identificar (ver na plataforma)'; }
+    rows.push({sap: m[1].length >= 5 ? m[1] : '', nome: m[2].replace(/\s+/g, ' ').trim(), di, df, curso, ok}); });
+  return rows;
+}
+let formLidas = [], formFotosSemLer = [];
 async function formLerImagens(files, msg){
   try{
-    let todas = [];
-    for(let i = 0; i < files.length; i++){ msg(`A ler a imagem ${i + 1} de ${files.length}… (pode demorar 20 a 40 segundos cada)`); todas = todas.concat(await formOcrUma(files[i])); }
+    let todas = []; formFotosSemLer = [];
+    for(let i = 0; i < files.length; i++){ msg(`A ler a imagem ${i + 1} de ${files.length}… (pode demorar 20 a 40 segundos cada)`);
+      const foto = /jpe?g|heic/i.test(files[i].type || files[i].name); let r = foto ? [] : await formOcrUma(files[i]); if(r.length < 2){ const r2 = await formOcrFoto(files[i]); if(r2.length > r.length) r = r2; } if(!r.length) formFotosSemLer.push(i + 1); todas = todas.concat(r); }
     // nome certo e número SAP pela lista de colaboradores
     const cols = await sb('loja_colaboradores?select=numero_pessoal,nome').catch(() => []) || [];
     const nN = t => impNorm(t || '').replace(/[^a-z ]/g, '').trim();
@@ -16198,15 +16222,16 @@ async function formLerImagens(files, msg){
       if(c){ r.sap = String(c.numero_pessoal); r.nomeApp = c.nome; } });
     const vistos = new Set(); formLidas = todas.filter(r => { const k = (r.nomeApp ? r.sap : nN(r.nome)) + '|' + r.curso + '|' + r.di; if(vistos.has(k)) return false; vistos.add(k); return r.curso && r.di; });
     if(!formLidas.length) throw new Error('não encontrei linhas de formação nestas imagens (SAP ID, Nome, Curso, Data Início, Data Fim)');
-    const porCurso = {}; formLidas.forEach(r => { const k = r.curso + ' · até ' + impDDMM(r.df); (porCurso[k] = porCurso[k] || []).push(r); });
-    msg(`<div class="card" style="margin-top:8px;"><b style="font-size:13px;">${formLidas.length} formações lidas · ${Object.keys(porCurso).length} cursos</b>
-      <div style="max-height:300px;overflow:auto;margin:6px 0;font-size:12px;">${Object.entries(porCurso).map(([c, L]) => `<div style="padding:6px 0;border-top:1px solid var(--line);"><b>${rpEsc(c)}</b><div style="color:var(--ink-soft);">${L.map(r => rpEsc(r.nomeApp || r.nome)).join(', ')}</div></div>`).join('')}</div>
+    const porCurso = {}; formLidas.forEach(r => { const k = r.curso + ' · até ' + impDDMM(r.df); (porCurso[k] = porCurso[k] || []).push(r); }); const nNok = formLidas.filter(r => r.ok === false).length;
+    msg(`<div class="card" style="margin-top:8px;"><b style="font-size:13px;">${formLidas.length} formações lidas · ${Object.keys(porCurso).length} cursos · <span style="color:#B4231A;">${nNok} por fazer (NOK)</span></b>${formFotosSemLer.length ? `<div style="font-size:12px;color:#B4231A;margin-top:4px;">⚠ Não consegui ler a imagem ${formFotosSemLer.join(', ')}. Tire a foto de frente para o ecrã, sem inclinar, e carregue de novo.</div>` : ''}
+      <div style="max-height:300px;overflow:auto;margin:6px 0;font-size:12px;">${Object.entries(porCurso).map(([c, L]) => `<div style="padding:6px 0;border-top:1px solid var(--line);"><b>${rpEsc(c)}</b><div style="color:var(--ink-soft);">${L.map(r => `${r.ok === false ? '<b style="color:#B4231A;">⏳ ' : r.ok ? '✓ ' : ''}${rpEsc(r.nomeApp || r.nome)}${r.ok === false ? '</b>' : ''}`).join(', ')}</div></div>`).join('')}</div>
       <button class="btn-primary" onclick="formGuardarLidas()">Guardar</button></div>`);
   }catch(e){ msg('✕ ' + (e && e.message || e)); }
 }
 async function formGuardarLidas(){
   if(!formLidas.length || !soDona('guardar formações')) return;
-  const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString()}));
+  // OK na plataforma = formação feita; NOK = por fazer (pendente)
+  const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString(), ...(r.ok != null ? {feita: r.ok, feita_em: r.ok ? new Date().toISOString() : null} : {})}));
   try{ await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
   catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
   formLidas = []; renderFormacoesScreen();
@@ -16217,23 +16242,23 @@ async function formMarcarFeita(id, v){
   renderFormacoesScreen();
 }
 async function blocoFormacoesMarcadas(){
-  const hoje = impISO(new Date()), lim = impISO(new Date(Date.now() - 7 * 86400000));
-  const R = await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || [];
+  const hoje = impISO(new Date()), lim = impISO(new Date(Date.now() - 30 * 86400000));
+  const R = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || []).filter(r => !r.feita || r.data_fim >= impISO(new Date(Date.now() - 7 * 86400000)));
   if(!R.length) return '';
   const dona = currentUser && souDona(), porCurso = {};
   R.forEach(r => { const k = r.curso + '|' + r.data_fim; (porCurso[k] = porCurso[k] || []).push(r); });
-  const pend = R.filter(r => !r.feita && r.data_fim >= hoje).length;
+  const pend = R.filter(r => !r.feita).length;
   let h = `<div class="section-title">📅 Formações marcadas <span class="count">· ${pend} por fazer</span></div>`;
   h += Object.values(porCurso).map(L => { const c = L[0], dias = Math.round((new Date(c.data_fim + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 86400000), fim = dias < 0;
     const falta = L.filter(r => !r.feita).length, cor = fim ? '#6B7785' : dias <= 2 ? '#B4231A' : '#C77F12';
     return `<div class="card" style="padding:10px 12px;margin-bottom:8px;border-left:5px solid ${falta ? cor : '#1F7A33'};">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><b style="font-size:13.5px;">${rpEsc(c.curso)}</b>
-        <span style="font-size:11.5px;font-weight:700;color:${cor};white-space:nowrap;">${fim ? 'terminou ' + impDDMM(c.data_fim) : dias === 0 ? 'termina hoje' : 'até ' + impDDMM(c.data_fim) + (dias <= 2 ? ' ⚠' : '')}</span></div>
+        <span style="font-size:11.5px;font-weight:700;color:${fim && falta ? '#B4231A' : cor};white-space:nowrap;">${fim ? (falta ? '⚠ prazo acabou ' : 'terminou ') + impDDMM(c.data_fim) : dias === 0 ? 'termina hoje' : 'até ' + impDDMM(c.data_fim) + (dias <= 2 ? ' ⚠' : '')}</span></div>
       <div style="font-size:11px;color:var(--ink-soft);margin:2px 0 4px;">de ${impDDMM(c.data_inicio)} a ${impDDMM(c.data_fim)} · ${falta} de ${L.length} por fazer</div>
       ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px;">
         ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} onchange="formMarcarFeita(${r.id},this.checked)" style="width:20px;height:20px;accent-color:#1F7A33;">` : (r.feita ? '✅' : '⬜')}
         <span style="${r.feita ? 'color:var(--ink-soft);text-decoration:line-through;' : ''}">${rpEsc(r.nome)}</span></div>`).join('')}</div>`; }).join('');
-  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Marque ✓ quando a pessoa fizer a formação. As que terminaram há mais de 7 dias deixam de aparecer.</div>`;
+  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Marque ✓ quando a pessoa fizer a formação (ao carregar as fotos, OK = feita e NOK = por fazer). As feitas deixam de aparecer 7 dias depois do prazo; as por fazer ficam até 30 dias.</div>`;
   return h;
 }
 async function blocoFormacaoCompliance(){
