@@ -1717,7 +1717,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-2120a';
+const APP_V='2026-12-06-2140a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15169,7 +15169,7 @@ async function rhGuardar(){
 }
 function rhBotaoUpload(tipo, texto){
   if(!souDona()) return '';
-  return `<div class="card" style="margin-bottom:10px;"><input type="file" id="rh-fich-${tipo}" class="hidden" ${tipo === 'form' ? 'multiple accept=".xlsx,.xls,.xlsm,.csv,image/*"' : 'accept=".xlsx,.xls,.xlsm,.csv"'} onchange="rhCarregar(this,'${tipo}')"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#rh-fich-${tipo}')).click()">📎 ${texto}</button><div id="rh-estado-${tipo}" style="font-size:12.5px;margin-top:6px;"></div></div>`;
+  return `<div class="card" style="margin-bottom:10px;"><input type="file" id="rh-fich-${tipo}" class="hidden" ${tipo === 'form' ? 'multiple accept=".xlsx,.xls,.xlsm,.csv,image/*"' : 'accept=".xlsx,.xls,.xlsm,.csv"'} onchange="rhCarregar(this,'${tipo}')"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#rh-fich-${tipo}')).click()">${/^📷/.test(texto) ? '' : '📎 '}${texto}</button><div id="rh-estado-${tipo}" style="font-size:12.5px;margin-top:6px;"></div></div>`;
 }
 
 // ===== Fundação Jerónimo Martins — inscrições na formação (cartão Recursos Humanos) =====
@@ -16066,7 +16066,7 @@ async function renderFormacoesScreen(){
     const mesN = m => m ? IMP_MESES[Number(m.slice(5, 7)) - 1].toLowerCase() : '';
     const T = [
       {id: 'pic', ic: '🖐️', t: 'Picagens manuais', v: nPic, ok: !nPic, s: mP ? 'em ' + mesN(mP) : 'sem dados', html: pic},
-      {id: 'form', ic: '🎓', t: 'Formação pendente', v: nForm + nMarc, ok: !(nForm + nMarc), s: nMarc ? `${nMarc} marcadas por fazer · ${nForm} compliance` : (nForm === 1 ? 'pessoa por formar' : 'pessoas por formar'), html: rhBotaoUpload('form', 'Atualizar Formações (Excel ou imagens)') + marc + form},
+      {id: 'form', ic: '🎓', t: 'Formação pendente', v: nForm + nMarc, ok: !(nForm + nMarc), s: nMarc ? `${nMarc} marcadas por fazer · ${nForm} compliance` : (nForm === 1 ? 'pessoa por formar' : 'pessoas por formar'), html: rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + marc + form},
       {id: 'bh', ic: '⏰', t: 'Banco de horas a gozar', v: cB.length, ok: !semDias, s: `com horas · ${semDias} sem dias marcados`, html: rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bh},
       {id: 'ass', ic: '✍️', t: 'Horários por assinar', v: nAss, ok: !nAss, s: 'no Hello', html: alt},
       {id: 'dom', ic: '☀️', t: 'Domingos', v: nDom, ok: !nDom, s: 'abaixo do ritmo', html: dom},
@@ -16093,7 +16093,7 @@ async function renderFormacoesScreen(){
   const sec = (t, i) => `<div class="section-title" style="margin-top:6px;">${t}</div>`;
   let picHtml = ''; try{ picHtml = await blocoPicagens(); }catch(e){ console.error('picagens', e); }
   let alHtml = ''; try{ alHtml = await blocoAlertasRH(); }catch(e){ console.error('alertas RH', e); }
-  content.innerHTML = alHtml + indHtml + picHtml + ctBotao() + rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bhHtml + alteracoesHtml + rhBotaoUpload('form', 'Atualizar Formações (ficheiro Excel)') + formacaoHtml + fundHtml;
+  content.innerHTML = alHtml + indHtml + picHtml + ctBotao() + rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bhHtml + alteracoesHtml + rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + formacaoHtml + fundHtml;
 }
 
 // encontra o elemento do mesmo cartão do ficheiro (há ecrãs escondidos com os mesmos ids)
@@ -16332,19 +16332,20 @@ async function formOcrFoto(f){
   const txt = await valOcrImagem(f, null, true), L = String(txt || '').split(/\n/).map(x => x.trim()).filter(Boolean), rows = [];
   const eRow = x => /\d{2,9}\s+[A-Za-zÀ-ÿ]+.+?V\s*[cC]ast/.test(x || '');
   const iso = x => x.split('/').reverse().join('-');
-  L.forEach((l, i) => { const m = l.match(/(\d{2,9})\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]+?)\s+V\s*[cC]ast/); if(!m) return;
+  L.forEach((l, i) => { const m = l.match(/(\d{2,9})\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]+?)\s+V\s*[cC]ast/) || (l.match(/(?:^|\s)()([A-ZÀ-Ý][a-zà-ÿ]+(?:\s+[A-ZÀ-Ý][a-zà-ÿ]+){1,3})\s+V\s*[cC]ast/)); if(!m) return;
     // datas: na linha; senão nas 2 linhas seguintes (sem passar a outra linha da tabela); senão as da linha anterior lida
     const livre = x => x && !eRow(x) && !/\bN?[O0]K\b/.test(x), prox = livre(L[i + 1]) ? L[i + 1] : '';
     let ds = l.match(/\d{2}\/\d{2}\/\d{4}/g) || [];
     if(ds.length < 2){ const mais = [L[i + 1], L[i + 2]].filter((x, k) => livre(x) && (k === 0 || livre(L[i + 1]))).join(' ').match(/\d{2}\/\d{2}\/\d{4}/g) || []; if(!ds.length && mais.length) ds = mais; else if(ds.length === 1 && mais.length) ds.push(mais[mais.length - 1]); }
     let di, df; if(ds.length){ di = iso(ds[0]); df = ds[1] ? iso(ds[1]) : impISO(new Date(new Date(di + 'T12:00').getTime() + 6 * 86400000)); }
-    else if(rows.length){ di = rows[rows.length - 1].di; df = rows[rows.length - 1].df; } else return;
-    if(df < di) [di, df] = [df, di];
+    else { di = null; df = null; } // sem datas na foto (coluna cortada): preenchidas depois pelo mesmo curso ou pela data de hoje
+    if(di && df < di) [di, df] = [df, di];
     const ant = eRow(L[i - 1]) || /SAP\s*ID|Filtrar/i.test(L[i - 1] || '') ? '' : (L[i - 1] || '');
     const meio = l.replace(/^.*?V\s*[cC]ast\S*\s*/, '').replace(/\b(N?\s?[O0]\s?K)\b.*$/i, '');
     let curso = formNomeCurso(ant + ' ' + meio); if(!FORM_CURSOS.some(([re, n]) => n === curso)) curso = formNomeCurso(ant + ' ' + meio + ' ' + prox.replace(/\d{2}\/.*$/, ''));
-    const ok = formEstado(l); if(!FORM_CURSOS.some(([re, n]) => n === curso)){ if(ok !== false) return; curso = 'Formação por identificar (ver na plataforma)'; }
-    rows.push({sap: m[1].length >= 5 ? m[1] : '', nome: m[2].replace(/\s+/g, ' ').trim(), di, df, curso, ok}); });
+    let ok = formEstado(l); if(ok == null){ const vz = [L[i - 1], L[i + 1]].filter(x => x && !eRow(x)); for(const x of vz){ const e = formEstado(x); if(e != null){ ok = e; break; } } }
+    if(!FORM_CURSOS.some(([re, n]) => n === curso)){ if(ok !== false) return; curso = 'Formação por identificar (ver na plataforma)'; }
+    rows.push({sap: (m[1] || '').length >= 5 ? m[1] : '', nome: m[2].replace(/\s+/g, ' ').trim(), di, df, curso, ok}); });
   return rows;
 }
 let formLidas = [], formFotosSemLer = [];
@@ -16353,6 +16354,8 @@ async function formLerImagens(files, msg){
     let todas = []; formFotosSemLer = [];
     for(let i = 0; i < files.length; i++){ msg(`A ler a imagem ${i + 1} de ${files.length}… (pode demorar 20 a 40 segundos cada)`);
       const foto = /jpe?g|heic/i.test(files[i].type || files[i].name); let r = foto ? [] : await formOcrUma(files[i]); if(r.length < 2){ const r2 = await formOcrFoto(files[i]); if(r2.length > r.length) r = r2; } if(!r.length) formFotosSemLer.push(i + 1); todas = todas.concat(r); }
+    { const porC = {}; todas.filter(r => r.di).forEach(r => { porC[r.curso] = porC[r.curso] || r; }); const hj = impISO(new Date());
+      todas.forEach(r => { if(!r.di){ const o = porC[r.curso]; r.di = o ? o.di : hj; r.df = o ? o.df : impISO(new Date(Date.now() + 6 * 864e5)); r.semData = !o; } }); }
     // nome certo e número SAP pela lista de colaboradores
     const cols = await sb('loja_colaboradores?select=numero_pessoal,nome').catch(() => []) || [];
     const nN = t => impNorm(t || '').replace(/[^a-z ]/g, '').trim();
@@ -16370,7 +16373,7 @@ async function formLerImagens(files, msg){
 async function formGuardarLidas(){
   if(!formLidas.length || !soDona('guardar formações')) return;
   // OK na plataforma = formação feita; NOK = por fazer (pendente)
-  const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString(), feita: r.ok === true, feita_em: r.ok === true ? new Date().toISOString() : null}));
+  const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString(), feita: r.ok !== false, feita_em: r.ok !== false ? new Date().toISOString() : null})); // só NOK fica por fazer
   // a lista fica sempre a do último envio: apaga a anterior e grava a nova
   try{ await sb('loja_formacao_agendada?id=not.is.null', {method: 'DELETE'}); await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
   catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
