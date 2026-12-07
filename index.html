@@ -798,6 +798,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="h3s-pill claro" onclick="selectMenu('auditoria:Marketing','Auditoria Marketing')">📢 Marketing</button>
         </div>
           <button class="rp-nav-btn hidden" id="rp-btn-codigos" onclick="abrirCodigosEquipa()"><span class="rp-nav-ic">🔑</span><span><b>Códigos de acesso</b><small>gerar o código de entrada de cada colaborador</small></span></button>
+          <button class="rp-nav-btn" onclick="selectMenu('area:posicao','Posição na Área')"><span class="rp-nav-ic">🏆</span><span><b>Posição na área</b><small>em que lugar estamos na área do Hugo Silva</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('area:lflarea','Loja vs Área')"><span class="rp-nav-ic">🏁</span><span><b>Loja vs Área</b><small>ranking das lojas da área, LFL e quebra por secção</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>horários, banco de horas, formação</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>listas automáticas, reposição e plano de ação</small></span></button>
@@ -1717,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-06-2130b';
+const APP_V='2026-12-07-0950a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -4028,7 +4029,7 @@ async function comDesenharHistorico(p){
 
 
 // ===================== ÁREAS: VALIDADES, NOTAS DE CRÉDITO, VENDA SUGESTIVA =====================
-const AREA_TITULOS = {lflarea:'Loja vs Área', validades:'Gestão de Validades', notas:'Notas de Crédito', vendasugestiva:'Venda Sugestiva', relatorios:'Relatórios das auditorias'};
+const AREA_TITULOS = {posicao:'Posição na Área', lflarea:'Loja vs Área', validades:'Gestão de Validades', notas:'Notas de Crédito', vendasugestiva:'Venda Sugestiva', relatorios:'Relatórios das auditorias'};
 let areaAtual = null;
 // ===== Loja vs Área — mapa "Vendas LFL e Quebra Dia" (todas as lojas PD) =====
 const LFL_ID = 10;   // linha em loja_resumo_painel
@@ -4207,13 +4208,52 @@ function lflHtml(d){
   return h;
 }
 
+// Posição da loja 747 na área do Hugo Silva (Reunião de Operações — Novembro 2026). r = lugar (1.º = melhor), n = n.º de lojas
+const POS_AREA = {fonte: 'Reunião de Operações Hugo Silva · Novembro 2026', grupos: [
+  ['💶 Vendas', [
+    {t: 'Vendas LFL acumulado (até outubro)', v: '−1,9% · objetivo −10 pp', r: 42, n: 48},
+    {t: 'Vendas de 1 a 22 de novembro', v: '+1,0% vs 2025', r: 26, n: 48},
+    {t: 'Clientes acumulado (até outubro)', v: '−9%', r: 47, n: 51},
+    {t: 'Ticket médio (até outubro)', v: '20,8 € · +8%', r: 2, n: 48}]],
+  ['📉 Quebras', [
+    {t: 'Quebra acumulada (até outubro)', v: '−2,80% · orçamento −2,38%', r: 44, n: 48},
+    {t: 'Quebra de 1 a 22 de novembro', v: '−2,78% (2025: −2,84%)', r: 43, n: 48}]],
+  ['✅ Auditorias', [
+    {t: 'Auditoria de Recursos Humanos', v: '98%', r: 1, n: 48},
+    {t: 'Auditorias Administrativas', v: '87,1 · Muito Bom', r: 2, n: 46},
+    {t: 'Auditoria Melhoria Contínua', v: '98%', r: 2, n: 48},
+    {t: 'Plano Orientador (ano)', v: '96%', r: 2, n: 48},
+    {t: 'Segurança e Qualidade Alimentar (HACCP)', v: '96%', r: 4, n: 48},
+    {t: 'Controlo analítico', v: '97%', r: 9, n: 48},
+    {t: 'Auditoria de Ambiente', v: '85%', r: 15, n: 48}]],
+  ['👥 Recursos Humanos', [
+    {t: 'Consentimentos por validar no Hello', v: '2 por validar', r: 3, n: 48},
+    {t: 'Formação «Aqui para o Cliente» (novembro)', v: '98%', r: 4, n: 48},
+    {t: 'Férias gozadas (ano)', v: '101%', r: 4, n: 48},
+    {t: 'Formação — taxa de cumprimento (ano)', v: '91%', r: 7, n: 48},
+    {t: 'Alterações pontuais de horário', v: '2,4 por colaborador', r: 17, n: 48},
+    {t: 'Picagens manuais da gerência (ano)', v: '123', r: 32, n: 48},
+    {t: 'Picagens manuais da loja (ano)', v: '104', r: 33, n: 48},
+    {t: 'Banco de horas por gozar (4.º trimestre)', v: '59 h', r: 39, n: 48}]]]};
+function blocoPosicaoArea(){
+  const cor = (r, n) => r <= n / 3 ? ['#E7F4EA', '#1F7A33'] : r <= 2 * n / 3 ? ['#FFF4DC', '#9A6A00'] : ['#FBE3E1', '#B4231A'];
+  let h = `<div class="card" style="background:linear-gradient(135deg,#1F3A5F,#2E5C8A);color:#fff;"><div style="font-size:12px;opacity:.85;">Loja 747 · Viana do Castelo – Portuzelo</div><div style="font-size:19px;font-weight:800;margin-top:2px;">Em que lugar estamos na área do Hugo Silva</div><div style="font-size:11.5px;opacity:.8;margin-top:4px;">${POS_AREA.fonte} · 1.º = melhor da área</div></div>`;
+  POS_AREA.grupos.forEach(([g, L]) => {
+    const med = Math.round(L.reduce((a, x) => a + x.r / x.n, 0) / L.length * 48);
+    h += `<div class="section-title">${g} <span class="count">· posição média ≈ ${med}.º</span></div><div class="card" style="padding:6px 10px;">` + [...L].sort((a, b) => a.r / a.n - b.r / b.n).map(x => { const [bg, fg] = cor(x.r, x.n);
+      return `<div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #EEF0F3;"><div style="min-width:62px;text-align:center;background:${bg};color:${fg};border-radius:12px;padding:6px 4px;"><div style="font-size:20px;font-weight:900;line-height:1;">${x.r}.º</div><div style="font-size:10px;font-weight:700;">de ${x.n}</div></div>
+        <div style="flex:1;min-width:0;"><div style="font-size:13.5px;font-weight:700;">${x.t}</div><div style="font-size:12px;color:var(--ink-soft);">${x.v}</div><div style="height:5px;background:#EEF0F3;border-radius:3px;margin-top:5px;"><div style="height:5px;width:${Math.max(4, 100 - (x.r - 1) / (x.n - 1) * 100)}%;background:${fg};border-radius:3px;"></div></div></div></div>`; }).join('') + `</div>`; });
+  h += `<p class="com-ajuda" style="margin:6px 4px;">Verde = no terço de cima da área · amarelo = no meio · vermelho = no terço de baixo. Para quebras, picagens e banco de horas, 1.º é quem tem menos.</p>`;
+  return h;
+}
 async function renderArea(qual){
   areaAtual = qual;
   const t = document.getElementById('area-titulo'); if(t) t.textContent = AREA_TITULOS[qual] || '—';
   const box = document.getElementById('area-wrap'); if(!box) return;
   box.innerHTML = `<div class="card" style="color:var(--ink-soft);font-size:13px;">A carregar…</div>`;
   try{
-    if(qual === 'lflarea') box.innerHTML = await areaLflHtml();
+    if(qual === 'posicao') box.innerHTML = blocoPosicaoArea();
+    else if(qual === 'lflarea') box.innerHTML = await areaLflHtml();
     else if(qual === 'validades') box.innerHTML = await areaValidadesHtml();
     else if(qual === 'notas') box.innerHTML = (souDona() ? `<div class="card" style="margin-bottom:10px;"><input type="file" id="nc-fich" class="hidden" accept=".xlsx,.xls" onchange="ncCarregar(this)"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#nc-fich')||document.getElementById('nc-fich')).click()">📎 Carregar ficheiro Notas de Crédito (Excel)</button><div id="nc-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '') + `<p class="com-ajuda" style="margin:0 4px 10px;">A app fica só com as notas da loja 747. Valide cada uma aqui.</p><div class="card">${await blocoNotasCredito('area', true)}</div>`;
     else if(qual === 'relatorios') box.innerHTML = await areaRelatoriosHtml();
