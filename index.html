@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1135a';
+const APP_V='2026-12-07-1145a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15668,7 +15668,7 @@ async function impCompliance(wb){
   if(!cols.length) throw new Error('não há colaboradores na app para comparar');
   const antes = await impTodos('loja_formacao_compliance?select=id,numero_pessoal,observacoes').catch(() => []);
   const obsAnt = {}; (antes || []).forEach(x => { if(x.observacoes) obsAnt[k0(x.numero_pessoal)] = x.observacoes; });
-  const val = (r, i) => { const t = i >= 0 ? impTxt(r[i]) : ''; return t ? (/a formar|pendente/i.test(t) ? 'a formar' : t) : 'Formado'; };
+  const val = (r, i) => { const t = i >= 0 ? impTxt(r[i]) : ''; return t ? (/a formar|pendente|renovar|n[ãa]o formad/i.test(t) ? 'a formar' : t) : 'Formado'; }; // «Formação a renovar» também está por fazer
   const novos = cols.map(x => { const r = fich[k0(x.numero_pessoal)];
     return {numero_pessoal: x.numero_pessoal, nome: x.nome, codigo_conduta: r ? val(r, c.codigo_conduta) : 'Formado', data_privacy: r ? val(r, c.data_privacy) : 'Formado', politica_anticorrupcao: r ? val(r, c.politica_anticorrupcao) : 'Formado', seguranca_protecao: r ? val(r, c.seguranca_protecao) : 'Formado',
       observacoes: (r && c.obs >= 0 && impTxt(r[c.obs])) || obsAnt[k0(x.numero_pessoal)] || null, atualizado_em: new Date().toISOString()}; });
