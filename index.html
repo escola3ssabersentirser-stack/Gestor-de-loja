@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1815a';
+const APP_V='2026-12-07-2035a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -14403,6 +14403,42 @@ async function supCarregar(tipo, chave, forcar){ if(!forcar && supRow[tipo + cha
 async function supGravar(row){ const body = {tipo: row.tipo, chave: row.chave, dados: row.dados, responsavel: row.responsavel || null, atualizado_em: new Date().toISOString()};
   await sb('loja_supervisao?on_conflict=tipo,chave', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
 // ---------- HORÁRIO DO MÊS (plano da loja): quem está hoje e escala da gerência ----------
+// ---------- enviar mensagem a uma pessoa ou a várias (WhatsApp, SMS ou email) ----------
+const EQ_MODELOS = [
+  ['Lembrete de formação', 'Olá {nome} 😊 Lembrete: tem formação por fazer na plataforma. Faça-a assim que puder, por favor. Se precisar de ajuda, diga-me. Obrigada!'],
+  ['Picagem', 'Olá {nome}, lembro que a picagem é obrigatória à entrada, na pausa e à saída. Obrigada pela colaboração.'],
+  ['Assinar horário', 'Olá {nome} 😊 Tem horários por assinar no Hello. Pode assinar hoje, por favor? Obrigada!'],
+  ['Reunião', 'Olá {nome}, temos reunião de equipa no dia __ às __h. Conto contigo! Obrigada.'],
+  ['Agradecimento', 'Olá {nome} 😊 Obrigada pelo teu trabalho e dedicação. Faz toda a diferença na nossa loja!']];
+let eqMsgLista = [];
+function eqMsgAbrir(nums){
+  if(!soDona('enviar mensagens')) return;
+  eqMsgLista = (nums || []).map(n => ({n, ...(window.__eqPess || {})[n]})).filter(p => p.nome);
+  if(!eqMsgLista.length) return alert('Sem pessoas para enviar.');
+  let ov = document.getElementById('eq-msg'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'eq-msg'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:flex-end;justify-content:center;';
+  const um = eqMsgLista.length === 1;
+  ov.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:16px;">✍️ Mensagem ${um ? 'para ' + rpEsc(eqMsgLista[0].nome.split(' ')[0]) : 'para ' + eqMsgLista.length + ' pessoas'}</b><button class="econ-btn" style="margin:0;" onclick="document.getElementById('eq-msg').remove()">✕</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;">${EQ_MODELOS.map(([t], i) => `<button class="econ-btn" style="margin:0;font-size:12px;" onclick="document.getElementById('eq-msg-txt').value=EQ_MODELOS[${i}][1]">${t}</button>`).join('')}</div>
+    <textarea id="eq-msg-txt" rows="6" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;font-family:inherit;" placeholder="Escreva a mensagem… Use {nome} para pôr o primeiro nome de cada pessoa."></textarea>
+    <div style="font-size:11px;color:var(--ink-soft);margin:4px 0 10px;">{nome} é trocado pelo primeiro nome de cada pessoa.</div>
+    <div id="eq-msg-lista">${eqMsgLista.map((p, i) => { const tel = String(p.tel || '').replace(/\D/g, '');
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line);"><span style="font-size:13px;" id="eq-msg-n${i}">${rpEsc(p.nome)}</span><span style="display:flex;gap:4px;flex-shrink:0;">
+        ${tel ? `<button class="econ-btn" style="margin:0;background:#25D366;color:#fff;border-color:#25D366;" onclick="eqMsgEnviar(${i},'wa')">💬 WhatsApp</button><button class="econ-btn" style="margin:0;" onclick="eqMsgEnviar(${i},'sms')">SMS</button>` : '<small style="color:#9A6A00;">sem telefone</small>'}
+        ${p.mail ? `<button class="econ-btn" style="margin:0;" onclick="eqMsgEnviar(${i},'mail')">✉️</button>` : ''}</span></div>`; }).join('')}</div>
+    ${um ? '' : '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">O WhatsApp não envia para várias pessoas de uma vez: toque em cada pessoa. As enviadas ficam com ✓.</div>'}</div>`;
+  document.body.appendChild(ov); ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
+}
+function eqMsgEnviar(i, via){
+  const p = eqMsgLista[i], txt0 = (document.getElementById('eq-msg-txt') || {}).value || '';
+  if(!txt0.trim()) return alert('Escreva a mensagem primeiro.');
+  const txt = txt0.replace(/\{nome\}/g, lemPrimeiroNome ? lemPrimeiroNome(p.nome) : p.nome.split(' ')[0]), tel = String(p.tel || '').replace(/\D/g, '');
+  if(via === 'wa') lemWhats(tel, txt);
+  else if(via === 'sms') window.open(`sms:${tel}?body=${encodeURIComponent(txt)}`, '_self');
+  else window.open(`mailto:${p.mail}?subject=${encodeURIComponent('Loja 747 Portuzelo')}&body=${encodeURIComponent(txt)}`, '_self');
+  const el = document.getElementById('eq-msg-n' + i); if(el && !/✓/.test(el.textContent)) el.innerHTML = '✓ ' + el.innerHTML;
+}
 let horDiaVer = null;
 // quadro de pessoal (Nº pess., Nome completo, Dt.nascim., Entrada, Centro de custo, Denomin.Posição, HrsSm, Tipo de contrato…)
 function colabQuadroLinhas(wb){
@@ -16296,7 +16332,8 @@ async function renderFormacoesScreen(){
       const btn = 'display:inline-block;margin:4px 6px 0 0;padding:4px 9px;border-radius:14px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid var(--line);color:var(--navy);background:#F7F8FA;';
       const eqContactos = c => { if(!(currentUser && souDona())) return ''; const tel = String(c.telefone || '').replace(/\D/g, ''), t9 = tel.length === 9 ? '351' + tel : tel, mails = [c.email, c.email_trabalho].filter(Boolean);
         if(!tel && !mails.length) return `<div style="font-size:11px;color:#9A6A00;margin-top:3px;">Sem contactos na app</div>`;
-        return `<div>${tel ? `<a href="tel:${tel}" style="${btn}">📞 ${tel.replace(/(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}</a><a href="https://wa.me/${t9}" target="_blank" rel="noopener" style="${btn}color:#128C4A;">💬 WhatsApp</a>` : ''}${mails.map(m => `<a href="mailto:${rpEsc(m)}" style="${btn}">✉️ ${rpEsc(m)}</a>`).join('')}</div>`; };
+        window.__eqPess = window.__eqPess || {}; window.__eqPess[c.numero_pessoal] = {nome: c.nome, tel: c.telefone || '', mail: c.email || c.email_trabalho || ''};
+        return `<div><button type="button" onclick="eqMsgAbrir(['${rpEsc(c.numero_pessoal)}'])" style="${btn}background:#1F7A33;color:#fff;border-color:#1F7A33;">✍️ Enviar mensagem</button>${tel ? `<a href="tel:${tel}" style="${btn}">📞 ${tel.replace(/(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}</a><a href="https://wa.me/${t9}" target="_blank" rel="noopener" style="${btn}color:#128C4A;">💬 WhatsApp</a>` : ''}${mails.map(m => `<a href="mailto:${rpEsc(m)}" style="${btn}">✉️ ${rpEsc(m)}</a>`).join('')}</div>`; };
       const anos = d => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / (365.25 * 864e5)) : null, porS = {};
       eqH.forEach(c => { (porS[c.secao || 'Outros'] = porS[c.secao || 'Outros'] || []).push(c); });
       const h20 = eqH.filter(c => Number(c.horas_semana) && Number(c.horas_semana) < 40).length, termo = eqH.filter(c => c.fim_contrato && c.fim_contrato >= impISO(new Date())).sort((a, b) => a.fim_contrato < b.fim_contrato ? -1 : 1);
@@ -16306,6 +16343,9 @@ async function renderFormacoesScreen(){
         <div><div style="font-size:24px;font-weight:800;">${h20}</div><div style="font-size:11px;color:var(--ink-soft);">a tempo parcial</div></div>
         <div><div style="font-size:24px;font-weight:800;">${antM != null ? antM + ' a' : '—'}</div><div style="font-size:11px;color:var(--ink-soft);">antiguidade média</div></div></div>
         ${eqQ.length && eqQ[0].quadro_em ? `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Quadro carregado a ${new Date(eqQ[0].quadro_em).toLocaleDateString('pt-PT')}.</div>` : `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Carregue o Excel do quadro de pessoal nos ficheiros do dia para ficar atualizado.</div>`}</div>`;
+      if(currentUser && souDona()){ window.__eqPorSec = {}; Object.entries(porS).forEach(([sec, A]) => window.__eqPorSec[sec] = A.map(c => c.numero_pessoal));
+        x += `<div class="card"><b style="font-size:13.5px;">✍️ Mensagem para várias pessoas</b><div style="font-size:11.5px;color:var(--ink-soft);margin:2px 0 6px;">Escolha a secção ou todos. A mensagem é a mesma e vai pessoa a pessoa no WhatsApp.</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;"><button class="econ-btn" style="margin:0;" onclick="eqMsgAbrir(Object.values(window.__eqPorSec).flat())">Todos (${eqH.length})</button>${Object.entries(porS).map(([sec, A]) => `<button class="econ-btn" style="margin:0;" onclick="eqMsgAbrir(window.__eqPorSec[${JSON.stringify(sec).replace(/"/g, '&quot;')}])">${rpEsc(sec)} (${A.length})</button>`).join('')}</div></div>`; }
       if(termo.length) x += `<div class="card" style="border-left:5px solid #C77F12;"><b>📄 Contratos a termo</b>${termo.map(c => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line);font-size:13px;"><span>${rpEsc(c.nome)}</span><b>até ${impDDMM(c.fim_contrato)}/${c.fim_contrato.slice(2, 4)}</b></div>`).join('')}</div>`;
       x += Object.entries(porS).map(([sec, A]) => `<details class="card" style="padding:4px 12px;margin-bottom:8px;"><summary style="padding:8px 0;cursor:pointer;font-size:13.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);">· ${A.length}</span></summary>${A.map(c => { const a = anos(c.data_entrada);
         return `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><div style="display:flex;justify-content:space-between;gap:8px;"><b>${rpEsc(c.nome)}</b><span style="white-space:nowrap;color:var(--ink-soft);font-size:12px;">${c.horas_semana ? c.horas_semana + 'h' : ''}${a != null ? ' · ' + a + ' anos de casa' : ''}</span></div><div style="font-size:12px;color:var(--ink-soft);">${rpEsc(c.cargo || '')}${c.categoria ? ' · ' + rpEsc(c.categoria) : ''}</div>${eqContactos(c)}</div>`; }).join('')}</details>`).join('');
