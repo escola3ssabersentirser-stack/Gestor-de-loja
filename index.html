@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1520a';
+const APP_V='2026-12-07-1815a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16290,9 +16290,13 @@ async function renderFormacoesScreen(){
     const n11 = D.loja && D.loja.oc11 != null ? D.loja.oc11 : PP.reduce((t, p) => t + (p.oc11 || 0), 0), nTr = D.loja && D.loja.trocas != null ? D.loja.trocas : PP.reduce((t, p) => t + (p.trocas || 0), 0);
     const nTrAcima = PP.filter(p => p.trocas > IND_MAX_TROCAS).length, nAss = (aR || []).length;
     const mesN = m => m ? IMP_MESES[Number(m.slice(5, 7)) - 1].toLowerCase() : '';
-    const EQ = await sb('loja_colaboradores?select=numero_pessoal,nome,secao,cargo,categoria,data_entrada,horas_semana,contrato,fim_contrato,no_quadro,quadro_em&order=secao.asc,nome.asc').catch(() => []) || [];
+    const EQ = await sb('loja_colaboradores?select=numero_pessoal,nome,secao,cargo,categoria,data_entrada,horas_semana,contrato,fim_contrato,no_quadro,quadro_em,telefone,email,email_trabalho&order=secao.asc,nome.asc').catch(() => []) || [];
     const eqQ = EQ.filter(c => c.no_quadro), eqFora = EQ.filter(c => c.no_quadro === false), eqH = eqQ.length ? eqQ : EQ;
     const eqHtml = (() => { if(!EQ.length) return '<div class="card">Sem dados.</div>';
+      const btn = 'display:inline-block;margin:4px 6px 0 0;padding:4px 9px;border-radius:14px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid var(--line);color:var(--navy);background:#F7F8FA;';
+      const eqContactos = c => { if(!(currentUser && souDona())) return ''; const tel = String(c.telefone || '').replace(/\D/g, ''), t9 = tel.length === 9 ? '351' + tel : tel, mails = [c.email, c.email_trabalho].filter(Boolean);
+        if(!tel && !mails.length) return `<div style="font-size:11px;color:#9A6A00;margin-top:3px;">Sem contactos na app</div>`;
+        return `<div>${tel ? `<a href="tel:${tel}" style="${btn}">📞 ${tel.replace(/(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}</a><a href="https://wa.me/${t9}" target="_blank" rel="noopener" style="${btn}color:#128C4A;">💬 WhatsApp</a>` : ''}${mails.map(m => `<a href="mailto:${rpEsc(m)}" style="${btn}">✉️ ${rpEsc(m)}</a>`).join('')}</div>`; };
       const anos = d => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / (365.25 * 864e5)) : null, porS = {};
       eqH.forEach(c => { (porS[c.secao || 'Outros'] = porS[c.secao || 'Outros'] || []).push(c); });
       const h20 = eqH.filter(c => Number(c.horas_semana) && Number(c.horas_semana) < 40).length, termo = eqH.filter(c => c.fim_contrato && c.fim_contrato >= impISO(new Date())).sort((a, b) => a.fim_contrato < b.fim_contrato ? -1 : 1);
@@ -16304,7 +16308,7 @@ async function renderFormacoesScreen(){
         ${eqQ.length && eqQ[0].quadro_em ? `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Quadro carregado a ${new Date(eqQ[0].quadro_em).toLocaleDateString('pt-PT')}.</div>` : `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Carregue o Excel do quadro de pessoal nos ficheiros do dia para ficar atualizado.</div>`}</div>`;
       if(termo.length) x += `<div class="card" style="border-left:5px solid #C77F12;"><b>📄 Contratos a termo</b>${termo.map(c => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line);font-size:13px;"><span>${rpEsc(c.nome)}</span><b>até ${impDDMM(c.fim_contrato)}/${c.fim_contrato.slice(2, 4)}</b></div>`).join('')}</div>`;
       x += Object.entries(porS).map(([sec, A]) => `<details class="card" style="padding:4px 12px;margin-bottom:8px;"><summary style="padding:8px 0;cursor:pointer;font-size:13.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);">· ${A.length}</span></summary>${A.map(c => { const a = anos(c.data_entrada);
-        return `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><div style="display:flex;justify-content:space-between;gap:8px;"><b>${rpEsc(c.nome)}</b><span style="white-space:nowrap;color:var(--ink-soft);font-size:12px;">${c.horas_semana ? c.horas_semana + 'h' : ''}${a != null ? ' · ' + a + ' anos de casa' : ''}</span></div><div style="font-size:12px;color:var(--ink-soft);">${rpEsc(c.cargo || '')}${c.categoria ? ' · ' + rpEsc(c.categoria) : ''}</div></div>`; }).join('')}</details>`).join('');
+        return `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><div style="display:flex;justify-content:space-between;gap:8px;"><b>${rpEsc(c.nome)}</b><span style="white-space:nowrap;color:var(--ink-soft);font-size:12px;">${c.horas_semana ? c.horas_semana + 'h' : ''}${a != null ? ' · ' + a + ' anos de casa' : ''}</span></div><div style="font-size:12px;color:var(--ink-soft);">${rpEsc(c.cargo || '')}${c.categoria ? ' · ' + rpEsc(c.categoria) : ''}</div>${eqContactos(c)}</div>`; }).join('')}</details>`).join('');
       if(eqQ.length && eqFora.length) x += `<details class="card" style="padding:4px 12px;"><summary style="padding:8px 0;cursor:pointer;font-size:13px;color:#9A6A00;"><b>Na app mas não estão no quadro · ${eqFora.length}</b></summary><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">${eqFora.map(c => rpEsc(c.nome)).join(', ')}</div><div style="font-size:11px;color:var(--ink-soft);padding-bottom:8px;">Podem ser contratos temporários, saídas ou pessoas de outra loja. Continuam na app.</div></details>`;
       return x; })();
     const T = [
