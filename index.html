@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1100a';
+const APP_V='2026-12-07-1110a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16175,7 +16175,12 @@ async function renderFormacoesScreen(){
       impTodos('loja_picagens_manuais?select=data,n').catch(() => []), sb('loja_formacao_compliance?select=codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []),
       sb('loja_colaboradores?select=numero_pessoal,bh_positivo,bh_gozo,data_prevista_gozar_horas').catch(() => []), sb('loja_rh_indicadores?select=data_extracao,dados&order=data_extracao.desc&limit=1').catch(() => []),
       sb('loja_alteracoes_horario?assinado=eq.false&select=id').catch(() => [])]);
-    let marc = '', nMarc = 0; try{ marc = await blocoFormacoesMarcadas(); const R = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${impISO(new Date(Date.now() - 30 * 86400000))}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
+    let marc = '', nMarc = 0, formSecoes = ''; try{ const [ed, aaf] = await Promise.all([blocoFormacoesMarcadas('edu'), blocoFormacoesAAF()]);
+      const sec = (ic, t, sub, corpo, aberto) => `<details class="card" style="padding:0;margin-bottom:10px;" ${aberto ? 'open' : ''}><summary style="padding:12px 14px;cursor:pointer;font-weight:800;font-size:14.5px;">${ic} ${t} <small style="font-weight:500;color:var(--ink-soft);">${sub}</small></summary><div style="padding:0 10px 10px;">${corpo}</div></details>`;
+      formSecoes = sec('🛡️', 'Formação Compliance', 'código de conduta, privacidade, anticorrupção, segurança', form || '<div class="card">✓ Nada por fazer.</div>', true)
+        + sec('🧭', 'Formações AAF', 'percursos formativos', aaf, true)
+        + sec('🎓', 'Educação', 'convocatórias da Escola de Formação', ed, true);
+      marc = ed; const R = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${impISO(new Date(Date.now() - 30 * 86400000))}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
     const hojeM = impISO(new Date()).slice(0, 7), mesesP = [...new Set((pR || []).map(r => String(r.data).slice(0, 7)))].sort(), mP = mesesP.includes(hojeM) ? hojeM : mesesP[mesesP.length - 1];
     const nPic = (pR || []).filter(r => String(r.data).slice(0, 7) === mP).reduce((t, r) => t + (Number(r.n) || 1), 0);
     const nForm = (fR || []).filter(i => ['codigo_conduta', 'data_privacy', 'politica_anticorrupcao', 'seguranca_protecao'].some(k => i[k] === 'a formar')).length;
@@ -16188,7 +16193,7 @@ async function renderFormacoesScreen(){
     const mesN = m => m ? IMP_MESES[Number(m.slice(5, 7)) - 1].toLowerCase() : '';
     const T = [
       {id: 'pic', ic: '🖐️', t: 'Picagens manuais', v: nPic, ok: !nPic, s: mP ? 'em ' + mesN(mP) : 'sem dados', html: pic},
-      {id: 'form', ic: '🎓', t: 'Formação pendente', v: nForm + nMarc, ok: !(nForm + nMarc), s: nMarc ? `${nMarc} marcadas por fazer · ${nForm} compliance` : (nForm === 1 ? 'pessoa por formar' : 'pessoas por formar'), html: rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + marc + form},
+      {id: 'form', ic: '🎓', t: 'Formação pendente', v: nForm + nMarc, ok: !(nForm + nMarc), s: nMarc ? `${nMarc} marcadas por fazer · ${nForm} compliance` : (nForm === 1 ? 'pessoa por formar' : 'pessoas por formar'), html: rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + (formSecoes || (marc + form))},
       {id: 'bh', ic: '⏰', t: 'Banco de horas a gozar', v: cB.length, ok: !semDias, s: `com horas · ${semDias} sem dias marcados`, html: rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bh},
       {id: 'ass', ic: '✍️', t: 'Horários por assinar', v: nAss, ok: !nAss, s: 'no Hello', html: alt},
       {id: 'dom', ic: '☀️', t: 'Domingos', v: nDom, ok: !nDom, s: 'abaixo do ritmo', html: dom},
@@ -16538,14 +16543,16 @@ async function formMarcarFeita(id, v){
   try{ await sb('loja_formacao_agendada?id=eq.' + id, {method: 'PATCH', body: JSON.stringify({feita: !!v, feita_em: v ? new Date().toISOString() : null})}); }catch(e){ return alert('Não consegui guardar.'); }
   renderFormacoesScreen();
 }
-async function blocoFormacoesMarcadas(){
+const FORM_EH_AAF = c => /percurso\s+formativo|\baaf\b/i.test(c || '');
+async function blocoFormacoesMarcadas(tipo){
   const hoje = impISO(new Date()), lim = impISO(new Date(Date.now() - 30 * 86400000));
-  const R = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || []).filter(r => !r.feita); // as feitas (✓) saem da lista
-  if(!R.length) return '';
+  const R = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || []).filter(r => !r.feita) // as feitas (✓) saem da lista
+    .filter(r => !tipo || (tipo === 'aaf' ? FORM_EH_AAF(r.curso) : !FORM_EH_AAF(r.curso)));
+  if(!R.length) return tipo ? `<div class="card" style="font-size:13px;color:#1F7A33;">✓ Nada por fazer.</div>` : '';
   const dona = currentUser && souDona(), porCurso = {};
   R.forEach(r => { const k = r.curso + '|' + r.data_fim; (porCurso[k] = porCurso[k] || []).push(r); });
   const pend = R.filter(r => !r.feita).length;
-  let h = `<div class="section-title">📅 Formações marcadas <span class="count">· ${pend} por fazer</span></div>`;
+  let h = tipo ? '' : `<div class="section-title">📅 Formações marcadas <span class="count">· ${pend} por fazer</span></div>`;
   h += Object.values(porCurso).map(L => { const c = L[0], dias = Math.round((new Date(c.data_fim + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 86400000), fim = dias < 0;
     const falta = L.filter(r => !r.feita).length, cor = fim ? '#6B7785' : dias <= 2 ? '#B4231A' : '#C77F12';
     return `<div class="card" style="padding:10px 12px;margin-bottom:8px;border-left:5px solid ${falta ? cor : '#1F7A33'};">
@@ -16555,7 +16562,15 @@ async function blocoFormacoesMarcadas(){
       ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px;">
         ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} onchange="formMarcarFeita(${r.id},this.checked)" style="width:20px;height:20px;accent-color:#1F7A33;">` : (r.feita ? '✅' : '⬜')}
         <span style="${r.feita ? 'color:var(--ink-soft);text-decoration:line-through;' : ''}">${rpEsc(r.nome)}</span></div>`).join('')}</div>`; }).join('');
-  if(dona) h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Só aparecem as formações por fazer. Toque no quadrado quando a pessoa fizer a formação e ela sai da lista.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
+  if(dona && tipo !== 'aaf') h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Só aparecem as formações por fazer. Toque no quadrado quando a pessoa fizer a formação e ela sai da lista.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
+  return h;
+}
+async function blocoFormacoesAAF(){
+  let h = await blocoFormacoesMarcadas('aaf');
+  const P = await sb('loja_formacoes_percurso?select=*&order=data_prevista.asc').catch(() => []) || [];
+  const pend = P.filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || ''));
+  if(pend.length){ h = h.replace(/<div class="card" style="font-size:13px;color:#1F7A33;">✓ Nada por fazer.<\/div>/, '');
+    h += `<div class="card" style="padding:10px 12px;"><b style="font-size:13px;">Percursos formativos registados</b>${pend.map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><span><b>${rpEsc(r.nome || r.numero_pessoal)}</b><br><small style="color:var(--ink-soft);">${rpEsc(r.curso || '')}</small></span><span style="font-size:11.5px;color:var(--ink-soft);white-space:nowrap;">${r.data_prevista ? 'até ' + impDDMM(r.data_prevista) : 'sem data'}</span></div>`).join('')}</div>`; }
   return h;
 }
 async function blocoFormacaoCompliance(){
