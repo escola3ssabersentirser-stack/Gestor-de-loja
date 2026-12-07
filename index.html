@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1110a';
+const APP_V='2026-12-07-1135a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15228,6 +15228,9 @@ async function rhCarregar(input, tipo){
   const todos = [...(input.files || [])], f = todos[0]; input.value = ''; if(!f || !soDona('atualizar os dados de RH')) return;
   const est = document.getElementById('rh-estado-' + tipo); const msg = t => { if(est) est.innerHTML = t; };
   // Excel com capturas de ecrã coladas (ex.: formação pendente): tirar as imagens de dentro e lê-las
+  // Excel com a tabela das convocatórias em texto (SAP ID, Nome, Curso, OK/NOK…)
+  if(tipo === 'form' && /\.(xlsx|xls|xlsm|csv)$/i.test(f.name)){ try{ if(typeof XLSX === 'undefined') await infoCarregarScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const fr = formLerTabelaExcel(XLSX.read(await f.arrayBuffer(), {type: 'array', cellDates: true})); if(fr.length){ msg(`Encontrei ${fr.length} linhas de formação no Excel.`); return formLerImagens([], msg, fr); } }catch(e){ console.warn('formação excel', e); } }
   if(tipo === 'form' && /\.xlsx$/i.test(f.name)){ try{ await infoCarregarScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
     const z = await JSZip.loadAsync(await f.arrayBuffer()), ims = Object.keys(z.files).filter(n => /^xl\/media\/.+\.(png|jpe?g)$/i.test(n)).sort((a, b) => (Number((a.match(/(\d+)\.\w+$/) || [])[1]) || 0) - (Number((b.match(/(\d+)\.\w+$/) || [])[1]) || 0));
     if(ims.length){ const fs = []; for(const n of ims){ const b = await z.file(n).async('blob'); fs.push(new File([b], n.split('/').pop(), {type: /png$/i.test(n) ? 'image/png' : 'image/jpeg'})); }
@@ -16527,6 +16530,7 @@ async function formGuardarLidas(semAviso){
     for(const r of body){ const ids = [...new Set([...(mapa[kP(r) + '|' + kC(r.curso)] || []), ...(mapa[impNorm(r.nome) + '|' + kC(r.curso)] || [])])];
       if(ids.length){ await sb(`loja_formacao_agendada?id=in.(${ids.join(',')})`, {method: 'PATCH', body: JSON.stringify({sap: r.sap || undefined, data_inicio: r.data_inicio, data_fim: r.data_fim, feita: r.feita, feita_em: r.feita_em, origem: 'imagem', atualizado_em: r.atualizado_em})}); atual++; }
       else ins.push(r); }
+    { const vi = new Set(); for(let i = ins.length - 1; i >= 0; i--){ const k = impNorm(ins[i].nome) + '|' + ins[i].curso + '|' + ins[i].data_inicio; if(vi.has(k)) ins.splice(i, 1); else vi.add(k); } }
     if(ins.length){ await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(ins)}); novos = ins.length; }
   }catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
   if(!semAviso) alert(`✓ Guardado: ${atual} atualizada${atual === 1 ? '' : 's'} e ${novos} nova${novos === 1 ? '' : 's'}.`);
