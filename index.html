@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1215a';
+const APP_V='2026-12-07-1440a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16621,9 +16621,12 @@ async function formMarcarFeita(id, v){
 const FORM_EH_AAF = c => /percurso\s+formativo|\baaf\b/i.test(c || '');
 async function blocoFormacoesMarcadas(tipo){
   const hoje = impISO(new Date()), lim = impISO(new Date(Date.now() - 30 * 86400000));
-  const R = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || []).filter(r => !r.feita) // as feitas (✓) saem da lista
+  const TODAS = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || [])
     .filter(r => !tipo || (tipo === 'aaf' ? FORM_EH_AAF(r.curso) : !FORM_EH_AAF(r.curso)));
-  if(!R.length) return tipo ? `<div class="card" style="font-size:13px;color:#1F7A33;">✓ Nada por fazer.</div>` : '';
+  const R = TODAS.filter(r => !r.feita); // as feitas (✓) saem da lista de cima e ficam em «Feitas»
+  const FEITAS = TODAS.filter(r => r.feita), porCF = {}; FEITAS.forEach(r => { (porCF[r.curso] = porCF[r.curso] || []).push(r); });
+  const blocoFeitas = FEITAS.length ? `<details class="card" style="padding:4px 12px;margin-bottom:8px;"><summary style="padding:8px 0;cursor:pointer;font-size:13px;color:#1F7A33;"><b>✓ Feitas (OK) · ${FEITAS.length}</b></summary>${Object.entries(porCF).map(([c, L]) => `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;"><b>${rpEsc(c)}</b> <span style="color:var(--ink-soft);">· ${L.length}</span><div style="color:var(--ink-soft);">${L.map(r => `${currentUser && souDona() ? `<a href="#" title="voltar a pôr por fazer" onclick="event.preventDefault();formMarcarFeita(${r.id},false)" style="color:inherit;">${rpEsc(r.nome)}</a>` : rpEsc(r.nome)}`).join(', ')}</div></div>`).join('')}</details>` : '';
+  if(!R.length) return tipo ? `<div class="card" style="font-size:13px;color:#1F7A33;">✓ Nada por fazer.</div>` + blocoFeitas : '';
   const dona = currentUser && souDona(), porCurso = {};
   R.forEach(r => { const k = r.curso + '|' + r.data_fim; (porCurso[k] = porCurso[k] || []).push(r); });
   const pend = R.filter(r => !r.feita).length;
@@ -16637,7 +16640,8 @@ async function blocoFormacoesMarcadas(tipo){
       ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px;">
         ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} onchange="formMarcarFeita(${r.id},this.checked)" style="width:20px;height:20px;accent-color:#1F7A33;">` : (r.feita ? '✅' : '⬜')}
         <span style="${r.feita ? 'color:var(--ink-soft);text-decoration:line-through;' : ''}">${rpEsc(r.nome)}</span></div>`).join('')}</div>`; }).join('');
-  if(dona && tipo !== 'aaf') h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Só aparecem as formações por fazer. Toque no quadrado quando a pessoa fizer a formação e ela sai da lista.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
+  h += blocoFeitas;
+  if(dona && tipo !== 'aaf') h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Em cima ficam as formações por fazer. Toque no quadrado quando a pessoa fizer a formação e ela passa para «Feitas». Em «Feitas», toque no nome para voltar a pôr por fazer.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
   return h;
 }
 async function blocoFormacoesAAF(){
