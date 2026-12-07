@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1145a';
+const APP_V='2026-12-07-1215a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -3664,6 +3664,8 @@ async function importarFicheirosDia(input){
       if(!tipo){ const te = impTipoExtra(wb, f.name); if(te){ l.tipo = IMP_NOMES[te]; l.k = te; lidos.push({l, extra: te, f, tipo: te, nome: f.name}); continue; } }
       if(tipo === 'markdown'){ l.ok = 'skip'; l.tipo = 'Relatório de markdown — já não é usado'; l.msg = 'O markdown saiu da app. Este ficheiro foi ignorado.'; continue; }
       if(tipo === 'naousado'){ l.ok = 'skip'; l.tipo = 'Não é preciso'; l.msg = 'A app agora só usa vendas e quebras — este ficheiro foi ignorado.'; continue; }
+      if(!tipo && wb.SheetNames.some(n => /^plano$/i.test(n.trim()))){ l.tipo = 'Horário do mês → Supervisão › Quem está'; l.k = 'horario';
+        try{ l.msg = await horImportarPlano(wb); l.ok = true; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); } mostrar(false); continue; }
       if(!tipo){ // formação pendente: tabela das convocatórias em texto ou capturas coladas no Excel
         let fr = []; try{ fr = formLerTabelaExcel(wb); }catch(e){}
         let fimg = []; if(!fr.length){ try{ await infoCarregarScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'); const z = await JSZip.loadAsync(bufX);
@@ -14396,12 +14398,81 @@ function supHoraAtual(){ const m = new Date().getHours() * 60 + new Date().getMi
 async function supCarregar(tipo, chave, forcar){ if(!forcar && supRow[tipo + chave]) return supRow[tipo + chave]; const r = await sb(`loja_supervisao?tipo=eq.${tipo}&chave=eq.${encodeURIComponent(chave)}&select=*`).catch(() => []); supRow[tipo + chave] = (r && r[0]) || {tipo, chave, dados: {}}; return supRow[tipo + chave]; }
 async function supGravar(row){ const body = {tipo: row.tipo, chave: row.chave, dados: row.dados, responsavel: row.responsavel || null, atualizado_em: new Date().toISOString()};
   await sb('loja_supervisao?on_conflict=tipo,chave', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
+// ---------- HORÁRIO DO MÊS (plano da loja): quem está hoje e escala da gerência ----------
+let horDiaVer = null;
+async function horImportarPlano(wb){
+  const sh = wb.Sheets[wb.SheetNames.find(n => /^plano$/i.test(n.trim())) || wb.SheetNames[0]], R = XLSX.utils.sheet_to_json(sh, {header: 1, raw: false, defval: ''});
+  const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const t0 = String((R[0] || [])[0] || ''), mm = impNorm(t0).match(/(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+(\d{4})/);
+  if(!mm) throw new Error('não encontrei o mês (ex.: «Dezembro 2026») na primeira linha');
+  const mes = `${mm[2]}-${String(MESES.map(impNorm).indexOf(mm[1]) + 1).padStart(2, '0')}`;
+  const hi = R.findIndex(r => r.some(c => /nome colaborador/i.test(String(c)))); if(hi < 0) throw new Error('não encontrei a linha «Nome Colaborador»');
+  const cols = R[hi].map((c, i) => ({i, d: Number((String(c).match(/(\d{1,2})\s*$/) || [])[1])})).filter(x => x.d >= 1 && x.d <= 31 && x.i >= 2);
+  let secao = ''; const linhas = [];
+  R.slice(hi + 1).forEach(r => { const a = String(r[0] || '').trim(), b = String(r[1] || '').trim();
+    if(/^\d{3,4}\s+\D/.test(a) && !b){ secao = a.replace(/^\d{3,4}\s+/, ''); return; }
+    if(!/^\d{5,9}$/.test(a.replace(/\s/g, '')) || !b) return;
+    const dias = {}; cols.forEach(c => { const v = String(r[c.i] || '').trim().toUpperCase(); if(v) dias[c.d] = v; });
+    linhas.push({mes, numero: a.replace(/\D/g, '').padStart(8, '0'), nome: b, secao, dias, atualizado_em: new Date().toISOString()}); });
+  if(!linhas.length) throw new Error('não encontrei colaboradores no plano');
+  const shC = wb.Sheets[wb.SheetNames.find(n => /^hor[áa]rio$/i.test(n.trim()))], cod = [];
+  if(shC) XLSX.utils.sheet_to_json(shC, {header: 1, raw: false, defval: ''}).forEach(r => { const k = String(r[0] || '').trim().toUpperCase(), h = x => (String(x || '').match(/(\d{1,2}):(\d{2})/) || []).slice(1).map(v => v.padStart(2, '0')).join(':');
+    if(/^[A-Z]{1,2}\d{1,3}$/.test(k) && h(r[1])) cod.push({codigo: k, entrada: h(r[1]), pausa_ini: h(r[2]) === '00:00' ? '' : h(r[2]), pausa_fim: h(r[3]) === '00:00' ? '' : h(r[3]), saida: h(r[4]), atualizado_em: new Date().toISOString()}); });
+  await sb('loja_horario_mes?on_conflict=mes,numero', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(linhas)});
+  if(cod.length) await sb('loja_horario_codigos?on_conflict=codigo', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(cod)});
+  const ger = linhas.filter(x => /direc|ger[êe]n/i.test(x.secao)).length;
+  return `${linhas.length} colaboradores (${ger} da gerência) · ${cod.length} códigos de horário · ${impTitulo(MESES[Number(mes.slice(5)) - 1])} — veja em Supervisão › 👥 Quem está`;
+}
+function horInfo(code, C){
+  const c = String(code || '').toUpperCase(), x = C[c];
+  if(!c) return {t: '—', folga: true};
+  if(!x) return {t: c === 'FO' ? 'Folga' : /^FE|^FER/.test(c) ? 'Férias' : c === 'F' ? 'Feriado/Falta' : c === 'A' ? 'Ausente' : c, folga: true, cod: c};
+  return {t: `${x.entrada}–${x.saida}`, ent: x.entrada, sai: x.saida, pausa: x.pausa_ini ? `${x.pausa_ini}–${x.pausa_fim}` : '', ab: x.entrada <= '07:00', fe: x.saida >= '20:00', cod: c};
+}
+async function horBlocoEquipa(){
+  const hoje = impISO(new Date()); if(!horDiaVer) horDiaVer = hoje;
+  const mes = horDiaVer.slice(0, 7), dia = Number(horDiaVer.slice(8));
+  const [L, CC] = await Promise.all([sb(`loja_horario_mes?mes=eq.${mes}&select=numero,nome,secao,dias&order=secao.asc,nome.asc`).catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]);
+  const C = {}; (CC || []).forEach(c => C[c.codigo] = c);
+  const mudar = n => { const d = new Date(horDiaVer + 'T12:00:00'); d.setDate(d.getDate() + n); return impISO(d); };
+  const dt = new Date(horDiaVer + 'T12:00:00');
+  let h = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <button class="econ-btn" style="margin:0;" onclick="horDiaVer='${mudar(-1)}';renderSupervisao()">‹</button>
+      <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b>${horDiaVer === hoje ? '<div style="font-size:11.5px;color:#1F7A33;font-weight:700;">hoje</div>' : `<div><a href="#" onclick="event.preventDefault();horDiaVer=null;renderSupervisao()" style="font-size:11.5px;">voltar a hoje</a></div>`}</div>
+      <button class="econ-btn" style="margin:0;" onclick="horDiaVer='${mudar(1)}';renderSupervisao()">›</button></div></div>`;
+  if(!(L || []).length) return h + `<div class="card" style="font-size:13px;color:var(--ink-soft);">Ainda não há horário carregado para este mês. Carregue o Excel do horário (folhas «Plano» e «Horário») nos ficheiros do dia, no início da app.</div>`;
+  const ger = L.filter(x => /direc|ger[êe]n/i.test(x.secao || '')), resto = L.filter(x => !ger.includes(x));
+  const linhaP = x => { const i = horInfo((x.dias || {})[dia], C);
+    return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);${i.folga ? 'opacity:.55;' : ''}"><span style="font-size:13.5px;"><b>${rpEsc(x.nome)}</b>${i.pausa ? `<br><small style="color:var(--ink-soft);">pausa ${i.pausa}</small>` : ''}</span>
+      <span style="text-align:right;white-space:nowrap;"><b style="font-size:13.5px;">${i.t}</b>${i.ab ? ' <span style="background:#E3ECF7;color:#1F3A5F;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;">abertura</span>' : ''}${i.fe ? ' <span style="background:#1F3A5F;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;">fecho</span>' : ''}<br><small style="color:var(--ink-soft);">${rpEsc(i.cod || '')}</small></span></div>`; };
+  const gHoje = ger.map(x => ({x, i: horInfo((x.dias || {})[dia], C)})), temAb = gHoje.some(g => g.i.ab), temFe = gHoje.some(g => g.i.fe);
+  h += `<div class="section-title">🧑‍💼 Gerência de serviço</div><div class="card" style="padding:6px 12px;">${!temAb || !temFe ? `<div style="font-size:12.5px;color:#B4231A;font-weight:700;padding:6px 0;">⚠ ${!temAb ? 'Ninguém da gerência na abertura' : ''}${!temAb && !temFe ? ' · ' : ''}${!temFe ? 'Ninguém da gerência no fecho' : ''}</div>` : ''}
+    ${[...ger].sort((a, b) => (horInfo((a.dias || {})[dia], C).ent || '99') < (horInfo((b.dias || {})[dia], C).ent || '99') ? -1 : 1).map(linhaP).join('')}</div>`;
+  const porS = {}; resto.forEach(x => { (porS[x.secao || 'Outros'] = porS[x.secao || 'Outros'] || []).push(x); });
+  h += `<div class="section-title">👥 Equipa por secção</div>` + Object.entries(porS).map(([sec, A]) => { const trab = A.filter(x => !horInfo((x.dias || {})[dia], C).folga);
+    return `<details class="card" style="padding:4px 12px;margin-bottom:8px;"><summary style="padding:8px 0;cursor:pointer;font-size:13.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);">· ${trab.length} a trabalhar de ${A.length}</span></summary>${[...A].sort((a, b) => (horInfo((a.dias || {})[dia], C).ent || '99') < (horInfo((b.dias || {})[dia], C).ent || '99') ? -1 : 1).map(linhaP).join('')}</details>`; }).join('');
+  // escala do mês da gerência
+  const nDias = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate(), DS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  const dow = d => new Date(`${mes}-${String(d).padStart(2, '0')}T12:00:00`).getDay();
+  const th = 'font-size:10px;color:var(--ink-soft);font-weight:700;text-align:center;padding:2px 1px;';
+  const cnt = x => { let ab = 0, fe = 0, fo = 0, dom = 0, fdsLivre = 0; for(let d = 1; d <= nDias; d++){ const i = horInfo((x.dias || {})[d], C); if(i.ab) ab++; if(i.fe) fe++; if(i.cod === 'FO') fo++; if(dow(d) === 0 && !i.folga) dom++; if(dow(d) === 6 && d < nDias && horInfo((x.dias || {})[d], C).folga && horInfo((x.dias || {})[d + 1], C).folga) fdsLivre++; } return {ab, fe, fo, dom, fdsLivre}; };
+  const semAb = [], semFe = []; for(let d = 1; d <= nDias; d++){ const g = ger.map(x => horInfo((x.dias || {})[d], C)); if(!g.some(i => i.ab)) semAb.push(d); if(!g.some(i => i.fe)) semFe.push(d); }
+  h += `<div class="section-title">📅 Escala da gerência · ${impTitulo(dt.toLocaleDateString('pt-PT', {month: 'long'}))}</div><div class="card" style="padding:8px;"><div style="overflow-x:auto;"><table style="border-collapse:separate;border-spacing:2px;font-size:10.5px;">
+    <tr><th style="${th}text-align:left;position:sticky;left:0;background:#fff;">Nome</th>${Array.from({length: nDias}, (_, k) => `<th style="${th}${k + 1 === dia ? 'color:#1F7A33;' : ''}${dow(k + 1) === 0 ? 'color:#B4231A;' : ''}">${DS[dow(k + 1)]}<br>${k + 1}</th>`).join('')}<th style="${th}">Abert.</th><th style="${th}">Fecho</th><th style="${th}">Folgas</th><th style="${th}">Dom. trab.</th><th style="${th}">FDS livres</th></tr>
+    ${ger.map(x => { const c = cnt(x); return `<tr><td style="font-weight:700;white-space:nowrap;padding-right:6px;position:sticky;left:0;background:#fff;">${rpEsc(String(x.nome).split(' ')[0])}</td>${Array.from({length: nDias}, (_, k) => { const i = horInfo((x.dias || {})[k + 1], C);
+      return `<td title="${rpEsc(i.t)}" style="text-align:center;padding:3px 1px;min-width:30px;border-radius:4px;font-weight:700;${k + 1 === dia ? 'outline:2px solid #1F7A33;' : ''}background:${i.folga ? '#EEF0F3' : i.fe ? '#1F3A5F' : i.ab ? '#CFE0F3' : '#F7F8FA'};color:${i.folga ? '#8A939E' : i.fe ? '#fff' : '#1B1F24'};">${rpEsc(i.cod === 'FO' ? 'FO' : (i.ent || i.cod || '').slice(0, 5))}</td>`; }).join('')}
+      <td style="text-align:center;font-weight:800;">${c.ab}</td><td style="text-align:center;font-weight:800;">${c.fe}</td><td style="text-align:center;">${c.fo}</td><td style="text-align:center;">${c.dom}</td><td style="text-align:center;">${c.fdsLivre}</td></tr>`; }).join('')}</table></div>
+    <div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Em cada dia aparece a hora de entrada. Azul claro = abertura (entra até às 7h) · azul escuro = fecho (sai às 20h ou depois) · cinzento = folga.</div>
+    ${semAb.length || semFe.length ? `<div style="font-size:12px;color:#B4231A;font-weight:700;margin-top:6px;">${semAb.length ? `⚠ Dias sem gerência na abertura: ${semAb.join(', ')}` : ''}${semAb.length && semFe.length ? '<br>' : ''}${semFe.length ? `⚠ Dias sem gerência no fecho: ${semFe.join(', ')}` : ''}</div>` : `<div style="font-size:12px;color:#1F7A33;font-weight:700;margin-top:6px;">✓ Todos os dias têm gerência na abertura e no fecho.</div>`}</div>`;
+  return h;
+}
 async function renderSupervisao(){
   const content = document.getElementById('supervisao-content'); if(!content) return;
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#1F7A33', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';renderSupervisao()">${t}</button>`;
-  let h = `<div class="card" style="display:flex;gap:6px;">${tab('volta', '🚶 Volta à loja')}${tab('semana', '📅 Planeamento da semana')}</div>`;
+  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('volta', '🚶 Volta à loja')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}</div>`;
+  if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
   if(supVista === 'volta'){
     const row = await supCarregar('volta', supData), D = row.dados || {};
     const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
