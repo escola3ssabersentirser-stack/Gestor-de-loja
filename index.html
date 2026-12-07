@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-1440a';
+const APP_V='2026-12-07-1520a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -3660,10 +3660,14 @@ async function importarFicheirosDia(input){
       const bufX = await f.arrayBuffer();
       try{ if(lflEhMapa(lflLerOriginal(bufX, true).SheetNames)){ l.tipo = IMP_NOMES.lflarea; l.k = 'lflarea'; lidos.push({l, wb: lflLerOriginal(bufX), tipo: 'lflarea', nome: f.name}); continue; } }catch(e){}
       const wb = XLSX.read(bufX, {type:'array'});
+      { const qd = colabQuadroLinhas(wb); if(qd.length && qd.some(x => x.cargo || x.data_entrada)){ l.tipo = 'Quadro de pessoal → Recursos Humanos › Pessoas'; l.k = 'quadro';
+        try{ l.msg = await colabQuadroGuardar(qd); l.ok = true; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); } mostrar(false); continue; } }
       let tipo = impTipo(wb);
       if(!tipo){ const te = impTipoExtra(wb, f.name); if(te){ l.tipo = IMP_NOMES[te]; l.k = te; lidos.push({l, extra: te, f, tipo: te, nome: f.name}); continue; } }
       if(tipo === 'markdown'){ l.ok = 'skip'; l.tipo = 'Relatório de markdown — já não é usado'; l.msg = 'O markdown saiu da app. Este ficheiro foi ignorado.'; continue; }
       if(tipo === 'naousado'){ l.ok = 'skip'; l.tipo = 'Não é preciso'; l.msg = 'A app agora só usa vendas e quebras — este ficheiro foi ignorado.'; continue; }
+      if(!tipo){ const qd = colabQuadroLinhas(wb); if(qd.length){ l.tipo = 'Quadro de pessoal → Recursos Humanos › Pessoas'; l.k = 'quadro';
+        try{ l.msg = await colabQuadroGuardar(qd); l.ok = true; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); } mostrar(false); continue; } }
       if(!tipo && wb.SheetNames.some(n => /^plano$/i.test(n.trim()))){ l.tipo = 'Horário do mês → Supervisão › Quem está'; l.k = 'horario';
         try{ l.msg = await horImportarPlano(wb); l.ok = true; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); } mostrar(false); continue; }
       if(!tipo){ // formação pendente: tabela das convocatórias em texto ou capturas coladas no Excel
@@ -14400,6 +14404,27 @@ async function supGravar(row){ const body = {tipo: row.tipo, chave: row.chave, d
   await sb('loja_supervisao?on_conflict=tipo,chave', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)}); }
 // ---------- HORÁRIO DO MÊS (plano da loja): quem está hoje e escala da gerência ----------
 let horDiaVer = null;
+// quadro de pessoal (Nº pess., Nome completo, Dt.nascim., Entrada, Centro de custo, Denomin.Posição, HrsSm, Tipo de contrato…)
+function colabQuadroLinhas(wb){
+  for(const sn of wb.SheetNames){ const R = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: true, defval: ''});
+    const hi = R.findIndex(r => r.some(c => /^n[ºo°]\s*pess/i.test(String(c).trim())) && r.some(c => /nome completo/i.test(String(c))));
+    if(hi < 0) continue; const H = R[hi].map(c => impNorm(String(c))), ix = re => H.findIndex(h => re.test(h));
+    const iN = ix(/^n.\s*pess/), iNome = ix(/nome completo/), iNasc = ix(/nascim/), iEnt = ix(/^entrada/), iCC = ix(/centro de custo/), iPos = ix(/posi/), iCat = ix(/categoria/), iH = ix(/^hrs|horas/), iCt = ix(/tipo de contrato/), iFim = ix(/fim contr/);
+    const dt = v => { if(v instanceof Date) return impISO(v); if(typeof v === 'number' && v > 1000) return impISO(new Date(Math.round((v - 25569) * 864e5))); const m = String(v || '').match(/(\d{2})[.\/-](\d{2})[.\/-](\d{4})/); return m && m[3] !== '0000' ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+    const L = R.slice(hi + 1).filter(r => /^\d{5,9}$/.test(String(r[iN]).trim()) && String(r[iNome]).trim()).map(r => { const nasc = dt(r[iNasc]);
+      return {numero_pessoal: String(r[iN]).trim().padStart(8, '0'), nome: String(r[iNome]).trim(), secao: iCC >= 0 ? String(r[iCC]).trim() || null : undefined, cargo: iPos >= 0 ? String(r[iPos]).trim() || null : undefined,
+        categoria: iCat >= 0 ? String(r[iCat]).trim() || null : null, data_nascimento: nasc, dia_aniversario: nasc ? Number(nasc.slice(8)) : undefined, mes_aniversario: nasc ? Number(nasc.slice(5, 7)) : undefined,
+        data_entrada: iEnt >= 0 ? dt(r[iEnt]) : null, horas_semana: iH >= 0 && r[iH] !== '' ? Number(r[iH]) : null, contrato: iCt >= 0 ? String(r[iCt]).trim() || null : null, fim_contrato: iFim >= 0 ? dt(r[iFim]) : null}; });
+    if(L.length >= 3) return L; }
+  return [];
+}
+async function colabQuadroGuardar(L){
+  const agora = new Date().toISOString(), seen = new Set(), body = L.filter(x => !seen.has(x.numero_pessoal) && seen.add(x.numero_pessoal)).map(x => { const o = {...x, no_quadro: true, quadro_em: agora}; Object.keys(o).forEach(k => o[k] === undefined && delete o[k]); return o; });
+  const keys = [...new Set(body.flatMap(Object.keys))]; body.forEach(o => keys.forEach(k => { if(!(k in o)) o[k] = null; }));
+  await sb('loja_colaboradores?on_conflict=numero_pessoal', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(body)});
+  await sb(`loja_colaboradores?numero_pessoal=not.in.(${body.map(x => x.numero_pessoal).join(',')})`, {method: 'PATCH', body: JSON.stringify({no_quadro: false})}).catch(() => {});
+  return `${body.length} pessoas no quadro de pessoal — veja em Recursos Humanos › 👥 Pessoas que trabalham comigo`;
+}
 async function horImportarPlano(wb){
   const sh = wb.Sheets[wb.SheetNames.find(n => /^plano$/i.test(n.trim())) || wb.SheetNames[0]], R = XLSX.utils.sheet_to_json(sh, {header: 1, raw: false, defval: ''});
   const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -16265,7 +16290,25 @@ async function renderFormacoesScreen(){
     const n11 = D.loja && D.loja.oc11 != null ? D.loja.oc11 : PP.reduce((t, p) => t + (p.oc11 || 0), 0), nTr = D.loja && D.loja.trocas != null ? D.loja.trocas : PP.reduce((t, p) => t + (p.trocas || 0), 0);
     const nTrAcima = PP.filter(p => p.trocas > IND_MAX_TROCAS).length, nAss = (aR || []).length;
     const mesN = m => m ? IMP_MESES[Number(m.slice(5, 7)) - 1].toLowerCase() : '';
+    const EQ = await sb('loja_colaboradores?select=numero_pessoal,nome,secao,cargo,categoria,data_entrada,horas_semana,contrato,fim_contrato,no_quadro,quadro_em&order=secao.asc,nome.asc').catch(() => []) || [];
+    const eqQ = EQ.filter(c => c.no_quadro), eqFora = EQ.filter(c => c.no_quadro === false), eqH = eqQ.length ? eqQ : EQ;
+    const eqHtml = (() => { if(!EQ.length) return '<div class="card">Sem dados.</div>';
+      const anos = d => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / (365.25 * 864e5)) : null, porS = {};
+      eqH.forEach(c => { (porS[c.secao || 'Outros'] = porS[c.secao || 'Outros'] || []).push(c); });
+      const h20 = eqH.filter(c => Number(c.horas_semana) && Number(c.horas_semana) < 40).length, termo = eqH.filter(c => c.fim_contrato && c.fim_contrato >= impISO(new Date())).sort((a, b) => a.fim_contrato < b.fim_contrato ? -1 : 1);
+      const mAnt = eqH.filter(c => c.data_entrada).map(c => anos(c.data_entrada)); const antM = mAnt.length ? Math.round(mAnt.reduce((a, b) => a + b, 0) / mAnt.length) : null;
+      let x = `<div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
+        <div><div style="font-size:24px;font-weight:800;">${eqH.length}</div><div style="font-size:11px;color:var(--ink-soft);">pessoas no quadro</div></div>
+        <div><div style="font-size:24px;font-weight:800;">${h20}</div><div style="font-size:11px;color:var(--ink-soft);">a tempo parcial</div></div>
+        <div><div style="font-size:24px;font-weight:800;">${antM != null ? antM + ' a' : '—'}</div><div style="font-size:11px;color:var(--ink-soft);">antiguidade média</div></div></div>
+        ${eqQ.length && eqQ[0].quadro_em ? `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Quadro carregado a ${new Date(eqQ[0].quadro_em).toLocaleDateString('pt-PT')}.</div>` : `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Carregue o Excel do quadro de pessoal nos ficheiros do dia para ficar atualizado.</div>`}</div>`;
+      if(termo.length) x += `<div class="card" style="border-left:5px solid #C77F12;"><b>📄 Contratos a termo</b>${termo.map(c => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line);font-size:13px;"><span>${rpEsc(c.nome)}</span><b>até ${impDDMM(c.fim_contrato)}/${c.fim_contrato.slice(2, 4)}</b></div>`).join('')}</div>`;
+      x += Object.entries(porS).map(([sec, A]) => `<details class="card" style="padding:4px 12px;margin-bottom:8px;"><summary style="padding:8px 0;cursor:pointer;font-size:13.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);">· ${A.length}</span></summary>${A.map(c => { const a = anos(c.data_entrada);
+        return `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><div style="display:flex;justify-content:space-between;gap:8px;"><b>${rpEsc(c.nome)}</b><span style="white-space:nowrap;color:var(--ink-soft);font-size:12px;">${c.horas_semana ? c.horas_semana + 'h' : ''}${a != null ? ' · ' + a + ' anos de casa' : ''}</span></div><div style="font-size:12px;color:var(--ink-soft);">${rpEsc(c.cargo || '')}${c.categoria ? ' · ' + rpEsc(c.categoria) : ''}</div></div>`; }).join('')}</details>`).join('');
+      if(eqQ.length && eqFora.length) x += `<details class="card" style="padding:4px 12px;"><summary style="padding:8px 0;cursor:pointer;font-size:13px;color:#9A6A00;"><b>Na app mas não estão no quadro · ${eqFora.length}</b></summary><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">${eqFora.map(c => rpEsc(c.nome)).join(', ')}</div><div style="font-size:11px;color:var(--ink-soft);padding-bottom:8px;">Podem ser contratos temporários, saídas ou pessoas de outra loja. Continuam na app.</div></details>`;
+      return x; })();
     const T = [
+      {id: 'equipa', ic: '👥', t: 'Pessoas que trabalham comigo', v: eqH.length || '—', ok: true, s: eqQ.length ? 'no quadro de pessoal' : 'colaboradores na app', html: eqHtml},
       {id: 'pic', ic: '🖐️', t: 'Picagens manuais', v: nPic, ok: !nPic, s: mP ? 'em ' + mesN(mP) : 'sem dados', html: pic},
       {id: 'form', ic: '🎓', t: 'Formação pendente', v: nForm + nMarc, ok: !(nForm + nMarc), s: nMarc ? `${nMarc} marcadas por fazer · ${nForm} compliance` : (nForm === 1 ? 'pessoa por formar' : 'pessoas por formar'), html: rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + (formSecoes || (marc + form))},
       {id: 'bh', ic: '⏰', t: 'Banco de horas a gozar', v: cB.length, ok: !semDias, s: `com horas · ${semDias} sem dias marcados`, html: rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bh},
