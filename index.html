@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-0950a';
+const APP_V='2026-12-07-1100a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -3640,6 +3640,14 @@ async function importarFicheirosDia(input){
           l.ok = true; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); }
         continue;
       }
+      if(/\.pdf$/i.test(f.name) && /reuni[ãa_]o.*opera|opera[çc_][õo_]es/i.test(f.name.normalize('NFC'))){
+        l.tipo = 'Reunião de Operações → Posição na área';
+        try{ l.msg = 'a ler o PDF (pode demorar um pouco)…'; mostrar(false); const d = await posLerPdf(f);
+          const n = d.grupos.reduce((t, g) => t + g[1].length, 0); if(!n) throw new Error('não encontrei a loja nas listas deste PDF');
+          await sb('loja_posicao_area?on_conflict=mes', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify([{mes: d.mes || impISO(new Date()).slice(0, 7), fonte: d.fonte, dados: d, atualizado_em: new Date().toISOString()}])});
+          l.ok = true; l.msg = `${n} indicadores lidos (${d.mes}) — veja em 🏆 Posição na área`; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); }
+        continue;
+      }
       if(!/\.(xlsx|xlsm|xls|csv)$/i.test(f.name)){
         let texto = '';
         try{ texto = /\.(txt|eml)$/i.test(f.name) ? await f.text() : await infoLerTexto(f); }catch(e){}
@@ -3656,6 +3664,15 @@ async function importarFicheirosDia(input){
       if(!tipo){ const te = impTipoExtra(wb, f.name); if(te){ l.tipo = IMP_NOMES[te]; l.k = te; lidos.push({l, extra: te, f, tipo: te, nome: f.name}); continue; } }
       if(tipo === 'markdown'){ l.ok = 'skip'; l.tipo = 'Relatório de markdown — já não é usado'; l.msg = 'O markdown saiu da app. Este ficheiro foi ignorado.'; continue; }
       if(tipo === 'naousado'){ l.ok = 'skip'; l.tipo = 'Não é preciso'; l.msg = 'A app agora só usa vendas e quebras — este ficheiro foi ignorado.'; continue; }
+      if(!tipo){ // formação pendente: tabela das convocatórias em texto ou capturas coladas no Excel
+        let fr = []; try{ fr = formLerTabelaExcel(wb); }catch(e){}
+        let fimg = []; if(!fr.length){ try{ await infoCarregarScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'); const z = await JSZip.loadAsync(bufX);
+          for(const n of Object.keys(z.files).filter(n => /^xl\/media\/.+\.(png|jpe?g)$/i.test(n)).sort()) fimg.push(new File([await z.file(n).async('blob')], n.split('/').pop(), {type: /png$/i.test(n) ? 'image/png' : 'image/jpeg'})); }catch(e){} }
+        if(fr.length || fimg.length){ l.tipo = 'Formação pendente → Recursos Humanos'; l.k = 'form';
+          try{ await formLerImagens(fimg, t => { if(typeof t === 'string' && t.length < 120){ l.msg = t; mostrar(false); } }, fr); if(!formLidas.length) throw new Error('não encontrei formações');
+            const nN = formLidas.filter(r => r.ok === false).length, tot = formLidas.length; await formGuardarLidas(true); l.ok = true; l.msg = `${tot} formações lidas · ${nN} por fazer (NOK) — lista atualizada`; }
+          catch(e){ l.ok = false; l.msg = String(e && e.message || e); }
+          mostrar(false); continue; } }
       if(!tipo){ l.ok = false; l.tipo = 'Ficheiro não reconhecido'; l.msg = 'Este ficheiro não é nenhum dos relatórios que a app conhece. Envie-o ao Claude para a app aprender a lê-lo.'; continue; }
       l.tipo = IMP_NOMES[tipo]; l.k = tipo; lidos.push({l, wb, tipo, nome: f.name, data: f.lastModified});
     }catch(e){ l.ok = false; l.tipo = 'Erro a ler'; l.msg = String(e && e.message || e); }
@@ -4208,6 +4225,11 @@ function lflHtml(d){
   return h;
 }
 
+async function blocoPosicaoArea(){
+  const R = await sb('loja_posicao_area?select=mes,fonte,dados&order=atualizado_em.desc&limit=1').catch(() => []) || [];
+  const d = R[0] && R[0].dados && (R[0].dados.grupos || []).length ? R[0].dados : POS_AREA;
+  return blocoPosicaoAreaDe(d) + (souDona() ? `<p class="com-ajuda" style="margin:6px 4px;">Para atualizar, carregue o PDF da Reunião de Operações nos ficheiros do dia, no início da app.</p>` : '');
+}
 // Posição da loja 747 na área do Hugo Silva (Reunião de Operações — Novembro 2026). r = lugar (1.º = melhor), n = n.º de lojas
 const POS_AREA = {fonte: 'Reunião de Operações Hugo Silva · Novembro 2026', grupos: [
   ['💶 Vendas', [
@@ -4235,7 +4257,67 @@ const POS_AREA = {fonte: 'Reunião de Operações Hugo Silva · Novembro 2026', 
     {t: 'Picagens manuais da gerência (ano)', v: '123', r: 32, n: 48},
     {t: 'Picagens manuais da loja (ano)', v: '104', r: 33, n: 48},
     {t: 'Banco de horas por gozar (4.º trimestre)', v: '59 h', r: 39, n: 48}]]]};
-function blocoPosicaoArea(){
+// leitura do PDF da Reunião de Operações: lugar da loja em cada indicador (ordem das listas de lojas)
+const POS_KPIS = [
+  ['💶 Vendas', 'Vendas LFL acumulado', /Vendas LFL 20\d\d Ac/i, 'cima'],
+  ['💶 Vendas', 'Vendas do mês em curso (evolução)', /Vendas 0?1 a \d+ \w+/i, 'valor-desc'],
+  ['💶 Vendas', 'Clientes acumulado', /Clientes YT[MD]/i, 'cima'],
+  ['💶 Vendas', 'Ticket médio', /Ticket M[ée]dio YT[MD]/i, 'cima'],
+  ['📉 Quebras', 'Quebra acumulada', /Quebra YT[MD]/i, 'cima'],
+  ['📉 Quebras', 'Quebra do mês em curso', /Quebras 0?1 a \d+ \w+/i, 'valor2-desc'],
+  ['✅ Auditorias', 'Auditoria de Recursos Humanos', /Auditorias Recursos Humanos/i, 'cima'],
+  ['✅ Auditorias', 'Auditorias Administrativas', /Auditorias Administrativas/i, 'cima'],
+  ['✅ Auditorias', 'Auditoria Melhoria Contínua', /Auditoria Melhoria Cont[íi]nua 20/i, 'cima'],
+  ['✅ Auditorias', 'Plano Orientador', /Plano Orientador 20/i, 'cima'],
+  ['✅ Auditorias', 'Segurança e Qualidade Alimentar (HACCP)', /Auditoria Seguran[çc]a e Qualidade Alimentar/i, 'cima'],
+  ['✅ Auditorias', 'Controlo analítico', /Controlo Anal[íi]tico/i, 'cima'],
+  ['✅ Auditorias', 'Auditoria de Ambiente', /Auditorias de Ambiente/i, 'cima'],
+  ['👥 Recursos Humanos', 'Consentimentos por validar no Hello', /Consentimentos por validar/i, 'baixo'],
+  ['👥 Recursos Humanos', 'Formação «Aqui para o Cliente»', /Aqui para o Cliente - Taxa/i, 'cima'],
+  ['👥 Recursos Humanos', 'Férias gozadas', /F[ée]rias Gozadas/i, 'baixo'],
+  ['👥 Recursos Humanos', 'Formação — taxa de cumprimento', /Forma[çc][ãa]o - Taxa Cumprimento\s*Novembro\s+TT|Forma[çc][ãa]o - Taxa Cumprimento(?!\s+Novembro\s+Acol)/i, 'cima'],
+  ['👥 Recursos Humanos', 'Alterações pontuais de horário', /Altera[çc][õo]es Pontuais Hor/i, 'baixo'],
+  ['👥 Recursos Humanos', 'Picagens manuais da gerência', /Picagens Manuais Equipas Ger/i, 'baixo'],
+  ['👥 Recursos Humanos', 'Picagens manuais da loja', /Picagens Manuais TOTAL/i, 'baixo'],
+  ['👥 Recursos Humanos', 'Banco de horas por gozar', /Banco Horas 4 Trimestre/i, 'baixo']];
+async function posLerPdf(f){
+  await infoCarregarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await lib.getDocument({data: await f.arrayBuffer()}).promise, res = [], feitos = new Set();
+  let mesTxt = '';
+  for(let pg = 1; pg <= pdf.numPages; pg++){
+    const page = await pdf.getPage(pg), vp = page.getViewport({scale: 1}), tc = await page.getTextContent();
+    const I = tc.items.filter(i => String(i.str).trim()).map(i => ({s: String(i.str).trim(), x: i.transform[4], y: i.transform[5]}));
+    const txt = I.map(i => i.s).join(' ');
+    if(pg <= 2 && !mesTxt){ const m = txt.match(/(Janeiro|Fevereiro|Mar[çc]o|Abril|Maio|Junho|Julho|Agosto|Setembro|Outubro|Novembro|Dezembro)\s+(\d{2,4})/i); if(m) mesTxt = m[1] + ' ' + (m[2].length === 2 ? '20' + m[2] : m[2]); }
+    const topo = I.filter(i => i.y > vp.height * 0.72).map(i => i.s).join(' ');
+    const K = POS_KPIS.find(k => !feitos.has(k[1]) && k[2].test(topo)); if(!K) continue;
+    const V = I.find(i => /Viana Pz|Portuzelo/i.test(i.s)); if(!V) continue;
+    // colunas: em cada terço da página, o x mais à esquerda onde começam muitas linhas (código ou nome da loja)
+    const corpo = I.filter(i => i.y < vp.height * 0.86 && i.y > vp.height * 0.06 && /^(\d{3}(?![\d%,.])|[A-ZÀ-Ý])/.test(i.s) && !/^(Mt|Bom|Suficiente|Insuf|Muito)/.test(i.s));
+    const grupos = {}; corpo.forEach(i => { const k = Math.round(i.x / 3); (grupos[k] = grupos[k] || []).push(i); });
+    const linhas = c => { const ys = []; c.g.map(i => i.y).sort((p, q) => q - p).forEach(y => { if(!ys.length || Math.abs(ys[ys.length - 1] - y) > 3) ys.push(y); }); return ys; };
+    const cand = Object.values(grupos).map(g => ({x: Math.min(...g.map(i => i.x)), g: g.filter(i => !/^(Vnd|Qb|Out|Set|Ago|Nov|Ano|Total|Loja|Valor|Peso|Exp|Dist|Centro|Hr|Qtd|D\s)/.test(i.s))})).map(c => ({...c, n: linhas(c).length})).filter(c => c.n >= 11).sort((p, q) => p.x - q.x);
+    const cols = []; cand.forEach(c => { if(!cols.length || c.x > cols[cols.length - 1].x + 185) cols.push(c); else if(c.x - cols[cols.length - 1].x < 25 && c.n > cols[cols.length - 1].n) cols[cols.length - 1] = c; });
+    if(!cols.length) continue;
+    const L = cols.map(linhas), mx = Math.max(...L.map(l => l.length)), n = mx * (L.length - 1) + L[L.length - 1].length;
+    let ci = cols.findIndex((c, k) => V.x >= c.x - 4 && (k === cols.length - 1 || V.x < cols[k + 1].x - 4)); if(ci < 0) continue;
+    const yRow = L[ci].reduce((b, y) => Math.abs(y - V.y) < Math.abs(b - V.y) ? y : b, L[ci][0]);
+    let r = mx * ci + L[ci].filter(y => y > yRow + 3).length + 1;
+    const xFim = ci + 1 < cols.length ? cols[ci + 1].x - 2 : vp.width;
+    const nums = I.filter(i => Math.abs(i.y - yRow) < 4 && i.x > cols[ci].x && i.x < xFim && /^-?[\d\s.,]+%?$/.test(i.s) && !/^\d{3}$/.test(i.s)).sort((p, q) => p.x - q.x).map(i => i.s);
+    if(/^valor/.test(K[3])){ // ordenar pelos números de cada linha (o relatório ordena pelo tamanho da loja)
+      const idx = /valor2/.test(K[3]) ? 1 : -1, val = s => Number(String(s).replace(/\s/g, '').replace('%', '').replace(',', '.'));
+      const todos = []; cols.forEach((c, k) => { const xf = k + 1 < cols.length ? cols[k + 1].x - 2 : vp.width; L[k].forEach(y => { const ns = I.filter(i => Math.abs(i.y - y) < 4 && i.x > c.x && i.x < xf && /^-?\d[\d\s]*,\d+%?$/.test(i.s)).sort((p, q) => p.x - q.x).map(i => val(i.s)); const v = idx < 0 ? ns[ns.length - 1] : ns[idx]; if(v != null && !isNaN(v)) todos.push({v, eu: k === ci && y === yRow}); }); });
+      const eu = todos.find(t => t.eu); if(eu){ r = todos.filter(t => t.v > eu.v).length + 1; } }
+    if(K[3] === 'baixo') r = n - r + 1;
+    feitos.add(K[1]); res.push({g: K[0], t: K[1], v: nums.slice(0, 4).join(' · '), r, n, pg});
+  }
+  const grupos = []; res.forEach(x => { let g = grupos.find(gg => gg[0] === x.g); if(!g){ g = [x.g, []]; grupos.push(g); } g[1].push({t: x.t, v: x.v, r: x.r, n: x.n}); });
+  return {mes: mesTxt, fonte: `Reunião de Operações · ${mesTxt}`, grupos};
+}
+
+function blocoPosicaoAreaDe(POS_AREA){
   const cor = (r, n) => r <= n / 3 ? ['#E7F4EA', '#1F7A33'] : r <= 2 * n / 3 ? ['#FFF4DC', '#9A6A00'] : ['#FBE3E1', '#B4231A'];
   let h = `<div class="card" style="background:linear-gradient(135deg,#1F3A5F,#2E5C8A);color:#fff;"><div style="font-size:12px;opacity:.85;">Loja 747 · Viana do Castelo – Portuzelo</div><div style="font-size:19px;font-weight:800;margin-top:2px;">Em que lugar estamos na área do Hugo Silva</div><div style="font-size:11.5px;opacity:.8;margin-top:4px;">${POS_AREA.fonte} · 1.º = melhor da área</div></div>`;
   POS_AREA.grupos.forEach(([g, L]) => {
@@ -4252,7 +4334,7 @@ async function renderArea(qual){
   const box = document.getElementById('area-wrap'); if(!box) return;
   box.innerHTML = `<div class="card" style="color:var(--ink-soft);font-size:13px;">A carregar…</div>`;
   try{
-    if(qual === 'posicao') box.innerHTML = blocoPosicaoArea();
+    if(qual === 'posicao') box.innerHTML = await blocoPosicaoArea();
     else if(qual === 'lflarea') box.innerHTML = await areaLflHtml();
     else if(qual === 'validades') box.innerHTML = await areaValidadesHtml();
     else if(qual === 'notas') box.innerHTML = (souDona() ? `<div class="card" style="margin-bottom:10px;"><input type="file" id="nc-fich" class="hidden" accept=".xlsx,.xls" onchange="ncCarregar(this)"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="((this.closest('.card')||this.parentElement).querySelector('#nc-fich')||document.getElementById('nc-fich')).click()">📎 Carregar ficheiro Notas de Crédito (Excel)</button><div id="nc-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '') + `<p class="com-ajuda" style="margin:0 4px 10px;">A app fica só com as notas da loja 747. Valide cada uma aqui.</p><div class="card">${await blocoNotasCredito('area', true)}</div>`;
@@ -16389,9 +16471,25 @@ async function formOcrFoto(f){
   return rows;
 }
 let formLidas = [], formFotosSemLer = [];
-async function formLerImagens(files, msg){
+// Excel com a tabela das convocatórias em texto (SAP ID, Nome, Loja, Curso, OK/NOK, Local, Data Início…)
+function formCursoTexto(t){
+  const c = String(t || '').toLowerCase().replace(/[_\s]+/g, '');
+  if(/alimenta.*ba.?i.?rr?o|bairro/.test(c)){ if(/caf/.test(c)) return 'Alimenta o Bairro – Cafetaria'; if(/ta&|resta|ta\&r/.test(c)) return 'Alimenta o Bairro – TA & Restaurante'; }
+  const n = formNomeCurso(String(t || '').replace(/_/g, ' ').replace(/F0[.\s]*2[.\s]*2[.\s]*2?49/i, 'F020249'));
+  return FORM_CURSOS.some(([re, k]) => k === n) ? n : String(t || '').replace(/_RN\b.*$|\s+RN\s*$/i, '').replace(/_/g, ' ').trim();
+}
+function formLerTabelaExcel(wb){
+  const rows = [], dISO = v => { if(v instanceof Date) return impISO(v); if(typeof v === 'number' && v > 40000) return impISO(new Date(Math.round((v - 25569) * 864e5))); const m = String(v || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+  wb.SheetNames.forEach(sn => { XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: true, cellDates: true}).forEach(r => {
+    const iL = r.findIndex(c => /V\s*Cast|Portuzelo/i.test(String(c || ''))), iE = r.findIndex(c => /^\s*N?OK\s*$/i.test(String(c || '')));
+    if(iL < 1 || iE < 0) return; const sap = String(r[iL - 2] || '').replace(/\D/g, ''), nome = String(r[iL - 1] || '').trim(), curso = r.slice(iL + 1, iE).join(' ');
+    const ds = r.slice(iE + 1).map(dISO).filter(Boolean); const di = ds[0] || '', df = ds[1] || (di ? impISO(new Date(new Date(di + 'T12:00').getTime() + 6 * 864e5)) : '');
+    if(nome && curso) rows.push({sap, nome, curso: formCursoTexto(curso), di, df, ok: !/^\s*N/i.test(String(r[iE]))}); }); });
+  return rows;
+}
+async function formLerImagens(files, msg, pre){
   try{
-    let todas = []; formFotosSemLer = [];
+    let todas = (pre || []).slice(); formFotosSemLer = [];
     for(let i = 0; i < files.length; i++){ msg(`A ler a imagem ${i + 1} de ${files.length}… (pode demorar 20 a 40 segundos cada)`);
       const foto = /jpe?g|heic/i.test(files[i].type || files[i].name); let r = foto ? [] : await formOcrUma(files[i]); if(r.length < 2){ const r2 = await formOcrFoto(files[i]); if(r2.length > r.length) r = r2; } if(!r.length) formFotosSemLer.push(i + 1); todas = todas.concat(r); }
     { const porC = {}; todas.filter(r => r.di).forEach(r => { porC[r.curso] = porC[r.curso] || r; }); const hj = impISO(new Date());
@@ -16410,7 +16508,7 @@ async function formLerImagens(files, msg){
       <button class="btn-primary" onclick="formGuardarLidas()">Guardar (atualiza a lista)</button></div>`);
   }catch(e){ msg('✕ ' + (e && e.message || e)); }
 }
-async function formGuardarLidas(){
+async function formGuardarLidas(semAviso){
   if(!formLidas.length || !soDona('guardar formações')) return;
   // OK na plataforma = formação feita; NOK = por fazer (pendente)
   const body = formLidas.map(r => ({sap: r.sap, nome: r.nomeApp || r.nome, curso: r.curso, data_inicio: r.di, data_fim: r.df, origem: 'imagem', atualizado_em: new Date().toISOString(), feita: r.ok !== false, feita_em: r.ok !== false ? new Date().toISOString() : null})); // só NOK fica por fazer
@@ -16426,8 +16524,8 @@ async function formGuardarLidas(){
       else ins.push(r); }
     if(ins.length){ await sb('loja_formacao_agendada?on_conflict=nome,curso,data_inicio', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(ins)}); novos = ins.length; }
   }catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
-  alert(`✓ Guardado: ${atual} atualizada${atual === 1 ? '' : 's'} e ${novos} nova${novos === 1 ? '' : 's'}.`);
-  formLidas = []; renderFormacoesScreen();
+  if(!semAviso) alert(`✓ Guardado: ${atual} atualizada${atual === 1 ? '' : 's'} e ${novos} nova${novos === 1 ? '' : 's'}.`);
+  formLidas = []; if(typeof currentScreen === 'undefined' || currentScreen === 'formacoes') renderFormacoesScreen();
 }
 async function formLimparLista(){
   if(!soDona('limpar a lista de formações')) return;
