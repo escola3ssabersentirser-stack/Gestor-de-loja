@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-0900a';
+const APP_V='2026-12-08-0935a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -3661,6 +3661,12 @@ async function importarFicheirosDia(input){
       const bufX = await f.arrayBuffer();
       try{ if(lflEhMapa(lflLerOriginal(bufX, true).SheetNames)){ l.tipo = IMP_NOMES.lflarea; l.k = 'lflarea'; lidos.push({l, wb: lflLerOriginal(bufX), tipo: 'lflarea', nome: f.name}); continue; } }catch(e){}
       const wb = XLSX.read(bufX, {type:'array'});
+      { let fr = []; try{ fr = formLerTabelaExcel(wb); }catch(e){}
+        if(fr.length >= 3){ l.tipo = 'Formação pendente → Recursos Humanos'; l.k = 'form';
+          try{ await formLerImagens([], t => { if(typeof t === 'string' && t.length < 120){ l.msg = t; mostrar(false); } }, fr); if(!formLidas.length) throw new Error('não encontrei formações');
+            const nN = formLidas.filter(r => r.ok === false).length, tot = formLidas.length; await formGuardarLidas(true); l.ok = true; l.msg = `${tot} formações lidas · ${nN} por fazer (NOK) — lista atualizada`; }
+          catch(e){ l.ok = false; l.msg = String(e && e.message || e); }
+          mostrar(false); continue; } }
       { const qd = colabQuadroLinhas(wb); if(qd.length && qd.some(x => x.cargo || x.data_entrada)){ l.tipo = 'Quadro de pessoal → Recursos Humanos › Pessoas'; l.k = 'quadro';
         try{ l.msg = await colabQuadroGuardar(qd); l.ok = true; }catch(e){ l.ok = false; l.msg = String(e && e.message || e); } mostrar(false); continue; } }
       let tipo = impTipo(wb);
@@ -5453,6 +5459,7 @@ function rpMenus(abrir){ const el = document.getElementById('rp-areas'); if(!el)
   });
 })();
 function selectMenu(id, label){
+  try{ const ov = document.getElementById('rh-ov'); if(ov){ ov.remove(); document.body.style.overflow = ''; rhAberto = null; } }catch(e){}
   currentScreen = id; currentLabel = label || currentLabel;
   setTimeout(aplicarDatasAuto, 0);
   document.body.classList.toggle('modo-home', id === 'dashboard' || id.startsWith('dash:'));
@@ -16319,12 +16326,24 @@ function rhZap(numero, nome, texto){
 async function rhZapEnviar(i){ const m = window.__rhMsg[i]; if(!m) return; let t = m.tel; if(!t && typeof telPedir === 'function') t = await telPedir('', m.nome, ''); lemWhats(t || '', m.texto); }
 const RH_SO = true;
 let rhAberto = null;
+// tocar num cartão abre os detalhes num ecrã próprio, por cima de tudo (com «‹ Voltar»)
+function rhFechar(){
+  const ov = document.getElementById('rh-ov'); if(!ov) return;
+  const d = ov.querySelector('.rh-det'), casa = document.getElementById('rh-casa');
+  if(d){ d.style.display = 'none'; if(casa) casa.appendChild(d); }
+  ov.remove(); document.body.style.overflow = ''; rhAberto = null;
+}
 function rhAbrir(id, manter){
-  if(!manter && rhAberto === id) id = null;
+  if(manter && !document.getElementById('rh-ov')) return;
+  rhFechar(); if(!id) return;
+  const d = document.getElementById('rh-d-' + id); if(!d) return;
   rhAberto = id;
-  document.querySelectorAll('.rh-det').forEach(d => d.style.display = d.id === 'rh-d-' + id ? 'block' : 'none');
-  document.querySelectorAll('[id^="rh-t-"]').forEach(b => b.style.boxShadow = b.id === 'rh-t-' + id ? '0 0 0 2px var(--navy)' : 'none');
-  const el = id && document.getElementById('rh-d-' + id); if(el && !manter) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+  const tit = (document.getElementById('rh-t-' + id) || {}).getAttribute ? document.getElementById('rh-t-' + id).getAttribute('data-tit') || '' : '';
+  const ov = document.createElement('div'); ov.id = 'rh-ov';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:950;background:var(--bg,#F5F3EE);overflow:auto;-webkit-overflow-scrolling:touch;';
+  ov.innerHTML = `<div style="position:sticky;top:0;z-index:2;background:#1F4D3A;color:#fff;display:flex;align-items:center;gap:10px;padding:12px 14px;"><button type="button" onclick="rhFechar()" style="background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:15px;font-weight:700;">‹ Voltar</button><b style="font-size:16px;">${tit}</b></div><div id="rh-ov-corpo" style="padding:10px 12px 40px;max-width:760px;margin:0 auto;"></div>`;
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+  d.style.display = 'block'; d.style.marginTop = '0'; ov.querySelector('#rh-ov-corpo').appendChild(d);
 }
 // ===== Cartões RH por secção — contas do ano a partir dos horários mensais (folhas «Plano» e «Horário») =====
 let cartDados = null, cartSec = null;
@@ -16448,14 +16467,14 @@ async function renderFormacoesScreen(){
       {id: 'cart', ic: '🗂️', t: 'Cartões por secção', v: cartDados ? cartDados.secs.length : '—', ok: true, s: cartDados ? `secções · ${new Set(cartDados.lista.map(o => o.num)).size} pessoas · ${cartDados.ano}` : 'sem horários carregados', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div><div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${T.map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${T.map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#1F7A33' : '#B4231A'};">${x.v}</div>
         <div style="font-size:10.5px;color:var(--ink-soft);">${x.s}</div></button>`).join('')}</div>`;
-    h += T.map(x => `<div id="rh-d-${x.id}" class="rh-det" style="display:none;margin-top:10px;">${x.html || '<div class="card">Sem dados.</div>'}</div>`).join('');
+    h += `<div id="rh-casa">` + T.map(x => `<div id="rh-d-${x.id}" class="rh-det" style="display:none;margin-top:10px;">${x.html || '<div class="card">Sem dados.</div>'}</div>`).join('') + `</div>`;
     if(dona) h += `<details style="margin-top:14px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--navy);">📎 Carregar o ficheiro Indicadores RH (domingos, fins de semana, 11h, trocas)</summary><div class="card" style="margin-top:6px;"><input type="file" id="ind-fich" class="hidden" accept=".xlsx,.xls,.xlsm" onchange="indCarregar(this)"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="document.getElementById('ind-fich').click()">📎 Carregar Indicadores RH para Gerentes (Excel)</button><div id="ind-estado" style="font-size:12.5px;margin-top:6px;"></div></div></details>`;
     content.innerHTML = h;
-    if(rhAberto) rhAbrir(rhAberto, true);
+    if(rhAberto){ const id = rhAberto, ov = document.getElementById('rh-ov'), top = ov ? ov.scrollTop : 0; if(ov) ov.remove(); document.body.style.overflow = ''; rhAbrir(id); const n = document.getElementById('rh-ov'); if(n) n.scrollTop = top; }
     return;
   }
   let indHtml = ''; try{ indHtml = await blocoIndicadoresRH(); }catch(e){ console.error('indicadores RH', e); }
@@ -16828,7 +16847,7 @@ async function blocoFormacaoPorPessoa(){
   (ag || []).forEach(r => add(r.sap, r.nome, {t: r.curso, ate: r.data_fim}, FORM_EH_AAF(r.curso) ? 'AAF' : 'Educação'));
   const CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
   (co || []).forEach(r => CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) add(r.numero_pessoal, r.nome, {t}, 'Compliance'); }));
-  (pe || []).filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '')).forEach(r => { const kk = k(r.numero_pessoal, r.nome); if(!(P[kk] && P[kk].itens.some(i => impNorm(i.t) === impNorm(r.curso)))) add(r.numero_pessoal, r.nome, {t: r.curso, ate: r.data_prevista}, 'AAF'); });
+  (pe || []).filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '') && !/^convocat/i.test(r.observacoes || '') && FORM_EH_AAF(r.curso)).forEach(r => { const kk = k(r.numero_pessoal, r.nome); if(!(P[kk] && P[kk].itens.some(i => impNorm(i.t) === impNorm(r.curso)))) add(r.numero_pessoal, r.nome, {t: r.curso, ate: r.data_prevista}, 'AAF'); });
   const L = Object.values(P).sort((a, b) => b.itens.length - a.itens.length || String(a.nome).localeCompare(String(b.nome)));
   if(!L.length) return `<div class="card" style="font-size:13px;color:#1F7A33;">✓ Ninguém tem formação por fazer.</div>`;
   const hoje = impISO(new Date()), cor = {Compliance: '#7A3E9D', AAF: '#C77F12', 'Educação': '#1F5FA8'};
@@ -16839,7 +16858,7 @@ async function blocoFormacaoPorPessoa(){
 async function blocoFormacoesAAF(){
   let h = await blocoFormacoesMarcadas('aaf');
   const P = await sb('loja_formacoes_percurso?select=*&order=data_prevista.asc').catch(() => []) || [];
-  const pend = P.filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || ''));
+  const pend = P.filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '') && !/^convocat/i.test(r.observacoes || '') && FORM_EH_AAF(r.curso));
   if(pend.length){ h = h.replace(/<div class="card" style="font-size:13px;color:#1F7A33;">✓ Nada por fazer.<\/div>/, '');
     h += `<div class="card" style="padding:10px 12px;"><b style="font-size:13px;">Percursos formativos registados</b>${pend.map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><span><b>${rpEsc(r.nome || r.numero_pessoal)}</b><br><small style="color:var(--ink-soft);">${rpEsc(r.curso || '')}</small></span><span style="font-size:11.5px;color:var(--ink-soft);white-space:nowrap;">${r.data_prevista ? 'até ' + impDDMM(r.data_prevista) : 'sem data'}</span></div>`).join('')}</div>`; }
   return h;
