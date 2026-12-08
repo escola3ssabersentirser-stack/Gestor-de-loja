@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-cartoes-resumo';
+const APP_V='2026-12-08-cartoes-tabsec';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16481,11 +16481,21 @@ function cartTabelaSecoes(){
     ${L.concat([T]).map((r, i) => `<tr style="${i === L.length ? 'font-weight:800;background:#EEF2F7;' : ''}"><td style="${td}text-align:left;${i < L.length ? 'font-weight:700;' : ''}">${rpEsc(r.sec)}</td><td style="${td}">${r.pes.size}</td>${K.map(([k]) => `<td style="${td}">${f(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div style="font-size:10.5px;color:#5B6573;margin-top:5px;">Cada linha conta o trabalho feito nessa secção. Quem passou por várias secções conta em cada uma, por isso a soma das pessoas pode ser maior que o total.</div>`;
 }
+// tabela de uma secção: uma linha por pessoa e o total
+function cartTabelaPessoas(L){
+  const K = [['dias','Dias'],['horas','Horas'],['abertura','Abert.'],['meio','Meio'],['fecho','Fecho'],['noite','Noite'],['folga','Folgas'],['ferias','Férias'],['ausencia','Ausên.'],['sab_trab','Sáb. trab.'],['dom_trab','Dom. trab.'],['fds_nao','FDS não trab.']];
+  const f = v => Math.round(v).toLocaleString('pt-PT'), td = 'padding:5px 6px;text-align:right;border-top:1px solid #E3E6EA;', nm = n => { const a = String(n).split(' '); return a.length > 2 ? a[0] + ' ' + a[a.length - 1] : n; };
+  const T = Object.fromEntries(K.map(([k]) => [k, L.reduce((t, p) => t + (Number(p[k]) || 0), 0)]));
+  return `<div style="overflow-x:auto;margin-bottom:10px;"><table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap;"><thead><tr style="background:#1F4D3A;color:#fff;"><th style="padding:6px;text-align:left;position:sticky;left:0;background:#1F4D3A;">Nome</th>${K.map(([, t]) => `<th style="padding:6px;text-align:right;">${t}</th>`).join('')}</tr></thead><tbody>
+    ${L.map(p => `<tr><td style="${td}text-align:left;font-weight:700;position:sticky;left:0;background:#fff;">${rpEsc(nm(p.nome))}</td>${K.map(([k]) => `<td style="${td}">${f(p[k] || 0)}</td>`).join('')}</tr>`).join('')}
+    <tr style="font-weight:800;background:#EEF2F7;"><td style="${td}text-align:left;position:sticky;left:0;background:#EEF2F7;">Total (${L.length})</td>${K.map(([k]) => `<td style="${td}">${f(T[k])}</td>`).join('')}</tr></tbody></table></div>`;
+}
 function cartPdfPessoas(num, sec){
   const P = cartPessoas().filter(p => (!num || p.num === num) && (!sec || p.secAtual === sec));
   rhFolhaOverlay(`<div class="nao-imprimir" style="display:flex;gap:8px;margin-bottom:10px;"><button type="button" class="btn-primary" style="margin:0;flex:1;background:#1F4D3A;" onclick="document.body.classList.add('folha-print');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('folha-print'),500);},100)">🖨️ Guardar em PDF / imprimir</button></div>
     <div class="folha" style="background:#fff;padding:14px;"><div style="border-bottom:3px solid #1F4D3A;padding-bottom:6px;margin-bottom:10px;"><div style="font-size:11px;color:#5B6573;">Pingo Doce · Loja 747 Portuzelo · Recursos Humanos</div><div style="font-size:18px;font-weight:800;">${sec ? rpEsc(sec) + ' — ' : ''}Cartões por pessoa — ${cartDados.ano}</div></div>
     ${!num && !sec ? `<div style="margin-bottom:12px;"><b>Resumo por secção</b><div style="margin-top:6px;">${cartTabelaSecoes()}</div></div>` : ''}
+    ${sec ? cartTabelaPessoas(P) : ''}
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;">${P.map(cartCartaoPessoa).join('')}</div>
     <div style="font-size:10px;color:#5B6573;margin-top:8px;">Abertura = entrada antes das 08:00 · Fecho = saída às 21:00 ou depois · Noite = entrada às 21:00 ou depois · Meio = os restantes.</div></div>`);
 }
@@ -16506,6 +16516,7 @@ function cartDesenhar(tent){
         return Object.keys(G).sort((a, b) => ((CART_ORD.indexOf(a) + 1) || 99) - ((CART_ORD.indexOf(b) + 1) || 99) || a.localeCompare(b)).map(sec => { const L = G[sec];
           return `<details class="card" style="padding:4px 12px;margin-bottom:10px;" ${b ? 'open' : ''}><summary style="padding:10px 0;cursor:pointer;font-size:15px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);font-size:12.5px;">· ${L.length} pessoas · ${L.reduce((t, p) => t + p.dias, 0)} dias trab.</span></summary>
             <button type="button" class="econ-btn" style="margin:0 0 8px;" onclick="cartPdfPessoas('', ${rpEsc(JSON.stringify(sec))})">🖨️ PDF desta secção</button>
+            ${cartTabelaPessoas(L)}
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;padding-bottom:10px;">${L.map(cartCartaoPessoa).join('')}</div></details>`; }).join(''); })()}
       <div style="font-size:10.5px;color:var(--ink-soft);margin-top:8px;">💬 envia o resumo à pessoa pelo WhatsApp. Abertura = entrada antes das 08:00 · Fecho = saída às 21:00 ou depois · Noite = entrada às 21:00 ou depois · Meio = os restantes.</div>`;
     return; }
