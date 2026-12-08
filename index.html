@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-0540a';
+const APP_V='2026-12-08-0900a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16395,9 +16395,10 @@ async function renderFormacoesScreen(){
       sb('loja_alteracoes_horario?assinado=eq.false&select=id').catch(() => [])]);
     let marc = '', nMarc = 0, formSecoes = ''; try{ const [ed, aaf] = await Promise.all([blocoFormacoesMarcadas('edu'), blocoFormacoesAAF()]);
       const sec = (ic, t, sub, corpo, aberto) => `<details class="card" style="padding:0;margin-bottom:10px;" ${aberto ? 'open' : ''}><summary style="padding:12px 14px;cursor:pointer;font-weight:800;font-size:14.5px;">${ic} ${t} <small style="font-weight:500;color:var(--ink-soft);">${sub}</small></summary><div style="padding:0 10px 10px;">${corpo}</div></details>`;
-      formSecoes = sec('🛡️', 'Formação Compliance', 'código de conduta, privacidade, anticorrupção, segurança', form || '<div class="card">✓ Nada por fazer.</div>', true)
-        + sec('🧭', 'Formações AAF', 'percursos formativos', aaf, true)
-        + sec('🎓', 'Educação', 'convocatórias da Escola de Formação', ed, true);
+      const juntas = await blocoFormacaoPorPessoa().catch(() => '');
+      formSecoes = `<div class="section-title">👤 Tudo junto, por pessoa</div>` + juntas + `<div class="section-title" style="margin-top:14px;">Por tipo de formação</div>` + sec('🛡️', 'Formação Compliance', 'código de conduta, privacidade, anticorrupção, segurança', form || '<div class="card">✓ Nada por fazer.</div>', false)
+        + sec('🧭', 'Formações AAF', 'percursos formativos', aaf, false)
+        + sec('🎓', 'Educação', 'convocatórias da Escola de Formação', ed, false);
       marc = ed; const R = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${impISO(new Date(Date.now() - 30 * 86400000))}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
     const hojeM = impISO(new Date()).slice(0, 7), mesesP = [...new Set((pR || []).map(r => String(r.data).slice(0, 7)))].sort(), mP = mesesP.includes(hojeM) ? hojeM : mesesP[mesesP.length - 1];
     const nPic = (pR || []).filter(r => String(r.data).slice(0, 7) === mP).reduce((t, r) => t + (Number(r.n) || 1), 0);
@@ -16816,6 +16817,24 @@ async function blocoFormacoesMarcadas(tipo){
   h += blocoFeitas;
   if(dona && tipo !== 'aaf') h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Em cima ficam as formações por fazer. Toque no quadrado quando a pessoa fizer a formação e ela passa para «Feitas». Em «Feitas», toque no nome para voltar a pôr por fazer.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
   return h;
+}
+// todas as formações por fazer, juntas por pessoa (compliance + AAF + educação), com uma só mensagem
+async function blocoFormacaoPorPessoa(){
+  await rhTelCarregar();
+  const lim = impISO(new Date(Date.now() - 30 * 864e5));
+  const [ag, co, pe] = await Promise.all([sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${lim}&select=sap,nome,curso,data_fim`).catch(() => []), sb('loja_formacao_compliance?select=numero_pessoal,nome,codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []), sb('loja_formacoes_percurso?select=*').catch(() => [])]);
+  const P = {}, k = (n, nome) => String(n || '').replace(/\D/g, '').replace(/^0+/, '') || 'n:' + impNorm(nome || '');
+  const add = (n, nome, item, tipo) => { const kk = k(n, nome); (P[kk] = P[kk] || {numero: n, nome, itens: []}).itens.push({...item, tipo}); if(String(nome || '').length > String(P[kk].nome || '').length) P[kk].nome = nome; };
+  (ag || []).forEach(r => add(r.sap, r.nome, {t: r.curso, ate: r.data_fim}, FORM_EH_AAF(r.curso) ? 'AAF' : 'Educação'));
+  const CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
+  (co || []).forEach(r => CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) add(r.numero_pessoal, r.nome, {t}, 'Compliance'); }));
+  (pe || []).filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '')).forEach(r => { const kk = k(r.numero_pessoal, r.nome); if(!(P[kk] && P[kk].itens.some(i => impNorm(i.t) === impNorm(r.curso)))) add(r.numero_pessoal, r.nome, {t: r.curso, ate: r.data_prevista}, 'AAF'); });
+  const L = Object.values(P).sort((a, b) => b.itens.length - a.itens.length || String(a.nome).localeCompare(String(b.nome)));
+  if(!L.length) return `<div class="card" style="font-size:13px;color:#1F7A33;">✓ Ninguém tem formação por fazer.</div>`;
+  const hoje = impISO(new Date()), cor = {Compliance: '#7A3E9D', AAF: '#C77F12', 'Educação': '#1F5FA8'};
+  return `<div class="card" style="padding:6px 12px;">` + L.map(p => { const txt = `Olá ${lemPrimeiroNome(p.nome)} 😊 Lembrete de formação. Tem ${p.itens.length === 1 ? 'esta formação' : 'estas formações'} por fazer:\n\n${p.itens.map(i => `• ${i.t}${i.ate ? (i.ate < hoje ? ' (prazo terminou a ' + impDDMM(i.ate) + ')' : ' (até ' + impDDMM(i.ate) + ')') : ''}`).join('\n')}\n\nFaça assim que puder, por favor. Se precisar de ajuda ou de tempo para fazer, diga-me. Obrigada!`;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);"><div style="flex:1;min-width:0;"><b style="font-size:13.5px;">${rpEsc(p.nome)}</b> <span style="font-size:11.5px;color:var(--ink-soft);">· ${p.itens.length}</span>
+      <div style="margin-top:3px;">${p.itens.map(i => `<div style="font-size:12px;line-height:1.35;"><span style="display:inline-block;min-width:74px;font-size:10px;font-weight:800;color:${cor[i.tipo]};">${i.tipo.toUpperCase()}</span>${rpEsc(i.t)}${i.ate ? ` <span style="color:${i.ate < hoje ? '#B4231A' : 'var(--ink-soft)'};">${i.ate < hoje ? '⚠ ' : 'até '}${impDDMM(i.ate)}</span>` : ''}</div>`).join('')}</div></div>${rhZap(p.numero, p.nome, txt)}</div>`; }).join('') + `</div>`;
 }
 async function blocoFormacoesAAF(){
   let h = await blocoFormacoesMarcadas('aaf');
