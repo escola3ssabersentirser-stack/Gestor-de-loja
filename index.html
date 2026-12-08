@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-0525a';
+const APP_V='2026-12-08-0530a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -19855,7 +19855,10 @@ async function renderRuturasScreen(){
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
   const dona = currentUser && souDona();
   let h = dona ? `<div class="card" style="margin-bottom:12px;"><input type="file" id="rut-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.eml" onchange="rutCarregar(this)"><button class="btn-primary" style="margin:0;background:#1F7A33;" onclick="document.getElementById('rut-fich').click()">📥 Carregar o KPI de Ruturas (stock teórico)</button><div id="rut-estado" style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;"></div></div>` : '';
-  try{ h += await blocoRuturas(); }catch(e){ console.error('ruturas', e); h += `<div class="card">Não consegui ler as ruturas.</div>`; }
+  try{ const b = await blocoRuturas(), dU = (rutUltimaData || ''), hj = impISO(new Date());
+    if(dU && dU !== hj) h += `<div class="card" style="border-left:5px solid #B4231A;background:#FDF3F2;"><b style="color:#B4231A;font-size:14px;">⚠ Ainda não há ruturas de hoje (${impDDMM(hj)})</b><div style="font-size:12.5px;margin-top:4px;">O último relatório carregado é de <b>${new Date(dU + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b>. Carregue o KPI Rupturas de hoje${dona ? ' no botão acima ou nos ficheiros do dia' : ''}.</div></div>
+      <details class="card" style="padding:6px 12px;"><summary style="cursor:pointer;padding:6px 0;font-size:13px;font-weight:700;color:var(--ink-soft);">Ver o último relatório (${impDDMM(dU)})</summary>${b}</details>`;
+    else h += b; }catch(e){ console.error('ruturas', e); h += `<div class="card">Não consegui ler as ruturas.</div>`; }
   try{ h += await blocoRuturasNoite(); }catch(e){ console.error('ruturas desta noite', e); }
   try{ h += `<div id="seg-ruturas">${await blocoSeguimentoRuturas()}</div>`; }catch(e){ console.error('seguimento ruturas', e); }
   content.innerHTML = h;
@@ -19867,8 +19870,9 @@ async function rutCarregar(input){
     const msg = await impRuturas(XLSX.read(await fx.arrayBuffer(), {type:'array'}), fx.name); if(est) est.textContent = '✓ ' + msg; setTimeout(renderRuturasScreen, 900); }
   catch(e){ if(est) est.textContent = '✕ ' + (e && e.message || e); }
 }
+let rutUltimaData = '';
 async function blocoRuturas(){
-  const D = await rutDados();
+  const D = await rutDados(); rutUltimaData = D.datas[0] || '';
   let h = `<div class="section-title">📭 Ruturas de stock teórico — artigos do sortido${D.datas[0] ? ` <span class="count">· ${new Date(D.datas[0] + 'T12:00:00').toLocaleDateString('pt-PT')}</span>` : ''}</div>`;
   if(!D.hoje.length) return h + `<div class="card"><div style="font-size:13px;color:var(--ink-soft);">Sem dados. Carregue o relatório "KPI Rupturas Stock Teórico Sortido Lojas" em "📥 Carregar relatórios".</div></div>`;
   const n = D.hoje.length, nAnt = D.ant ? D.ant.length : null;
