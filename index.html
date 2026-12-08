@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-cartoes-pessoa';
+const APP_V='2026-12-08-cartoes-secoes';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16402,6 +16402,7 @@ function rhAbrir(id, manter){
   ov.innerHTML = `<div style="position:sticky;top:0;z-index:2;background:#1F4D3A;color:#fff;display:flex;align-items:center;gap:10px;padding:12px 14px;"><button type="button" onclick="rhFechar()" style="background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:15px;font-weight:700;">‹ Voltar</button><b style="font-size:16px;">${tit}</b></div><div id="rh-ov-corpo" style="padding:10px 12px 40px;max-width:760px;margin:0 auto;"></div>`;
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   d.style.display = 'block'; d.style.marginTop = '0'; ov.querySelector('#rh-ov-corpo').appendChild(d);
+  if(id === 'cart' && typeof cartDesenhar === 'function') cartDesenhar();
 }
 // ===== Cartões RH por secção — contas do ano a partir dos horários mensais (folhas «Plano» e «Horário») =====
 let cartDados = null, cartSec = null;
@@ -16452,7 +16453,9 @@ function cartPessoas(){
   const K = ['dias','horas','abertura','meio','fecho','noite','folga','ferias','ausencia','lp','sab_trab','sab_folga','dom_trab','dom_folga','fds_nao','fds_folga'], P = {};
   cartDados.lista.forEach(o => { const p = P[o.num] = P[o.num] || Object.assign({num: o.num, nome: o.nome, secs: []}, Object.fromEntries(K.map(k => [k, 0])));
     K.forEach(k => p[k] += Number(o[k]) || 0); p.secs.push({sec: o.sec, meses: o.mesesTxt || cartMeses(o.meses || []), dias: o.dias}); });
-  return Object.values(P).map(p => ({...p, horas: Math.round(p.horas * 10) / 10})).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+  const MM = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'], ult = t => { const m = String(t || '').toLowerCase().match(/[a-zç]{3}/g) || []; return Math.max(-1, ...m.map(x => MM.indexOf(x))); };
+  return Object.values(P).map(p => { const at = p.secs.slice().sort((a, b) => ult(b.meses) - ult(a.meses) || b.dias - a.dias)[0];
+    return {...p, horas: Math.round(p.horas * 10) / 10, secAtual: at ? at.sec : 'Sem secção'}; }).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
 }
 function cartTextoPessoa(p){
   return `*${p.nome}* — resumo de ${cartDados.ano}\n` + p.secs.map(x => `${x.sec}: ${x.meses}`).join('\n') +
@@ -16467,24 +16470,30 @@ function cartCartaoPessoa(p){
     <div style="display:grid;grid-template-columns:repeat(4,1fr);column-gap:8px;">${[['Dias trab.', p.dias], ['Horas', n(p.horas)], ['Aberturas', p.abertura], ['Meios', p.meio], ['Fechos', p.fecho], ['Noites', p.noite], ['Folgas', p.folga], ['Férias', p.ferias],
       ['Ausências', p.ausencia], ['Parentalid.', p.lp], ['Sáb. trab.', p.sab_trab], ['Sáb. folga', p.sab_folga], ['Dom. trab.', p.dom_trab], ['Dom. folga', p.dom_folga], ['FDS não trab.', p.fds_nao], ['FDS folga', p.fds_folga]].map(([t, v]) => campo(t, v)).join('')}</div></div>`;
 }
-function cartPdfPessoas(num){
-  const P = cartPessoas().filter(p => !num || p.num === num);
+function cartPdfPessoas(num, sec){
+  const P = cartPessoas().filter(p => (!num || p.num === num) && (!sec || p.secAtual === sec));
   rhFolhaOverlay(`<div class="nao-imprimir" style="display:flex;gap:8px;margin-bottom:10px;"><button type="button" class="btn-primary" style="margin:0;flex:1;background:#1F4D3A;" onclick="document.body.classList.add('folha-print');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('folha-print'),500);},100)">🖨️ Guardar em PDF / imprimir</button></div>
-    <div class="folha" style="background:#fff;padding:14px;"><div style="border-bottom:3px solid #1F4D3A;padding-bottom:6px;margin-bottom:10px;"><div style="font-size:11px;color:#5B6573;">Pingo Doce · Loja 747 Portuzelo · Recursos Humanos</div><div style="font-size:18px;font-weight:800;">Cartões por pessoa — ${cartDados.ano}</div></div>
+    <div class="folha" style="background:#fff;padding:14px;"><div style="border-bottom:3px solid #1F4D3A;padding-bottom:6px;margin-bottom:10px;"><div style="font-size:11px;color:#5B6573;">Pingo Doce · Loja 747 Portuzelo · Recursos Humanos</div><div style="font-size:18px;font-weight:800;">${sec ? rpEsc(sec) + ' — ' : ''}Cartões por pessoa — ${cartDados.ano}</div></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;">${P.map(cartCartaoPessoa).join('')}</div>
     <div style="font-size:10px;color:#5B6573;margin-top:8px;">Abertura = entrada antes das 08:00 · Fecho = saída às 21:00 ou depois · Noite = entrada às 21:00 ou depois · Meio = os restantes.</div></div>`);
 }
-function cartDesenhar(){
-  const w = document.getElementById('cart-wrap'); if(!w || !cartDados) return;
+function cartDesenhar(tent){
+  const w = document.getElementById('cart-wrap'); if(!cartDados) return;
+  if(!w){ if((tent || 0) < 60) setTimeout(() => cartDesenhar((tent || 0) + 1), 250); return; }
   const bt = (m, t) => `<button class="econ-btn" style="margin:0;flex:1;${cartModo === m ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="cartModo='${m}';cartDesenhar()">${t}</button>`;
   const topo = `<div style="display:flex;gap:6px;margin-bottom:8px;">${bt('pessoa', '👤 Por pessoa')}${bt('secao', '🗂️ Por secção')}</div>`;
   if(cartModo === 'pessoa'){
     const P = cartPessoas(), b = cartBusca.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const V = b ? P.filter(p => String(p.nome).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(b) || String(p.num).includes(b)) : P;
-    w.innerHTML = topo + `<div class="card"><div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;">${P.length} pessoas · ${cartDados.ano}${cartDados.fonte ? ' · ' + rpEsc(cartDados.fonte) : ''}. Quem mudou de secção tem tudo junto num só cartão.</div>
+    w.innerHTML = topo + `<div class="card"><div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;">${P.length} pessoas · ${cartDados.ano}${cartDados.fonte ? ' · ' + rpEsc(cartDados.fonte) : ''}. Divididos por secção. Quem mudou de secção tem tudo junto num só cartão, na secção onde está agora.</div>
       <input id="cart-busca" type="search" placeholder="Procurar pessoa…" value="${rpEsc(cartBusca)}" oninput="cartBusca=this.value;clearTimeout(window.__cartT);window.__cartT=setTimeout(()=>{cartDesenhar();const i=document.getElementById('cart-busca');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px;">
       <button type="button" class="econ-btn" style="margin:8px 0 0;width:100%;" onclick="cartPdfPessoas()">🖨️ Todos em PDF</button></div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">${V.map(cartCartaoPessoa).join('') || '<div class="card">Ninguém com esse nome.</div>'}</div>
+      ${(() => { if(!V.length) return '<div class="card">Ninguém com esse nome.</div>';
+        const G = {}; V.forEach(p => (G[p.secAtual] = G[p.secAtual] || []).push(p));
+        return Object.keys(G).sort((a, b) => ((CART_ORD.indexOf(a) + 1) || 99) - ((CART_ORD.indexOf(b) + 1) || 99) || a.localeCompare(b)).map(sec => { const L = G[sec];
+          return `<details class="card" style="padding:4px 12px;margin-bottom:10px;" ${b ? 'open' : ''}><summary style="padding:10px 0;cursor:pointer;font-size:15px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);font-size:12.5px;">· ${L.length} pessoas · ${L.reduce((t, p) => t + p.dias, 0)} dias trab.</span></summary>
+            <button type="button" class="econ-btn" style="margin:0 0 8px;" onclick="cartPdfPessoas('', ${rpEsc(JSON.stringify(sec))})">🖨️ PDF desta secção</button>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;padding-bottom:10px;">${L.map(cartCartaoPessoa).join('')}</div></details>`; }).join(''); })()}
       <div style="font-size:10.5px;color:var(--ink-soft);margin-top:8px;">💬 envia o resumo à pessoa pelo WhatsApp. Abertura = entrada antes das 08:00 · Fecho = saída às 21:00 ou depois · Noite = entrada às 21:00 ou depois · Meio = os restantes.</div>`;
     return; }
   w.innerHTML = topo; const w2 = document.createElement('div'); w.appendChild(w2); cartDesenharSecao(w2);
