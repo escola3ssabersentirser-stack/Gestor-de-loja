@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-0935a';
+const APP_V='2026-12-08-1030a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16326,6 +16326,64 @@ function rhZap(numero, nome, texto){
 async function rhZapEnviar(i){ const m = window.__rhMsg[i]; if(!m) return; let t = m.tel; if(!t && typeof telPedir === 'function') t = await telPedir('', m.nome, ''); lemWhats(t || '', m.texto); }
 const RH_SO = true;
 let rhAberto = null;
+// ---------- folha de RH por secção, para dar a cada responsável (PDF) ou enviar por WhatsApp ----------
+let __rhFolha = null;
+const rhH = v => String(Math.round(Number(v) * 100) / 100).replace('.', ',') + 'h';
+async function rhFolhaDados(){
+  const hoje = impISO(new Date()), mes = hoje.slice(0, 7), lim = impISO(new Date(Date.now() - 30 * 864e5));
+  const [C, P, AG, CO, AL] = await Promise.all([sb('loja_colaboradores?select=numero_pessoal,nome,secao,bh_positivo,bh_negativo,bh_gozo,no_quadro&order=nome.asc').catch(() => []),
+    impTodos(`loja_picagens_manuais?data=gte.${mes}-01&select=data,numero,nome,n`).catch(() => []), sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${lim}&select=sap,nome,curso,data_fim`).catch(() => []),
+    sb('loja_formacao_compliance?select=numero_pessoal,nome,codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []), sb('loja_alteracoes_horario?assinado=is.false&select=colaborador_numero,colaborador_nome,data_alteracao').catch(() => [])]);
+  const k = n => String(n || '').replace(/\D/g, '').replace(/^0+/, ''), pes = {};
+  (C || []).filter(c => c.no_quadro !== false).forEach(c => pes[k(c.numero_pessoal)] = {nome: c.nome, secao: c.secao || 'Outros', pic: 0, picDias: [], form: [], bh: Math.max(0, Number(c.bh_positivo) || 0) - Math.max(0, Number(c.bh_negativo) || 0), ass: 0});
+  const por = (n, nome) => pes[k(n)] || Object.values(pes).find(p => impNorm(p.nome) === impNorm(nome || ''));
+  (P || []).forEach(r => { const p = por(r.numero, r.nome); if(p){ p.pic += Number(r.n) || 1; p.picDias.push(impDDMM(r.data)); } });
+  (AG || []).forEach(r => { const p = por(r.sap, r.nome); if(p) p.form.push(r.curso + (r.data_fim < hoje ? ' (prazo acabou)' : ' (até ' + impDDMM(r.data_fim) + ')')); });
+  const CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
+  (CO || []).forEach(r => { const p = por(r.numero_pessoal, r.nome); if(p) CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) p.form.push(t + ' (compliance)'); }); });
+  (AL || []).forEach(r => { const p = por(r.colaborador_numero, r.colaborador_nome); if(p) p.ass++; });
+  const secs = {}; Object.values(pes).forEach(p => (secs[p.secao] = secs[p.secao] || []).push(p));
+  return {mesNome: impTitulo(IMP_MESES[Number(mes.slice(5)) - 1]), hoje, secs};
+}
+async function rhFolhaEscolher(){
+  if(!soDona('exportar')) return;
+  __rhFolha = await rhFolhaDados();
+  const S = Object.entries(__rhFolha.secs).sort((a, b) => a[0].localeCompare(b[0]));
+  rhFolhaOverlay(`<div class="card"><b style="font-size:15px;">Escolha a secção</b><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 10px;">A folha tem, por pessoa: picagens manuais do mês, formação por fazer, banco de horas e horários por assinar no Hello.</div>
+    <div style="display:flex;flex-direction:column;gap:6px;">${S.map(([sec, L]) => { const n = L.filter(p => p.pic || p.form.length || p.bh > 0 || p.ass).length;
+      return `<button type="button" class="econ-btn" style="margin:0;text-align:left;display:flex;justify-content:space-between;" onclick="rhFolhaVer(${JSON.stringify(sec).replace(/"/g, '&quot;')})"><b>${rpEsc(sec)}</b><span style="color:${n ? '#B4231A' : '#1F7A33'};">${n ? n + ' com pendentes' : '✓ tudo em dia'} · ${L.length}</span></button>`; }).join('')}
+      <button type="button" class="econ-btn" style="margin:6px 0 0;" onclick="rhFolhaVer('__todas')">📚 Todas as secções (uma folha por secção)</button></div></div>`);
+}
+function rhFolhaOverlay(html){
+  let ov = document.getElementById('folha-ov'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'folha-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:960;background:#F5F3EE;overflow:auto;';
+  ov.innerHTML = `<div class="nao-imprimir" style="position:sticky;top:0;z-index:2;background:#1F4D3A;color:#fff;display:flex;gap:8px;align-items:center;padding:12px 14px;"><button type="button" onclick="document.getElementById('folha-ov').remove();document.body.classList.remove('folha-print');" style="background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:15px;font-weight:700;">‹ Voltar</button><b>📄 Folha de RH para responsáveis</b></div><div style="padding:10px 12px 40px;max-width:820px;margin:0 auto;">${html}</div>`;
+  document.body.appendChild(ov);
+}
+function rhFolhaSecHtml(sec, L){
+  const D = __rhFolha, td = 'padding:6px 8px;border-bottom:1px solid #E3E6EA;vertical-align:top;font-size:12.5px;', th = 'padding:6px 8px;background:#1F4D3A;color:#fff;font-size:11.5px;text-align:left;';
+  const pend = L.filter(p => p.pic || p.form.length || p.bh > 0 || p.ass).sort((a, b) => a.nome.localeCompare(b.nome));
+  return `<div class="folha card" style="background:#fff;padding:16px;margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1F4D3A;padding-bottom:6px;margin-bottom:10px;"><div><div style="font-size:11px;color:#5B6573;">Pingo Doce · Loja 747 Portuzelo · Recursos Humanos</div><div style="font-size:19px;font-weight:800;">${rpEsc(sec)}</div></div><div style="font-size:11px;color:#5B6573;text-align:right;">${new Date().toLocaleDateString('pt-PT')}<br>${L.length} pessoas</div></div>
+    ${pend.length ? `<div style="overflow-x:auto;"><table style="width:100%;min-width:560px;border-collapse:collapse;"><tr><th style="${th}">Pessoa</th><th style="${th}">Picagens manuais<br>(${D.mesNome})</th><th style="${th}">Formação por fazer</th><th style="${th}">Banco de horas</th><th style="${th}">Horários por assinar</th></tr>
+      ${pend.map(p => `<tr><td style="${td}font-weight:700;white-space:nowrap;">${rpEsc(String(p.nome).split(' ')[0] + ' ' + String(p.nome).split(' ').slice(-1)[0])}</td><td style="${td}${p.pic ? 'color:#B4231A;font-weight:700;' : 'color:#8A939E;'}">${p.pic ? p.pic + ' <span style="font-weight:400;color:#5B6573;">(' + p.picDias.join(', ') + ')</span>' : '—'}</td><td style="${td}">${p.form.length ? p.form.map(rpEsc).join('<br>') : '<span style="color:#8A939E;">—</span>'}</td><td style="${td}white-space:nowrap;${p.bh > 0 ? 'font-weight:700;' : 'color:#8A939E;'}">${p.bh > 0 ? rhH(p.bh) : '—'}</td><td style="${td}${p.ass ? 'color:#B4231A;font-weight:700;' : 'color:#8A939E;'}">${p.ass || '—'}</td></tr>`).join('')}</table></div>` : `<div style="font-size:14px;color:#1F7A33;font-weight:700;">✓ Ninguém desta secção tem pendentes.</div>`}
+    <div style="font-size:10.5px;color:#5B6573;margin-top:10px;">Peço ao responsável que fale com cada pessoa e acompanhe até ficar resolvido. Obrigada! — Conceição</div></div>`;
+}
+function rhFolhaTexto(sec, L){
+  const pend = L.filter(p => p.pic || p.form.length || p.bh > 0 || p.ass).sort((a, b) => a.nome.localeCompare(b.nome));
+  if(!pend.length) return `*RH — ${sec}* (${new Date().toLocaleDateString('pt-PT')})\n\nTudo em dia nesta secção. Obrigada!`;
+  return `*RH — ${sec}* (${new Date().toLocaleDateString('pt-PT')})\nPendentes da equipa:\n\n` + pend.map(p => `*${p.nome}*` + (p.pic ? `\n- Picagens manuais em ${__rhFolha.mesNome}: ${p.pic} (${p.picDias.join(', ')})` : '') + (p.form.length ? `\n- Formação por fazer: ${p.form.join('; ')}` : '') + (p.bh > 0 ? `\n- Banco de horas a gozar: ${rhH(p.bh)}` : '') + (p.ass ? `\n- Horários por assinar no Hello: ${p.ass}` : '')).join('\n\n') + `\n\nPeço que fales com cada pessoa e acompanhes até ficar resolvido. Obrigada!`;
+}
+function rhFolhaVer(sec){
+  const D = __rhFolha; if(!D) return;
+  const lista = sec === '__todas' ? Object.entries(D.secs).sort((a, b) => a[0].localeCompare(b[0])) : [[sec, D.secs[sec] || []]];
+  window.__rhFolhaTxt = lista.map(([s2, L]) => rhFolhaTexto(s2, L)).join('\n\n———\n\n');
+  rhFolhaOverlay(`<div class="nao-imprimir" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <button type="button" class="btn-primary" style="margin:0;flex:1;background:#1F4D3A;" onclick="document.body.classList.add('folha-print');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('folha-print'),500);},100)">🖨️ Guardar em PDF / imprimir</button>
+      <button type="button" class="btn-primary" style="margin:0;flex:1;background:#25D366;border-color:#25D366;" onclick="lemWhats('', window.__rhFolhaTxt)">💬 Enviar pelo WhatsApp</button>
+      <button type="button" class="econ-btn" style="margin:0;" onclick="rhFolhaEscolher()">↺ Outra secção</button></div>
+    <div class="nao-imprimir" style="font-size:11.5px;color:var(--ink-soft);margin-bottom:8px;">No PDF: carregue em «Guardar em PDF» e escolha «Guardar como PDF» na impressora. No WhatsApp: escolha o responsável da secção e envie.</div>
+    ${lista.map(([s2, L]) => rhFolhaSecHtml(s2, L)).join('')}`);
+}
 // tocar num cartão abre os detalhes num ecrã próprio, por cima de tudo (com «‹ Voltar»)
 function rhFechar(){
   const ov = document.getElementById('rh-ov'); if(!ov) return;
@@ -16466,7 +16524,7 @@ async function renderFormacoesScreen(){
       {id: 'trc', ic: '🔁', t: 'Trocas de horário', v: nTr, ok: !nTrAcima, s: `no mês · ${nTrAcima} acima de ${IND_MAX_TROCAS}`, html: trc},
       {id: 'cart', ic: '🗂️', t: 'Cartões por secção', v: cartDados ? cartDados.secs.length : '—', ok: true, s: cartDados ? `secções · ${new Set(cartDados.lista.map(o => o.num)).size} pessoas · ${cartDados.ano}` : 'sem horários carregados', html: cart}];
     const dona = currentUser && souDona();
-    let h = `<div class="section-title">👥 Recursos Humanos</div><div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
+    let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#1F4D3A;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${T.map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#1F7A33' : '#B4231A'};">${x.v}</div>
