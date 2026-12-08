@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-07-2035a';
+const APP_V='2026-12-08-0455a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -5073,7 +5073,9 @@ function lemTel(t){ const n = String(t||'').replace(/\D/g,''); if(!n) return '';
 function lemWhats(tel, texto){
   if(!soDona('enviar mensagens')) return;
   const n = lemTel(tel);
-  window.open(n ? `https://wa.me/${n}?text=${encodeURIComponent(texto)}` : `https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank');
+  const tx = texto ? `&text=${encodeURIComponent(texto)}` : '';
+  if(n && /Android|iPhone|iPad/i.test(navigator.userAgent)){ location.href = `whatsapp://send?phone=${n}${tx}`; return; }
+  window.open(n ? `https://api.whatsapp.com/send?phone=${n}${tx}` : `https://api.whatsapp.com/send?${tx.slice(1)}`, '_blank');
 }
 async function lemRegistar(tipo, chave){
   try{ await sb('loja_lembretes_log', {method:'POST', body: JSON.stringify({tipo, chave: chave || null, semana: lemSemanaChave(), enviado_por: currentUser ? currentUser.name : null})}); }catch(e){}
@@ -16333,7 +16335,7 @@ async function renderFormacoesScreen(){
       const eqContactos = c => { if(!(currentUser && souDona())) return ''; const tel = String(c.telefone || '').replace(/\D/g, ''), t9 = tel.length === 9 ? '351' + tel : tel, mails = [c.email, c.email_trabalho].filter(Boolean);
         if(!tel && !mails.length) return `<div style="font-size:11px;color:#9A6A00;margin-top:3px;">Sem contactos na app</div>`;
         window.__eqPess = window.__eqPess || {}; window.__eqPess[c.numero_pessoal] = {nome: c.nome, tel: c.telefone || '', mail: c.email || c.email_trabalho || ''};
-        return `<div><button type="button" onclick="eqMsgAbrir(['${rpEsc(c.numero_pessoal)}'])" style="${btn}background:#1F7A33;color:#fff;border-color:#1F7A33;">✍️ Enviar mensagem</button>${tel ? `<a href="tel:${tel}" style="${btn}">📞 ${tel.replace(/(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}</a><a href="https://wa.me/${t9}" target="_blank" rel="noopener" style="${btn}color:#128C4A;">💬 WhatsApp</a>` : ''}${mails.map(m => `<a href="mailto:${rpEsc(m)}" style="${btn}">✉️ ${rpEsc(m)}</a>`).join('')}</div>`; };
+        return `<div>${tel ? `<button type="button" onclick="lemWhats('${t9}','')" style="${btn}background:#25D366;color:#fff;border-color:#25D366;">💬 Enviar mensagem</button>` : ''}<button type="button" onclick="eqMsgAbrir(['${rpEsc(c.numero_pessoal)}'])" style="${btn}">✍️ Com modelo</button>${tel ? `<a href="tel:${tel}" style="${btn}">📞 ${tel.replace(/(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}</a>` : ''}${mails.map(m => `<a href="mailto:${rpEsc(m)}" style="${btn}">✉️ ${rpEsc(m)}</a>`).join('')}</div>`; };
       const anos = d => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / (365.25 * 864e5)) : null, porS = {};
       eqH.forEach(c => { (porS[c.secao || 'Outros'] = porS[c.secao || 'Outros'] || []).push(c); });
       const h20 = eqH.filter(c => Number(c.horas_semana) && Number(c.horas_semana) < 40).length, termo = eqH.filter(c => c.fim_contrato && c.fim_contrato >= impISO(new Date())).sort((a, b) => a.fim_contrato < b.fim_contrato ? -1 : 1);
