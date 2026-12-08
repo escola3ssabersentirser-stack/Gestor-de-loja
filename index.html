@@ -14486,6 +14486,12 @@ async function horImportarPlano(wb){
     const dias = {}; cols.forEach(c => { const v = String(r[c.i] || '').trim().toUpperCase(); if(v) dias[c.d] = v; });
     linhas.push({mes, numero: a.replace(/\D/g, '').padStart(8, '0'), nome: b, secao, dias, atualizado_em: new Date().toISOString()}); });
   if(!linhas.length) throw new Error('não encontrei colaboradores no plano');
+  // a mesma pessoa pode aparecer em duas secções no mesmo mês (dias diferentes): junta numa linha e guarda a secção de cada dia
+  { const porN = {}; linhas.forEach(x => { const sd = {}; Object.keys(x.dias).forEach(d => sd[d] = x.secao);
+      const j = porN[x.numero]; if(!j){ porN[x.numero] = {...x, secao_dias: sd}; return; }
+      Object.assign(j.dias, x.dias); Object.assign(j.secao_dias, sd); });
+    linhas.length = 0; Object.values(porN).forEach(x => { const c = {}; Object.values(x.secao_dias).forEach(s => c[s] = (c[s] || 0) + 1);
+      const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if(top) x.secao = top[0]; linhas.push(x); }); }
   const shC = wb.Sheets[wb.SheetNames.find(n => /^hor[áa]rio$/i.test(n.trim()))], cod = [];
   if(shC) XLSX.utils.sheet_to_json(shC, {header: 1, raw: false, defval: ''}).forEach(r => { const k = String(r[0] || '').trim().toUpperCase(), h = x => (String(x || '').match(/(\d{1,2}):(\d{2})/) || []).slice(1).map(v => v.padStart(2, '0')).join(':');
     if(/^[A-Z]{1,2}\d{1,3}$/.test(k) && h(r[1])) cod.push({codigo: k, entrada: h(r[1]), pausa_ini: h(r[2]) === '00:00' ? '' : h(r[2]), pausa_fim: h(r[3]) === '00:00' ? '' : h(r[3]), saida: h(r[4]), atualizado_em: new Date().toISOString()}); });
@@ -16320,14 +16326,70 @@ function rhAbrir(id, manter){
   document.querySelectorAll('[id^="rh-t-"]').forEach(b => b.style.boxShadow = b.id === 'rh-t-' + id ? '0 0 0 2px var(--navy)' : 'none');
   const el = id && document.getElementById('rh-d-' + id); if(el && !manter) el.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
+// ===== Cartões RH por secção — contas do ano a partir dos horários mensais (folhas «Plano» e «Horário») =====
+let cartDados = null, cartSec = null;
+async function blocoCartoesSecao(){
+  const [L, CC] = await Promise.all([impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias').catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]);
+  if(!(L || []).length) return `<div class="card" style="font-size:13px;color:var(--ink-soft);">Ainda não há horários carregados. Carregue os Excel dos horários mensais (folhas «Plano» e «Horário») nos ficheiros do dia.</div>`;
+  const ano = [...new Set(L.map(x => String(x.mes).slice(0, 4)))].sort().pop();
+  const C = {}; (CC || []).forEach(c => C[String(c.codigo).toUpperCase()] = c);
+  const min = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const turno = cod => { const c = C[cod]; if(!c) return null; const e = min(c.entrada), s = min(c.saida); if(e == null || s == null) return null;
+    const p1 = min(c.pausa_ini), p2 = min(c.pausa_fim), pausa = (p1 != null && p2 != null) ? ((p2 - p1 + 1440) % 1440) : 0, horas = (((s - e + 1440) % 1440) - pausa) / 60;
+    const t = e >= 21 * 60 ? 'noite' : e < 8 * 60 ? 'abertura' : (s >= 21 * 60 || s < e) ? 'fecho' : 'meio'; return {t, horas}; };
+  const tipo = c => c === 'FO' ? 'folga' : c === 'F' ? 'ferias' : c === 'A' ? 'ausencia' : c === 'LP' ? 'lp' : 'trab';
+  const dia = {}, nomes = {}; // numero -> {iso: [codigo, secao]}
+  L.filter(x => String(x.mes).startsWith(ano)).forEach(x => { nomes[x.numero] = x.nome; const D = dia[x.numero] = dia[x.numero] || {};
+    Object.entries(x.dias || {}).forEach(([d, c]) => { const iso = `${x.mes}-${String(d).padStart(2, '0')}`; D[iso] = [String(c).toUpperCase(), (x.secao_dias || {})[d] || x.secao || 'Sem secção']; }); });
+  const K = ['dias','horas','abertura','meio','fecho','noite','folga','ferias','ausencia','lp','sab_trab','sab_folga','dom_trab','dom_folga','fds_nao','fds_folga'];
+  const R = {}, isoMais = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return impISO(d); };
+  Object.entries(dia).forEach(([num, D]) => Object.entries(D).forEach(([iso, [c, sec]]) => {
+    const k = sec + '|' + num, o = R[k] = R[k] || Object.assign({sec, num, nome: nomes[num], meses: new Set()}, Object.fromEntries(K.map(x => [x, 0])));
+    o.meses.add(Number(iso.slice(5, 7))); let ct = tipo(c);
+    if(ct === 'trab'){ const t = turno(c); if(t){ o[t.t]++; o.dias++; o.horas += t.horas; } else ct = 'outro'; } else o[ct]++;
+    const wd = new Date(iso + 'T12:00:00').getDay();
+    if(wd === 6){ if(ct === 'trab') o.sab_trab++; if(ct === 'folga') o.sab_folga++;
+      const dom = D[isoMais(iso, 1)]; if(dom){ const cd = tipo(dom[0]); if(ct !== 'trab' && ct !== 'outro' && cd !== 'trab') o.fds_nao++; if(ct === 'folga' && cd === 'folga') o.fds_folga++; } }
+    if(wd === 0){ if(ct === 'trab') o.dom_trab++; if(ct === 'folga') o.dom_folga++; } }));
+  const ORD = ['Direcção Loja','Charcut. Lactic. e Take-Away','Pronto a Comer','Frutas e Vegetais','Livre Serviço','Padaria','Peixaria','Talho','Frente de Loja','Limpeza'];
+  const lista = Object.values(R).map(o => ({...o, meses: [...o.meses].sort((a, b) => a - b), horas: Math.round(o.horas * 10) / 10}));
+  const secs = [...new Set(lista.map(o => o.sec))].sort((a, b) => ((ORD.indexOf(a) + 1) || 99) - ((ORD.indexOf(b) + 1) || 99) || a.localeCompare(b));
+  const mesesCarregados = [...new Set(L.filter(x => String(x.mes).startsWith(ano)).map(x => Number(String(x.mes).slice(5))))].sort((a, b) => a - b);
+  cartDados = {ano, lista, secs, mesesCarregados}; if(!secs.includes(cartSec)) cartSec = secs[0];
+  setTimeout(cartDesenhar, 0);
+  return `<div id="cart-wrap"></div>`;
+}
+function cartMeses(ms){ const M = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'], out = []; let i = 0;
+  while(i < ms.length){ let j = i; while(j + 1 < ms.length && ms[j + 1] === ms[j] + 1) j++; out.push(i === j ? M[ms[i] - 1] : `${M[ms[i] - 1]}–${M[ms[j] - 1]}`); i = j + 1; }
+  return out.join(', '); }
+function cartDesenhar(){
+  const w = document.getElementById('cart-wrap'); if(!w || !cartDados) return;
+  const {ano, lista, secs, mesesCarregados} = cartDados, P = lista.filter(o => o.sec === cartSec).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+  const n = v => String(v).replace('.', ','), soma = k => P.reduce((t, o) => t + o[k], 0);
+  const cores = {abertura: '#2F6DB5', meio: '#8FB3DD', fecho: '#D9822B', noite: '#555'};
+  let h = `<div class="card"><div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:8px;">Horários de ${ano} carregados: ${cartMeses(mesesCarregados)}. Escolha a secção.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">${secs.map(s => `<button class="econ-btn" style="margin:0;${s === cartSec ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="cartSec=${rpEsc(JSON.stringify(s))};cartDesenhar()">${rpEsc(s)} · ${lista.filter(o => o.sec === s).length}</button>`).join('')}</div></div>`;
+  h += `<div class="card"><b style="font-size:15px;">${rpEsc(cartSec)}</b><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px;">${P.length} colaboradores · ${soma('dias')} dias trabalhados · ${n(Math.round(soma('horas')))} horas</div>
+    <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap;"><thead><tr style="background:#EEF2F7;">${['Nome','Abert.','Meio','Fecho','Folgas','Férias','Ausên.','Dom. trab.','FDS não trab.'].map((t, i) => `<th style="padding:5px 6px;text-align:${i ? 'right' : 'left'};">${t}</th>`).join('')}</tr></thead><tbody>
+    ${P.map(o => `<tr style="border-top:1px solid var(--line);"><td style="padding:5px 6px;">${rpEsc(o.nome)}</td>${['abertura','meio','fecho','folga','ferias','ausencia','dom_trab','fds_nao'].map(k => `<td style="padding:5px 6px;text-align:right;">${o[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:11px;color:var(--ink-soft);">${Object.entries({abertura: 'Abertura', meio: 'Meio', fecho: 'Fecho', noite: 'Noite'}).map(([k, t]) => `<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cores[k]};vertical-align:-1px;"></span> ${t}</span>`).join('')}</div></div>`;
+  const campo = (t, v) => `<div style="padding:5px 0;border-top:1px solid var(--line);"><div style="font-size:10.5px;color:var(--ink-soft);">${t}</div><div style="font-size:16px;font-weight:800;">${v}</div></div>`;
+  h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">${P.map(o => { const tot = o.abertura + o.meio + o.fecho + o.noite || 1;
+    return `<div class="card" style="margin:0;padding:12px;"><b style="font-size:14.5px;">${rpEsc(o.nome)}</b><div style="font-size:11px;color:var(--ink-soft);">Nº ${rpEsc(o.num)} · ${cartMeses(o.meses)}</div>
+      <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin:8px 0 4px;background:#EEE;">${['abertura','meio','fecho','noite'].map(k => `<div style="width:${o[k] / tot * 100}%;background:${cores[k]};"></div>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);column-gap:8px;">${[['Dias trab.', o.dias], ['Horas', n(o.horas)], ['Aberturas', o.abertura], ['Meios', o.meio], ['Fechos', o.fecho], ['Noites', o.noite], ['Folgas', o.folga], ['Férias', o.ferias],
+        ['Ausências', o.ausencia], ['Parentalid.', o.lp], ['Sáb. trab.', o.sab_trab], ['Sáb. folga', o.sab_folga], ['Dom. trab.', o.dom_trab], ['Dom. folga', o.dom_folga], ['FDS não trab.', o.fds_nao], ['FDS folga', o.fds_folga]].map(([t, v]) => campo(t, v)).join('')}</div></div>`; }).join('')}</div>`;
+  h += `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:8px;">Abertura = entrada antes das 08:00 · Fecho = saída às 21:00 ou depois · Noite = entrada às 21:00 ou depois · Meio = os restantes. FO folga, F férias, A ausência, LP parentalidade. FDS não trab. = sábado e domingo seguidos sem turno; conta na secção do sábado. Quem mudou de secção tem um cartão em cada uma.</div>`;
+  w.innerHTML = h;
+}
 async function renderFormacoesScreen(){
   const content = document.getElementById('formacoes-content');
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
   if(RH_SO){ // a pedido da gestora: mosaicos de leitura fácil (tocar mostra os detalhes) — picagens manuais, formação pendente, banco de horas, domingos e fins de semana, 11h de descanso, trocas no mês, horários por assinar
     const pega = async (f, n) => { try{ return await f(); }catch(e){ console.error(n, e); return ''; } };
-    const [pic, form, bh, dom, fds, o11, trc, alt, pR, fR, cR, iR, aR] = await Promise.all([pega(blocoPicagens, 'picagens'), pega(blocoFormacaoCompliance, 'formação'), pega(blocoBancoHorasGozar, 'banco de horas'),
+    const [pic, form, bh, dom, fds, o11, trc, alt, cart, pR, fR, cR, iR, aR] = await Promise.all([pega(blocoPicagens, 'picagens'), pega(blocoFormacaoCompliance, 'formação'), pega(blocoBancoHorasGozar, 'banco de horas'),
       pega(() => blocoIndicadoresRH(['dom', 'listas']), 'domingos'), pega(() => blocoIndicadoresRH(['fds', 'listas']), 'fins de semana'), pega(() => blocoIndicadoresRH(['oc11', 'listas']), '11h'), pega(() => blocoIndicadoresRH(['trocas', 'listas']), 'trocas'),
-      pega(blocoAlteracoesHorarioPendentes, 'horários por assinar'),
+      pega(blocoAlteracoesHorarioPendentes, 'horários por assinar'), pega(blocoCartoesSecao, 'cartões por secção'),
       impTodos('loja_picagens_manuais?select=data,n').catch(() => []), sb('loja_formacao_compliance?select=codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []),
       sb('loja_colaboradores?select=numero_pessoal,bh_positivo,bh_gozo,data_prevista_gozar_horas').catch(() => []), sb('loja_rh_indicadores?select=data_extracao,dados&order=data_extracao.desc&limit=1').catch(() => []),
       sb('loja_alteracoes_horario?assinado=eq.false&select=id').catch(() => [])]);
@@ -16381,7 +16443,8 @@ async function renderFormacoesScreen(){
       {id: 'dom', ic: '☀️', t: 'Domingos', v: nDom, ok: !nDom, s: 'abaixo do ritmo', html: dom},
       {id: 'fds', ic: '🏖️', t: 'Fins de semana', v: nFds, ok: !nFds, s: 'abaixo do ritmo', html: fds},
       {id: 'o11', ic: '🌙', t: 'Descanso < 11h', v: n11, ok: !n11, s: 'ocorrências no mês', html: o11},
-      {id: 'trc', ic: '🔁', t: 'Trocas de horário', v: nTr, ok: !nTrAcima, s: `no mês · ${nTrAcima} acima de ${IND_MAX_TROCAS}`, html: trc}];
+      {id: 'trc', ic: '🔁', t: 'Trocas de horário', v: nTr, ok: !nTrAcima, s: `no mês · ${nTrAcima} acima de ${IND_MAX_TROCAS}`, html: trc},
+      {id: 'cart', ic: '🗂️', t: 'Cartões por secção', v: cartDados ? cartDados.secs.length : '—', ok: true, s: cartDados ? `secções · ${new Set(cartDados.lista.map(o => o.num)).size} pessoas · ${cartDados.ano}` : 'sem horários carregados', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div><div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${T.map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
@@ -16395,6 +16458,7 @@ async function renderFormacoesScreen(){
     return;
   }
   let indHtml = ''; try{ indHtml = await blocoIndicadoresRH(); }catch(e){ console.error('indicadores RH', e); }
+  let cartHtml = ''; try{ cartHtml = `<div class="section-title" style="margin-top:6px;">🗂️ Cartões por secção</div>` + await blocoCartoesSecao(); }catch(e){ console.error('cartões por secção', e); }
   let fundHtml = ''; try{ fundHtml = await blocoFundacao(); }catch(e){ console.error('fundação', e); }
   const bhHtml = await blocoBancoHorasGozar();
   const alteracoesHtml = await blocoAlteracoesHorarioPendentes();
@@ -16402,7 +16466,7 @@ async function renderFormacoesScreen(){
   const sec = (t, i) => `<div class="section-title" style="margin-top:6px;">${t}</div>`;
   let picHtml = ''; try{ picHtml = await blocoPicagens(); }catch(e){ console.error('picagens', e); }
   let alHtml = ''; try{ alHtml = await blocoAlertasRH(); }catch(e){ console.error('alertas RH', e); }
-  content.innerHTML = alHtml + indHtml + picHtml + ctBotao() + rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bhHtml + alteracoesHtml + rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + formacaoHtml + fundHtml;
+  content.innerHTML = alHtml + indHtml + cartHtml + picHtml + ctBotao() + rhBotaoUpload('bh', 'Atualizar Banco de Horas (ficheiro Excel)') + bhHtml + alteracoesHtml + rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + formacaoHtml + fundHtml;
 }
 
 // encontra o elemento do mesmo cartão do ficheiro (há ecrãs escondidos com os mesmos ids)
