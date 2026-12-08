@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-0530a';
+const APP_V='2026-12-08-0540a';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2500,6 +2500,7 @@ function renderPainelResumo(){
       <div id="rp-estado" class="rp-estado">Escolha os ficheiros de uma vez (Excel, PDF ou Word): a app descobre o que é cada um e envia para o cartão certo.</div>` : ''}
     </div>
   </div>
+  <div id="rp-avisos-curtos"></div>
   <div id="rp-lembretes"></div>
   <div id="rp-import-res" class="h3s-card rp-imp" aria-live="polite" style="display:${impResHTML ? 'block' : 'none'}">${impResHTML}</div>
 
@@ -5149,6 +5150,7 @@ function lemContagem(d){
 
 // Faixa no painel: quantos lembretes há
 async function renderFaixaLembretes(){
+  avisoCurto('__', null);
   const box = document.getElementById('rp-lembretes'); if(!box) return;
   if(!(currentUser && ['gestora','area','responsavel'].includes(currentUser.role))){ box.innerHTML = ''; return; }
   try{
@@ -5837,6 +5839,14 @@ async function renderDashboard(){
 }
 
 let avisoAniversarioMostrado = false;
+// avisos curtos no painel (sem janelas pop-up): uma linha por assunto
+const __avisosCurtos = {};
+function avisoCurto(chave, html){
+  if(html) __avisosCurtos[chave] = html; else delete __avisosCurtos[chave];
+  const box = document.getElementById('rp-avisos-curtos'); if(!box) return;
+  const L = Object.values(__avisosCurtos);
+  box.innerHTML = L.length ? `<div class="card" style="padding:8px 12px;margin-bottom:10px;background:#FFFBEF;border:1px solid #F0D89A;">${L.map(x => `<div style="font-size:13px;padding:3px 0;">${x}</div>`).join('')}</div>` : '';
+}
 
 async function renderAniversariosHoje(){
   const wrap = document.getElementById('aniversarios-hoje-wrap');
@@ -5846,13 +5856,12 @@ async function renderAniversariosHoje(){
   const aniversariantes = await sb(`loja_colaboradores?dia_aniversario=eq.${dia}&mes_aniversario=eq.${mes}&select=numero_pessoal,nome,cargo`);
 
   if(!aniversariantes.length){
-    wrap.innerHTML = '';
+    avisoCurto('anos', null); if(wrap) wrap.innerHTML = '';
     return;
   }
 
-  if(!avisoAniversarioMostrado){
-    avisoAniversarioMostrado = true;
-    const nomes = aniversariantes.map(p=>`🎂 ${p.nome} (${p.cargo || ''})`).join('\n');
+  avisoCurto('anos', `🎂 <b>${aniversariantes.length === 1 ? '1 pessoa faz' : aniversariantes.length + ' pessoas fazem'} anos hoje</b>: ${aniversariantes.map(p => rpEsc(String(p.nome).split(' ')[0])).join(', ')}`);
+  if(false){
     alert(`Hoje é aniversário de ${aniversariantes.length === 1 ? '1 colaborador' : aniversariantes.length + ' colaboradores'}!\n\n${nomes}\n\nVerifique o Banco de Horas e considere enviar uma mensagem de parabéns.`);
   }
 
@@ -5965,8 +5974,7 @@ async function verificarFormacoesDeHoje(){
   try{
     const percursos = await sb(`loja_formacoes_percurso?data_prevista=eq.${hojeStr}&select=*`);
     if(percursos && percursos.length){
-      const lista = percursos.map(p=>`• ${p.nome} — ${p.curso}`).join('\n');
-      alert(`🎓 Formações previstas para HOJE:\n\n${lista}`);
+      avisoCurto('formacao', `🎓 <b>${percursos.length === 1 ? '1 pessoa tem' : percursos.length + ' pessoas têm'} formação hoje</b>: ${percursos.map(p => rpEsc(String(p.nome || '').split(' ')[0]) + (p.curso ? ' (' + rpEsc(p.curso) + ')' : '')).join(', ')}`);
     }
   }catch(e){
     console.error('Erro ao verificar formações de hoje', e);
