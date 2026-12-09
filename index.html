@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-09-cartoes-max';
+const APP_V='2026-12-09-email-anexo';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13952,6 +13952,14 @@ function folhaDesenhar(){
       <button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;background:#2F6DB5;" onclick="folhaEmail(this)">✉️ Enviar por email</button></div>
     <div style="max-width:760px;margin:0 auto;">${lista.map(x => folhaSecaoHtml(folhaD, x)).join('')}</div>`;
 }
+function folhaPartilhar(){
+  const x = window.__folhaPartilha; if(!x) return;
+  navigator.share({files: [x.file], title: x.assunto, text: x.corpo}).then(() => { const b = document.getElementById('folha-env'); if(b) b.remove(); }).catch(e => {
+    if(e && e.name === 'AbortError') return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(x.file); a.download = x.nomeF; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => { location.href = 'mailto:?subject=' + encodeURIComponent(x.assunto) + '&body=' + encodeURIComponent(x.corpo + '\n\n(Anexar o ficheiro ' + x.nomeF + ', que ficou nas Transferências.)'); }, 600);
+  });
+}
 // cria o PDF das folhas que estão no ecrã e abre o email (no telemóvel: escolher Gmail/Outlook) com o PDF anexado
 async function folhaEmail(btn){
   const ov = document.getElementById('folha-ov'); if(!ov) return;
@@ -13970,8 +13978,13 @@ async function folhaEmail(btn){
     const file = new File([doc.output('blob')], nomeF, {type: 'application/pdf'});
     const assunto = `Vendas e quebra — ${sec} — dados até ${String(dt).split('-').reverse().join('/')}`;
     const corpo = `Olá,\n\nEnvio em anexo a folha de vendas e quebra (${sec}), com os dados até ${String(dt).split('-').reverse().join('/')}.\nPor favor, preencha o plano de ação, assine e devolva-me.\n\nObrigada,\nConceição Alves\nPingo Doce 747 Portuzelo`;
+    // o telemóvel só deixa partilhar logo a seguir a um toque: o PDF demora, por isso pede-se um segundo toque com o PDF já pronto
     if(navigator.canShare && navigator.canShare({files: [file]})){
-      try{ await navigator.share({files: [file], title: assunto, text: corpo}); return; }catch(e){ if(e && e.name === 'AbortError') return; }
+      window.__folhaPartilha = {file, assunto, corpo, nomeF};
+      let bar = document.getElementById('folha-env'); if(bar) bar.remove();
+      bar = document.createElement('div'); bar.id = 'folha-env'; bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:100000;background:#1F4D3A;color:#fff;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center;';
+      bar.innerHTML = `<div style="flex:1;font-size:13.5px;line-height:1.3;">✅ PDF pronto<br><span style="opacity:.85;font-size:12px;">${rpEsc(nomeF)}</span></div><button type="button" style="border:0;border-radius:10px;padding:12px 16px;font-weight:800;font-size:15px;background:#fff;color:#1F4D3A;" onclick="folhaPartilhar()">✉️ Enviar</button><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:20px;padding:6px;" onclick="this.parentNode.remove()">✕</button>`;
+      document.body.appendChild(bar); return;
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nomeF; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => { location.href = 'mailto:?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo + '\n\n(Anexar o ficheiro ' + nomeF + ', que ficou nas Transferências.)'); }, 600);
