@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-09-folhas-vendas2';
+const APP_V='2026-12-09-cartoes-max';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16503,9 +16503,10 @@ function cartTabelaSecoes(){
   const S = {}; cartDados.lista.forEach(o => { const r = S[o.sec] = S[o.sec] || {sec: o.sec, pes: new Set(), ...Object.fromEntries(K.map(([k]) => [k, 0]))}; r.pes.add(o.num); K.forEach(([k]) => r[k] += Number(o[k]) || 0); });
   const L = Object.values(S).sort((a, b) => ((CART_ORD.indexOf(a.sec) + 1) || 99) - ((CART_ORD.indexOf(b.sec) + 1) || 99) || a.sec.localeCompare(b.sec));
   const T = {sec: 'Total da loja', pes: new Set(cartDados.lista.map(o => o.num)), ...Object.fromEntries(K.map(([k]) => [k, L.reduce((t, r) => t + r[k], 0)]))};
+  const MX = Object.fromEntries(K.map(([k]) => [k, Math.max(0, ...L.map(r => r[k]))]));
   const f = v => Math.round(v).toLocaleString('pt-PT'), td = 'padding:5px 6px;text-align:right;border-top:1px solid #E3E6EA;';
   return `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap;"><thead><tr style="background:#1F4D3A;color:#fff;"><th style="padding:6px;text-align:left;position:sticky;left:0;background:#1F4D3A;">Secção</th><th style="padding:6px;text-align:right;">Pess.</th>${K.map(([, t]) => `<th style="padding:6px;text-align:right;">${t}</th>`).join('')}</tr></thead><tbody>
-    ${L.concat([T]).map((r, i) => `<tr style="${i === L.length ? 'font-weight:800;background:#EEF2F7;' : ''}"><td style="${td}text-align:left;position:sticky;left:0;background:${i === L.length ? '#EEF2F7' : '#fff'};${i < L.length ? 'font-weight:700;' : ''}">${rpEsc(r.sec.replace('Charcut. Lactic. e Take-Away', 'Charcutaria').replace('Frutas e Vegetais', 'Frutas e Leg.').replace('Total da loja', 'Total'))}</td><td style="${td}">${r.pes.size}</td>${K.map(([k]) => `<td style="${td}">${f(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    ${L.concat([T]).map((r, i) => `<tr style="${i === L.length ? 'font-weight:800;background:#EEF2F7;' : ''}"><td style="${td}text-align:left;position:sticky;left:0;background:${i === L.length ? '#EEF2F7' : '#fff'};${i < L.length ? 'font-weight:700;' : ''}">${rpEsc(r.sec.replace('Charcut. Lactic. e Take-Away', 'Charcutaria').replace('Frutas e Vegetais', 'Frutas e Leg.').replace('Total da loja', 'Total'))}</td><td style="${td}">${r.pes.size}</td>${K.map(([k]) => `<td style="${td}${i < L.length && MX[k] > 0 && r[k] === MX[k] ? 'color:#C62828;font-weight:900;' : ''}">${f(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
 `;
 }
 // tabela de uma secção: uma linha por pessoa e o total
@@ -16513,8 +16514,9 @@ function cartTabelaPessoas(L, toque){
   const K = [['dias','Dias'],['abertura','Abert.'],['fecho','Fecho'],['noite','Noite'],['ferias','Férias'],['ausencia','Ausên.'],['dom_trab','Dom.']];
   const f = v => Math.round(v).toLocaleString('pt-PT'), td = 'padding:5px 6px;text-align:right;border-top:1px solid #E3E6EA;', nm = n => { const a = String(n).split(' '); return a.length > 2 ? a[0] + ' ' + a[a.length - 1] : n; };
   const T = Object.fromEntries(K.map(([k]) => [k, L.reduce((t, p) => t + (Number(p[k]) || 0), 0)]));
+  const MX = Object.fromEntries(K.map(([k]) => [k, Math.max(0, ...L.map(p => Number(p[k]) || 0))]));
   return `<div style="overflow-x:auto;margin-bottom:10px;"><table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap;"><thead><tr style="background:#1F4D3A;color:#fff;"><th style="padding:6px;text-align:left;position:sticky;left:0;background:#1F4D3A;">Nome</th>${K.map(([, t]) => `<th style="padding:6px;text-align:right;">${t}</th>`).join('')}</tr></thead><tbody>
-    ${L.map(p => `<tr${toque ? ` onclick="cartPdfPessoas('${rpEsc(p.num)}')" style="cursor:pointer;"` : ''}><td style="${td}text-align:left;font-weight:700;position:sticky;left:0;background:#fff;${toque ? 'color:var(--navy);text-decoration:underline;' : ''}">${rpEsc(nm(p.nome))}</td>${K.map(([k]) => `<td style="${td}">${f(p[k] || 0)}</td>`).join('')}</tr>`).join('')}
+    ${L.map(p => `<tr${toque ? ` onclick="cartPdfPessoas('${rpEsc(p.num)}')" style="cursor:pointer;"` : ''}><td style="${td}text-align:left;font-weight:700;position:sticky;left:0;background:#fff;${toque ? 'color:var(--navy);text-decoration:underline;' : ''}">${rpEsc(nm(p.nome))}</td>${K.map(([k]) => `<td style="${td}${L.length > 1 && MX[k] > 0 && (Number(p[k]) || 0) === MX[k] ? 'color:#C62828;font-weight:900;' : ''}">${f(p[k] || 0)}</td>`).join('')}</tr>`).join('')}
     <tr style="font-weight:800;background:#EEF2F7;"><td style="${td}text-align:left;position:sticky;left:0;background:#EEF2F7;">Total (${L.length})</td>${K.map(([k]) => `<td style="${td}">${f(T[k])}</td>`).join('')}</tr></tbody></table></div>`;
 }
 function cartPdfPessoas(num, sec){
