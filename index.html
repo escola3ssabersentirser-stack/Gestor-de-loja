@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-09-folhas-vendas';
+const APP_V='2026-12-09-folhas-vendas2';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -14752,7 +14752,7 @@ async function renderPainelVendas(){
   const vendasSemana = calc && calc.semana.vendas!==null ? calc.semana.vendas : null;
 
   let html = '';
-  if(VENDAS_LIMPO){ content.innerHTML = await vendasVistaLimpa(r, categoriasPerda || []); if(vdAberto) vdAbrir(vdAberto, true); setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
+  if(VENDAS_LIMPO){ content.innerHTML = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>` + await vendasVistaLimpa(r, categoriasPerda || []); if(vdAberto) vdAbrir(vdAberto, true); setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
   try{ html += `<div id="saz-bloco">${await blocoSazonal()}</div>`; }catch(e){ console.error('sazonalidade', e); }
   try{ html += `<div id="vqa-bloco">${await blocoVQAno()}</div>`; }catch(e){ console.error('ano YTD', e); }
   html += await blocoVendasDiaMesAno(r);
@@ -14800,7 +14800,7 @@ async function renderPainelVendas(){
   try{ html += vendasCrescemPorDivisao(categoriasPerda || []); }catch(e){ console.error('crescem por divisão', e); }
   try{ html += vendasComparacoesBalcao(categoriasPerda || []); }catch(e){ console.error('comparações', e); }
 
-  content.innerHTML = html;
+  content.innerHTML = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>` + html;
 }
 
 // categorias que mais perdem vendas (€), agrupadas por divisão
