@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-08-cartoes-ocultos';
+const APP_V='2026-12-09-folha-email';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -13948,8 +13948,35 @@ function folhaDesenhar(){
       <button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;background:#6B7785;" onclick="fecharFolhas()">✕ Fechar</button>
       <select onchange="folhaSel=this.value;folhaDesenhar()" style="flex:1;min-width:160px;padding:8px;border-radius:10px;border:1px solid #C9D2DC;font-size:14px;">
         ${secs.map(x => `<option value="${rpEsc(x)}" ${x === folhaSel ? 'selected' : ''}>${rpEsc(x)}</option>`).join('')}<option value="__todas" ${folhaSel === '__todas' ? 'selected' : ''}>Todas as secções (uma por página)</option></select>
-      <button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;" onclick="imprimirFolhas()">🖨️ Imprimir / PDF</button></div>
+      <button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;" onclick="imprimirFolhas()">🖨️ Imprimir / PDF</button>
+      <button class="btn-primary" style="margin:0;width:auto;padding:8px 14px;background:#2F6DB5;" onclick="folhaEmail(this)">✉️ Enviar por email</button></div>
     <div style="max-width:760px;margin:0 auto;">${lista.map(x => folhaSecaoHtml(folhaD, x)).join('')}</div>`;
+}
+// cria o PDF das folhas que estão no ecrã e abre o email (no telemóvel: escolher Gmail/Outlook) com o PDF anexado
+async function folhaEmail(btn){
+  const ov = document.getElementById('folha-ov'); if(!ov) return;
+  const els = [...ov.querySelectorAll('.folha')]; if(!els.length) return;
+  const t0 = btn ? btn.textContent : ''; if(btn){ btn.disabled = true; btn.textContent = '⏳ A preparar o PDF…'; }
+  try{
+    await libCarregar(LIB_H2C, () => window.html2canvas); await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
+    const doc = new window.jspdf.jsPDF({unit: 'mm', format: 'a4'}), W = 210, H = 297, M = 8;
+    for(let i = 0; i < els.length; i++){
+      const cv = await window.html2canvas(els[i], {scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true});
+      let w = W - 2 * M, h = cv.height * w / cv.width; if(h > H - 2 * M){ h = H - 2 * M; w = cv.width * h / cv.height; }
+      if(i) doc.addPage(); doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', (W - w) / 2, M, w, h);
+    }
+    const sec = folhaSel === '__todas' ? 'todas as secções' : folhaSel, dt = (folhaD && folhaD.P && folhaD.P.dados_ate) || hojeISO();
+    const nomeF = `Vendas_quebra_${String(sec).replace(/[^A-Za-zÀ-ÿ0-9]+/g, '_')}_${dt}.pdf`;
+    const file = new File([doc.output('blob')], nomeF, {type: 'application/pdf'});
+    const assunto = `Vendas e quebra — ${sec} — dados até ${String(dt).split('-').reverse().join('/')}`;
+    const corpo = `Olá,\n\nEnvio em anexo a folha de vendas e quebra (${sec}), com os dados até ${String(dt).split('-').reverse().join('/')}.\nPor favor, preencha o plano de ação, assine e devolva-me.\n\nObrigada,\nConceição Alves\nPingo Doce 747 Portuzelo`;
+    if(navigator.canShare && navigator.canShare({files: [file]})){
+      try{ await navigator.share({files: [file], title: assunto, text: corpo}); return; }catch(e){ if(e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nomeF; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => { location.href = 'mailto:?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo + '\n\n(Anexar o ficheiro ' + nomeF + ', que ficou nas Transferências.)'); }, 600);
+  }catch(e){ console.error('folhaEmail', e); alert('Não consegui criar o PDF: ' + (e.message || e)); }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = t0; } }
 }
 function imprimirFolhas(){ document.body.classList.add('folha-print'); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('folha-print'), 500); }, 50); }
 function fecharFolhas(){ const ov = document.getElementById('folha-ov'); if(ov) ov.remove(); }
