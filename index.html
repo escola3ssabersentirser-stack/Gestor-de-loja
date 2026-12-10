@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-10-pic-substitui';
+const APP_V='2026-12-10-ultimo-mapa';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15914,7 +15914,9 @@ async function impTrocasLista(wb, nomeF, R, hi){
     const ch = new Set(atuais.map(a => horChave(a.colaborador_numero, a.descricao)));
     const novos = aguarda.filter(x => !ch.has(horChave(x.numero, horDesc(x)))).map(x => ({colaborador_numero: x.numero, colaborador_nome: x.nome, descricao: horDesc(x), data_alteracao: x.data, assinado: false, criado_por: 'importado do Hello'}));
     if(novos.length){ await sb('loja_alteracoes_horario', {method: 'POST', body: JSON.stringify(novos)}); novasAss = novos.length; }
-    const ids = atuais.filter(a => feitas.has(horChave(a.colaborador_numero, a.descricao))).map(a => a.id);
+    // fica sempre o último mapa: o que não está por assinar neste ficheiro sai da lista
+    const ag = new Set(aguarda.map(x => horChave(x.numero, horDesc(x))));
+    const ids = atuais.filter(a => !ag.has(horChave(a.colaborador_numero, a.descricao))).map(a => a.id);
     if(ids.length) await sb(`loja_alteracoes_horario?id=in.(${ids.join(',')})`, {method: 'PATCH', body: JSON.stringify({assinado: true, assinado_em: new Date().toISOString()})});
   }catch(e){ console.warn('trocas por assinar', e); }
   const acima = l.filter(x => x.n > TRC_MAX).length; const tot = l.reduce((s, x) => s + x.n, 0);
@@ -16735,7 +16737,7 @@ function horMostrarLidos(foto){
   const box = horCaixa || document.getElementById('hor-estado'); if(!box) return;
   box.innerHTML = `<div class="card" style="margin-top:8px;"><b style="font-size:13px;">${horLidos.length} trocas encontradas${foto ? ' na fotografia — confirme antes de guardar' : ''}</b>
     <div style="max-height:260px;overflow:auto;margin:6px 0;">${horLidos.map((x,i) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--line);font-size:12px;"><input type="checkbox" checked data-hor="${i}"><span><b>${rpEsc(x.nome)}</b><br>${rpEsc(horDesc(x))}</span></label>`).join('')}</div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin:6px 0;"><input type="checkbox" id="hor-completa" ${foto ? '' : 'checked'}> Esta é a lista completa (o que não estiver aqui já foi assinado)</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin:6px 0;"><input type="checkbox" id="hor-completa" checked> Esta é a lista completa (o que não estiver aqui já foi assinado)</label>
     <button class="btn-primary" onclick="horGuardarLidos()">Guardar</button></div>`;
 }
 async function horGuardarLidos(){
