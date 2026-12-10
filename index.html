@@ -14595,34 +14595,48 @@ async function renderSupervisao(){
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#1F7A33', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';renderSupervisao()">${t}</button>`;
-  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('volta', '🚶 Volta à loja')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}</div>`;
+  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('volta', '🚶 Volta à loja')}${tab('hist', '📊 Resultados')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}</div>`;
   if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
+  if(supVista === 'hist'){ h += await supBlocoHistorico(); content.innerHTML = h; return; }
   if(supVista === 'volta'){
     const row = await supCarregar('volta', supData), D = row.dados || {};
     const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
-    const pctH = hh => { const f = todos.filter(k => D[k] && D[k][hh] && D[k][hh].ok).length; return {f, t: todos.length, p: Math.round(f / todos.length * 100)}; };
-    const cur = pctH(supHora), dt = new Date(supData + 'T12:00:00');
-    const obs = todos.filter(k => D[k] && D[k].obs);
+    const est = (k, hh) => { const c = D[k] && D[k][hh]; return !c ? null : c.ok ? 'ok' : 'mal'; };
+    const resumo = hh => { let ok = 0, mal = 0; todos.forEach(k => { const e = est(k, hh); if(e === 'ok') ok++; else if(e === 'mal') mal++; }); return {ok, mal, falta: todos.length - ok - mal, t: todos.length}; };
+    const r = resumo(supHora), dt = new Date(supData + 'T12:00:00'), q = s => String(s).replace(/'/g, "\\'");
+    const pend = supPorResolver(D);
+    if(!supAbertas.size){ const prox = SUP_VOLTA.find(([s2, l]) => l.some((_, i) => !est(s2 + '|' + i, supHora))); if(prox) supAbertas.add(prox[0]); }
+    const BOT = (cor, fundo, ativo) => `border:2px solid ${ativo ? cor : '#E4E9EE'};background:${ativo ? fundo : '#fff'};color:${ativo ? cor : 'var(--ink-soft)'};border-radius:10px;padding:7px 0;width:46px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;`;
     h += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <button class="econ-btn" style="margin:0;" onclick="supMudarDia(-1)">‹</button>
         <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b><div style="font-size:12px;color:var(--ink-soft);">Responsável: <a href="#" onclick="event.preventDefault();supResponsavel()">${rpEsc(row.responsavel || 'definir')}</a></div></div>
         <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
-      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px;">${SUP_HORAS.map(hh => { const p = pctH(hh); return `<button type="button" onclick="supHora='${hh}';renderSupervisao()" style="border:2px solid ${hh === supHora ? 'var(--navy)' : '#E4E9EE'};background:${hh === supHora ? '#EEF3F8' : '#fff'};border-radius:12px;padding:6px 2px;cursor:pointer;"><div style="font-weight:800;font-size:13px;">${hh}</div><div style="font-size:12px;font-weight:800;color:${p.f ? corP(p.p) : 'var(--ink-soft)'};">${p.f ? p.p + '%' : '—'}</div></button>`; }).join('')}</div>
-      <div style="margin-top:10px;font-size:13px;">Volta das <b>${supHora}</b>: <b style="color:${corP(cur.p)};">${cur.f} de ${cur.t}</b> pontos verificados${obs.length ? ` · <b style="color:${VERM};">${obs.length} com observação</b>` : ''}</div>
-      <div style="height:8px;background:#EEF1F4;border-radius:5px;overflow:hidden;margin-top:4px;"><div style="width:${cur.p}%;height:100%;background:${corP(cur.p)};"></div></div></div>`;
+      <div style="font-size:12px;color:var(--ink-soft);margin-top:10px;">1. Escolha a volta</div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:4px;">${SUP_HORAS.map(hh => { const p = resumo(hh), feito = p.ok + p.mal; return `<button type="button" onclick="supHora='${hh}';supAbertas=new Set();renderSupervisao()" style="border:2px solid ${hh === supHora ? 'var(--navy)' : '#E4E9EE'};background:${hh === supHora ? '#EEF3F8' : '#fff'};border-radius:12px;padding:6px 2px;cursor:pointer;font-family:inherit;"><div style="font-weight:800;font-size:13px;">${hh}</div><div style="font-size:11px;font-weight:800;color:${!feito ? 'var(--ink-soft)' : p.mal ? VERM : VERDE};">${!feito ? '—' : p.mal ? p.mal + ' ❌' : '✓'}</div></button>`; }).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;text-align:center;">
+        <div style="background:#E7F3EA;border-radius:10px;padding:6px;"><div style="font-size:20px;font-weight:800;color:${VERDE};">${r.ok}</div><div style="font-size:11px;">✅ conforme</div></div>
+        <div style="background:#FBE9E7;border-radius:10px;padding:6px;"><div style="font-size:20px;font-weight:800;color:${VERM};">${r.mal}</div><div style="font-size:11px;">❌ não conforme</div></div>
+        <div style="background:#F1F3F5;border-radius:10px;padding:6px;"><div style="font-size:20px;font-weight:800;color:var(--ink-soft);">${r.falta}</div><div style="font-size:11px;">por ver</div></div></div></div>`;
+    if(pend.length){
+      const porSec = {}; pend.forEach(p => (porSec[p.sec] = porSec[p.sec] || []).push(p));
+      h += `<div class="card" style="border-left:5px solid ${VERM};margin-top:8px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:14px;">🔴 Por resolver hoje · ${pend.length}</b><button type="button" class="econ-btn" style="margin:0;background:#1F7A33;color:#fff;" onclick="supEnviarPendentes()">WhatsApp</button></div>
+        ${Object.entries(porSec).map(([sec, L]) => `<div style="margin-top:8px;"><div style="font-size:12px;font-weight:800;color:var(--navy);">${SUP_IC[sec] || '•'} ${rpEsc(sec)}</div>${L.map(p => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);"><div style="flex:1;min-width:0;font-size:13px;"><b>${rpEsc(p.t)}</b>${p.obs ? `<div style="color:#8A5A00;font-size:12px;">${rpEsc(p.obs)}</div>` : ''}<div style="font-size:10.5px;color:var(--ink-soft);">visto às ${p.hora}${p.nome ? ' · ' + rpEsc(p.nome) : ''}</div></div><button type="button" onclick="supResolver('${q(p.k)}')" style="${BOT(VERDE, '#E7F3EA', true)}width:auto;padding:7px 10px;font-size:12px;">Resolvido</button></div>`).join('')}</div>`).join('')}</div>`;
+    }
+    h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">2. Ande pela loja e, em cada ponto, toque em ✅ se está bem ou ❌ se não está (escreva o que está mal).</div>`;
     SUP_VOLTA.forEach(([sec, itens]) => {
-      const ks = itens.map((_, i) => sec + '|' + i), f = ks.filter(k => D[k] && D[k][supHora] && D[k][supHora].ok).length, ab = supAbertas.has(sec);
-      h += `<div class="card" style="padding:4px 12px;margin-top:8px;"><div onclick="supToggle('${sec.replace(/'/g, "\\'")}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:13.5px;">${SUP_IC[sec] || '•'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${f === ks.length ? VERDE : f ? LAR : 'var(--ink-soft)'};">${f}/${ks.length} ${ab ? '▴' : '▾'}</span></div>`;
-      if(ab) itens.forEach((t, i) => { const k = sec + '|' + i, c = D[k] && D[k][supHora], ok = !!(c && c.ok), o = D[k] && D[k].obs;
-        const outras = SUP_HORAS.filter(hh => hh !== supHora && D[k] && D[k][hh] && D[k][hh].ok);
-        h += `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);">
-          <input type="checkbox" ${ok ? 'checked' : ''} onchange="supMarcar('${k.replace(/'/g, "\\'")}',this.checked)" style="width:24px;height:24px;flex-shrink:0;accent-color:${VERDE};">
-          <div style="flex:1;min-width:0;"><div style="font-size:13px;${ok ? 'color:var(--ink-soft);' : ''}">${rpEsc(t)}</div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:10.5px;margin-top:3px;">${ok ? `<span style="color:${VERDE};">✓ ${rpEsc(c.nome || '')} · ${c.quando || ''}</span>` : ''}${outras.length ? `<span style="color:var(--ink-soft);">também às ${outras.join(', ')}</span>` : ''}
-              ${o ? `<span style="color:#8A5A00;">📝 ${rpEsc(o)}</span>` : ''}<span onclick="supObs('${k.replace(/'/g, "\\'")}')" style="cursor:pointer;color:var(--navy);">${o ? '✏️' : '📝 observação'}</span></div></div></div>`; });
+      const ks = itens.map((_, i) => sec + '|' + i), ok = ks.filter(k => est(k, supHora) === 'ok').length, mal = ks.filter(k => est(k, supHora) === 'mal').length, feito = ok + mal, ab = supAbertas.has(sec);
+      const cor = mal ? VERM : feito === ks.length ? VERDE : feito ? LAR : 'var(--ink-soft)';
+      h += `<div class="card" style="padding:4px 12px;margin-top:8px;border-left:5px solid ${mal ? VERM : feito === ks.length ? VERDE : '#E4E9EE'};"><div onclick="supToggle('${q(sec)}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:14px;">${SUP_IC[sec] || '•'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${cor};">${feito === ks.length ? (mal ? mal + ' ❌' : '✓ tudo bem') : feito + '/' + ks.length} ${ab ? '▴' : '▾'}</span></div>`;
+      if(ab){
+        h += `<div style="display:flex;justify-content:flex-end;padding:0 0 6px;"><button type="button" class="econ-btn" style="margin:0;font-size:12px;" onclick="supTudoOk('${q(sec)}')">✅ Marcar o resto como conforme</button></div>`;
+        itens.forEach((t, i) => { const k = sec + '|' + i, c = D[k] && D[k][supHora], e = est(k, supHora);
+          h += `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);">
+            <div style="flex:1;min-width:0;"><div style="font-size:13.5px;">${rpEsc(t)}</div>${e === 'mal' && c.obs ? `<div style="font-size:12px;color:#8A5A00;">📝 ${rpEsc(c.obs)}</div>` : ''}${c ? `<div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(c.nome || '')} · ${c.quando || ''}</div>` : ''}</div>
+            <button type="button" onclick="supMarcar('${q(k)}', ${e === 'ok' ? 'null' : 'true'})" style="${BOT(VERDE, '#E7F3EA', e === 'ok')}">✅</button>
+            <button type="button" onclick="supMarcar('${q(k)}', ${e === 'mal' ? 'null' : 'false'})" style="${BOT(VERM, '#FBE9E7', e === 'mal')}">❌</button></div>`; });
+      }
       h += `</div>`;
     });
-    if(obs.length) h += `<div class="card" style="border-left:5px solid ${VERM};margin-top:8px;"><b>📝 Observações do dia</b>${obs.map(k => { const [s, i] = k.split('|'); const it = (SUP_VOLTA.find(x => x[0] === s) || [, []])[1][Number(i)]; return `<div style="font-size:12.5px;padding:5px 0;border-top:1px solid var(--line);"><b>${rpEsc(s)}</b> · ${rpEsc(it || '')}<div style="color:#8A5A00;">${rpEsc(D[k].obs)}</div></div>`; }).join('')}</div>`;
   } else {
     const semana = semanaAtualLabel(), row = await supCarregar('semana', semana), D = row.dados || {};
     // planeamento da semana: só planear (as tarefas do dia estão na volta à loja → Gerência); cada ponto tem «quem faz» e o plano escrito
@@ -14680,9 +14694,58 @@ async function supGuardarPlano(sec, k){
 function supToggle(s){ supAbertas.has(s) ? supAbertas.delete(s) : supAbertas.add(s); renderSupervisao(); }
 function supMudarDia(n){ const d = new Date(supData + 'T12:00:00'); d.setDate(d.getDate() + n); const iso = impISO(d); if(iso > supHoje()) return; supData = iso; delete supRow['volta' + iso]; renderSupervisao(); }
 function supQuem(){ return {nome: currentUser ? currentUser.name : '', quando: new Date().toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit'})}; }
-async function supMarcar(k, v){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; row.dados[k] = row.dados[k] || {};
-  row.dados[k][supHora] = v ? {ok: true, ...supQuem()} : null; if(v && !row.responsavel && currentUser) row.responsavel = currentUser.name;
-  try{ await supGravar(row); }catch(e){ alert('Não consegui guardar.'); } renderSupervisao(); }
+async function supMarcar(k, v){
+  let obs = '';
+  if(v === false){ const o = prompt('O que está mal?'); if(o == null) return; obs = o.trim(); }
+  const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; row.dados[k] = row.dados[k] || {};
+  row.dados[k][supHora] = v === true ? {ok: true, ...supQuem()} : v === false ? {ok: false, obs, ...supQuem()} : null;
+  if(v != null && !row.responsavel && currentUser) row.responsavel = currentUser.name;
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
+  // quando a secção fica toda vista, abre a seguinte por ver
+  const sec = k.split('|')[0], S = SUP_VOLTA.find(x => x[0] === sec), D = row.dados;
+  if(S && S[1].every((_, i) => D[sec + '|' + i] && D[sec + '|' + i][supHora])){ supAbertas.delete(sec);
+    const prox = SUP_VOLTA.find(([s2, l]) => l.some((_, i) => !(D[s2 + '|' + i] && D[s2 + '|' + i][supHora]))); if(prox) supAbertas.add(prox[0]); }
+  renderSupervisao(); }
+// pontos marcados ❌ hoje que ainda não foram resolvidos (a última marcação do dia é ❌ e não há «resolvido» depois)
+function supPorResolver(D){ const out = [];
+  SUP_VOLTA.forEach(([sec, itens]) => itens.forEach((t, i) => { const k = sec + '|' + i, x = D[k]; if(!x) return;
+    const marc = SUP_HORAS.filter(hh => x[hh]); if(!marc.length) return; const ult = marc[marc.length - 1], c = x[ult];
+    if(c.ok === false && !(x.res && x.res.hora === ult)) out.push({k, sec, t, obs: c.obs, nome: c.nome, hora: ult}); }));
+  return out; }
+async function supResolver(k){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; const x = row.dados[k]; if(!x) return;
+  const marc = SUP_HORAS.filter(hh => x[hh]); x.res = {...supQuem(), hora: marc[marc.length - 1]};
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+async function supTudoOk(sec){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {};
+  const S = SUP_VOLTA.find(x => x[0] === sec); if(!S) return;
+  S[1].forEach((_, i) => { const k = sec + '|' + i; row.dados[k] = row.dados[k] || {}; if(!row.dados[k][supHora]) row.dados[k][supHora] = {ok: true, ...supQuem()}; });
+  if(!row.responsavel && currentUser) row.responsavel = currentUser.name;
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
+  supAbertas.delete(sec); const D = row.dados, prox = SUP_VOLTA.find(([s2, l]) => l.some((_, i) => !(D[s2 + '|' + i] && D[s2 + '|' + i][supHora]))); if(prox) supAbertas.add(prox[0]);
+  renderSupervisao(); }
+function supEnviarPendentes(){ const row = supRow['volta' + supData]; if(!row) return; const P = supPorResolver(row.dados || {}); if(!P.length) return;
+  const porSec = {}; P.forEach(p => (porSec[p.sec] = porSec[p.sec] || []).push(p));
+  const dia = new Date(supData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'});
+  lemWhats('', `*Volta à loja — ${dia}*\nPontos a corrigir:\n` + Object.entries(porSec).map(([s, L]) => `\n*${s}*\n` + L.map(p => `• ${p.t}${p.obs ? ' — ' + p.obs : ''}`).join('\n')).join('\n') + `\n\nPeço que corrija e me avise quando estiver resolvido. Obrigada!`); }
+async function supBlocoHistorico(){
+  const VERDE = '#1F7A33', LAR = '#C77F12', VERM = '#B4231A';
+  const desde = impISO(new Date(Date.now() - 13 * 86400000));
+  const R = (await sb(`loja_supervisao?tipo=eq.volta&chave=gte.${desde}&select=chave,dados,responsavel&order=chave.desc`).catch(() => []) || []);
+  if(!R.length) return `<div class="card" style="font-size:13px;color:var(--ink-soft);">Ainda não há voltas registadas nos últimos 14 dias.</div>`;
+  const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => [s + '|' + i, s, t]));
+  const falhas = {}, secMal = {}, secTot = {};
+  const linhas = R.map(r => { const D = r.dados || {}; let ok = 0, mal = 0; const voltas = new Set();
+    todos.forEach(([k, s, t]) => SUP_HORAS.forEach(hh => { const c = D[k] && D[k][hh]; if(!c) return; voltas.add(hh); secTot[s] = (secTot[s] || 0) + 1;
+      if(c.ok) ok++; else { mal++; secMal[s] = (secMal[s] || 0) + 1; const f = falhas[k] = falhas[k] || {s, t, n: 0, ult: ''}; f.n++; if(r.chave > f.ult) f.ult = r.chave; } }));
+    const pend = supPorResolver(D).length, p = ok + mal ? Math.round(ok / (ok + mal) * 100) : null;
+    const dt = new Date(r.chave + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'short', day: '2-digit', month: '2-digit'});
+    return `<div onclick="supData='${r.chave}';supVista='volta';renderSupervisao()" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;"><div><b style="font-size:13.5px;">${dt}</b><div style="font-size:11px;color:var(--ink-soft);">${voltas.size} de ${SUP_HORAS.length} voltas${r.responsavel ? ' · ' + rpEsc(r.responsavel) : ''}</div></div><div style="text-align:right;"><b style="font-size:15px;color:${p == null ? 'var(--ink-soft)' : p >= 90 ? VERDE : p >= 75 ? LAR : VERM};">${p == null ? '—' : p + '%'}</b><div style="font-size:11px;color:${mal ? VERM : 'var(--ink-soft)'};">${mal} ❌${pend ? ` · ${pend} por resolver` : ''}</div></div></div>`; }).join('');
+  const top = Object.values(falhas).sort((a, b) => b.n - a.n).slice(0, 8);
+  const secs = Object.keys(secTot).map(s => ({s, p: Math.round((1 - (secMal[s] || 0) / secTot[s]) * 100)})).sort((a, b) => a.p - b.p);
+  let h = '';
+  h += `<div class="section-title">📊 Conformidade por secção · últimos 14 dias</div><div class="card" style="padding:6px 12px;">${secs.map(x => `<div style="padding:6px 0;"><div style="display:flex;justify-content:space-between;font-size:13px;"><span>${SUP_IC[x.s] || '•'} ${rpEsc(x.s)}</span><b style="color:${x.p >= 90 ? VERDE : x.p >= 75 ? LAR : VERM};">${x.p}%</b></div><div style="height:6px;background:#EEF1F4;border-radius:4px;overflow:hidden;margin-top:3px;"><div style="width:${x.p}%;height:100%;background:${x.p >= 90 ? VERDE : x.p >= 75 ? LAR : VERM};"></div></div></div>`).join('')}</div>`;
+  h += `<div class="section-title">🔁 O que falha mais vezes</div><div class="card" style="padding:4px 12px;">${top.length ? top.map(f => `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;"><span><b>${rpEsc(f.t)}</b><br><small style="color:var(--ink-soft);">${rpEsc(f.s)} · última vez ${impDDMM(f.ult)}</small></span><b style="color:${VERM};white-space:nowrap;">${f.n}×</b></div>`).join('') : `<div style="padding:8px 0;font-size:13px;color:${VERDE};">✓ Nenhuma falha registada.</div>`}</div>`;
+  h += `<div class="section-title">📅 Dia a dia</div><div class="card" style="padding:4px 12px;">${linhas}<div style="font-size:11px;color:var(--ink-soft);padding:6px 0;">Toque num dia para abrir essa volta.</div></div>`;
+  return h; }
 async function supObs(k){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; row.dados[k] = row.dados[k] || {}; const v = prompt('Observação:', row.dados[k].obs || ''); if(v == null) return; row.dados[k].obs = v.trim() || undefined; try{ await supGravar(row); }catch(e){} renderSupervisao(); }
 async function supMarcarSem(i, v){ const semana = semanaAtualLabel(), row = await supCarregar('semana', semana, true); row.dados = row.dados || {}; row.dados[i] = row.dados[i] || {};
   row.dados[i][supDiaSem] = v ? {ok: true, ...supQuem()} : null; if(v && !row.responsavel && currentUser) row.responsavel = currentUser.name;
