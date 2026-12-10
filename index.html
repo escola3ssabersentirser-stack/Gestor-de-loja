@@ -16513,13 +16513,14 @@ let cartDados = null, cartSec = null;
 let cartModo = 'pessoa', cartBusca = '';
 const CART_ORD = ['Direcção Loja','Charcut. Lactic. e Take-Away','Pronto a Comer','Frutas e Vegetais','Livre Serviço','Padaria','Peixaria','Talho','Frente de Loja','Limpeza'];
 async function blocoCartoesSecao(){
-  const PDF = await sb('loja_cartoes_rh?select=ano,fonte,dados&order=ano.desc&limit=1').catch(() => []) || [];
-  if(PDF.length && PDF[0].dados && PDF[0].dados.c){ const {k, c} = PDF[0].dados, ren = {abert: 'abertura', aus: 'ausencia', secao: 'sec', numero: 'num'};
+  const [PDF, L, CC] = await Promise.all([sb('loja_cartoes_rh?select=ano,fonte,dados&order=ano.desc&limit=1').catch(() => []), impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias').catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]).then(r => r.map(x => x || []));
+  // o histórico anual (PDF) só vale enquanto não houver horários mensais de um ano mais recente: os horários carregados todos os meses passam à frente
+  const anoMes = (L || []).length ? Number([...new Set(L.map(x => String(x.mes).slice(0, 4)))].sort().pop()) : 0;
+  if(PDF.length && PDF[0].dados && PDF[0].dados.c && Number(PDF[0].ano) >= anoMes){ const {k, c} = PDF[0].dados, ren = {abert: 'abertura', aus: 'ausencia', secao: 'sec', numero: 'num'};
     const lista = c.map(r => { const o = {}; k.forEach((x, i) => o[ren[x] || x] = r[i]); o.mesesTxt = o.meses; o.meses = []; return o; });
     const secs = [...new Set(lista.map(o => o.sec))].sort((a, b) => ((CART_ORD.indexOf(a) + 1) || 99) - ((CART_ORD.indexOf(b) + 1) || 99) || a.localeCompare(b));
     cartDados = {ano: String(PDF[0].ano), lista, secs, mesesCarregados: [1,2,3,4,5,6,7,8,9,10,11,12], fonte: PDF[0].fonte}; if(!secs.includes(cartSec)) cartSec = secs[0];
     setTimeout(cartDesenhar, 0); return `<div id="cart-wrap"></div>`; }
-  const [L, CC] = await Promise.all([impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias').catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]);
   if(!(L || []).length) return `<div class="card" style="font-size:13px;color:var(--ink-soft);">Ainda não há horários carregados. Carregue os Excel dos horários mensais (folhas «Plano» e «Horário») nos ficheiros do dia.</div>`;
   const ano = [...new Set(L.map(x => String(x.mes).slice(0, 4)))].sort().pop();
   const C = {}; (CC || []).forEach(c => C[String(c.codigo).toUpperCase()] = c);
@@ -16702,11 +16703,11 @@ async function renderFormacoesScreen(){
       {id: 'fds', ic: '🏖️', t: 'Fins de semana', v: nFds, ok: !nFds, s: 'abaixo do ritmo', html: fds},
       {id: 'o11', ic: '🌙', t: 'Descanso < 11h', v: n11, ok: !n11, s: 'ocorrências no mês', html: o11},
       {id: 'trc', ic: '🔁', t: 'Trocas de horário', v: nTr, ok: !nTrAcima, s: `no mês · ${nTrAcima} acima de ${IND_MAX_TROCAS}`, html: trc},
-      {id: 'dform', ic: '📅', t: 'Dias de formação', v: dForm.n, ok: true, s: dForm.total ? 'marcados por fazer' : 'nenhum marcado', html: dForm.html},
-      {id: 'cart', ic: '🗂️', t: 'Cartões por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.secs.length} secções · ${cartDados.ano}` : 'sem horários carregados', html: cart}];
+      {id: 'dform', ic: '📅', t: 'Formação planeada', v: dForm.n, ok: true, s: dForm.total ? 'dias marcados por fazer' : 'nenhum dia marcado', html: dForm.html},
+      {id: 'cart', ic: '🗂️', t: 'Histórico por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.ano}${cartDados.fonte ? '' : ' · ' + cartMeses(cartDados.mesesCarregados)}` : 'carregue o horário do mês', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#1F4D3A;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${T.map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${['dform', 'form', 'pic', 'ass', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#1F7A33' : '#B4231A'};">${x.v}</div>
         <div style="font-size:10.5px;color:var(--ink-soft);">${x.s}</div></button>`).join('')}</div>`;
