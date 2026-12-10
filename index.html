@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-09-email-anexo';
+const APP_V='2026-12-10-dias-formacao';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16591,7 +16591,8 @@ async function renderFormacoesScreen(){
       formSecoes = `<div class="section-title">👤 Tudo junto, por pessoa</div>` + juntas + `<div class="section-title" style="margin-top:14px;">Por tipo de formação</div>` + sec('🛡️', 'Formação Compliance', 'código de conduta, privacidade, anticorrupção, segurança', form || '<div class="card">✓ Nada por fazer.</div>', false)
         + sec('🧭', 'Formações AAF', 'percursos formativos', aaf, false)
         + sec('🎓', 'Educação', 'convocatórias da Escola de Formação', ed, false);
-      marc = ed; const R = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${impISO(new Date(Date.now() - 30 * 86400000))}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
+      marc = ed; const R = await sb(`loja_formacao_agendada?feita=eq.false&curso=neq.${encodeURIComponent(FORM_DIA)}&data_fim=gte.${impISO(new Date(Date.now() - 30 * 86400000))}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
+    let dForm = {n: 0, total: 0, html: ''}; try{ dForm = await blocoDiasFormacao(); }catch(e){ console.error('dias de formação', e); }
     const hojeM = impISO(new Date()).slice(0, 7), mesesP = [...new Set((pR || []).map(r => String(r.data).slice(0, 7)))].sort(), mP = mesesP.includes(hojeM) ? hojeM : mesesP[mesesP.length - 1];
     const nPic = (pR || []).filter(r => String(r.data).slice(0, 7) === mP).reduce((t, r) => t + (Number(r.n) || 1), 0);
     const nForm = (fR || []).filter(i => ['codigo_conduta', 'data_privacy', 'politica_anticorrupcao', 'seguranca_protecao'].some(k => i[k] === 'a formar')).length;
@@ -16637,6 +16638,7 @@ async function renderFormacoesScreen(){
       {id: 'fds', ic: '🏖️', t: 'Fins de semana', v: nFds, ok: !nFds, s: 'abaixo do ritmo', html: fds},
       {id: 'o11', ic: '🌙', t: 'Descanso < 11h', v: n11, ok: !n11, s: 'ocorrências no mês', html: o11},
       {id: 'trc', ic: '🔁', t: 'Trocas de horário', v: nTr, ok: !nTrAcima, s: `no mês · ${nTrAcima} acima de ${IND_MAX_TROCAS}`, html: trc},
+      {id: 'dform', ic: '📅', t: 'Dias de formação', v: dForm.n, ok: true, s: dForm.total ? 'marcados por fazer' : 'nenhum marcado', html: dForm.html},
       {id: 'cart', ic: '🗂️', t: 'Cartões por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.secs.length} secções · ${cartDados.ano}` : 'sem horários carregados', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#1F4D3A;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
@@ -16984,11 +16986,32 @@ async function formMarcarFeita(id, v){
   renderFormacoesScreen();
 }
 const FORM_EH_AAF = c => /percurso\s+formativo|\baaf\b/i.test(c || '');
+const FORM_DIA = 'Dia de formação';
+// dias de formação marcados (um dia por pessoa), agrupados por dia
+async function blocoDiasFormacao(){
+  await rhTelCarregar();
+  const lim = impISO(new Date(Date.now() - 7 * 86400000)), hoje = impISO(new Date());
+  const R = (await sb(`loja_formacao_agendada?curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${lim}&select=id,sap,nome,data_inicio,feita&order=data_inicio.asc,nome.asc`).catch(() => []) || []);
+  const D = {}; R.forEach(r => (D[r.data_inicio] = D[r.data_inicio] || []).push(r));
+  let secDe = {}; try{ if(cartDados) cartPessoas().forEach(p => secDe[p.num] = p.secAtual); }catch(e){}
+  const curto = n => { const a = String(n || '').split(' ').filter(Boolean); return a.length > 2 ? a[0] + ' ' + a[a.length - 1] : n; };
+  const diaTxt = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'});
+  const dona = currentUser && souDona();
+  const n = R.filter(r => !r.feita).length;
+  const h = !R.length ? '<div class="card" style="font-size:13px;">Ainda não há dias de formação marcados.</div>'
+    : Object.keys(D).map(d => { const L = D[d], passou = d < hoje;
+      return `<div class="card" style="padding:10px 12px;margin-bottom:8px;${passou ? 'opacity:.6;' : ''}"><div style="font-weight:800;font-size:14px;color:var(--navy);">📅 ${diaTxt(d).replace(/^./, c => c.toUpperCase())} <small style="font-weight:500;color:var(--ink-soft);">· ${L.length} ${L.length === 1 ? 'pessoa' : 'pessoas'}</small></div>
+        ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);">
+          ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} title="Feita" onchange="formMarcarFeita(${r.id}, this.checked)" style="width:20px;height:20px;flex:none;">` : ''}
+          <div style="min-width:0;"><b style="font-size:13.5px;${r.feita ? 'text-decoration:line-through;color:var(--ink-soft);' : ''}">${rpEsc(curto(r.nome))}</b>${secDe[r.sap] ? `<div style="font-size:11px;color:var(--ink-soft);">${rpEsc(secDe[r.sap])}</div>` : ''}</div>
+          <span style="margin-left:auto;">${rhZap(r.sap, r.nome, `Olá ${String(r.nome).split(' ')[0]}, o seu dia de formação está marcado para ${diaTxt(d)}. Obrigada!`)}</span></div>`).join('')}</div>`; }).join('');
+  return {n, total: R.length, html: h};
+}
 async function blocoFormacoesMarcadas(tipo){
   await rhTelCarregar();
   const hoje = impISO(new Date()), lim = impISO(new Date(Date.now() - 30 * 86400000));
   const TODAS = (await sb(`loja_formacao_agendada?data_fim=gte.${lim}&select=*&order=data_fim.asc,curso.asc,nome.asc`).catch(() => []) || [])
-    .filter(r => !tipo || (tipo === 'aaf' ? FORM_EH_AAF(r.curso) : !FORM_EH_AAF(r.curso)));
+    .filter(r => r.curso !== FORM_DIA && (!tipo || (tipo === 'aaf' ? FORM_EH_AAF(r.curso) : !FORM_EH_AAF(r.curso))));
   const R = TODAS.filter(r => !r.feita); // as feitas (✓) saem da lista de cima e ficam em «Feitas»
   const FEITAS = TODAS.filter(r => r.feita), porCF = {}; FEITAS.forEach(r => { (porCF[r.curso] = porCF[r.curso] || []).push(r); });
   const blocoFeitas = FEITAS.length ? `<details class="card" style="padding:4px 12px;margin-bottom:8px;"><summary style="padding:8px 0;cursor:pointer;font-size:13px;color:#1F7A33;"><b>✓ Feitas (OK) · ${FEITAS.length}</b></summary>${Object.entries(porCF).map(([c, L]) => `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;"><b>${rpEsc(c)}</b> <span style="color:var(--ink-soft);">· ${L.length}</span><div style="color:var(--ink-soft);">${L.map(r => `${currentUser && souDona() ? `<a href="#" title="voltar a pôr por fazer" onclick="event.preventDefault();formMarcarFeita(${r.id},false)" style="color:inherit;">${rpEsc(r.nome)}</a>` : rpEsc(r.nome)}`).join(', ')}</div></div>`).join('')}</details>` : '';
