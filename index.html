@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-10-dias-formacao';
+const APP_V='2026-12-10-pic-substitui';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16197,12 +16197,19 @@ function picRevisao(linhas){
     <div style="display:flex;gap:8px;padding:10px 16px 16px;border-top:1px solid var(--line);"><button class="econ-btn" style="flex:1;margin:0;" onclick="document.getElementById('pic-rev').remove()">Cancelar</button><button class="btn-primary" style="flex:2;margin:0;background:#1F7A33;" onclick="picGuardarRevisao(this)">Guardar</button></div></div>`;
   document.body.appendChild(ov);
 }
+// foto/ficheiro novo = mapa novo: apaga o que havia nesses meses e guarda só o que foi lido agora
+async function picSubstituirMeses(l){
+  const meses = [...new Set(l.map(x => String(x.data).slice(0, 7)))];
+  for(const m of meses){ const [a, b] = m.split('-').map(Number), fim = new Date(a, b, 0).getDate();
+    await sb(`loja_picagens_manuais?data=gte.${m}-01&data=lte.${m}-${String(fim).padStart(2, '0')}`, {method: 'DELETE'}); }
+}
 async function picGuardarRevisao(btn){
   if(!soDona('carregar ficheiros')) return;
   const l = (window.__picRev || []).filter(x => x.ok && x.data && x.numero).map(({ok, ...x}) => x);
   if(!l.length){ alert('Não há linhas para guardar.'); return; }
   if(btn){ btn.disabled = true; btn.textContent = 'A guardar…'; }
   try{
+    await picSubstituirMeses(l);
     await sb('loja_picagens_manuais?on_conflict=data,numero', {method:'POST', headers:{'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(l)});
     const ov = document.getElementById('pic-rev'); if(ov) ov.remove();
     picMesSel = l[0].data.slice(0, 7);
@@ -16268,7 +16275,7 @@ function picManAplicar(lidas){
   const porNome = nome => { const T = tok(nome); if(!T.length) return null; let best = null, bs = 0;
     cols.forEach(c => { const C = tok(c.nome); const sc = T.filter(w => C.some(x => x === w || (w.length >= 5 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5)))))).length; if(sc > bs){ bs = sc; best = c; } });
     return bs >= 2 || (bs === 1 && T.length === 1) ? best : null; };
-  const novas = lidas.map(x => { const c = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)) || porNome(x.nome) || picColabParecido(x.nome, x.secao, cols); return {data: x.data, numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || '', lido: c ? '' : [x.nome, x.secao, x.horas].filter(Boolean).join(' · ')}; });
+  const novas = lidas.map(x => { const c = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)) || porNome(x.nome) || picColabParecido(x.nome, x.secao, cols); return {data: x.data, numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || '', lido: c ? '' : [x.nome, x.secao, x.horas].filter(Boolean).join(' · '), foto: true}; });
   const ja = (window.__picMan || []).filter(x => x.numero);
   window.__picMan = ja.concat(novas.filter(n => !n.numero || !ja.some(j => j.data === n.data && j.numero === n.numero)));
   if(!window.__picMan.length) window.__picMan = [{data: impISO(new Date()), numero: '', n: 1, horas: ''}];
@@ -16295,6 +16302,7 @@ async function picManGuardar(btn){
   if(fut.length){ alert(`⚠ ${fut.length} linha${fut.length === 1 ? ' tem' : 's têm'} data no futuro (${[...new Set(fut.map(x => impDDMM(x.data)))].join(', ')}). A leitura da foto enganou-se na data: corrija a data dessas linhas antes de guardar.`); return; }
   if(btn){ btn.disabled = true; btn.textContent = 'A guardar…'; }
   try{
+    if((window.__picMan || []).some(x => x.foto)) await picSubstituirMeses(l);
     await sb('loja_picagens_manuais?on_conflict=data,numero', {method:'POST', headers:{'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(l)});
     const ov = document.getElementById('pic-man'); if(ov) ov.remove();
     picMesSel = l[0].data.slice(0, 7);
