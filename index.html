@@ -1718,7 +1718,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-10-ultimo-mapa';
+const APP_V='2026-12-10-pic-foto-torta';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16098,9 +16098,34 @@ function picCinza(src, sx, sy, sw, sh, W, H){
   for(let i = 0; i < W * H; i++) G[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
   return G;
 }
+// data lida da foto (04.12.2026): só aceita uma data que já passou; senão fica vazia para corrigir
+function picDataLida(t, mmAA){ let d = String(t || '').replace(/\D/g, ''); if(d.length < 4) return '';
+  if(mmAA && d.length > 6 && d.includes(mmAA)){ const pre = d.slice(0, d.indexOf(mmAA)); let dd = Number(pre.slice(-2)); if(!(dd >= 1 && dd <= 31)) dd = Number(pre.slice(-1)); if(!(dd >= 1 && dd <= 31)) return ''; d = String(dd).padStart(2, '0') + mmAA; }
+  else if(mmAA && d.length >= 6 && d.slice(2, 4) === mmAA.slice(0, 2)) d = d.slice(0, 2) + mmAA;
+  else if(mmAA && d.length === 4 && d.slice(0, 2) === mmAA.slice(0, 2)) d = d.slice(2, 4) + mmAA;
+  else if(mmAA) return '';
+  const hoje = new Date(), dd = Number(d.slice(0, 2)), mm = Number(d.slice(2, 4)); let aa = d.length >= 8 ? Number(d.slice(4, 8)) : hoje.getFullYear();
+  if(aa < hoje.getFullYear() - 1 || aa > hoje.getFullYear()) aa = hoje.getFullYear(); if(!(dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12)) return '';
+  let iso = `${aa}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`; if(iso > impISO(hoje)) iso = `${aa - 1}${iso.slice(4)}`;
+  return isNaN(new Date(iso + 'T12:00:00')) ? '' : iso; }
+function picSapLido(t){ const d = String(t || '').replace(/\D/g, ''); return d.length >= 7 && d.length <= 9 ? d.slice(-8).padStart(8, '0') : ''; }
+// foto tirada ao monitor de lado: mede a inclinação das linhas da tabela e endireita a imagem
+async function picEndireitar(img){
+  const s = Math.min(1, 700 / img.width), w = Math.round(img.width * s), h = Math.round(img.height * s);
+  const G = picCinza(img, 0, 0, img.width, img.height, w, h), M = picBlur(G, w, h, 10), pts = [];
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++) if(G[y * w + x] < M[y * w + x] - 10) pts.push(x, y);
+  let best = 0, bs = -1;
+  for(let a = -4; a <= 4.001; a += 0.2){ const t = Math.tan(a * Math.PI / 180), P = new Float32Array(h + w);
+    for(let i = 0; i < pts.length; i += 2){ const y = Math.round(pts[i + 1] - pts[i] * t + w * 0.1); if(y >= 0 && y < P.length) P[y]++; }
+    let sc = 0; for(let i = 0; i < P.length; i++) sc += P[i] * P[i]; if(sc > bs){ bs = sc; best = a; } }
+  if(Math.abs(best) < 0.15) return img;
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height / 2); g.rotate(-best * Math.PI / 180); g.drawImage(img, -img.width / 2, -img.height / 2);
+  return await createImageBitmap(c);
+}
 async function picOcrTabelaFoto(f, aviso){
   await infoCarregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
-  const img = await createImageBitmap(f);
+  const img = await picEndireitar(await createImageBitmap(f));
   // 1) encontrar a tabela pelas linhas horizontais compridas (imagem pequena)
   const s = Math.min(1, 1100 / img.width), w = Math.round(img.width * s), h = Math.round(img.height * s);
   const G = picCinza(img, 0, 0, img.width, img.height, w, h), M = picBlur(picBlur(G, w, h, 1), w, h, 12);
@@ -16110,10 +16135,10 @@ async function picOcrTabelaFoto(f, aviso){
     if(best > w * 0.25){ if(linhas.length && y - linhas[linhas.length - 1] <= 7) linhas[linhas.length - 1] = y; else linhas.push(y); xMin = Math.min(xMin, bIni); } }
   let sq = [0, 0]; // maior sequência de linhas com espaço parecido (as linhas da tabela)
   for(let i = 0; i + 2 < linhas.length; i++){ const g0 = linhas[i + 1] - linhas[i]; if(g0 < h * 0.025) continue; let j = i + 1;
-    while(j + 1 < linhas.length){ const g = linhas[j + 1] - linhas[j]; if(g > g0 * 0.78 && g < g0 * 1.28) j++; else break; }
+    while(j + 1 < linhas.length){ const g = linhas[j + 1] - linhas[j]; if(g > g0 * 0.35 && g < g0 * 1.35) j++; else break; }
     if(j - i > sq[1] - sq[0]) sq = [i, j]; }
   let y0 = 0.3 * h, y1 = h; if(sq[1] - sq[0] >= 2){ y0 = linhas[sq[0]] - 3; y1 = linhas[sq[1]] + 4; }
-  const x0 = xMin < w ? Math.max(0, xMin - 4) : 0.02 * w, x1 = Math.min(w, x0 + 0.8 * (w - x0));
+  const x0 = xMin < w ? Math.max(0, xMin - 4) : 0.02 * w, x1 = w;
   // 2) recortar em tamanho grande, tirar as riscas do monitor, preto e branco, apagar as linhas da tabela
   const sx = x0 / s, sy = y0 / s, sw = (x1 - x0) / s, sh = (y1 - y0) / s;
   let W = Math.round(Math.min(4200, sw * 3)), k = W / sw; if(W * sh * k > 6e6){ k = Math.sqrt(6e6 / (sw * sh)); W = Math.round(sw * k); } const H = Math.round(sh * k);
@@ -16137,20 +16162,47 @@ async function picOcrTabelaFoto(f, aviso){
   const X = pk.map(i => Math.round(i / s * k)), Y = sq[1] - sq[0] >= 2 ? linhas.slice(sq[0], sq[1] + 1).map(y => Math.round((y - y0) / s * k)) : [];
   // colunas das horas: a maior sequência de espaços iguais; antes dela vêm a Secção e o Nome
   let hr = [0, 0]; for(let i = 0; i + 1 < X.length; i++){ const g0 = X[i + 1] - X[i]; let j = i + 1; while(j + 1 < X.length){ const gg = X[j + 1] - X[j]; if(gg > g0 * 0.8 && gg < g0 * 1.25) j++; else break; } if(j - i > hr[1] - hr[0]) hr = [i, j]; }
-  const hI = hr[0];
+  const hI = hr[0]; window.__picDbg = {w, h, linhas, sq, X, Y, hr, x0, x1, y0, y1};
   if(aviso) aviso('A ler os nomes… (cerca de 1 minuto)');
   const wk = await window.Tesseract.createWorker('por'); await wk.setParameters({tessedit_pageseg_mode: '6'});
   const ler = async (l, t, r, b, im) => { if(r - l < 10 || b - t < 10) return ''; const x = await wk.recognize(im || cv, {rectangle: {left: l + 6, top: t + 4, width: r - l - 12, height: b - t - 8}}); return ((x && x.data && x.data.text) || '').replace(/\s+/g, ' ').trim(); };
+  // colunas de cada linha da tabela: riscas verticais escuras de cima a baixo dentro da linha (aguenta a foto torta)
+  const grelha = (t, b2) => { const t1 = Math.max(0, t + 5), b1 = Math.min(H, b2 - 5), alt = b1 - t1; if(alt < 15) return null; const cnt = new Uint16Array(W);
+    for(let y = t1; y < b1; y++){ const o = y * W; let ult = -99; for(let x = 0; x < W + 4; x++){ if(x < W && P[o + x]) ult = x; if(x - 4 >= 0 && x - 4 < W && x - ult <= 8) cnt[x - 4]++; } }
+    const Xs = []; let ini = -1; for(let x = 0; x <= W; x++){ const v = x < W && cnt[x] > alt * 0.72; if(v && ini < 0) ini = x; if(!v && ini >= 0){ const c = Math.round((ini + x - 1) / 2); if(!Xs.length || c - Xs[Xs.length - 1] > 25) Xs.push(c); ini = -1; } }
+    let h2 = [0, 0]; for(let i = 0; i + 1 < Xs.length; i++){ const g0 = Xs[i + 1] - Xs[i]; let j = i + 1; while(j + 1 < Xs.length){ const gg = Xs[j + 1] - Xs[j]; if(gg > g0 * 0.8 && gg < g0 * 1.25) j++; else break; } if(j - i > h2[1] - h2[0]) h2 = [i, j]; }
+    return h2[1] - h2[0] >= 3 && h2[0] >= 2 ? {X: Xs, hr: h2, hI: h2[0]} : null; };
   let txt = '';
   try{
-    if(hr[1] - hr[0] >= 3 && hI >= 2 && Y.length >= 3){
+    // a primeira linha com a grelha das horas é o cabeçalho (Data, Nº SAP, Nome, Secção, Entrada, Saída…); as de cima são o título
+    let i0 = -1, G0 = null; const GB = []; for(let i = 0; i + 1 < Y.length; i++){ GB[i] = grelha(Y[i], Y[i + 1]); if(GB[i] && i0 < 0){ i0 = i; G0 = GB[i]; } }
+    window.__picDbg.GB = GB.map(g => g && g.X.length); window.__picDbg.i0 = i0;
+    if(!G0 && hr[1] - hr[0] >= 3 && hI >= 2 && Y.length >= 3){ i0 = 0; G0 = {X, hr, hI}; }
+    if(G0){ Y.splice(0, i0);
       const tinta = (l, t, r, b2) => { let c = 0, n = 0; for(let y = t + 6; y < b2 - 6; y += 2) for(let x = l + 6; x < r - 6; x += 2){ n++; c += P[y * W + x] && !L[y * W + x] ? 1 : 0; } return n ? c / n : 0; };
-      for(let i = 1; i + 1 < Y.length; i++){ const t = Y[i], b2 = Y[i + 1]; if(b2 - t < 30) continue;
-        const nome = await ler(X[hI - 2], t, X[hI - 1], b2, cg), sec = await ler(X[hI - 1], t, X[hI], b2);
-        const dt = '';
-        const cheias = []; for(let j = hI; j < Math.min(hr[1], hI + 8); j++) if(tinta(X[j], t, X[j + 1], b2) > 0.01) cheias.push(j);
-        const horas = cheias.length ? await ler(X[cheias[0]], t, X[cheias[cheias.length - 1] + 1], b2) : '';
-        txt += `§ ${dt} ¦ ${nome} ¦ ${sec} ¦ ${horas} ¦ ${cheias.length}\n`; } }
+      const GR = {}; for(let i = 1; i + 1 < Y.length; i++){ const g = GB[i + i0] !== undefined ? GB[i + i0] : grelha(Y[i], Y[i + 1]); GR[i] = g && g.hI === G0.hI && g.X.length >= G0.hI + 2 ? g : G0; }
+      window.__picDbg.G0 = G0; window.__picDbg.GR = GR;
+      // 1.º só números: a Data e o Nº SAP (as duas colunas antes do Nome)
+      const DIG = {};
+      // a borda esquerda da tabela às vezes não aparece: a Data tem a largura do Nº SAP
+      const xe = (Xi, h0, n) => h0 - n >= 0 ? Xi[h0 - n] : Math.max(0, Xi[h0 - 3] - (Xi[h0 - 2] - Xi[h0 - 3]));
+      if(G0.hI >= 3){ if(aviso) aviso('A ler as datas e os números…');
+        await wk.setParameters({tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: '7'});
+        for(let i = 1; i + 1 < Y.length; i++){ const t = Y[i], b2 = Y[i + 1], {X: Xi, hI: h0} = GR[i]; if(b2 - t < 30) continue; const meio = t + Math.min(b2 - t, Math.max(70, Math.round((b2 - t) * 0.55)));
+          DIG[i] = [await ler(xe(Xi, h0, 4), t, Xi[h0 - 3], meio, cg), await ler(Xi[h0 - 3], t, Xi[h0 - 2], meio, cg)];
+          // segunda leitura (imagem a preto e branco, célula inteira) para quando a primeira não dá uma data ou um número certos
+          if(!/\d{6}/.test(DIG[i][0].replace(/\D/g, '')) || DIG[i][0].replace(/\D/g, '').length > 9) DIG[i].push(await ler(xe(Xi, h0, 4), t, Xi[h0 - 3], b2, cv)); else DIG[i].push('');
+          if(DIG[i][1].replace(/\D/g, '').length !== 8) DIG[i].push(await ler(Xi[h0 - 3], t, Xi[h0 - 2], b2, cv)); else DIG[i].push(''); }
+        window.__picDbg.DIG = DIG; await wk.setParameters({tessedit_char_whitelist: '', tessedit_pageseg_mode: '6'}); if(aviso) aviso('A ler os nomes…'); }
+      // o mapa é de um mês: o mês e o ano que mais aparecem ajudam a ler as datas mal lidas
+      const cMes = {}; Object.values(DIG).forEach(dg => [dg[0], dg[2]].forEach(x => { const d = String(x || '').replace(/\D/g, ''); const m = d.match(/(0[1-9]|1[0-2])(20\d{2})$/); if(m) cMes[m[0]] = (cMes[m[0]] || 0) + 1; }));
+      const mmAA = Object.keys(cMes).sort((a, b) => cMes[b] - cMes[a])[0] || '';
+      for(let i = 1; i + 1 < Y.length; i++){ const t = Y[i], b2 = Y[i + 1], {X: Xi, hI: h0, hr: hri} = GR[i]; if(b2 - t < 30) continue;
+        const nome = await ler(Xi[h0 - 2], t, Xi[h0 - 1], b2, cg), sec = await ler(Xi[h0 - 1], t, Xi[h0], b2);
+        const dg = DIG[i] || [], dt = picDataLida(dg[0], mmAA) || picDataLida(dg[2], mmAA), sap = picSapLido(dg[1]) || picSapLido(dg[3]);
+        const cheias = []; for(let j = h0; j < Math.min(hri[1], h0 + 12); j++) if(tinta(Xi[j], t, Xi[j + 1], b2) > 0.01) cheias.push(j);
+        const horas = cheias.length ? await ler(Xi[cheias[0]], t, Xi[cheias[cheias.length - 1] + 1], b2) : '';
+        txt += `§ ${dt} ¦ ${nome} ¦ ${sec} ¦ ${horas} ¦ ${cheias.length} ¦ ${sap}\n`; } }
     if(!txt.trim()){ const r = await wk.recognize(cv); txt = (r && r.data && r.data.text) || ''; }
   } finally { try{ await wk.terminate(); }catch(e){} }
   return txt;
@@ -16159,10 +16211,11 @@ async function picOcrTabelaFoto(f, aviso){
 const PIC_SEC_FOTO = [[/\w{1,3}e?c+[çc][ãa]o\s+lo|dire[cç]+[çã]/i, 'Direcção Loja'], [/fr\w{1,3}e\s+\S{1,3}\s+lo[ijs]/i, 'Frente de Loja'], [/(livre|l\w{1,3})\s+se\w{0,3}[çc]o|se[mnr]{1,2}v?i[çc]o/i, 'Livre Serviço'], [/\bta(lho|ino|ro|i)\b/i, 'Talho'],
   [/peix/i, 'Peixaria'], [/padar|pastel/i, 'Padaria'], [/frutas|vegeta/i, 'Frutas e Vegetais'], [/pronto\s+a\s+c/i, 'Pronto a Comer'], [/charcut/i, 'Charcutaria'], [/arma[zs]/i, 'Armazém']];
 function picLerFotoTexto(texto){
-  if(/^§ /m.test(texto || '')) return String(texto).split(/\n/).filter(l => /^§ /.test(l)).map(l => { const [dt, nome, sec, hs, n] = l.slice(2).split(' ¦ ');
+  if(/^§ /m.test(texto || '')) return String(texto).split(/\n/).filter(l => /^§ /.test(l)).map(l => { const [dt, nome, sec, hs, n, sap] = l.slice(2).split(' ¦ ');
     const ps = PIC_SEC_FOTO.find(([re]) => re.test(sec || '')), horas = [...String(hs || '').matchAll(/\b([0-2]?\d)\s?[:.]\s?([0-5]\d)/g)].map(m => String(Math.min(23, Number(m[1]))).padStart(2, '0') + ':' + m[2]);
     const d = String(dt || '').match(/(\d{2})[.\/](\d{2})[.\/](20\d{2})/);
-    return {data: d ? `${d[3]}-${d[2]}-${d[1]}` : '', numero: '', nome: String(nome || '').replace(/[^A-Za-zÀ-ÿ ]/g, ' ').replace(/\s+/g, ' ').trim(), secao: ps ? ps[1] : '', horas: horas.join(' · '), n: Math.max(1, Number(n) || horas.length || 1)}; }).filter(x => x.nome || x.horas);
+    const d2 = String(dt || '').match(/^(20\d{2})-(\d{2})-(\d{2})$/);
+    return {data: d2 ? dt.trim() : d ? `${d[3]}-${d[2]}-${d[1]}` : '', numero: String(sap || '').trim(), nome: String(nome || '').replace(/[^A-Za-zÀ-ÿ ]/g, ' ').replace(/\s+/g, ' ').trim(), secao: ps ? ps[1] : '', horas: horas.join(' · '), n: Math.max(1, Number(n) || horas.length || 1)}; }).filter(x => x.nome || x.horas);
   const L = String(texto || '').split(/\n/).map(x => x.replace(/[|\[\]{}“”"'!]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean), out = [];
   const hRe = /\b([0-2]?\d)\s?[:.]\s?([0-5]\d)(?:\s?[:.]\s?[0-5]?\d)?\b/g;
   L.forEach((l, i) => { let sec = null, sm = null; for(const [re, n] of PIC_SEC_FOTO){ const m = l.match(re); if(m){ sec = n; sm = m; break; } } if(!sec) return;
@@ -16277,7 +16330,8 @@ function picManAplicar(lidas){
   const porNome = nome => { const T = tok(nome); if(!T.length) return null; let best = null, bs = 0;
     cols.forEach(c => { const C = tok(c.nome); const sc = T.filter(w => C.some(x => x === w || (w.length >= 5 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5)))))).length; if(sc > bs){ bs = sc; best = c; } });
     return bs >= 2 || (bs === 1 && T.length === 1) ? best : null; };
-  const novas = lidas.map(x => { const c = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)) || porNome(x.nome) || picColabParecido(x.nome, x.secao, cols); return {data: x.data, numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || '', lido: c ? '' : [x.nome, x.secao, x.horas].filter(Boolean).join(' · '), foto: true}; });
+  const novas = lidas.map(x => { const pS = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)), pN = porNome(x.nome) || picColabParecido(x.nome, x.secao, cols);
+    const c = pS && (!pN || pN === pS) ? pS : (pN || pS); return {data: x.data, numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || '', lido: c ? '' : [x.nome, x.secao, x.horas].filter(Boolean).join(' · '), foto: true}; });
   const ja = (window.__picMan || []).filter(x => x.numero);
   window.__picMan = ja.concat(novas.filter(n => !n.numero || !ja.some(j => j.data === n.data && j.numero === n.numero)));
   if(!window.__picMan.length) window.__picMan = [{data: impISO(new Date()), numero: '', n: 1, horas: ''}];
