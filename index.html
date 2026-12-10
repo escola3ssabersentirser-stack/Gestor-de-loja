@@ -16648,11 +16648,11 @@ async function renderFormacoesScreen(){
       {id: 'fds', ic: '🏖️', t: 'Fins de semana', v: nFds, ok: !nFds, s: 'abaixo do ritmo', html: fds},
       {id: 'o11', ic: '🌙', t: 'Descanso < 11h', v: n11, ok: !n11, s: 'ocorrências no mês', html: o11},
       {id: 'trc', ic: '🔁', t: 'Trocas de horário', v: nTr, ok: !nTrAcima, s: `no mês · ${nTrAcima} acima de ${IND_MAX_TROCAS}`, html: trc},
-      {id: 'dform', ic: '📅', t: 'Dias de formação', v: dForm.n, ok: true, s: dForm.total ? 'marcados por fazer' : 'nenhum marcado', html: dForm.html},
+      {id: 'dform', ic: '📅', t: 'Formação planeada', v: dForm.n, ok: true, s: dForm.total ? 'dias marcados por fazer' : 'nenhum dia marcado', html: dForm.html},
       {id: 'cart', ic: '🗂️', t: 'Cartões por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.secs.length} secções · ${cartDados.ano}` : 'sem horários carregados', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#1F4D3A;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${T.map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${['dform', 'form', 'pic', 'ass'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#1F7A33' : '#B4231A'};">${x.v}</div>
         <div style="font-size:10.5px;color:var(--ink-soft);">${x.s}</div></button>`).join('')}</div>`;
