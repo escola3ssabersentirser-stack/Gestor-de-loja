@@ -1723,7 +1723,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-gfamilia';
+const APP_V='2026-12-12-ferramentas-guiadas';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -7350,49 +7350,157 @@ function privObjetivosHtml(area, filho){
   return form + (L.length ? L.sort((a, b) => a.feito - b.feito).map(cartao).join('') : `<div class="card" style="font-size:13px;color:var(--ink-soft);">${crianca ? 'Ainda não há objetivos. Escreve o primeiro e divide-o em passos pequenos.' : 'Ainda não há objetivos. Escreva o primeiro e divida-o em passos.'}</div>`);
 }
 
-// ---------------- Ferramentas de coaching, PNL e comunicação (mãe e filhos, adaptadas à idade) ----------------
-let privFerr = 'roda';
+// ---------------- Ferramentas: sessões guiadas (coaching, PNL, CNV, emoções) que terminam num plano de ação para seguir ----------------
+let privWiz = null; // {area, filho, id, i, r:{}}
 const PRIV_RODA_ADULTO = ['Saúde', 'Família', 'Amor', 'Finanças', 'Carreira', 'Crescimento pessoal', 'Amigos', 'Lazer'];
 const PRIV_RODA_FILHO = ['Escola', 'Amigos', 'Família', 'Desporto', 'Saúde', 'Diversão'];
-function privFerrTextos(filho){
-  const ida = privIdade(filho), peq = filho && ida !== null && ida < 10;
-  if(!filho) return {roda: ['🎡 Roda da Vida', 'De 1 a 10, como está cada área da sua vida hoje?'],
-    cnv: ['🗣️ Conversa com CNV', ['O que aconteceu (sem julgar)', 'O que sinto', 'O que preciso', 'O que peço (claro e possível)'], 'Quando {0}, sinto-me {1}, porque preciso de {2}. Podes {3}?'],
-    reenq: ['🔄 Reenquadrar (PNL)', ['Pensamento que me limita', 'Que provas tenho de que é verdade?', 'Outra forma de ver isto', 'Novo pensamento que me fortalece']],
-    vit: ['✨ 3 vitórias do dia', ['Vitória 1', 'Vitória 2', 'Vitória 3']]};
-  return {roda: ['🎡 A minha roda', peq ? 'Pinta de 1 a 10: quanto gostas de cada coisa agora?' : 'De 1 a 10, como estás em cada área?'],
-    cnv: ['🗣️ Dizer o que sinto', peq ? ['O que aconteceu', 'Como me sinto', 'Do que preciso', 'O que peço'] : ['Quando… (o que aconteceu)', 'Eu sinto…', 'Porque preciso de…', 'Podes…? (o meu pedido)'], 'Quando {0}, eu sinto-me {1}, porque preciso de {2}. Podes {3}?'],
-    reenq: ['🔄 Pensamento que ajuda', peq ? ['O que estou a pensar', 'É mesmo verdade?', 'O que diria a um amigo', 'O pensamento que me ajuda'] : ['O que estou a pensar', 'Isso é mesmo verdade? Porquê?', 'O que diria a um amigo nesta situação', 'Pensamento que me ajuda']],
-    vit: ['⭐ 3 coisas boas de hoje', ['Coisa boa 1', 'Coisa boa 2', 'Coisa boa 3']]};
+// planos já definidos para a área mais baixa da roda (dia = dias a partir de hoje)
+const PRIV_PLANO_AREA = {
+  'Saúde': [[0, 'Beber 1,5 L de água hoje'], [1, 'Caminhar 20 minutos'], [2, 'Deitar-me antes das 23h'], [4, 'Preparar 3 refeições saudáveis para a semana'], [7, 'Rever: como me sinto no corpo? (1 a 10)']],
+  'Família': [[0, 'Jantar sem telemóveis'], [1, 'Perguntar a cada filho: o melhor e o pior do dia'], [3, 'Marcar uma atividade em família no fim de semana'], [5, 'Ligar a um irmão só para conversar'], [7, 'Rever: o que mudou na família esta semana?']],
+  'Amor': [[0, 'Escrever 3 coisas de que gosto em mim'], [1, 'Fazer uma coisa só para mim (30 min)'], [3, 'Dizer «não» a uma coisa que não quero'], [5, 'Escrever o que procuro numa relação'], [7, 'Rever: estou a dar-me o amor que dou aos outros?']],
+  'Finanças': [[0, 'Registar todas as despesas de hoje'], [1, 'Definir o orçamento do mês nas Finanças'], [3, 'Cortar uma despesa que não faz falta'], [5, 'Separar um valor fixo para poupança'], [7, 'Rever: sobra ou falta no fim do mês?']],
+  'Carreira': [[0, 'Escrever onde quero estar daqui a 1 ano'], [1, 'Escolher uma competência para treinar'], [3, 'Pedir feedback a alguém de confiança'], [5, 'Dar um passo concreto (curso, proposta, contacto)'], [7, 'Rever: o que aprendi esta semana?']],
+  'Crescimento pessoal': [[0, 'Ler 10 páginas de um livro'], [1, 'Escrever 5 minutos no diário'], [2, 'Fazer uma ferramenta desta app'], [4, 'Aprender uma coisa nova e contá-la a alguém'], [7, 'Rever: quem estou a tornar-me?']],
+  'Amigos': [[0, 'Mandar mensagem a uma amiga que não vejo há tempo'], [2, 'Marcar um café'], [4, 'Ouvir alguém sem dar conselhos'], [6, 'Agradecer a um amigo por algo concreto'], [7, 'Rever: com quem me sinto bem?']],
+  'Lazer': [[0, 'Escolher um passatempo para esta semana'], [1, 'Reservar 1 hora só para lazer'], [3, 'Sair à rua sem pressa (natureza, mar, rio)'], [5, 'Fazer algo pela primeira vez'], [7, 'Rever: o que me recarregou?']],
+  'Escola': [[0, 'Arrumar a mochila e o material'], [1, 'Estudar 20 minutos sem telemóvel'], [2, 'Perguntar ao professor uma dúvida'], [4, 'Fazer um resumo da matéria mais difícil'], [7, 'Rever com a mãe como correu a semana']],
+  'Desporto': [[0, 'Alongar 10 minutos'], [1, 'Treinar uma coisa que ainda falho'], [3, 'Ver um vídeo de um jogador que admiro e aprender um truque'], [5, 'Dar o máximo no treino'], [7, 'Rever: em que melhorei?']],
+  'Diversão': [[0, 'Escolher uma brincadeira ou jogo sem ecrãs'], [2, 'Convidar um amigo'], [4, 'Inventar uma história ou desenho'], [7, 'Rever: o que me fez rir esta semana?']]
+};
+const PRIV_PLANO_AREA_DEF = [[0, 'Escolher uma ação pequena para hoje'], [2, 'Repetir a ação'], [4, 'Pedir ajuda a alguém'], [7, 'Rever como correu']];
+function privFerrDefs(filho){
+  const ida = privIdade(filho), peq = !!filho && ida !== null && ida < 10, c = !!filho, tu = c;
+  const RODA = c ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO;
+  const baixa = r => { const v = r.roda || []; let m = 0; v.forEach((x, i) => { if(x < v[m]) m = i; }); return RODA[m] || RODA[0]; };
+  const D = [
+    {id: 'roda', ic: '🎡', nome: c ? 'A minha roda' : 'Roda da Vida', desc: c ? 'Vê como estás em cada parte da tua vida e escolhe uma para melhorar.' : 'Avalie as áreas da vida e receba um plano para a mais baixa.',
+      passos: [{tipo: 'roda', q: c ? 'De 1 a 10, como estás em cada coisa?' : 'De 1 a 10, como está cada área hoje?'},
+        {tipo: 'info', q: r => `A área mais baixa é <b>${baixa(r)}</b> (${Math.min(...(r.roda || [0]))}/10). É por aí que ${tu ? 'vais' : 'vai'} começar.`},
+        {tipo: 'texto', k: 'nota10', q: r => `Como seria um 10 em ${baixa(r)}? ${tu ? 'Descreve' : 'Descreva'} em poucas palavras.`},
+        {tipo: 'escala', k: 'compromisso', q: c ? 'Quanto queres mesmo mudar isto? (1 a 10)' : 'Qual o seu compromisso com esta mudança? (1 a 10)'}],
+      plano: r => ({titulo: (c ? 'Melhorar: ' : 'Subir a área ') + baixa(r), porque: r.nota10 || '', passos: (PRIV_PLANO_AREA[baixa(r)] || PRIV_PLANO_AREA_DEF)})},
+    {id: 'grow', ic: '🎯', nome: c ? 'Uma meta pequena' : 'GROW (coaching)', desc: c ? 'Escolhe uma meta e descobre os passos para chegar lá.' : 'Objetivo, Realidade, Opções e Vontade: sai com um plano em 3 passos.',
+      passos: [{tipo: 'texto', k: 'g', q: c ? 'O que queres conseguir?' : 'G · Objetivo: o que quer conseguir? (concreto e com data)'},
+        {tipo: 'texto', k: 'r', q: c ? 'Como está agora? O que já fazes?' : 'R · Realidade: onde está hoje? O que já tentou?'},
+        {tipo: 'lista', k: 'o', q: c ? 'Escreve 3 coisas que podes fazer' : 'O · Opções: escreva 3 caminhos possíveis', n: 3},
+        {tipo: 'escala', k: 'w', q: c ? 'Quanta vontade tens de começar? (1 a 10)' : 'W · Vontade: de 1 a 10, quanto vai fazer isto?'},
+        {tipo: 'info', q: r => Number(r.w) < 7 ? `Uma vontade de ${r.w} pede um primeiro passo mais pequeno. ${tu ? 'Pensa' : 'Pense'}: o que faria subir 2 pontos?` : 'Ótimo compromisso. O plano começa hoje.'}],
+      plano: r => ({titulo: r.g || 'Objetivo', porque: r.r ? 'Ponto de partida: ' + r.r : '', passos: [].concat((r.o || []).filter(Boolean).map((t, i) => [i * 2, t]), [[7, 'Rever o progresso e ajustar']])})},
+    {id: 'cnv', ic: '🗣️', nome: c ? 'Dizer o que sinto' : 'Conversa com CNV', desc: c ? 'Prepara uma conversa difícil sem gritar nem guardar tudo para ti.' : 'Prepare uma conversa: observação, sentimento, necessidade e pedido.',
+      passos: [{tipo: 'texto', k: 'quem', q: c ? 'Com quem queres falar?' : 'Com quem é a conversa?'},
+        {tipo: 'texto', k: 'obs', q: c ? 'O que aconteceu? (como uma câmara de filmar: sem «sempre» nem «nunca»)' : 'Observação: o que aconteceu, sem julgar nem generalizar', dica: 'Ex.: «ontem chegaste às 22h sem avisar»'},
+        {tipo: 'escolha', k: 'sent', q: c ? 'Como te sentes?' : 'Sentimento: o que sente?', opcoes: c ? ['triste', 'zangado', 'preocupado', 'com medo', 'desiludido', 'envergonhado'] : ['preocupada', 'triste', 'frustrada', 'magoada', 'cansada', 'ansiosa', 'desrespeitada']},
+        {tipo: 'escolha', k: 'nec', q: c ? 'Do que precisas?' : 'Necessidade: do que precisa?', opcoes: c ? ['que me ouçam', 'ajuda', 'respeito', 'tempo', 'confiança', 'carinho'] : ['segurança', 'respeito', 'apoio', 'reconhecimento', 'descanso', 'confiança', 'colaboração']},
+        {tipo: 'texto', k: 'ped', q: c ? 'O que vais pedir? (claro e possível)' : 'Pedido: o que vai pedir, claro e possível de cumprir?', dica: 'Ex.: «podes avisar-me por mensagem quando te atrasares?»'},
+        {tipo: 'frase', q: 'A sua frase', f: r => `Quando ${r.obs || '…'}, ${c ? 'eu sinto-me' : 'sinto-me'} ${r.sent || '…'}, porque preciso de ${r.nec || '…'}. Podes ${(r.ped || '…').replace(/^podes\s+/i, '').replace(/\?$/, '')}?`}],
+      plano: r => ({titulo: 'Conversa com ' + (r.quem || '…'), porque: `Quando ${r.obs || '…'}, sinto-me ${r.sent || '…'}, porque preciso de ${r.nec || '…'}. Podes ${r.ped || '…'}?`, passos: [[0, 'Ler a frase em voz alta 2 vezes'], [0, 'Respirar fundo 3 vezes antes de falar'], [1, 'Escolher um momento calmo e ter a conversa'], [1, 'Ouvir a resposta até ao fim, sem interromper'], [3, 'Rever: o pedido foi cumprido? O que aprendi?']]})},
+    {id: 'reenq', ic: '🔄', nome: c ? 'Pensamento que ajuda' : 'Reenquadrar crença (PNL)', desc: c ? 'Troca um pensamento que te deixa em baixo por um que te dá força.' : 'Transforme uma crença limitante numa crença que fortalece.',
+      passos: [{tipo: 'texto', k: 'cr', q: c ? 'Que pensamento te deixa em baixo?' : 'Que crença a limita?', dica: c ? 'Ex.: «sou mau a Matemática»' : 'Ex.: «não sou capaz de terminar o curso»'},
+        {tipo: 'texto', k: 'prova', q: c ? 'É mesmo sempre verdade? Lembra-te de uma vez em que não foi.' : 'Que provas tem de que NÃO é sempre verdade?'},
+        {tipo: 'texto', k: 'amigo', q: c ? 'O que dirias a um amigo que pensasse isto?' : 'O que diria a uma amiga que tivesse esta crença?'},
+        {tipo: 'texto', k: 'nova', q: c ? 'Escreve o pensamento que te ajuda' : 'Escreva a nova crença, no presente e no positivo', dica: c ? 'Ex.: «estou a aprender e cada vez percebo mais»' : 'Ex.: «sou capaz e avanço passo a passo»'},
+        {tipo: 'texto', k: 'acao', q: c ? 'Que coisa pequena vais fazer para provar isto?' : 'Que ação pequena prova a nova crença esta semana?'}],
+      plano: r => ({titulo: (c ? 'Pensar: ' : 'Nova crença: ') + (r.nova || '…'), porque: 'Antes: ' + (r.cr || ''), passos: [[0, 'Escrever a frase nova num papel visível'], [0, r.acao || 'Fazer a ação de prova'], [1, 'Dizer a frase nova ao acordar'], [3, 'Anotar uma prova nova de que é verdade'], [7, 'Rever: acredito mais? (1 a 10)']]})},
+    {id: 'ancora', ic: '⚓', nome: c ? 'O meu super-poder' : 'Âncora de recurso (PNL)', desc: c ? 'Guarda num gesto a sensação de coragem para usar quando precisares.' : 'Ligue um gesto a um estado de confiança para o usar quando precisar.',
+      passos: [{tipo: 'escolha', k: 'est', q: c ? 'Que super-poder queres ter à mão?' : 'Que estado quer ter disponível?', opcoes: c ? ['coragem', 'calma', 'concentração', 'alegria'] : ['confiança', 'calma', 'foco', 'energia', 'serenidade']},
+        {tipo: 'texto', k: 'mem', q: r => c ? `Lembra-te de uma vez em que te sentiste com muita ${r.est}. Onde estavas?` : `Recorde um momento de muita ${r.est}. Onde estava, o que via e ouvia?`},
+        {tipo: 'escolha', k: 'gesto', q: c ? 'Escolhe o teu gesto secreto' : 'Escolha o gesto-âncora', opcoes: ['juntar polegar e indicador', 'mão no peito', 'apertar o punho devagar', 'tocar no pulso']},
+        {tipo: 'info', q: r => `Agora: feche os olhos, reviva esse momento até a sensação estar no máximo e faça o gesto (<b>${r.gesto}</b>) durante 5 segundos. Solte. Repita 3 vezes.`}],
+      plano: r => ({titulo: `${c ? 'Super-poder' : 'Âncora'}: ${r.est || ''}`, porque: `Gesto: ${r.gesto || ''} · memória: ${r.mem || ''}`, passos: [[0, 'Fazer a âncora 3 vezes'], [1, 'Repetir a âncora de manhã'], [2, 'Usar a âncora antes de um momento difícil'], [4, 'Reforçar com uma memória nova'], [7, 'Rever: a âncora já funciona sozinha?']]})},
+    {id: 'emocao', ic: '🧘', nome: c ? 'Acalmar' : 'Gerir emoções', desc: c ? 'Respira com o balão e descobre o que podes fazer com o que sentes.' : 'Respiração 4-7-8 e um plano para a emoção do momento.',
+      passos: [{tipo: 'escolha', k: 'em', q: c ? 'O que estás a sentir agora?' : 'Que emoção está a sentir?', opcoes: c ? ['zangado', 'triste', 'nervoso', 'com medo', 'frustrado'] : ['ansiedade', 'raiva', 'tristeza', 'frustração', 'cansaço']},
+        {tipo: 'escala', k: 'int1', q: c ? 'Que tamanho tem? (1 pequenino a 10 enorme)' : 'Intensidade agora (1 a 10)'},
+        {tipo: 'respirar', q: c ? 'Respira com o balão: enche quando cresce, esvazia quando encolhe' : 'Respiração 4-7-8: inspire 4, segure 7, expire 8'},
+        {tipo: 'escala', k: 'int2', q: c ? 'E agora, que tamanho tem?' : 'Intensidade depois de respirar (1 a 10)'},
+        {tipo: 'texto', k: 'prec', q: c ? 'Do que precisas agora?' : 'O que esta emoção lhe está a pedir?'}],
+      plano: r => ({titulo: (c ? 'Cuidar de quando estou ' : 'Gerir a ') + (r.em || 'emoção'), porque: `Passou de ${r.int1 || '?'} para ${r.int2 || '?'}. Preciso de: ${r.prec || ''}`, passos: [[0, r.prec || 'Fazer o que preciso agora'], [1, 'Fazer a respiração 1 vez por dia'], [3, c ? 'Contar à mãe como me senti' : 'Escrever o que despoletou a emoção'], [7, 'Rever: a emoção apareceu menos?']]})},
+    {id: 'vit', ic: '✨', nome: c ? '3 coisas boas' : '3 vitórias do dia', desc: c ? 'Antes de dormir, lembra-te de 3 coisas boas de hoje.' : 'Treine o cérebro para ver o que corre bem.',
+      passos: [{tipo: 'lista', k: 'v', q: c ? 'Escreve 3 coisas boas de hoje' : 'Escreva 3 vitórias de hoje (mesmo pequenas)', n: 3}, {tipo: 'texto', k: 'eu', q: c ? 'Qual foi a tua parte nisso?' : 'Qual foi o seu papel nestas vitórias?'}],
+      plano: null},
+    {id: 'p21', ic: '🚀', nome: c ? 'Desafio 21 dias' : 'Programa 21 dias', desc: c ? 'Um mini-desafio por dia durante 21 dias.' : 'Um passo por dia, a juntar coaching, PNL, CNV e bem-estar.',
+      passos: [{tipo: 'escolha', k: 'foco', q: c ? 'Qual é o teu desafio?' : 'Qual o foco do programa?', opcoes: c ? ['ser mais confiante', 'estudar melhor', 'controlar a raiva'] : ['autoconfiança', 'calma e equilíbrio', 'comunicação']}],
+      plano: r => ({titulo: (c ? 'Desafio 21 dias: ' : 'Programa 21 dias: ') + (r.foco || ''), porque: 'Um passo por dia. Se falhar um dia, continue no seguinte.', passos: PRIV_P21(r.foco, c)})}
+  ];
+  return D;
 }
-async function privFerrGuardar(area, filho, tipo){
-  const it = {tipo: 'ferr-' + tipo, filho, data: privHoje()};
-  if(tipo === 'roda'){ const A = filho ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO; it.valores = A.map((a, i) => Number(privVal('fr-' + i)) || 0); it.areas = A; it.titulo = 'Roda'; }
-  else { it.campos = [0, 1, 2, 3].map(i => privVal('fc-' + i)).filter((v, i, arr) => i < (tipo === 'vit' ? 3 : 4)); if(!it.campos.some(Boolean)) return alert('Escreva pelo menos um campo.'); it.titulo = it.campos[0]; }
-  await privJuntar(area, it); renderPrivado(area);
+function PRIV_P21(foco, c){
+  const base = c ? ['Fazer a minha roda', 'Escrever 3 coisas boas', 'Respirar com o balão', 'Dizer a alguém uma coisa que gosto nele', 'Arrumar o meu espaço', 'Fazer uma meta pequena', 'Ajudar alguém sem pedirem']
+    : ['Fazer a Roda da Vida', 'Escrever 3 vitórias', 'Respiração 4-7-8 de manhã', 'Elogiar alguém com sinceridade', 'Dizer um «não» com calma', 'Fazer uma sessão GROW', 'Desligar ecrãs 1 hora antes de dormir'];
+  const extra = {'autoconfiança': ['Reenquadrar uma crença', 'Criar a âncora de confiança', 'Fazer uma coisa que adio há tempo'], 'calma e equilíbrio': ['Caminhar 20 minutos', 'Gerir uma emoção com a ferramenta', 'Meditar 5 minutos'], 'comunicação': ['Preparar uma conversa com CNV', 'Ouvir sem interromper', 'Fazer um pedido claro'],
+    'ser mais confiante': ['Pensamento que ajuda', 'O meu super-poder', 'Levantar o braço na aula'], 'estudar melhor': ['Estudar 20 min sem telemóvel', 'Fazer um resumo', 'Explicar a matéria à mãe'], 'controlar a raiva': ['Acalmar com a ferramenta', 'Dizer o que sinto', 'Contar até 10 antes de responder']}[foco] || [];
+  const L = []; for(let d = 0; d < 21; d++) L.push([d, 'Dia ' + (d + 1) + ': ' + (d % 3 === 2 && extra.length ? extra[Math.floor(d / 3) % extra.length] : base[d % base.length])]);
+  return L;
 }
-function privCnvFrase(T, c){ return T.cnv[2].replace(/\{(\d)\}/g, (m, i) => c[i] || '…'); }
-function privFerramentasHtml(area, filho){
-  const T = privFerrTextos(filho), F = [['roda', T.roda[0]], ['cnv', T.cnv[0]], ['reenq', T.reenq[0]], ['vit', T.vit[0]]];
-  const H = ((privDados[area] || {}).itens || []).filter(x => x.tipo === 'ferr-' + privFerr && (filho ? x.filho === filho : !x.filho)).sort((a, b) => String(b.data).localeCompare(a.data));
-  const tabs = privTiles(F.map(([id, l]) => [id, l.split(' ')[0], l.split(' ').slice(1).join(' ')]), privFerr, id => `privFerr='${id}';renderPrivado('${area}')`, 4);
-  let form = '', hist = '';
-  if(privFerr === 'roda'){
-    const A = filho ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO, ult = H[0], ant = H[1];
-    form = `<div class="card"><b>${T.roda[0]}</b><div style="font-size:12.5px;color:var(--ink-soft);margin:2px 0 6px;">${T.roda[1]}</div>${A.map((a, i) => `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;"><span style="width:44%;">${a}</span><input id="fr-${i}" type="range" min="1" max="10" value="${ult && ult.valores ? ult.valores[i] || 5 : 5}" oninput="this.nextElementSibling.textContent=this.value" style="flex:1;"><b style="width:22px;text-align:right;">${ult && ult.valores ? ult.valores[i] || 5 : 5}</b></div>`).join('')}
-      <button class="btn-primary" style="margin:10px 0 0;" onclick="privFerrGuardar('${area}',${rpEsc(JSON.stringify(filho))},'roda')">Guardar a roda de hoje</button></div>`;
-    if(ult) hist = `<div class="card"><b>Última roda · ${privDia(ult.data)}</b>${(ult.areas || A).map((a, i) => { const v = (ult.valores || [])[i] || 0, p = ant && ant.valores ? v - (ant.valores[i] || 0) : 0;
-      return `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;"><span style="width:40%;">${a}</span><div style="flex:1;height:10px;background:#F1E6EE;border-radius:5px;overflow:hidden;"><div style="width:${v * 10}%;height:100%;background:${v <= 4 ? '#C62828' : v <= 6 ? '#C98F5E' : '#2E7D46'};"></div></div><b style="width:24px;text-align:right;">${v}</b><span style="width:30px;font-size:11px;color:${p > 0 ? '#2E7D46' : p < 0 ? '#C62828' : 'var(--ink-soft)'};">${ant ? (p > 0 ? '▲' + p : p < 0 ? '▼' + (-p) : '=') : ''}</span></div>`; }).join('')}
-      <div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;">A área mais baixa é por onde começar: escolha nela um objetivo pequeno.</div></div>`;
-  } else {
-    const def = T[privFerr], campos = def[1];
-    form = `<div class="card"><b>${def[0]}</b>${campos.map((c, i) => `<label style="font-size:12px;color:var(--ink-soft);display:block;margin-top:8px;">${c}<textarea id="fc-${i}" rows="2" style="${PRIV_ST}margin-top:2px;"></textarea></label>`).join('')}
-      <button class="btn-primary" style="margin:10px 0 0;" onclick="privFerrGuardar('${area}',${rpEsc(JSON.stringify(filho))},'${privFerr}')">Guardar</button></div>`;
-    hist = H.length ? `<div class="card"><b>Registos anteriores</b>${H.slice(0, 15).map(x => `<div style="padding:8px 0;border-top:1px solid var(--line);font-size:13px;"><div style="display:flex;"><span style="flex:1;font-size:11.5px;color:var(--ink-soft);">${privDia(x.data)}</span>${privX(area, x.id)}</div>
-      ${privFerr === 'cnv' ? `<div style="font-style:italic;">«${rpEsc(privCnvFrase(T, x.campos || []))}»</div><button class="econ-btn" style="margin:4px 0 0;padding:4px 8px;font-size:11.5px;" onclick="navigator.clipboard&&navigator.clipboard.writeText(${rpEsc(JSON.stringify(privCnvFrase(T, x.campos || [])))}).then(()=>alert('Frase copiada.'))">Copiar a frase</button>`
-        : (x.campos || []).map((v, i) => v ? `<div><span style="color:var(--ink-soft);font-size:11.5px;">${rpEsc(campos[i] || '')}:</span> ${rpEsc(v)}</div>` : '').join('')}</div>`).join('')}</div>` : '';
+function privFerrAbrir(area, filho, id){ privWiz = {area, filho, id, i: 0, r: {}}; renderPrivado(area); setTimeout(() => window.scrollTo(0, 0), 0); }
+function privWizLer(){
+  const W = privWiz, d = privFerrDefs(W.filho).find(x => x.id === W.id), p = d.passos[W.i]; if(!p) return true;
+  if(p.tipo === 'texto'){ const v = privVal('wz-v'); if(!v) { alert('Escreva qualquer coisa para continuar.'); return false; } W.r[p.k] = v; }
+  if(p.tipo === 'escala'){ W.r[p.k] = Number(privVal('wz-v')) || 5; }
+  if(p.tipo === 'escolha'){ const v = privVal('wz-v'); if(!v){ alert('Escolha uma opção.'); return false; } W.r[p.k] = v; }
+  if(p.tipo === 'lista'){ W.r[p.k] = Array.from({length: p.n}, (_, i) => privVal('wz-v' + i)); if(!W.r[p.k].some(Boolean)){ alert('Escreva pelo menos uma.'); return false; } }
+  if(p.tipo === 'roda'){ const R = W.filho ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO; W.r.roda = R.map((_, i) => Number(privVal('wz-r' + i)) || 5); }
+  return true;
+}
+function privWizIr(n){ if(n > 0 && !privWizLer()) return; privWiz.i += n; if(privWiz.i < 0){ privWiz = null; } renderPrivado(privWiz ? privWiz.area : privAreaAtual); }
+function privWizEscolher(v){ const e = document.getElementById('wz-v'); if(e) e.value = v; document.querySelectorAll('.wz-op').forEach(b => { const on = b.dataset.v === v; b.style.background = on ? 'var(--navy)' : 'var(--paper)'; b.style.color = on ? '#fff' : 'var(--ink)'; }); }
+let privRespT = null;
+function privRespirar(peq){
+  const el = document.getElementById('wz-bal'), tx = document.getElementById('wz-bt'); if(!el) return; clearInterval(privRespT);
+  const fases = peq ? [['Enche o balão…', 4, 1.6], ['Esvazia devagar…', 5, 0.7]] : [['Inspire…', 4, 1.6], ['Segure…', 7, 1.6], ['Expire devagar…', 8, 0.7]];
+  let ciclo = 0, f = 0, t = 0; const total = 4;
+  const passo = () => { const [nome, dur, esc] = fases[f]; if(t === 0){ el.style.transition = `transform ${dur}s ease-in-out`; el.style.transform = `scale(${esc})`; }
+    tx.textContent = `${nome} ${dur - t}`; t++; if(t >= dur){ t = 0; f++; if(f >= fases.length){ f = 0; ciclo++; if(ciclo >= total){ clearInterval(privRespT); tx.textContent = '✓ Muito bem. Toque em «Seguinte».'; el.style.transform = 'scale(1)'; } } } };
+  passo(); privRespT = setInterval(passo, 1000);
+}
+async function privWizGuardar(seguir){
+  const W = privWiz, d = privFerrDefs(W.filho).find(x => x.id === W.id), pl = d.plano ? d.plano(W.r) : null;
+  const reg = {tipo: 'ferr-' + W.id, filho: W.filho, data: privHoje(), titulo: d.nome, resp: W.r, por: privQuem()};
+  if(W.id === 'roda'){ reg.valores = W.r.roda; reg.areas = W.filho ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO; }
+  if(W.id === 'cnv') reg.campos = [W.r.obs, W.r.sent, W.r.nec, W.r.ped];
+  await privJuntar(W.area, reg);
+  if(seguir && pl){ const hoje = new Date();
+    await privJuntar(W.area, {tipo: 'objetivo', titulo: pl.titulo, porque: pl.porque, filho: W.filho, origem: d.nome, prazo: impISO(new Date(hoje.getTime() + Math.max(...pl.passos.map(p => p[0])) * 86400000)),
+      passos: pl.passos.map(([dd, t]) => ({id: privId(), t, data: impISO(new Date(hoje.getTime() + dd * 86400000)), feito: false}))}); }
+  const area = W.area; privWiz = null;
+  if(seguir && pl){ if(area === 'pessoal') privAba.pessoal = 'objetivos'; else privSub = 'objetivos'; }
+  renderPrivado(area); window.scrollTo(0, 0);
+}
+function privWizHtml(){
+  const W = privWiz, D = privFerrDefs(W.filho), d = D.find(x => x.id === W.id), n = d.passos.length, peq = !!W.filho && (privIdade(W.filho) ?? 99) < 10;
+  const barra = `<div style="display:flex;gap:4px;margin:6px 0 12px;">${Array.from({length: n + 1}, (_, i) => `<div style="flex:1;height:6px;border-radius:3px;background:${i <= W.i ? 'var(--teal)' : '#EFE3EC'};"></div>`).join('')}</div>`;
+  const topo = `<div class="card"><div style="display:flex;align-items:center;gap:8px;"><span style="font-size:26px;">${d.ic}</span><b style="flex:1;font-size:15px;">${d.nome}</b><button onclick="privWiz=null;clearInterval(privRespT);renderPrivado('${W.area}')" style="border:0;background:none;font-size:20px;color:var(--ink-soft);">✕</button></div>${barra}`;
+  const nav = (ultimo) => `<div style="display:flex;gap:8px;margin-top:14px;"><button class="econ-btn" style="margin:0;flex:1;" onclick="clearInterval(privRespT);privWizIr(-1)">‹ Voltar</button><button class="btn-primary" style="margin:0;flex:2;" onclick="clearInterval(privRespT);privWizIr(1)">${ultimo ? 'Ver o plano ›' : 'Seguinte ›'}</button></div>`;
+  if(W.i >= n){
+    const pl = d.plano ? d.plano(W.r) : null;
+    return topo + `<div style="text-align:center;font-size:34px;">🌱</div><div style="text-align:center;font-weight:900;font-size:16px;color:var(--navy);">${pl ? 'O seu plano de ação' : 'Muito bem!'}</div>`
+      + (pl ? `<div style="font-size:14px;font-weight:800;margin-top:10px;">🎯 ${rpEsc(pl.titulo)}</div>${pl.porque ? `<div style="font-size:12.5px;color:var(--ink-soft);margin-top:2px;">${rpEsc(pl.porque)}</div>` : ''}
+          <div style="margin-top:8px;">${pl.passos.map(([dd, t]) => `<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><b style="width:66px;color:var(--teal);">${dd === 0 ? 'Hoje' : dd === 1 ? 'Amanhã' : 'Dia ' + (dd + 1)}</b><span style="flex:1;">${rpEsc(t)}</span></div>`).join('')}</div>
+          <button class="btn-primary" style="margin:12px 0 0;" onclick="privWizGuardar(true)">✅ Guardar e seguir este plano</button><button class="econ-btn" style="margin:8px 0 0;width:100%;" onclick="privWizGuardar(false)">Guardar só a sessão</button>`
+        : `<div style="font-size:13px;margin-top:8px;">${(W.r.v || []).filter(Boolean).map(v => '✨ ' + rpEsc(v)).join('<br>')}</div><button class="btn-primary" style="margin:12px 0 0;" onclick="privWizGuardar(false)">Guardar</button>`) + '</div>';
   }
-  return tabs + form + hist;
+  const p = d.passos[W.i], q = typeof p.q === 'function' ? p.q(W.r) : p.q, cur = p.k ? W.r[p.k] : '';
+  let campo = '';
+  if(p.tipo === 'texto') campo = `<textarea id="wz-v" rows="3" style="${PRIV_ST}font-size:15px;" placeholder="${rpEsc(p.dica || '')}">${rpEsc(cur || '')}</textarea>`;
+  else if(p.tipo === 'escala') campo = `<div style="text-align:center;font-size:40px;font-weight:900;color:var(--navy);" id="wz-n">${cur || 5}</div><input id="wz-v" type="range" min="1" max="10" value="${cur || 5}" oninput="document.getElementById('wz-n').textContent=this.value" style="width:100%;">`;
+  else if(p.tipo === 'escolha') campo = `<input type="hidden" id="wz-v" value="${rpEsc(cur || '')}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">${p.opcoes.map(o => `<button type="button" class="wz-op" data-v="${rpEsc(o)}" onclick="privWizEscolher(this.dataset.v)" style="all:unset;box-sizing:border-box;cursor:pointer;padding:12px 8px;border-radius:12px;text-align:center;font-size:13.5px;font-weight:700;border:1px solid var(--line);background:${o === cur ? 'var(--navy)' : 'var(--paper)'};color:${o === cur ? '#fff' : 'var(--ink)'};">${rpEsc(o)}</button>`).join('')}</div>`;
+  else if(p.tipo === 'lista') campo = Array.from({length: p.n}, (_, i) => `<input id="wz-v${i}" value="${rpEsc((cur || [])[i] || '')}" placeholder="${i + 1}." style="${PRIV_ST}font-size:15px;">`).join('');
+  else if(p.tipo === 'roda'){ const R = W.filho ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO, ant = ((privDados[W.area] || {}).itens || []).filter(x => x.tipo === 'ferr-roda' && (W.filho ? x.filho === W.filho : !x.filho)).sort((a, b) => String(b.data).localeCompare(a.data))[0];
+    campo = R.map((a, i) => { const v = (W.r.roda || (ant && ant.valores) || [])[i] || 5; return `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;"><span style="width:44%;">${a}</span><input id="wz-r${i}" type="range" min="1" max="10" value="${v}" oninput="this.nextElementSibling.textContent=this.value" style="flex:1;"><b style="width:22px;text-align:right;">${v}</b></div>`; }).join('') + (ant ? `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;">Os valores começam nos da última vez (${privDia(ant.data)}).</div>` : ''); }
+  else if(p.tipo === 'respirar') campo = `<div style="display:flex;flex-direction:column;align-items:center;margin:14px 0;"><div id="wz-bal" style="width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#F0C9A6,#C98F5E);transform:scale(1);"></div><div id="wz-bt" style="margin-top:46px;font-size:16px;font-weight:800;color:var(--navy);">Toque em «Começar»</div><button class="econ-btn" style="margin:12px 0 0;" onclick="privRespirar(${peq})">▶ Começar</button></div>`;
+  else if(p.tipo === 'frase') campo = `<div style="font-size:16px;font-style:italic;line-height:1.5;padding:14px;border-radius:12px;background:#F8EADF;margin-top:8px;">«${rpEsc(p.f(W.r))}»</div><button class="econ-btn" style="margin:8px 0 0;" onclick="navigator.clipboard&&navigator.clipboard.writeText(${rpEsc(JSON.stringify(p.f(W.r)))}).then(()=>alert('Frase copiada.'))">Copiar a frase</button>`;
+  return topo + `<div style="font-size:11.5px;color:var(--ink-soft);">Passo ${W.i + 1} de ${n}</div><div style="font-size:16px;font-weight:800;margin-top:4px;line-height:1.35;">${q}</div>${p.dica && p.tipo !== 'texto' ? `<div style="font-size:12px;color:var(--ink-soft);">${rpEsc(p.dica)}</div>` : ''}${campo}${nav(W.i === n - 1)}</div>`;
+}
+function privFerramentasHtml(area, filho){
+  if(privWiz && privWiz.area === area && (privWiz.filho || '') === (filho || '')) return privWizHtml();
+  const D = privFerrDefs(filho), H = ((privDados[area] || {}).itens || []).filter(x => /^ferr-/.test(x.tipo) && (filho ? x.filho === filho : !x.filho)).sort((a, b) => String(b.data).localeCompare(a.data));
+  const ativos = ((privDados[area] || {}).itens || []).filter(x => x.tipo === 'objetivo' && x.origem && !x.feito && (filho ? x.filho === filho : !x.filho));
+  const hoje = privHoje(), passosHoje = ativos.flatMap(o => (o.passos || []).filter(p => !p.feito && p.data && p.data <= hoje).map(p => ({o, p})));
+  const J = rpEsc(JSON.stringify(filho || ''));
+  return (passosHoje.length ? `<div class="card" style="border-left:5px solid var(--teal);"><b>📌 ${filho ? 'Para fazeres hoje' : 'Para fazer hoje'}</b>${passosHoje.map(({o, p}) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);margin-top:4px;"><input type="checkbox" onchange="privPasso('${area}','${o.id}','${p.id}','marcar')" style="width:22px;height:22px;flex:none;"><div style="flex:1;"><div style="font-size:13.5px;">${rpEsc(p.t)}</div><div style="font-size:11px;color:var(--ink-soft);">${rpEsc(o.titulo)}${p.data < hoje ? ' · ⏰ atrasado' : ''}</div></div></div>`).join('')}</div>` : '')
+    + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">${D.map(d => `<button type="button" onclick="privFerrAbrir('${area}',${J},'${d.id}')" style="all:unset;box-sizing:border-box;cursor:pointer;height:118px;border-radius:14px;padding:10px;background:var(--paper);border:1px solid var(--line);box-shadow:0 1px 3px rgba(62,26,64,.08);display:flex;flex-direction:column;gap:4px;"><span style="font-size:24px;">${d.ic}</span><b style="font-size:13px;color:var(--navy);">${d.nome}</b><span style="font-size:11px;color:var(--ink-soft);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;">${d.desc}</span></button>`).join('')}</div>`
+    + (ativos.length ? `<div class="card"><b>🌱 Planos em curso</b>${ativos.map(o => { const P = o.passos || [], f = P.filter(p => p.feito).length; return `<div style="padding:7px 0;border-top:1px solid var(--line);margin-top:4px;font-size:13px;"><div style="display:flex;"><span style="flex:1;">${rpEsc(o.titulo)}</span><b>${f}/${P.length}</b></div><div style="height:6px;background:#EFE3EC;border-radius:3px;overflow:hidden;margin-top:4px;"><div style="width:${P.length ? f / P.length * 100 : 0}%;height:100%;background:var(--teal);"></div></div></div>`; }).join('')}<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;">Os passos completos estão em 🎯 Objetivos.</div></div>` : '')
+    + (H.length ? `<details class="card"><summary style="cursor:pointer;"><b>📓 Sessões feitas (${H.length})</b></summary>${H.slice(0, 30).map(x => { const d = D.find(z => 'ferr-' + z.id === x.tipo); return `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;"><span>${d ? d.ic : '•'}</span><span style="flex:1;">${rpEsc(d ? d.nome : x.titulo || '')}${x.tipo === 'ferr-roda' && x.valores ? ` · média ${(x.valores.reduce((t, v) => t + v, 0) / x.valores.length).toFixed(1).replace('.', ',')}` : ''}</span><span style="font-size:11.5px;color:var(--ink-soft);">${privDia(x.data)}</span>${privX(area, x.id)}</div>`; }).join('')}</details>` : '');
 }
 
 // ---------------- BI de cada filho ----------------
