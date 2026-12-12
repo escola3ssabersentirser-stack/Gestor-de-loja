@@ -1,7 +1,7 @@
 {
   "name": "Conceição",
   "short_name": "Conceição",
-  "description": "A minha app: pessoal, filhos e loja 747",
+  "description": "Gestão da loja 747",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

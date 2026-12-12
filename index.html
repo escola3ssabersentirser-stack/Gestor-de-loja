@@ -728,7 +728,6 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
       <button class="btn-primary" id="btn-login" onclick="login()">Entrar</button>
       <p class="login-note" style="cursor:pointer;text-decoration:underline;" onclick="toggleModoConvidado()" id="toggle-convidado-link">Entrar como convidado</p>
       <p class="login-note" style="cursor:pointer;text-decoration:underline;" onclick="entrarComCodigoDemo()">🎟️ Tenho um código de convidado</p>
-      <p class="login-note" style="cursor:pointer;text-decoration:underline;" onclick="privEntrarFilho()">👦 Entrar na área dos filhos</p>
 
       <p class="login-note">🔒 Acesso reservado à gestão da loja, gestores de área e responsáveis de secção. Os convidados só entram com autorização da gestora.</p>
     </div>
@@ -1725,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-sem-codigo';
+const APP_V='2026-12-12-sem-pessoal-filhos';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -1754,6 +1753,7 @@ function cabecalhosBase(){
   const t = tokenSessao(); if(t) h["x-loja-sessao"] = t;
   return h;
 }
+const PRIV_ATIVO = false; // Pessoal e Filhos retirados da app a pedido da Conceição (dados mantidos, cifrados)
 async function rpc(nome, args){
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
     method: 'POST', cache: 'no-store',
@@ -1929,7 +1929,7 @@ function entrarNaTelaInicial(){
   try{ if(currentUser && currentUser.name) aplicarIconePessoal(''); }catch(e){}
   if(currentUser && currentUser.role === 'colaborador'){
     selectMenu('minha-area', 'A Minha Área');
-  } else if(souDona()){
+  } else if(souDona() && PRIV_ATIVO){
     selectMenu('escolha', 'Início');
   } else {
     selectMenu('dashboard', 'Dashboard');
@@ -5371,7 +5371,7 @@ async function lemEnviarComunicacao(){
 // ===================== PAINEL INICIAL — ESTILO CARTÕES =====================
 function botaoTopo(){ if(privModo === 'filho') return renderPrivado('filhos');
   if(currentUser && currentUser.role === 'colaborador'){ openMenu(); return; }
-  if(souDona() && currentScreen === 'dashboard') return selectMenu('escolha', 'Início');
+  if(PRIV_ATIVO && souDona() && currentScreen === 'dashboard') return selectMenu('escolha', 'Início');
   entrarNaTelaInicial();
 }
 
@@ -5503,6 +5503,7 @@ function selectMenu(id, label){
   document.getElementById('lembretes-screen').classList.add('hidden');
   document.getElementById('area-screen').classList.add('hidden');
   { const _p = document.getElementById('privado-screen'); if(_p) _p.classList.add('hidden'); }
+  if(!PRIV_ATIVO && (id === 'escolha' || id.startsWith('priv:'))) return selectMenu('dashboard', 'Dashboard');
   if(id === 'escolha'){
     if(!souDona()) return selectMenu('dashboard', 'Dashboard');
     document.getElementById('privado-screen').classList.remove('hidden');
@@ -5688,7 +5689,7 @@ async function login(){
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('header-name').textContent = currentUser.name;
     guardarSessaoAtiva();
-    if(souDona() && !privChave) await privTentarCodigo(codigo);
+    if(PRIV_ATIVO && souDona() && !privChave) await privTentarCodigo(codigo);
     entrarNaTelaInicial();
     if(r.temporario) setTimeout(() => mudarMeuCodigo(true, codigo), 400);
   }catch(e){
@@ -7144,7 +7145,7 @@ async function privFilhoLembrado(){
     privFK = g.fk; privChave = {filho: g.nome}; privMigrar(); privAba.filhos = 'bi:' + Math.max(0, privFilhos().findIndex(n => impNorm(n) === impNorm(g.nome))); return true; }catch(e){ return false; }
 }
 // ao abrir a app no telemóvel do filho: entra logo na área dele
-setTimeout(async () => { try{ if(currentUser) return; const g = await privIDB('get', 'filho'); if(g && g.fk && !currentUser) privEntrarFilho(); }catch(e){} }, 300);
+setTimeout(async () => { try{ if(!PRIV_ATIVO || currentUser) return; const g = await privIDB('get', 'filho'); if(g && g.fk && !currentUser) privEntrarFilho(); }catch(e){} }, 300);
 
 // ===================== A MINHA APP: PESSOAL E FILHOS (só a dona e, com código próprio, um filho) =====================
 // Tudo sai do telemóvel já cifrado (AES-GCM). Pessoal: chave do código da mãe. Filhos: chave própria, aberta pela mãe ou pelo filho com acesso.
@@ -8031,7 +8032,7 @@ function renderNavTemas(){
   if(!wrap || !currentUser || !isChefe()) { if(wrap) wrap.innerHTML=''; return; }
 
   // A minha app: Pessoal · Loja · Filhos (só a dona vê)
-  let html = souDona() ? `<div style="display:flex;gap:8px;margin-bottom:12px;">${[['priv:pessoal', '👤', 'Pessoal'], ['dashboard', '🏪', 'Loja'], ['priv:filhos', '👦', 'Filhos']].map(([id, ic, l]) => `<div class="card" style="flex:1;margin:0;cursor:pointer;text-align:center;padding:12px 6px;${id === 'dashboard' ? 'background:var(--navy);color:#fff;' : ''}" onclick="selectMenu('${id}','${l}')"><div style="font-size:22px;">${ic}</div><div style="font-size:13px;font-weight:800;margin-top:2px;">${l}</div></div>`).join('')}</div>` : '';
+  let html = PRIV_ATIVO && souDona() ? `<div style="display:flex;gap:8px;margin-bottom:12px;">${[['priv:pessoal', '👤', 'Pessoal'], ['dashboard', '🏪', 'Loja'], ['priv:filhos', '👦', 'Filhos']].map(([id, ic, l]) => `<div class="card" style="flex:1;margin:0;cursor:pointer;text-align:center;padding:12px 6px;${id === 'dashboard' ? 'background:var(--navy);color:#fff;' : ''}" onclick="selectMenu('${id}','${l}')"><div style="font-size:22px;">${ic}</div><div style="font-size:13px;font-weight:800;margin-top:2px;">${l}</div></div>`).join('')}</div>` : '';
   // Botões tipo KPI (como Score/Absentismo) — pela ordem pedida
   html += `<div class="kpi-grid" id="nav-temas-botoes">`;
   MENU_GRUPOS.forEach((entry, idx)=>{
