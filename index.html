@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-checklist-kpis';
+const APP_V='2026-12-12-sem-avaliacoes-aqui';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -14010,7 +14010,7 @@ async function blocoVozCliente(){
     <label class="com-lbl" for="voc-com">Comentários dos clientes</label><textarea id="voc-com" rows="3" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid var(--line);font-size:12.5px;" placeholder="Colar os comentários da semana"></textarea>
     <button class="btn-primary" onclick="vocGuardarSemana()">Guardar semana</button></details>`;
   h += `</div>`;
-  if(VOZ_SO){ h += vocBlocoAvaliacoes(sup); return h; }
+  if(VOZ_SO){ return h; } // «As nossas avaliações AQUI para o Cliente» retirado a pedido (dados mantidos)
 
   // 2) Plano de ação
   const P = plano || [];
