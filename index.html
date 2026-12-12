@@ -1725,7 +1725,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-icone-hd';
+const APP_V='2026-12-12-sem-codigo';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -7120,7 +7120,19 @@ function privIDB(op, chave, valor){
 }
 async function privTentarCodigo(codigo){
   try{ const R = await sb('loja_privado?id=eq._codigo&select=sal,iv,dados'), r = R && R[0]; if(!r || !codigo) return false;
-    const k = await privDerivar(codigo, privDeB64(r.sal)); await privDecifrar(r, k); privChave = {k, sal: r.sal}; await privIDB('put', 'mae', privChave); return true; }catch(e){ return false; }
+    const k = await privDerivar(codigo, privDeB64(r.sal)); await privDecifrar(r, k); privChave = {k, sal: r.sal}; await privIDB('put', 'mae', privChave); await privGuardarNoServidor(codigo, r.sal); return true; }catch(e){ return false; }
+}
+
+// A chave da dona fica no servidor, numa tabela fechada que só devolve a chave a quem entrou com o número da dona.
+// Assim a Conceição nunca mais escreve o código, em nenhum telemóvel.
+async function privGuardarNoServidor(codigo, salB64){
+  try{ const k = await privDerivar(codigo, privDeB64(salB64), true), raw = await crypto.subtle.exportKey('raw', k); await rpc('loja_guardar_chave_dona', {p_sal: salB64, p_k: privB64(raw)}); }catch(e){ console.warn('chave', e); }
+}
+async function privChaveServidor(){
+  try{ const c = await rpc('loja_chave_dona'); if(!c || !c.k) return false;
+    const k = await crypto.subtle.importKey('raw', privDeB64(c.k), {name: 'AES-GCM'}, false, ['encrypt', 'decrypt']);
+    const R = await sb('loja_privado?id=eq._codigo&select=sal,iv,dados'), r = R && R[0]; if(!r) return false; await privDecifrar(r, k);
+    privChave = {k, sal: r.sal}; await privIDB('put', 'mae', privChave); return true; }catch(e){ return false; }
 }
 async function privChaveLembrada(){
   const g = await privIDB('get', 'mae'); if(!g || !g.k) return false;
@@ -7199,11 +7211,11 @@ async function renderPrivado(area){
   if(privModo !== 'filho' && !souDona()){ w.innerHTML = '<div class="card">Esta área é só da Conceição.</div>'; return; }
   if(!privChave && privModo !== 'filho'){
     w.innerHTML = trocar + '<div class="card">A abrir…</div>';
-    if(await privChaveLembrada()) return renderPrivado(area);
+    if(await privChaveLembrada() || await privChaveServidor()) return renderPrivado(area);
     const R = await sb('loja_privado?id=eq._codigo&select=id').catch(() => null);
     const novo = !(R && R.length), inp = (id, ph) => `<input id="${id}" type="password" autocomplete="off" placeholder="${ph}" style="${PRIV_ST}font-size:16px;">`;
     w.innerHTML = trocar + `<div class="card"><b style="font-size:15px;">🔒 ${novo ? 'Crie o seu código' : 'Escreva o seu código'}</b>
-      <div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">${novo ? 'As áreas Pessoal e Filhos ficam fechadas com este código. Sem ele ninguém as lê. <b>Guarde-o bem: se o esquecer, não há forma de recuperar o que lá estiver.</b>' : 'Só pede este código uma vez neste telemóvel. Depois abre sozinho quando entrar com o seu número.'}</div>
+      <div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">${novo ? 'As áreas Pessoal e Filhos ficam fechadas com este código. Sem ele ninguém as lê. <b>Guarde-o bem: se o esquecer, não há forma de recuperar o que lá estiver.</b>' : 'Escreva o código <b>só mais esta vez</b>. Depois nunca mais é pedido, em nenhum telemóvel: abre sozinho quando entrar com o seu número.'}</div>
       ${inp('priv-c1', 'Código')}${novo ? inp('priv-c2', 'Repetir o código') : ''}
       <div id="priv-erro" style="color:#C62828;font-size:12.5px;margin-top:6px;"></div>
       <button class="btn-primary" style="margin:10px 0 0;" onclick="privAbrirCodigo(${novo})">${novo ? 'Criar e abrir' : 'Abrir'}</button></div>`;
@@ -7823,9 +7835,9 @@ function privFamiliaHtml(){
 }
 
 const privB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), privDeB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-async function privDerivar(codigo, sal){
+async function privDerivar(codigo, sal, extr){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(codigo), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: sal, iterations: 250000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: sal, iterations: 250000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, !!extr, ['encrypt', 'decrypt']);
 }
 // os Filhos têm uma chave própria (privFK), guardada fechada com o código da mãe e, se ela quiser, também com o código de um filho
 let privFK = null, privFKraw = null, privModo = 'mae', privSub = 'resumo', privMesF = '';
@@ -7889,7 +7901,7 @@ async function privAbrirCodigo(novo){
       try{ await privDecifrar(r, k); }catch(x){ return erro('Código errado.'); }
       privChave = {k, sal: r.sal};
     }
-    await privIDB('put', 'mae', privChave);
+    await privIDB('put', 'mae', privChave); await privGuardarNoServidor(c1, privChave.sal);
     renderPrivado(privAreaAtual);
   }catch(x){ console.error('priv', x); erro('Não consegui abrir: ' + (x.message || x)); }
 }
