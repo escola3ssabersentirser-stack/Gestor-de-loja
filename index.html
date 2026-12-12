@@ -736,6 +736,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
       <button class="btn-primary" id="btn-login" onclick="login()">Entrar</button>
       <p class="login-note" style="cursor:pointer;text-decoration:underline;" onclick="toggleModoConvidado()" id="toggle-convidado-link">Entrar como convidado</p>
       <p class="login-note" style="cursor:pointer;text-decoration:underline;" onclick="entrarComCodigoDemo()">🎟️ Tenho um código de convidado</p>
+      <p class="login-note" style="cursor:pointer;text-decoration:underline;" onclick="privEntrarFilho()">👦 Entrar na área dos filhos</p>
 
       <p class="login-note">🔒 Acesso reservado à gestão da loja, gestores de área e responsáveis de secção. Os convidados só entram com autorização da gestora.</p>
     </div>
@@ -1732,7 +1733,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-ementas-compras';
+const APP_V='2026-12-12-filhos2';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -5374,7 +5375,7 @@ async function lemEnviarComunicacao(){
 }
 
 // ===================== PAINEL INICIAL — ESTILO CARTÕES =====================
-function botaoTopo(){
+function botaoTopo(){ if(privModo === 'filho') return renderPrivado('filhos');
   if(currentUser && currentUser.role === 'colaborador'){ openMenu(); return; }
   entrarNaTelaInicial();
 }
@@ -5757,7 +5758,7 @@ function entrarComCodigoDemo(){
 
 
 
-function logout(){
+function logout(){ if(privModo === 'filho'){ location.reload(); return; }
   currentUser = null;
   foundColaborador = null;
   avisoAniversarioMostrado = false;
@@ -7127,7 +7128,7 @@ async function privEmentaParaLista(){
 }
 const PRIV_ABAS = {
   pessoal: [['agenda', '📅', 'Agenda'], ['financas', '💰', 'Finanças'], ['ementas', '🍽️', 'Ementas'], ['compras', '🛒', 'Compras'], ['objetivos', '🎯', 'Objetivos'], ['notas', '📝', 'Notas']],
-  filhos: [['escala', '🗓️', 'Escala'], ['atividades', '🏫', 'Escola e atividades'], ['despesas', '💶', 'Despesas'], ['saude', '🩺', 'Datas e saúde']]
+  filhos: [['escala', '🗓️', 'Escala'], ['mes', '📆', 'Planeamento mensal'], ['atividades', '🏫', 'Atividades'], ['escola', '📚', 'Notas da escola'], ['espaco', '⭐', 'Espaço'], ['saude', '🩺', 'Datas e saúde'], ['outras', '📦', 'Outras coisas'], ['despesas', '💶', 'Despesas']]
 };
 const privFilhos = () => ((((privDados.filhos || {}).cfg || {}).nomes) || []).filter(Boolean);
 const privB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), privDeB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -7135,12 +7136,51 @@ async function privDerivar(codigo, sal){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(codigo), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({name: 'PBKDF2', salt: sal, iterations: 250000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
 }
-async function privCifrar(obj){ const iv = crypto.getRandomValues(new Uint8Array(12));
-  const c = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, privChave.k, new TextEncoder().encode(JSON.stringify(obj))); return {iv: privB64(iv), dados: privB64(c)}; }
+// os Filhos têm uma chave própria (privFK), guardada fechada com o código da mãe e, se ela quiser, também com o código de um filho
+let privFK = null, privFKraw = null, privModo = 'mae', privSub = 'objetivos', privMesF = '';
+const privImportFK = raw => crypto.subtle.importKey('raw', raw, {name: 'AES-GCM'}, false, ['encrypt', 'decrypt']);
+async function privPor(id, row){ await sb('loja_privado?on_conflict=id', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify([Object.assign({id, atualizado_em: new Date().toISOString()}, row)])}); }
+async function privCarregarFilhos(){
+  const R = await sb('loja_privado?id=in.(filhos,_fk_mae)&select=id,iv,dados') || [], fk = R.find(r => r.id === '_fk_mae'), fr = R.find(r => r.id === 'filhos');
+  if(fk){ privFKraw = privDeB64((await privDecifrar(fk, privChave.k)).k); privFK = await privImportFK(privFKraw); privDados.filhos = fr ? await privDecifrar(fr, privFK) : {itens: []}; return; }
+  privDados.filhos = fr ? await privDecifrar(fr, privChave.k) : {itens: []};
+  privFKraw = crypto.getRandomValues(new Uint8Array(32)); privFK = await privImportFK(privFKraw);
+  const c = await privCifrar({k: privB64(privFKraw)}, privChave.k); await privPor('_fk_mae', {sal: privChave.sal, iv: c.iv, dados: c.dados});
+  await privGuardar('filhos');
+}
+async function privDarAcesso(){
+  const g = id => (document.getElementById(id) || {}).value || '', nome = g('pa-nome').trim(), c1 = g('pa-c1'), c2 = g('pa-c2');
+  if(!nome) return alert('Escreva o nome de quem vai entrar.'); if(c1.length < 4) return alert('O código tem de ter pelo menos 4 caracteres.'); if(c1 !== c2) return alert('Os dois códigos não são iguais.');
+  const sal = crypto.getRandomValues(new Uint8Array(16)), k = await privDerivar(c1, sal), c = await privCifrar({k: privB64(privFKraw), nome}, k);
+  await privPor('_fk_filho', {sal: privB64(sal), iv: c.iv, dados: c.dados});
+  privDados.filhos.cfg = Object.assign(privDados.filhos.cfg || {}, {acessoNome: nome}); await privGuardar('filhos');
+  alert(nome + ' já pode entrar: no ecrã de entrada da app, «👦 Entrar na área dos filhos», com este código.'); renderPrivado('filhos');
+}
+async function privTirarAcesso(){ if(!confirm('Tirar o acesso à área dos filhos?')) return; await sb('loja_privado?id=eq._fk_filho', {method: 'DELETE'});
+  privDados.filhos.cfg = Object.assign(privDados.filhos.cfg || {}, {acessoNome: ''}); await privGuardar('filhos'); renderPrivado('filhos'); }
+// entrada do filho a partir do ecrã de entrada (não precisa de conta da loja)
+function privEntrarFilho(){
+  privModo = 'filho'; privChave = null; privFK = null; privDados = {};
+  document.querySelectorAll('[id$="-screen"]').forEach(e => { if(e.id !== 'privado-screen') e.classList.add('hidden'); });
+  const ls = document.getElementById('login-screen'); if(ls) ls.style.display = 'none';
+  document.getElementById('privado-screen').classList.remove('hidden'); renderPrivado('filhos');
+}
+async function privAbrirFilho(){
+  const e = document.getElementById('priv-erro'), c1 = (document.getElementById('priv-c1') || {}).value || '', erro = t => { if(e) e.textContent = t; };
+  try{ const R = await sb('loja_privado?id=eq._fk_filho&select=sal,iv,dados'), r = R && R[0]; if(!r) return erro('Ainda não há acesso criado. Peça à mãe.');
+    const k = await privDerivar(c1, privDeB64(r.sal)); let o; try{ o = await privDecifrar(r, k); }catch(x){ return erro('Código errado.'); }
+    privFKraw = privDeB64(o.k); privFK = await privImportFK(privFKraw); privChave = {filho: o.nome};
+    const F = await sb('loja_privado?id=eq.filhos&select=iv,dados'); privDados.filhos = F && F[0] ? await privDecifrar(F[0], privFK) : {itens: []};
+    if(privAba.filhos === 'despesas') privAba.filhos = 'espaco'; renderPrivado('filhos');
+  }catch(x){ console.error('priv', x); erro('Não consegui abrir: ' + (x.message || x)); }
+}
+async function privCifrar(obj, kk){ const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, kk || privChave.k, new TextEncoder().encode(JSON.stringify(obj))); return {iv: privB64(iv), dados: privB64(c)}; }
 async function privDecifrar(row, k){ const p = await crypto.subtle.decrypt({name: 'AES-GCM', iv: privDeB64(row.iv)}, k || privChave.k, privDeB64(row.dados)); return JSON.parse(new TextDecoder().decode(p)); }
 async function privGuardar(area){
-  const c = await privCifrar(privDados[area] || {itens: []});
-  await sb('loja_privado?on_conflict=id', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify([{id: area, sal: privChave.sal, iv: c.iv, dados: c.dados, atualizado_em: new Date().toISOString()}])});
+  const c = await privCifrar(privDados[area] || {itens: []}, area === 'filhos' ? privFK : undefined);
+  if(area === 'filhos' && !privFK) throw new Error('sem chave dos filhos');
+  await sb('loja_privado?on_conflict=id', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify([{id: area, sal: privChave.sal || '-', iv: c.iv, dados: c.dados, atualizado_em: new Date().toISOString()}])});
 }
 async function privAbrirCodigo(novo){
   const e = document.getElementById('priv-erro'), c1 = (document.getElementById('priv-c1') || {}).value || '', c2 = (document.getElementById('priv-c2') || {}).value || '';
@@ -7165,10 +7205,17 @@ let privAreaAtual = 'pessoal';
 async function renderPrivado(area){
   privAreaAtual = area = area === 'filhos' ? 'filhos' : 'pessoal';
   const w = document.getElementById('priv-wrap'), t = document.getElementById('priv-titulo'); if(!w) return;
-  if(t) t.textContent = area === 'filhos' ? '👦 Filhos' : '👤 Pessoal';
-  const trocar = `<div style="display:flex;gap:6px;margin-bottom:10px;">${[['pessoal', '👤 Pessoal'], ['loja', '🏪 Loja'], ['filhos', '👦 Filhos']].map(([a, l]) => `<button class="econ-btn" style="margin:0;flex:1;${a === area ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="${a === 'loja' ? `selectMenu('dashboard','Dashboard')` : `selectMenu('priv:${a}','${l}')`}">${l}</button>`).join('')}</div>`;
-  if(!souDona()){ w.innerHTML = '<div class="card">Esta área é só da Conceição.</div>'; return; }
-  if(!privChave){
+  if(privModo === 'filho') area = privAreaAtual = 'filhos';
+  if(t) t.textContent = privModo === 'filho' ? '⭐ Área dos filhos' : area === 'filhos' ? '👦 Filhos' : '👤 Pessoal';
+  const trocar = privModo === 'filho' ? '' : `<div style="display:flex;gap:6px;margin-bottom:10px;">${[['pessoal', '👤 Pessoal'], ['loja', '🏪 Loja'], ['filhos', '👦 Filhos']].map(([a, l]) => `<button class="econ-btn" style="margin:0;flex:1;${a === area ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : ''}" onclick="${a === 'loja' ? `selectMenu('dashboard','Dashboard')` : `selectMenu('priv:${a}','${l}')`}">${l}</button>`).join('')}</div>`;
+  if(privModo === 'filho' && !privFK){
+    w.innerHTML = `<div class="card"><b style="font-size:15px;">🔒 Área dos filhos</b><div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">Escreva o código que a mãe lhe deu.</div>
+      <input id="priv-c1" type="password" autocomplete="off" placeholder="Código" style="width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:16px;margin-top:8px;">
+      <div id="priv-erro" style="color:#C62828;font-size:12.5px;margin-top:6px;"></div><button class="btn-primary" style="margin:10px 0 0;" onclick="privAbrirFilho()">Entrar</button>
+      <p class="login-note" style="cursor:pointer;text-decoration:underline;margin-top:10px;" onclick="location.reload()">‹ Voltar à entrada</p></div>`;
+    setTimeout(() => { const i = document.getElementById('priv-c1'); if(i){ i.focus(); i.onkeydown = ev => { if(ev.key === 'Enter') privAbrirFilho(); }; } }, 50); return; }
+  if(privModo !== 'filho' && !souDona()){ w.innerHTML = '<div class="card">Esta área é só da Conceição.</div>'; return; }
+  if(!privChave && privModo !== 'filho'){
     w.innerHTML = trocar + '<div class="card">A abrir…</div>';
     const R = await sb('loja_privado?id=eq._codigo&select=id').catch(() => null);
     const novo = !(R && R.length), inp = (id, ph) => `<input id="${id}" type="password" inputmode="text" autocomplete="off" placeholder="${ph}" style="width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:16px;margin-top:8px;">`;
@@ -7182,18 +7229,20 @@ async function renderPrivado(area){
   }
   if(!privDados[area]){
     w.innerHTML = trocar + '<div class="card">A abrir…</div>';
-    try{ const R = await sb(`loja_privado?id=eq.${area}&select=iv,dados`); privDados[area] = R && R[0] ? await privDecifrar(R[0]) : {itens: []}; }
+    try{ if(area === 'filhos') await privCarregarFilhos(); else { const R = await sb(`loja_privado?id=eq.${area}&select=iv,dados`); privDados[area] = R && R[0] ? await privDecifrar(R[0]) : {itens: []}; } }
     catch(x){ console.error('priv', x); w.innerHTML = trocar + '<div class="card">Não consegui abrir estes dados.</div>'; return; }
   }
-  const aba = privAba[area], abas = `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;">${PRIV_ABAS[area].map(([id, ic, l]) => `<button class="econ-btn" style="margin:0;white-space:nowrap;${id === aba ? 'background:#1F4D3A;color:#fff;border-color:#1F4D3A;' : ''}" onclick="privAba.${area}='${id}';renderPrivado('${area}')">${ic} ${l}</button>`).join('')}</div>`;
-  w.innerHTML = trocar + abas + privAbaHtml(area, aba);
+  const cfgF = (privDados.filhos || {}).cfg || {}, ABAS = PRIV_ABAS[area].filter(([id]) => !(privModo === 'filho' && id === 'despesas')).map(([id, ic, l]) => [id, ic, id === 'espaco' ? (cfgF.acessoNome ? 'Espaço d' + (/a$/i.test(cfgF.acessoNome) ? 'a ' : 'o ') + cfgF.acessoNome : 'Espaço do filho') : l]);
+  if(!ABAS.some(a => a[0] === privAba[area])) privAba[area] = ABAS[0][0];
+  const aba = privAba[area], abas = `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;">${ABAS.map(([id, ic, l]) => `<button class="econ-btn" style="margin:0;white-space:nowrap;${id === aba ? 'background:#1F4D3A;color:#fff;border-color:#1F4D3A;' : ''}" onclick="privAba.${area}='${id}';renderPrivado('${area}')">${ic} ${l}</button>`).join('')}</div>`;
+  w.innerHTML = trocar + abas + privAbaHtml(area, aba) + (privModo === 'filho' ? `<button class="econ-btn" style="margin:12px 0 0;width:100%;" onclick="location.reload()">Sair</button>` : '');
 }
 const privHoje = () => impISO(new Date());
 const privDia = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'short', day: '2-digit', month: '2-digit'}) : '';
 function privItens(area, tipo){ return ((privDados[area] || {}).itens || []).filter(x => x.tipo === tipo); }
 async function privAdicionar(area, tipo){
   const g = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
-  const it = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tipo, titulo: tipo === 'compra' ? g('pv-compra') : g('pv-titulo'), data: g('pv-data'), hora: g('pv-hora'), nota: g('pv-nota'), filho: g('pv-filho'), valor: g('pv-valor').replace(',', '.'), pagou: g('pv-pagou'), mov: g('pv-mov'), cat: g('pv-cat'), loja: g('pv-loja'), progresso: tipo === 'objetivos' ? 0 : undefined, feito: false};
+  const it = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tipo, titulo: tipo === 'compra' ? g('pv-compra') : g('pv-titulo'), data: g('pv-data'), hora: g('pv-hora'), nota: g('pv-nota'), filho: g('pv-filho'), valor: g('pv-valor').replace(',', '.'), pagou: g('pv-pagou'), mov: g('pv-mov'), cat: g('pv-cat'), loja: g('pv-loja'), periodo: g('pv-periodo'), jogo: g('pv-jogo'), golos: g('pv-golos'), resultado: g('pv-resultado'), texto: g('pv-texto'), por: privModo === 'filho' ? (privChave && privChave.filho) || 'filho' : 'mãe', progresso: tipo === 'objetivos' ? 0 : undefined, feito: false};
   if(!it.titulo) return alert('Escreva o que é.');
   (privDados[area] = privDados[area] || {itens: []}).itens = (privDados[area].itens || []).concat([it]);
   await privGuardar(area); renderPrivado(area);
@@ -7208,7 +7257,9 @@ function privForm(area, tipo, campos){
   const inp = (id, ph, type) => `<input id="${id}" type="${type || 'text'}" placeholder="${ph}" ${type === 'date' ? `value="${privHoje()}"` : ''} style="flex:1;min-width:120px;padding:9px;border:1px solid var(--line);border-radius:9px;font-size:14px;">`;
   const sel = (id, ops) => `<select id="${id}" style="flex:1;min-width:110px;padding:9px;border:1px solid var(--line);border-radius:9px;font-size:14px;">${ops.map(o => `<option>${o}</option>`).join('')}</select>`;
   const P = {titulo: inp('pv-titulo', campos.ph || 'O quê'), data: inp('pv-data', 'Dia', 'date'), hora: inp('pv-hora', 'Hora', 'time'), nota: inp('pv-nota', 'Nota (opcional)'),
-    filho: sel('pv-filho', privFilhos().concat(privFilhos().length > 1 ? ['Todos'] : [])), valor: inp('pv-valor', 'Valor (€)', 'text'), loja: sel('pv-loja', PRIV_LOJAS), pagou: sel('pv-pagou', ['Paguei eu', 'Pagou o pai']), mov: sel('pv-mov', ['Saída', 'Entrada']), cat: sel('pv-cat', PRIV_CATS)};
+    filho: sel('pv-filho', privFilhos().concat(privFilhos().length > 1 ? ['Todos'] : [])), valor: inp('pv-valor', 'Valor (€)', 'text'), loja: sel('pv-loja', PRIV_LOJAS), pagou: sel('pv-pagou', ['Paguei eu', 'Pagou o pai']), mov: sel('pv-mov', ['Saída', 'Entrada']), cat: sel('pv-cat', PRIV_CATS),
+    periodo: sel('pv-periodo', ['1.º período', '2.º período', '3.º período']), notaEsc: inp('pv-valor', 'Nota (ex.: 4 ou 16)'), jogo: sel('pv-jogo', ['Treino', 'Jogo']), golos: inp('pv-golos', 'Golos', 'number'), resultado: inp('pv-resultado', 'Resultado (ex.: 3-2)'),
+    texto: `<textarea id="pv-texto" rows="4" placeholder="${campos.phTexto || 'Escreva aqui…'}" style="flex-basis:100%;padding:9px;border:1px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;"></textarea>`};
   return `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;">${campos.c.map(c => P[c]).join('')}</div><button class="btn-primary" style="margin:8px 0 0;" onclick="privAdicionar('${area}','${tipo}')">＋ Juntar</button></div>`;
 }
 function privLinha(area, x, extra){
@@ -7229,7 +7280,7 @@ async function privGuardarCfg(){
   const g = id => (document.getElementById(id) || {}).value || '';
   const nomes = g('pc-nomes').split(',').map(x => x.trim()).filter(Boolean), inicio = g('pc-inicio');
   if(!nomes.length || !inicio) return alert('Escreva os nomes e a data de início.');
-  (privDados.filhos = privDados.filhos || {itens: []}).cfg = {nomes, inicio, comeca: g('pc-comeca'), consoadaPar: g('pc-consoada')};
+  (privDados.filhos = privDados.filhos || {itens: []}).cfg = Object.assign(privDados.filhos.cfg || {}, {nomes, inicio, comeca: g('pc-comeca'), consoadaPar: g('pc-consoada')});
   await privGuardar('filhos'); renderPrivado('filhos');
 }
 function privCfgForm(){
@@ -7239,7 +7290,61 @@ function privCfgForm(){
     <label style="font-size:12.5px;display:block;margin-top:8px;">Uma 2.ª feira em que a escala começa<input id="pc-inicio" type="date" value="${rpEsc(c.inicio || '')}" style="${st}"></label>
     <label style="font-size:12.5px;display:block;margin-top:8px;">Essa semana é<select id="pc-comeca" style="${st}"><option value="pai" ${c.comeca !== 'mae' ? 'selected' : ''}>Com o pai</option><option value="mae" ${c.comeca === 'mae' ? 'selected' : ''}>Comigo</option></select></label>
     <label style="font-size:12.5px;display:block;margin-top:8px;">Consoada nos anos pares (2026, 2028…)<select id="pc-consoada" style="${st}"><option value="pai" ${c.consoadaPar !== 'mae' ? 'selected' : ''}>Com o pai</option><option value="mae" ${c.consoadaPar === 'mae' ? 'selected' : ''}>Comigo</option></select></label>
-    <button class="btn-primary" style="margin:10px 0 0;" onclick="privGuardarCfg()">Guardar</button></div>`;
+    <button class="btn-primary" style="margin:10px 0 0;" onclick="privGuardarCfg()">Guardar</button></div>${privModo === 'filho' ? '' : privAcessoHtml()}`;
+}
+function privAcessoHtml(){
+  const c = (privDados.filhos || {}).cfg || {}, st = 'width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:9px;font-size:14px;margin-top:6px;';
+  return `<div class="card"><b>🔑 Acesso de um filho</b><div style="font-size:12px;color:var(--ink-soft);margin:4px 0;">Com o código que lhe der, entra só na área dos filhos (sem as despesas). Não vê o Pessoal nem a Loja.</div>
+    ${c.acessoNome ? `<div style="font-size:13px;margin:6px 0;">✅ <b>${rpEsc(c.acessoNome)}</b> já tem acesso.</div><button class="econ-btn" style="margin:0 0 6px;" onclick="privTirarAcesso()">Tirar o acesso</button><div style="font-size:12px;color:var(--ink-soft);">Para mudar o código, crie de novo:</div>` : ''}
+    <input id="pa-nome" placeholder="Nome" value="${rpEsc(c.acessoNome || '')}" style="${st}"><input id="pa-c1" type="password" placeholder="Código para ele" style="${st}"><input id="pa-c2" type="password" placeholder="Repetir o código" style="${st}">
+    <button class="btn-primary" style="margin:10px 0 0;" onclick="privDarAcesso()">Dar acesso</button></div>`;
+}
+// ---- Planeamento mensal: calendário com a escala e tudo o que tem data
+function privMesHtml(){
+  const mes = privMesF || privHoje().slice(0, 7), [a, m] = mes.split('-').map(Number), mud = n => impISO(new Date(a, m - 1 + n, 1)).slice(0, 7);
+  const TIP = {atividades: '🏫', saude: '🩺', outras: '📦', 'f-treino': '⚽', 'f-tarefa': '✅', 'f-obj': '🎯'};
+  const ev = ((privDados.filhos || {}).itens || []).filter(x => TIP[x.tipo] && String(x.data || '').slice(0, 7) === mes).sort((p, q) => String(p.data + (p.hora || '')).localeCompare(q.data + (q.hora || '')));
+  const temCfg = !!(((privDados.filhos || {}).cfg || {}).inicio), d1 = new Date(a, m - 1, 1), off = (d1.getDay() + 6) % 7, nd = new Date(a, m, 0).getDate(), hoje = privHoje();
+  let cel = ''; for(let i = 0; i < off; i++) cel += '<div></div>';
+  for(let d = 1; d <= nd; d++){ const iso = `${mes}-${String(d).padStart(2, '0')}`, q = temCfg ? privComQuem(new Date(a, m - 1, d)) : null, E = ev.filter(x => x.data === iso);
+    cel += `<div style="min-height:46px;border-radius:8px;padding:3px;font-size:11px;background:${q ? (q.pai ? '#EEF2F7' : '#E8F5E9') : '#F4F5F7'};${iso === hoje ? 'outline:2px solid #1F4D3A;' : ''}"><b>${d}</b><div style="line-height:1.1;">${E.slice(0, 3).map(x => TIP[x.tipo]).join('')}${E.length > 3 ? '+' : ''}</div></div>`; }
+  const nomeMes = d1.toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'});
+  return `<div class="card"><div style="display:flex;align-items:center;gap:8px;"><button class="econ-btn" style="margin:0;" onclick="privMesF='${mud(-1)}';renderPrivado('filhos')">‹</button><b style="flex:1;text-align:center;text-transform:capitalize;">${nomeMes}</b><button class="econ-btn" style="margin:0;" onclick="privMesF='${mud(1)}';renderPrivado('filhos')">›</button></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px;text-align:center;">${'STQQSSD'.split('').map(x => `<div style="font-size:11px;font-weight:800;color:var(--ink-soft);">${x}</div>`).join('')}${cel}</div>
+    ${temCfg ? `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;"><span style="background:#E8F5E9;padding:1px 6px;border-radius:6px;">${privModo === 'filho' ? 'com a mãe' : 'comigo'}</span> <span style="background:#EEF2F7;padding:1px 6px;border-radius:6px;">com o pai</span> · 🏫 atividade · 🩺 saúde · ⚽ treino/jogo · 📦 outras</div>` : ''}</div>
+    <div class="card"><b>Este mês</b>${ev.length ? ev.map(x => `<div style="display:flex;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;"><span>${TIP[x.tipo]}</span><span style="flex:1;"><b>${rpEsc(x.titulo)}</b><div style="font-size:11.5px;color:var(--ink-soft);">${[privDia(x.data), x.hora, x.filho].filter(Boolean).map(rpEsc).join(' · ')}</div></span></div>`).join('') : '<div style="font-size:13px;color:var(--ink-soft);margin-top:6px;">Nada marcado neste mês. Junte atividades, consultas ou outras coisas com data e aparecem aqui.</div>'}</div>`;
+}
+// ---- Notas da escola
+function privEscolaHtml(){
+  const L = privItens('filhos', 'escola'), G = {};
+  L.forEach(x => { const k = (x.filho || '') + '|' + (x.periodo || ''); (G[k] = G[k] || []).push(x); });
+  const blocos = Object.keys(G).sort().map(k => { const [fi, pe] = k.split('|'), X = G[k], nums = X.map(x => Number(String(x.valor).replace(',', '.'))).filter(v => !isNaN(v) && v > 0), med = nums.length ? nums.reduce((t, v) => t + v, 0) / nums.length : 0;
+    return `<div class="card"><div style="display:flex;"><b style="flex:1;">${rpEsc(fi || '—')} · ${rpEsc(pe || '')}</b>${med ? `<b style="color:#1F4D3A;">média ${med.toFixed(1).replace('.', ',')}</b>` : ''}</div>
+      ${X.sort((p, q) => String(p.titulo).localeCompare(q.titulo)).map(x => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><span style="flex:1;">${rpEsc(x.titulo)}</span><b style="font-size:15px;">${rpEsc(x.valor || '')}</b><button aria-label="Apagar" onclick="privMudar('filhos','${x.id}','_apagar')" style="border:0;background:none;font-size:15px;color:var(--ink-soft);">✕</button></div>`).join('')}</div>`; }).join('');
+  return privForm('filhos', 'escola', {c: ['titulo', 'notaEsc', 'periodo', 'filho'], ph: 'Disciplina (ex.: Matemática)'}) + (blocos || '<div class="card" style="font-size:13px;color:var(--ink-soft);">Ainda não há notas. Junte a disciplina, a nota e o período.</div>');
+}
+// ---- Espaço do filho: objetivos e conquistas, tarefas, diário, treinos e jogos — com estrelas para motivar
+const PRIV_FRASES = ['Cada treino conta, mesmo quando ninguém está a ver.', 'Os campeões também começaram do zero.', 'Hoje faz um pouco melhor do que ontem.', 'Errar faz parte de aprender.', 'Disciplina é fazer mesmo sem vontade.', 'O teu esforço é teu: ninguém to tira.', 'Pequenos passos todos os dias levam longe.', 'Acredita em ti tanto como a tua mãe acredita.'];
+function privEstrelas(){ const I = (privDados.filhos || {}).itens || [], n = t => I.filter(x => x.tipo === t);
+  return n('f-obj').filter(x => x.feito).length * 5 + n('f-tarefa').filter(x => x.feito).length + n('f-diario').length + n('f-treino').length + n('f-treino').reduce((t, x) => t + (Number(x.golos) || 0), 0); }
+function privEspacoHtml(){
+  const est = privEstrelas(), nivel = Math.floor(est / 10) + 1, falta = 10 - est % 10, frase = PRIV_FRASES[Math.floor(Date.now() / 86400000) % PRIV_FRASES.length];
+  const SUB = [['objetivos', '🎯', 'Objetivos'], ['tarefas', '✅', 'Tarefas'], ['diario', '📓', 'Diário'], ['treinos', '⚽', 'Treinos e jogos']];
+  const topo = `<div class="card" style="background:linear-gradient(135deg,#1F4D3A,#2F6DB5);color:#fff;"><div style="display:flex;align-items:center;gap:10px;"><div style="font-size:34px;">⭐</div><div style="flex:1;"><div style="font-size:22px;font-weight:900;">${est} estrelas</div><div style="font-size:12.5px;opacity:.9;">Nível ${nivel} · faltam ${falta} para o nível ${nivel + 1}</div></div></div>
+    <div style="height:8px;background:rgba(255,255,255,.3);border-radius:4px;margin-top:8px;overflow:hidden;"><div style="width:${(est % 10) * 10}%;height:100%;background:#FFD54F;"></div></div><div style="font-size:12.5px;margin-top:8px;font-style:italic;">«${frase}»</div>
+    <div style="font-size:11px;opacity:.85;margin-top:6px;">Objetivo cumprido +5 · tarefa feita +1 · dia no diário +1 · treino ou jogo +1 · cada golo +1</div></div>
+    <div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;">${SUB.map(([id, ic, l]) => `<button class="econ-btn" style="margin:0;white-space:nowrap;${id === privSub ? 'background:#2F6DB5;color:#fff;border-color:#2F6DB5;' : ''}" onclick="privSub='${id}';renderPrivado('filhos')">${ic} ${l}</button>`).join('')}</div>`;
+  if(privSub === 'tarefas') return topo + privForm('filhos', 'f-tarefa', {c: ['titulo', 'data'], ph: 'Tarefa (estudar, arrumar o quarto, ajudar…)'}) + privLista('filhos', 'f-tarefa', 'Ainda não há tarefas. Cada tarefa feita vale uma estrela.');
+  if(privSub === 'diario'){ const L = privItens('filhos', 'f-diario').sort((p, q) => String(q.data).localeCompare(p.data));
+    return topo + privForm('filhos', 'f-diario', {c: ['titulo', 'data', 'texto'], ph: 'Como foi o dia (numa frase)', phTexto: 'O que aprendi, o que senti, o que quero fazer…'})
+      + `<div class="card">${L.length ? L.map(x => `<div style="padding:8px 0;border-top:1px solid var(--line);"><div style="display:flex;gap:8px;"><b style="flex:1;font-size:13.5px;">${rpEsc(x.titulo)}</b><span style="font-size:11.5px;color:var(--ink-soft);">${privDia(x.data)}</span><button aria-label="Apagar" onclick="privMudar('filhos','${x.id}','_apagar')" style="border:0;background:none;font-size:15px;color:var(--ink-soft);">✕</button></div>${x.texto ? `<div style="font-size:13px;white-space:pre-wrap;margin-top:3px;">${rpEsc(x.texto)}</div>` : ''}</div>`).join('') : '<div style="font-size:13px;color:var(--ink-soft);">O diário está vazio. Escreve o primeiro dia!</div>'}</div>`; }
+  if(privSub === 'treinos'){ const L = privItens('filhos', 'f-treino'), jogos = L.filter(x => x.jogo === 'Jogo'), gol = L.reduce((t, x) => t + (Number(x.golos) || 0), 0);
+    return topo + `<div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;"><div><div style="font-size:11px;color:var(--ink-soft);">Treinos</div><b style="font-size:20px;">${L.length - jogos.length}</b></div><div><div style="font-size:11px;color:var(--ink-soft);">Jogos</div><b style="font-size:20px;">${jogos.length}</b></div><div><div style="font-size:11px;color:var(--ink-soft);">Golos</div><b style="font-size:20px;color:#1F4D3A;">${gol}</b></div></div></div>`
+      + privForm('filhos', 'f-treino', {c: ['jogo', 'titulo', 'data', 'resultado', 'golos', 'nota'], ph: 'Treino ou jogo contra…'})
+      + privLista('filhos', 'f-treino', 'Ainda não há treinos nem jogos registados.', x => ` · ${rpEsc(x.jogo || 'Treino')}${x.resultado ? ' · ' + rpEsc(x.resultado) : ''}${Number(x.golos) ? ' · ⚽×' + Number(x.golos) : ''}`); }
+  const L = privItens('filhos', 'f-obj');
+  return topo + privForm('filhos', 'f-obj', {c: ['titulo', 'data', 'nota'], ph: 'Objetivo (passar a Matemática, ir à seleção…)'})
+    + `<div class="card">${L.length ? L.sort((p, q) => p.feito - q.feito).map(x => `<div style="padding:9px 0;border-top:1px solid var(--line);"><div style="display:flex;gap:8px;align-items:center;"><span style="font-size:18px;">${x.feito ? '🏆' : '🎯'}</span><b style="flex:1;font-size:13.5px;${x.feito ? 'color:#1F4D3A;' : ''}">${rpEsc(x.titulo)}</b>${x.feito ? '<b style="color:#D9822B;">+5 ⭐</b>' : `<button class="econ-btn" style="margin:0;padding:5px 9px;" onclick="privMudar('filhos','${x.id}','feito',true)">Consegui!</button>`}<button aria-label="Apagar" onclick="privMudar('filhos','${x.id}','_apagar')" style="border:0;background:none;font-size:15px;color:var(--ink-soft);">✕</button></div>${x.data || x.nota ? `<div style="font-size:11.5px;color:var(--ink-soft);margin-left:26px;">${[x.data ? 'até ' + privDia(x.data) : '', x.nota].filter(Boolean).map(rpEsc).join(' · ')}</div>` : ''}</div>`).join('') : '<div style="font-size:13px;color:var(--ink-soft);">Escreve o teu primeiro objetivo. Quando o cumprires, carrega em «Consegui!» e ganhas 5 estrelas.</div>'}</div>`;
 }
 function privAbaHtml(area, aba){
   if(area === 'pessoal'){
@@ -7295,16 +7400,20 @@ function privAbaHtml(area, aba){
     return privForm(area, 'notas', {c: ['titulo', 'nota'], ph: 'Ideia ou nota'}) + privLista(area, 'notas', 'Ainda não há notas.');
   }
   if(aba === 'escala'){
-    const cfg = (privDados.filhos || {}).cfg; if(!cfg || !cfg.inicio) return privCfgForm();
+    const cfg = (privDados.filhos || {}).cfg; if(!cfg || !cfg.inicio) return privModo === 'filho' ? '<div class="card">A mãe ainda não configurou a escala.</div>' : privCfgForm();
     const nomesTxt = privFilhos().join(' e ') || 'Os filhos';
     const hoje = new Date(), agora = privComQuem(hoje), sem = [];
     for(let i = 0; i < 10; i++){ const d = new Date(agora.seg); d.setDate(d.getDate() + i * 7); const q = privComQuem(d), dom = new Date(q.seg); dom.setDate(dom.getDate() + 6);
-      sem.push(`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);${i === 0 ? 'font-weight:800;' : ''}"><span style="flex:1;font-size:13px;">${q.seg.toLocaleDateString('pt-PT', {day: '2-digit', month: '2-digit'})} a ${dom.toLocaleDateString('pt-PT', {day: '2-digit', month: '2-digit'})}${i === 0 ? ' (esta semana)' : ''}</span><span style="padding:3px 10px;border-radius:12px;font-size:12.5px;${q.pai ? 'background:#EEF2F7;color:#2F6DB5;' : 'background:#E8F5E9;color:#1F4D3A;'}">${q.pai ? '👨 Com o pai' : '👩 Comigo'}</span></div>`); }
+      sem.push(`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);${i === 0 ? 'font-weight:800;' : ''}"><span style="flex:1;font-size:13px;">${q.seg.toLocaleDateString('pt-PT', {day: '2-digit', month: '2-digit'})} a ${dom.toLocaleDateString('pt-PT', {day: '2-digit', month: '2-digit'})}${i === 0 ? ' (esta semana)' : ''}</span><span style="padding:3px 10px;border-radius:12px;font-size:12.5px;${q.pai ? 'background:#EEF2F7;color:#2F6DB5;' : 'background:#E8F5E9;color:#1F4D3A;'}">${q.pai ? '👨 Com o pai' : privModo === 'filho' ? '👩 Com a mãe' : '👩 Comigo'}</span></div>`); }
     const ano = hoje.getFullYear() + (hoje.getMonth() === 11 && hoje.getDate() > 25 ? 1 : 0), parConsoada = (ano % 2 === 0) === (cfg.consoadaPar === 'mae');
-    return `<div class="card" style="text-align:center;"><div style="font-size:13px;color:var(--ink-soft);">Esta semana ${rpEsc(nomesTxt)} ${privFilhos().length > 1 ? 'estão' : 'está'}</div><div style="font-size:24px;font-weight:900;color:${agora.pai ? '#2F6DB5' : '#1F4D3A'};margin-top:4px;">${agora.pai ? '👨 com o pai' : '👩 consigo'}</div></div>
+    return `<div class="card" style="text-align:center;"><div style="font-size:13px;color:var(--ink-soft);">Esta semana ${rpEsc(nomesTxt)} ${privFilhos().length > 1 ? 'estão' : 'está'}</div><div style="font-size:24px;font-weight:900;color:${agora.pai ? '#2F6DB5' : '#1F4D3A'};margin-top:4px;">${agora.pai ? '👨 com o pai' : privModo === 'filho' ? '👩 com a mãe' : '👩 consigo'}</div></div>
       <div class="card"><b>Próximas semanas</b>${sem.join('')}</div>
-      <div class="card" style="font-size:13px;"><b>🎄 Natal e Ano Novo ${ano}</b><div style="margin-top:4px;">Consoada: ${parConsoada ? 'consigo' : 'com o pai'} · Passagem de ano: ${parConsoada ? 'com o pai' : 'consigo'}</div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px;">Alterna todos os anos. A escala roda à semana.</div><button class="econ-btn" style="margin:8px 0 0;" onclick="privDados.filhos.cfg.inicio='';renderPrivado('filhos')">⚙️ Mudar a configuração</button></div>`;
+      <div class="card" style="font-size:13px;"><b>🎄 Natal e Ano Novo ${ano}</b><div style="margin-top:4px;">Consoada: ${parConsoada ? (privModo === 'filho' ? 'com a mãe' : 'consigo') : 'com o pai'} · Passagem de ano: ${parConsoada ? 'com o pai' : (privModo === 'filho' ? 'com a mãe' : 'consigo')}</div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px;">Alterna todos os anos. A escala roda à semana.</div>${privModo === 'filho' ? '' : `<button class="econ-btn" style="margin:8px 0 0;" onclick="privDados.filhos.cfg.inicio='';renderPrivado('filhos')">⚙️ Configuração e acesso dos filhos</button>`}</div>`;
   }
+  if(aba === 'mes') return privMesHtml();
+  if(aba === 'escola') return privEscolaHtml();
+  if(aba === 'espaco') return privEspacoHtml();
+  if(aba === 'outras') return privForm(area, 'outras', {c: ['titulo', 'filho', 'data', 'nota'], ph: 'O quê (roupa, ideias, presentes, médico…)'}) + privLista(area, 'outras', 'Ainda não há nada aqui.');
   if(aba === 'atividades') return privForm(area, 'atividades', {c: ['titulo', 'filho', 'data', 'hora', 'nota'], ph: 'Teste, treino, reunião, explicação…'}) + privLista(area, 'atividades', 'Ainda não há nada. Junte testes, treinos, explicações, reuniões da escola…');
   if(aba === 'despesas'){
     const L = privItens(area, 'despesas'), eu = L.filter(x => x.pagou !== 'Pagou o pai').reduce((t, x) => t + (Number(x.valor) || 0), 0), pai = L.filter(x => x.pagou === 'Pagou o pai').reduce((t, x) => t + (Number(x.valor) || 0), 0);
