@@ -1723,7 +1723,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-petroleo-coral';
+const APP_V='2026-12-12-agenda-caderno';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -7149,15 +7149,6 @@ function renderEscolha(){
 `
     + `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">${C.map(([id, ic, l]) => `<button type="button" onclick="selectMenu('${id}','${l}')" style="all:unset;box-sizing:border-box;cursor:pointer;height:96px;border-radius:16px;background:var(--paper);border:1px solid var(--line);box-shadow:0 2px 6px rgba(11,51,70,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;"><span style="font-size:30px;line-height:1;">${ic}</span><span style="font-size:13px;font-weight:800;color:var(--navy);">${l}</span></button>`).join('')}</div><div id="priv-alertas">${privAlertasHtml()}</div>`;
 }
-function privEventos(dias){
-  const hoje = privHoje(), lim = impISO(new Date(Date.now() + (dias || 45) * 86400000)), E = [];
-  ((privDados.pessoal || {}).itens || []).filter(x => x.tipo === 'agenda').forEach(x => E.push({...x, area: 'pessoal', para: x.para || 'Eu'}));
-  ((privDados.filhos || {}).itens || []).filter(x => x.tipo === 'agenda').forEach(x => E.push({...x, area: 'filhos'}));
-  ((privDados.filhos || {}).itens || []).filter(x => x.tipo === 'saude').forEach(x => E.push({...x, area: 'filhos', titulo: '🩺 ' + (x.cat || 'Consulta') + (x.titulo && x.titulo !== x.cat ? ' — ' + x.titulo : ''), para: x.filho}));
-  const gids = new Set(E.map(x => x.gid).filter(Boolean));
-  (gEventos || []).filter(g => !gids.has(g.id)).forEach(g => { const d = (g.start && (g.start.date || g.start.dateTime || '')) || ''; E.push({id: 'g:' + g.id, gid: g.id, titulo: g.summary || '(sem título)', data: d.slice(0, 10), hora: d.length > 10 ? d.slice(11, 16) : '', area: 'google', para: '', google: true}); });
-  return E.filter(x => x.data && x.data >= hoje && x.data <= lim && !x.feito).sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || '')));
-}
 function privAlertasHtml(){
   if(!privChave) return `<div class="card" style="font-size:12.5px;color:var(--ink-soft);cursor:pointer;" onclick="selectMenu('priv:pessoal','Pessoal')">🔔 Abra o Pessoal com o seu código para ver aqui os alertas de hoje e de amanhã.</div>`;
   const am = impISO(new Date(Date.now() + 86400000)), E = privEventos(2).filter(x => x.data <= am), N = ((privDados.filhos || {}).itens || []).filter(x => x.tipo === 'necessidade' && !x.feito);
@@ -7281,25 +7272,132 @@ async function gGuardarCliente(){ const v = privVal('g-cli'); if(!/\.apps\.googl
 
 // ---------------- Agenda (mãe) ----------------
 const PRIV_ALERTAS = [['10', '10 min antes'], ['30', '30 min antes'], ['60', '1 hora antes'], ['1440', '1 dia antes'], ['0', 'Sem alerta']];
+
+// ---------------- Agenda no estilo do Caderno 3S: mês, intenções, ano, tipos de compromisso ----------------
+const PRIV_AG_CAT = [['geral', '📌', 'Compromisso', '#12506B'], ['teste', '📝', 'Teste', '#6A4BB0'], ['passeio', '🚌', 'Passeio da escola', '#2E7D46'], ['consulta', '🩺', 'Consulta', '#C2185B'], ['pagamento', '💶', 'Pagamento', '#E8735A']];
+const privCat = c => PRIV_AG_CAT.find(x => x[0] === c) || PRIV_AG_CAT[0];
+const privCatDe = x => x.tipo === 'saude' ? 'consulta' : x.tipo === 'pagamento' ? 'pagamento' : (x.cat || 'geral');
+// temas do Caderno 3S, um por mês, cada um com a ferramenta guiada da app
+const PRIV_TEMAS = [['Recomeçar com intenção', 'Roda da Vida', 'roda'], ['Viver pelos meus valores', 'GROW', 'grow'], ['Questionar as minhas crenças', 'Reenquadrar crença', 'reenq'], ['Dar nome ao que sinto', 'Gerir emoções', 'emocao'],
+  ['Comunicar sem ferir', 'Conversa com CNV', 'cnv'], ['Proteger os meus limites', 'Conversa com CNV', 'cnv'], ['Agradecer e descansar', '3 vitórias do dia', 'vit'], ['Cuidar da minha energia', 'Gerir emoções', 'emocao'],
+  ['Definir objetivos com sentido', 'GROW', 'grow'], ['Criar hábitos que ficam', 'Programa 21 dias', 'p21'], ['Cuidar das minhas relações', 'Âncora de recurso', 'ancora'], ['Celebrar o caminho', '3 vitórias do dia', 'vit']];
+function privFeriados(ano){
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1, P = new Date(ano, mes - 1, dia), r = n => impISO(new Date(P.getTime() + n * 86400000));
+  const F = {[r(-47)]: 'Carnaval', [r(-2)]: 'Sexta-feira Santa', [r(0)]: 'Páscoa', [r(60)]: 'Corpo de Deus'};
+  [['01-01', 'Ano Novo'], ['04-25', 'Dia da Liberdade'], ['05-01', 'Dia do Trabalhador'], ['06-10', 'Dia de Portugal'], ['08-15', 'Assunção'], ['10-05', 'Implantação da República'], ['11-01', 'Todos os Santos'], ['12-01', 'Restauração da Independência'], ['12-08', 'Imaculada Conceição'], ['12-25', 'Natal']].forEach(([md, n]) => F[ano + '-' + md] = n);
+  return F;
+}
+function privEventosEntre(ini, fim, todos){
+  const E = [];
+  ((privDados.pessoal || {}).itens || []).filter(x => x.tipo === 'agenda').forEach(x => E.push({...x, area: 'pessoal', para: x.para || 'Eu'}));
+  ((privDados.pessoal || {}).itens || []).filter(x => x.tipo === 'pagamento' && !x.pago).forEach(x => E.push({...x, area: 'pessoal', para: 'Eu', titulo: x.titulo + (Number(x.valor) ? ' · ' + Number(x.valor).toLocaleString('pt-PT', {style: 'currency', currency: 'EUR'}) : '')}));
+  ((privDados.filhos || {}).itens || []).filter(x => x.tipo === 'agenda').forEach(x => E.push({...x, area: 'filhos'}));
+  ((privDados.filhos || {}).itens || []).filter(x => x.tipo === 'saude').forEach(x => E.push({...x, area: 'filhos', titulo: (x.cat || 'Consulta') + (x.titulo && x.titulo !== x.cat ? ' — ' + x.titulo : ''), para: x.filho}));
+  const gids = new Set(E.map(x => x.gid).filter(Boolean));
+  (gEventos || []).filter(g => !gids.has(g.id)).forEach(g => { const d = (g.start && (g.start.date || g.start.dateTime || '')) || ''; E.push({id: 'g:' + g.id, gid: g.id, titulo: g.summary || '(sem título)', data: d.slice(0, 10), hora: d.length > 10 ? d.slice(11, 16) : '', area: 'google', para: '', google: true}); });
+  return E.filter(x => x.data && x.data >= ini && x.data <= fim && (todos || !x.feito)).sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || '')));
+}
+function privEventos(dias){
+  const hoje = privHoje(), atras = impISO(new Date(Date.now() - 60 * 86400000));
+  // pagamentos em atraso continuam a aparecer até serem pagos
+  return privEventosEntre(atras, impISO(new Date(Date.now() + (dias || 45) * 86400000))).filter(x => x.data >= hoje || x.tipo === 'pagamento');
+}
 async function privAgendaNovo(){
-  const titulo = privVal('ag-t'), data = privVal('ag-d'), para = privVal('ag-p') || 'Eu';
+  const titulo = privVal('ag-t'), data = privVal('ag-d'), para = privVal('ag-p') || 'Eu', cat = privVal('ag-c') || 'geral';
   if(!titulo || !data) return alert('Escreva o quê e o dia.');
-  const area = para === 'Eu' ? 'pessoal' : 'filhos', it = await privJuntar(area, {tipo: 'agenda', titulo, data, hora: privVal('ag-h'), alerta: privVal('ag-a'), para, nota: privVal('ag-n')});
+  if(cat === 'pagamento'){ await privJuntar('pessoal', {tipo: 'pagamento', titulo, data, valor: privVal('ag-v'), nota: privVal('ag-n'), pago: false}); return renderPrivado(privAreaAtual); }
+  const area = para === 'Eu' ? 'pessoal' : 'filhos', it = await privJuntar(area, {tipo: 'agenda', cat, titulo, data, hora: privVal('ag-h'), alerta: privVal('ag-a'), para, nota: privVal('ag-n')});
   if(gLigado()) await gEnviar(area, it.id); else renderPrivado(privAreaAtual);
 }
-function privAgendaForm(paraFixo, filhosPrimeiro){
+function privAgCatMudou(){ const c = privVal('ag-c'), v = document.getElementById('ag-v-w'); if(v) v.style.display = c === 'pagamento' ? 'flex' : 'none';
+  const p = document.getElementById('ag-p'); if(p && p.tagName === 'SELECT' && (c === 'teste' || c === 'passeio') && p.value === 'Eu'){ const o = Array.from(p.options).find(o => o.value !== 'Eu'); if(o) p.value = o.value; } }
+function privAgendaForm(paraFixo, filhosPrimeiro, dia){
   const N = privFilhos(), quem = paraFixo ? `<input type="hidden" id="ag-p" value="${rpEsc(paraFixo)}">` : `<select id="ag-p" style="${PRIV_ST}">${(filhosPrimeiro ? N.concat(N.length > 1 ? ['Todos'] : [], ['Eu']) : ['Eu'].concat(N, N.length > 1 ? ['Todos'] : [])).map(n => `<option>${rpEsc(n)}</option>`).join('')}</select>`;
-  return `<div class="card"><b>＋ Novo compromisso</b><input id="ag-t" placeholder="O quê" style="${PRIV_ST}">
-    <div style="display:flex;gap:6px;"><input id="ag-d" type="date" value="${privHoje()}" style="${PRIV_ST}"><input id="ag-h" type="time" style="${PRIV_ST}"></div>
+  const cats = PRIV_AG_CAT.filter(c => privMae() || c[0] !== 'pagamento');
+  return `<div class="card"><b>＋ Novo${dia ? ' · ' + privDia(dia) : ' compromisso'}</b>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">${cats.map((c, i) => `<label style="display:flex;align-items:center;gap:4px;padding:6px 9px;border-radius:20px;border:1px solid var(--line);font-size:12.5px;cursor:pointer;"><input type="radio" name="ag-cr" value="${c[0]}" ${i ? '' : 'checked'} onchange="document.getElementById('ag-c').value=this.value;privAgCatMudou()" style="accent-color:${c[3]};">${c[1]} ${c[2]}</label>`).join('')}</div><input type="hidden" id="ag-c" value="geral">
+    <input id="ag-t" placeholder="O quê (ex.: teste de Matemática, passeio ao Porto, dentista, seguro do carro)" style="${PRIV_ST}">
+    <div style="display:flex;gap:6px;"><input id="ag-d" type="date" value="${dia || privHoje()}" style="${PRIV_ST}"><input id="ag-h" type="time" style="${PRIV_ST}"></div>
+    <div id="ag-v-w" style="display:none;gap:6px;"><input id="ag-v" type="number" step="0.01" inputmode="decimal" placeholder="Valor (€)" style="${PRIV_ST}"></div>
     <div style="display:flex;gap:6px;">${quem}<select id="ag-a" style="${PRIV_ST}">${PRIV_ALERTAS.map(([v, l]) => `<option value="${v}" ${v === '30' ? 'selected' : ''}>🔔 ${l}</option>`).join('')}</select></div>
     <input id="ag-n" placeholder="Nota (opcional)" style="${PRIV_ST}">
     <button class="btn-primary" style="margin:8px 0 0;" onclick="privAgendaNovo()">Guardar${privMae() && gLigado() ? ' e pôr no Google' : ''}</button></div>`;
 }
 function privEventoLinha(x, mae){
-  const g = x.google, acoes = g ? `<button aria-label="Apagar do Google" onclick="gApagarSo('${rpEsc(x.gid)}')" style="border:0;background:none;font-size:16px;color:var(--ink-soft);">✕</button>`
+  const g = x.google, c = privCat(privCatDe(x)), atraso = x.tipo === 'pagamento' && x.data < privHoje();
+  const acoes = g ? `<button aria-label="Apagar do Google" onclick="gApagarSo('${rpEsc(x.gid)}')" style="border:0;background:none;font-size:16px;color:var(--ink-soft);">✕</button>`
+    : x.tipo === 'pagamento' ? (mae ? `<button class="econ-btn" style="margin:0;padding:4px 8px;font-size:11.5px;" onclick="privMudar('pessoal','${x.id}','pago',true)">✓ Pago</button>` : '')
     : `${mae && gLigado() && !x.gid ? `<button class="econ-btn" style="margin:0;padding:4px 8px;font-size:11.5px;" onclick="gEnviar('${x.area}','${x.id}')">→ Google</button>` : ''}${privX(x.area, x.id)}`;
-  return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);"><div style="width:44px;font-size:12.5px;font-weight:800;color:var(--navy);">${rpEsc(x.hora || '—')}</div>
-    <div style="flex:1;min-width:0;"><b style="font-size:13.5px;">${rpEsc(x.titulo)}</b><div style="font-size:11.5px;color:var(--ink-soft);">${[x.para && x.para !== 'Eu' ? '👦 ' + x.para : '', g ? '📅 Google' : x.gid ? '📅 também no Google' : '', x.alerta && x.alerta !== '0' ? '🔔 ' + ((PRIV_ALERTAS.find(a => a[0] === String(x.alerta)) || [])[1] || '') : '', x.nota].filter(Boolean).map(rpEsc).join(' · ')}</div></div>${acoes}</div>`;
+  return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);"><div style="width:5px;align-self:stretch;border-radius:3px;background:${g ? '#9AA8B0' : c[3]};"></div><div style="width:40px;font-size:12.5px;font-weight:800;color:var(--navy);">${rpEsc(x.hora || '—')}</div>
+    <div style="flex:1;min-width:0;"><b style="font-size:13.5px;">${g ? '' : c[1] + ' '}${rpEsc(x.titulo)}</b><div style="font-size:11.5px;color:${atraso ? '#C62828' : 'var(--ink-soft)'};">${[atraso ? '⏰ em atraso desde ' + privDia(x.data) : '', x.para && x.para !== 'Eu' ? '👦 ' + x.para : '', g ? '📅 Google' : x.gid ? '📅 também no Google' : '', x.alerta && x.alerta !== '0' ? '🔔 ' + ((PRIV_ALERTAS.find(a => a[0] === String(x.alerta)) || [])[1] || '') : '', x.nota].filter(Boolean).map(rpEsc).join(' · ')}</div></div>${acoes}</div>`;
+}
+let privAgSub = 'mes', privAgMes = '', privAgDia = '';
+function privCad(){ const p = privDados.pessoal = privDados.pessoal || {itens: []}; p.cad = p.cad || {mes: {}, ano: {}}; return p.cad; }
+async function privCadGuardar(tipo, chave, campos){
+  const C = privCad(), o = C[tipo][chave] = C[tipo][chave] || {};
+  campos.forEach(k => { const e = document.getElementById('cad-' + k); if(e) o[k] = e.type === 'checkbox' ? e.checked : e.value; });
+  await privGuardar('pessoal'); const b = document.getElementById('cad-ok'); if(b){ b.textContent = '✓ Guardado'; setTimeout(() => { b.textContent = 'Guardar'; }, 1500); }
+}
+async function privCadBal(chave, v){ const o = privCad().mes[chave] = privCad().mes[chave] || {}; ['intencao', 'saber', 'sentir', 'ser', 'bem', 'levo'].forEach(k => { const e = document.getElementById('cad-' + k); if(e) o[k] = e.value; }); o.balanco = v; await privGuardar('pessoal'); renderPrivado('pessoal'); }
+const privRot = t => `<div style="font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--navy);font-weight:700;margin-top:12px;">${t}</div>`;
+const privCadCampo = (id, v, ph, rows) => rows ? `<textarea id="cad-${id}" rows="${rows}" placeholder="${rpEsc(ph || '')}" style="${PRIV_ST}border-width:0 0 1px;border-radius:0;background:transparent;">${rpEsc(v || '')}</textarea>` : `<input id="cad-${id}" value="${rpEsc(v || '')}" placeholder="${rpEsc(ph || '')}" style="${PRIV_ST}border-width:0 0 1px;border-radius:0;background:transparent;">`;
+function privAgMesHtml(){
+  const mes = privAgMes || privHoje().slice(0, 7), [a, m] = mes.split('-').map(Number), mud = n => impISO(new Date(a, m - 1 + n, 1)).slice(0, 7);
+  const d1 = new Date(a, m - 1, 1), off = (d1.getDay() + 6) % 7, nd = new Date(a, m, 0).getDate(), hISO = privHoje(), F = privFeriados(a), T = PRIV_TEMAS[m - 1];
+  const E = privEventosEntre(mes + '-01', mes + '-31', true), dia = privAgDia && privAgDia.slice(0, 7) === mes ? privAgDia : '';
+  let cel = ''; for(let i = 0; i < off; i++) cel += '<div></div>';
+  for(let d = 1; d <= nd; d++){ const iso = `${mes}-${String(d).padStart(2, '0')}`, L = E.filter(x => x.data === iso), fds = (off + d - 1) % 7 >= 5;
+    cel += `<button type="button" onclick="privAgDia='${iso}';renderPrivado('pessoal')" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:58px;padding:3px;border-right:1px solid #E7D8C8;border-bottom:1px solid #E7D8C8;background:${iso === dia ? '#FCE7E1' : fds ? '#F7F0E6' : 'transparent'};display:flex;flex-direction:column;align-items:flex-start;gap:1px;">
+      <span style="font-size:11.5px;font-weight:700;${iso === hISO ? 'background:var(--navy);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;' : 'color:var(--navy);'}">${d}</span>
+      ${F[iso] ? `<span style="font-size:8px;line-height:1.1;color:#B07A3B;font-style:italic;">${F[iso]}</span>` : ''}
+      <span style="display:flex;flex-wrap:wrap;gap:2px;">${L.slice(0, 4).map(x => `<span style="width:7px;height:7px;border-radius:50%;background:${x.google ? '#9AA8B0' : privCat(privCatDe(x))[3]};"></span>`).join('')}</span></button>`; }
+  const LD = dia ? E.filter(x => x.data === dia) : [];
+  return `<div class="card" style="background:#FBF6EE;border-color:#E7D8C8;padding:14px 12px;">
+      <div style="display:flex;align-items:flex-end;gap:8px;"><button class="econ-btn" style="margin:0;" onclick="privAgMes='${mud(-1)}';privAgDia='';renderPrivado('pessoal')">‹</button>
+        <div style="flex:1;"><div style="font-family:Georgia,serif;font-size:26px;font-weight:700;color:var(--navy);text-transform:capitalize;line-height:1;">${d1.toLocaleDateString('pt-PT', {month: 'long'})}</div></div>
+        <div style="font-size:15px;letter-spacing:3px;color:#B07A3B;">${a}</div><button class="econ-btn" style="margin:0;" onclick="privAgMes='${mud(1)}';privAgDia='';renderPrivado('pessoal')">›</button></div>
+      <div style="border-top:1px solid #C9A97E;margin-top:8px;padding-top:6px;font-size:12.5px;"><span style="font-size:10px;letter-spacing:2px;color:#B07A3B;">TEMA DO MÊS</span> <b>${T[0]}</b> · <i style="color:var(--ink-soft);">ferramenta: ${T[1]}</i>
+        <button class="econ-btn" style="margin:6px 0 0;padding:5px 10px;font-size:12px;" onclick="privAba.pessoal='ferramentas';privFerrAbrir('pessoal','','${T[2]}')">▶ Fazer a ferramenta do mês</button></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);margin-top:8px;border-top:1px solid var(--navy);border-left:1px solid #E7D8C8;">${['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map(x => `<div style="font-size:9.5px;letter-spacing:1px;text-align:center;padding:4px 0;color:var(--navy);border-right:1px solid #E7D8C8;border-bottom:1px solid #C9A97E;">${x}</div>`).join('')}${cel}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:11px;color:var(--ink-soft);">${PRIV_AG_CAT.map(c => `<span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c[3]};"></span> ${c[2]}</span>`).join('')}</div></div>
+    ${dia ? `<div class="card"><b style="text-transform:capitalize;">${new Date(dia + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b>${F[dia] ? ` <i style="color:#B07A3B;font-size:12px;">· ${F[dia]}</i>` : ''}${LD.length ? LD.map(x => privEventoLinha(x, true)).join('') : '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">Nada marcado.</div>'}</div>` : ''}
+    ${privAgendaForm('', false, dia)}`;
+}
+function privAgIntencoesHtml(){
+  const mes = privAgMes || privHoje().slice(0, 7), o = privCad().mes[mes] || {}, nome = new Date(mes + '-15T12:00:00').toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'}), [, m] = mes.split('-').map(Number);
+  const mud = n => { const [a, mm] = mes.split('-').map(Number); return impISO(new Date(a, mm - 1 + n, 1)).slice(0, 7); };
+  const C = ['intencao', 'saber', 'sentir', 'ser', 'bem', 'levo'], J = `privCadGuardar('mes','${mes}',${rpEsc(JSON.stringify(C))})`;
+  return `<div class="card" style="background:#FBF6EE;border-color:#E7D8C8;">
+    <div style="display:flex;align-items:center;gap:8px;"><button class="econ-btn" style="margin:0;" onclick="privAgMes='${mud(-1)}';renderPrivado('pessoal')">‹</button><div style="flex:1;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--navy);text-align:center;">${nome} · intenções e reflexão</div><button class="econ-btn" style="margin:0;" onclick="privAgMes='${mud(1)}';renderPrivado('pessoal')">›</button></div>
+    <div style="font-size:12px;color:#B07A3B;margin-top:6px;text-align:center;">Tema: <b>${PRIV_TEMAS[m - 1][0]}</b></div>
+    ${privRot('A minha intenção para este mês')}${privCadCampo('intencao', o.intencao, '', 2)}
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">${[['saber', 'Saber'], ['sentir', 'Sentir'], ['ser', 'Ser']].map(([k, l]) => `<div>${privRot(`<span style="color:#B07A3B;">${l}</span>`)}${privCadCampo(k, o[k], '', 3)}</div>`).join('')}</div>
+    ${privRot('Balanço do mês')}<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${Array.from({length: 10}, (_, i) => `<button type="button" onclick="privCadBal('${mes}',${i + 1})" style="all:unset;cursor:pointer;width:26px;height:26px;border-radius:50%;border:1px solid #C9A97E;display:flex;align-items:center;justify-content:center;font-size:11px;${Number(o.balanco) === i + 1 ? 'background:var(--navy);color:#fff;border-color:var(--navy);' : 'color:#B07A3B;'}">${i + 1}</button>`).join('')}</div>
+    ${privRot('O que correu bem')}${privCadCampo('bem', o.bem, '', 2)}
+    ${privRot('O que levo para o próximo mês')}${privCadCampo('levo', o.levo, '', 2)}
+    <button id="cad-ok" class="btn-primary" style="margin:12px 0 0;" onclick="${J}">Guardar</button></div>
+    <div class="card"><b>📋 Compromissos deste mês</b>${(() => { const L = privEventosEntre(mes + '-01', mes + '-31', true); return L.length ? L.map(x => privEventoLinha(x, true)).join('') : '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">Nada marcado.</div>'; })()}</div>`;
+}
+function privAgAnoHtml(){
+  const hoje = new Date(), ano = String(privAgMes ? privAgMes.slice(0, 4) : hoje.getFullYear() + (hoje.getMonth() === 11 ? 1 : 0)), o = privCad().ano[ano] || {};
+  const C = ['palavra', 'saber', 'sentir', 'ser', 'deixo', 'sentir31'].concat([0, 1, 2, 3, 4].flatMap(i => ['o' + i, 'oa' + i, 'ok' + i]), Array.from({length: 12}, (_, i) => ['m' + i, 'mk' + i]).flat());
+  const J = `privCadGuardar('ano','${ano}',${rpEsc(JSON.stringify(C))})`, MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  return `<div class="card" style="background:#FBF6EE;border-color:#E7D8C8;">
+    <div style="display:flex;align-items:center;gap:8px;"><button class="econ-btn" style="margin:0;" onclick="privAgMes='${Number(ano) - 1}-01';renderPrivado('pessoal')">‹</button><div style="flex:1;"><div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:var(--navy);">Intenções para ${ano}</div><div style="font-family:Georgia,serif;font-style:italic;color:#B07A3B;font-size:13px;">Um ano com Saber, Sentir e Ser</div></div><button class="econ-btn" style="margin:0;" onclick="privAgMes='${Number(ano) + 1}-01';renderPrivado('pessoal')">›</button></div>
+    ${privRot('A palavra que escolho para ' + ano)}${privCadCampo('palavra', o.palavra, '')}
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">${[['saber', 'Saber · quero aprender'], ['sentir', 'Sentir · quero cuidar'], ['ser', 'Ser · quero tornar-me']].map(([k, l]) => `<div>${privRot(`<span style="color:#B07A3B;">${l}</span>`)}${privCadCampo(k, o[k], '', 4)}</div>`).join('')}</div>
+    ${privRot('Objetivos para ' + ano)}${[0, 1, 2, 3, 4].map(i => `<div style="display:flex;align-items:center;gap:6px;"><span style="color:#B07A3B;font-size:12px;width:12px;">${i + 1}</span><input type="checkbox" id="cad-ok${i}" ${o['ok' + i] ? 'checked' : ''} style="width:18px;height:18px;flex:none;"><div style="flex:1;min-width:0;">${privCadCampo('o' + i, o['o' + i], 'Objetivo')}</div><input id="cad-oa${i}" type="month" value="${rpEsc(o['oa' + i] || '')}" title="Até" style="${PRIV_ST}width:112px;flex:none;font-size:12px;"></div>`).join('')}
+    ${privRot('O que deixo em ' + (Number(ano) - 1))}${privCadCampo('deixo', o.deixo, '', 2)}
+    ${privRot('Como quero sentir-me a 31 de dezembro de ' + ano)}${privCadCampo('sentir31', o.sentir31, '', 2)}
+    <div style="font-family:Georgia,serif;font-size:19px;font-weight:700;color:var(--navy);margin-top:16px;">${ano} mês a mês</div><div style="font-family:Georgia,serif;font-style:italic;color:#B07A3B;font-size:12.5px;">Um passo por mês</div>
+    ${MES.map((n, i) => `<div style="display:flex;align-items:center;gap:6px;"><span style="width:74px;font-size:12px;color:var(--navy);">${n}</span><div style="flex:1;min-width:0;">${privCadCampo('m' + i, o['m' + i], PRIV_TEMAS[i][0])}</div><input type="checkbox" id="cad-mk${i}" ${o['mk' + i] ? 'checked' : ''} style="width:18px;height:18px;flex:none;"></div>`).join('')}
+    <button id="cad-ok" class="btn-primary" style="margin:12px 0 0;" onclick="${J}">Guardar</button></div>`;
+}
+function privAgListaHtml(){
+  const E = privEventos(60), D = {}; E.forEach(x => (D[x.data] = D[x.data] || []).push(x));
+  return (Object.keys(D).length ? Object.keys(D).map(d => `<div class="card"><b style="color:${d === privHoje() ? '#C62828' : d < privHoje() ? '#C62828' : 'var(--navy)'};text-transform:capitalize;">${d === privHoje() ? 'Hoje · ' : ''}${new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b>${D[d].map(x => privEventoLinha(x, true)).join('')}</div>`).join('')
+    : '<div class="card" style="font-size:13px;color:var(--ink-soft);">Nada marcado nas próximas semanas.</div>') + privAgendaForm('');
 }
 function privAgendaHtml(){
   const cli = gCliente(), lig = gLigado();
@@ -7313,10 +7411,9 @@ function privAgendaHtml(){
       <input id="g-cli" placeholder="…apps.googleusercontent.com" style="${PRIV_ST}"><button class="btn-primary" style="margin:8px 0 0;" onclick="gGuardarCliente()">Guardar</button></details>` + gFamHtml()
     : `<div class="card" style="display:flex;align-items:center;gap:10px;"><div style="flex:1;font-size:13px;">${lig ? '✅ <b>Ligado ao Google Calendar.</b> O que juntar aqui vai para o Google, com o alerta escolhido.' : '📅 Google Calendar <b>desligado</b>. A ligação dura 1 hora de cada vez.'}${gErro ? `<div style="color:#C62828;font-size:12px;">${rpEsc(gErro)}</div>` : ''}</div>
        ${lig ? `<button class="econ-btn" style="margin:0;" onclick="gAtualizar()">↻</button>` : `<button class="btn-primary" style="margin:0;width:auto;padding:9px 14px;" onclick="gLigar()">Ligar ao Google</button>`}</div>` + gFamHtml();
-  const E = privEventos(45), D = {}; E.forEach(x => (D[x.data] = D[x.data] || []).push(x));
-  const lista = Object.keys(D).length ? Object.keys(D).map(d => `<div class="card"><b style="color:${d === privHoje() ? '#C62828' : 'var(--navy)'};text-transform:capitalize;">${d === privHoje() ? 'Hoje · ' : ''}${new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b>${D[d].map(x => privEventoLinha(x, true)).join('')}</div>`).join('')
-    : '<div class="card" style="font-size:13px;color:var(--ink-soft);">Nada marcado nas próximas semanas.</div>';
-  return google + privAgendaForm('') + lista;
+  const SUB = [['mes', '📆', 'Mês'], ['lista', '📋', 'Próximos'], ['intencoes', '🌱', 'Intenções do mês'], ['ano', '✨', 'O meu ano']];
+  const c = privAgSub === 'lista' ? privAgListaHtml() : privAgSub === 'intencoes' ? privAgIntencoesHtml() : privAgSub === 'ano' ? privAgAnoHtml() : privAgMesHtml();
+  return privTiles(SUB, privAgSub, id => `privAgSub='${id}';renderPrivado('pessoal')`, 4) + c + (privAgSub === 'lista' ? google : `<details style="margin-bottom:10px;"><summary style="font-size:12.5px;color:var(--ink-soft);cursor:pointer;padding:4px;">📅 Google Calendar</summary>${google}</details>`);
 }
 
 // ---------------- Objetivos com plano de ação (mãe e filhos) ----------------
@@ -7654,15 +7751,15 @@ function privFamiliaHtml(){
   const d1 = new Date(a, m - 1, 1), off = (d1.getDay() + 6) % 7, nd = new Date(a, m, 0).getDate(), hISO = privHoje();
   let cel = ''; for(let i = 0; i < off; i++) cel += '<div></div>';
   for(let d = 1; d <= nd; d++){ const iso = `${mes}-${String(d).padStart(2, '0')}`, q = privComQuem(new Date(a, m - 1, d)), E = ev.filter(x => x.data === iso);
-    cel += `<div style="min-height:44px;border-radius:8px;padding:3px;font-size:11px;background:${q.pai ? '#EDE2EC' : '#FCE7E1'};${iso === hISO ? 'outline:2px solid #12506B;' : ''}"><b>${d}</b><div>${E.slice(0, 3).map(x => x.tipo === 'saude' ? '🩺' : '•').join('')}</div></div>`; }
+    cel += `<div style="min-height:44px;border-radius:8px;padding:3px;font-size:11px;background:${q.pai ? '#DCEBF1' : '#FCE7E1'};${iso === hISO ? 'outline:2px solid #12506B;' : ''}"><b>${d}</b><div>${E.slice(0, 3).map(x => privCat(privCatDe(x))[1]).join('')}</div></div>`; }
   const ano = hoje.getFullYear() + (hoje.getMonth() === 11 && hoje.getDate() > 25 ? 1 : 0), parConsoada = (ano % 2 === 0) === (cfg.consoadaPar === 'mae');
   return `<div class="card" style="text-align:center;"><div style="font-size:13px;color:var(--ink-soft);">Esta semana ${N.length > 1 ? 'estão' : 'está'}</div><div style="font-size:22px;font-weight:900;color:${agora.pai ? '#12506B' : '#A0602F'};margin-top:2px;">${agora.pai ? '👨 com o pai' : '👩 ' + quem}</div>
       <div style="font-size:12px;color:var(--ink-soft);margin-top:4px;">🎄 ${ano}: consoada ${parConsoada ? quem : 'com o pai'} · passagem de ano ${parConsoada ? 'com o pai' : quem}</div></div>
     <div class="card"><div style="display:flex;align-items:center;gap:8px;"><button class="econ-btn" style="margin:0;" onclick="privMesF='${mud(-1)}';renderPrivado('filhos')">‹</button><b style="flex:1;text-align:center;text-transform:capitalize;">${d1.toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'})}</b><button class="econ-btn" style="margin:0;" onclick="privMesF='${mud(1)}';renderPrivado('filhos')">›</button></div>
       <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px;text-align:center;">${'STQQSSD'.split('').map(x => `<div style="font-size:11px;font-weight:800;color:var(--ink-soft);">${x}</div>`).join('')}${cel}</div>
-      <div style="font-size:11px;color:var(--ink-soft);margin-top:6px;"><span style="background:#FCE7E1;padding:1px 6px;border-radius:6px;">${quem}</span> <span style="background:#EDE2EC;padding:1px 6px;border-radius:6px;">com o pai</span> · • compromisso · 🩺 saúde</div></div>
+      <div style="font-size:11px;color:var(--ink-soft);margin-top:6px;"><span style="background:#FCE7E1;padding:1px 6px;border-radius:6px;">${quem}</span> <span style="background:#DCEBF1;padding:1px 6px;border-radius:6px;">com o pai</span> · • compromisso · 🩺 saúde</div></div>
     ${privAgendaForm(meu || '', true)}
-    <div class="card"><b>Este mês</b>${ev.length ? ev.map(x => privEventoLinha(Object.assign({}, x, {area: 'filhos', titulo: x.tipo === 'saude' ? '🩺 ' + (x.cat || '') + (x.titulo && x.titulo !== x.cat ? ' — ' + x.titulo : '') : x.titulo, para: x.para || x.filho}), privMae())).join('') : '<div style="font-size:13px;color:var(--ink-soft);margin-top:4px;">Nada marcado neste mês.</div>'}</div>
+    <div class="card"><b>Este mês</b>${ev.length ? ev.map(x => privEventoLinha(Object.assign({}, x, {area: 'filhos', titulo: x.tipo === 'saude' ? (x.cat || '') + (x.titulo && x.titulo !== x.cat ? ' — ' + x.titulo : '') : x.titulo, para: x.para || x.filho}), privMae())).join('') : '<div style="font-size:13px;color:var(--ink-soft);margin-top:4px;">Nada marcado neste mês.</div>'}</div>
     ${privMae() ? `<button class="econ-btn" style="margin:0 0 10px;width:100%;" onclick="privDados.filhos.cfg.inicio='';renderPrivado('filhos')">⚙️ Nomes, escala e acesso dos filhos</button>` : ''}`;
 }
 
@@ -7796,7 +7893,7 @@ function privAcessoHtml(){
 }
 // ---- Planeamento mensal: calendário com a escala e tudo o que tem data
 
-function privFinancasHtml(){
+function privFinancasMesHtml(){
   const area = 'pessoal';
       const mes = privMes || privHoje().slice(0, 7), f = v => v.toLocaleString('pt-PT', {style: 'currency', currency: 'EUR'});
       const T = privItens(area, 'financas'), L = T.filter(x => String(x.data || '').slice(0, 7) === mes), ent = L.filter(x => x.mov === 'Entrada').reduce((t, x) => t + (Number(x.valor) || 0), 0), sai = L.filter(x => x.mov !== 'Entrada').reduce((t, x) => t + (Number(x.valor) || 0), 0);
@@ -7817,6 +7914,36 @@ function privFinancasHtml(){
         + privForm(area, 'financas', {c: ['titulo', 'valor', 'mov', 'cat', 'data'], ph: 'Descrição (renda, compras, ordenado…)'})
         + `<div class="card">${L.length ? L.sort((a, b) => String(b.data).localeCompare(String(a.data))).map(x => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);"><div style="flex:1;min-width:0;"><b style="font-size:13.5px;">${rpEsc(x.titulo)}</b><div style="font-size:11.5px;color:var(--ink-soft);">${[privDia(x.data), x.cat].filter(Boolean).map(rpEsc).join(' · ')}</div></div><b style="color:${x.mov === 'Entrada' ? '#1E3A6E' : '#C62828'};">${x.mov === 'Entrada' ? '+' : '−'}${f(Number(x.valor) || 0)}</b><button aria-label="Apagar" onclick="privMudar('${area}','${x.id}','_apagar')" style="border:0;background:none;font-size:16px;color:var(--ink-soft);">✕</button></div>`).join('') : '<div style="font-size:13px;color:var(--ink-soft);">Ainda não há movimentos neste mês.</div>'}</div>`;
 }
+
+// ---------------- Pagamentos em falta e Poupanças ----------------
+const privEuro = v => (Number(v) || 0).toLocaleString('pt-PT', {style: 'currency', currency: 'EUR'});
+async function privPagNovo(){ const titulo = privVal('pg-t'), data = privVal('pg-d'); if(!titulo || !data) return alert('Escreva o quê e até quando.');
+  await privJuntar('pessoal', {tipo: 'pagamento', titulo, valor: privVal('pg-v'), data, pago: false}); renderPrivado('pessoal'); }
+async function privPoupNovo(){ const titulo = privVal('po-t'); if(!titulo) return alert('Escreva para que é a poupança.');
+  await privJuntar('pessoal', {tipo: 'poupanca', titulo, meta: privVal('po-m'), prazo: privVal('po-d'), movs: []}); renderPrivado('pessoal'); }
+async function privPoupMov(id, sinal){ const o = privItens('pessoal', 'poupanca').find(x => x.id === id); if(!o) return; const v = Number(String(privVal('pm-' + id)).replace(',', '.'));
+  if(!v) return alert('Escreva o valor.'); o.movs = (o.movs || []).concat([{data: privHoje(), valor: sinal * Math.abs(v)}]); await privGuardar('pessoal'); renderPrivado('pessoal'); }
+function privPagPoupHtml(qual){
+  const hoje = privHoje();
+  if(qual === 'pag'){
+    const P = privItens('pessoal', 'pagamento'), falta = P.filter(x => !x.pago).sort((a, b) => String(a.data).localeCompare(b.data)), pagos = P.filter(x => x.pago).sort((a, b) => String(b.data).localeCompare(a.data)).slice(0, 8);
+    const tot = falta.reduce((t, x) => t + (Number(x.valor) || 0), 0), atr = falta.filter(x => x.data < hoje);
+    return `<div class="card" style="border-left:5px solid #E8735A;"><div style="display:flex;align-items:center;"><b style="flex:1;">💶 Pagamentos em falta</b><b style="color:#C62828;">${privEuro(tot)}</b></div>
+      ${atr.length ? `<div style="margin-top:6px;padding:6px 10px;border-radius:10px;background:#FDECEA;color:#C62828;font-size:12.5px;">⏰ ${atr.length} em atraso</div>` : ''}
+      ${falta.length ? falta.map(x => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);margin-top:4px;"><div style="flex:1;min-width:0;"><b style="font-size:13.5px;">${rpEsc(x.titulo)}</b><div style="font-size:11.5px;color:${x.data < hoje ? '#C62828' : 'var(--ink-soft)'};">${x.data < hoje ? 'Em atraso · era até ' : 'Até '}${privDia(x.data)}</div></div><b style="font-size:13px;">${privEuro(x.valor)}</b><button class="econ-btn" style="margin:0;padding:5px 9px;font-size:12px;" onclick="privMudar('pessoal','${x.id}','pago',true)">✓ Pago</button>${privX('pessoal', x.id)}</div>`).join('') : '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;">Nada em falta. 🎉</div>'}
+      <details style="margin-top:8px;"><summary style="font-size:12.5px;color:var(--navy);cursor:pointer;">＋ Juntar pagamento</summary><input id="pg-t" placeholder="O quê (seguro, IMI, explicações…)" style="${PRIV_ST}"><div style="display:flex;gap:6px;"><input id="pg-v" type="number" step="0.01" inputmode="decimal" placeholder="Valor (€)" style="${PRIV_ST}"><input id="pg-d" type="date" value="${hoje}" style="${PRIV_ST}"></div><button class="btn-primary" style="margin:8px 0 0;" onclick="privPagNovo()">Guardar</button><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px;">Aparece no calendário da Agenda no dia em que vence.</div></details>
+      ${pagos.length ? `<details style="margin-top:6px;"><summary style="font-size:12.5px;color:var(--ink-soft);cursor:pointer;">Pagos recentemente (${pagos.length})</summary>${pagos.map(x => `<div style="display:flex;gap:8px;font-size:12.5px;padding:5px 0;border-top:1px solid var(--line);"><span style="flex:1;">✓ ${rpEsc(x.titulo)}</span><span>${privEuro(x.valor)}</span><button onclick="privMudar('pessoal','${x.id}','pago',false)" style="border:0;background:none;color:var(--ink-soft);font-size:11px;">desfazer</button></div>`).join('')}</details>` : ''}</div>`;
+  }
+  const L = privItens('pessoal', 'poupanca');
+  return `<div class="card" style="border-left:5px solid #2E7D46;"><b>🐷 Poupanças</b>
+    ${L.length ? L.map(o => { const g = (o.movs || []).reduce((t, m) => t + (Number(m.valor) || 0), 0), meta = Number(o.meta) || 0, pc = meta ? Math.min(100, g / meta * 100) : 0;
+      let porMes = ''; if(meta > g && o.prazo){ const [a, m] = o.prazo.split('-').map(Number), d = new Date(), meses = Math.max(1, (a - d.getFullYear()) * 12 + (m - 1 - d.getMonth()) + 1); porMes = `Para chegar lá: ${privEuro((meta - g) / meses)} por mês`; }
+      return `<div style="padding:9px 0;border-top:1px solid var(--line);margin-top:6px;"><div style="display:flex;align-items:center;gap:8px;"><b style="flex:1;font-size:13.5px;">${rpEsc(o.titulo)}</b><b style="color:#2E7D46;">${privEuro(g)}</b>${meta ? `<span style="font-size:12px;color:var(--ink-soft);">de ${privEuro(meta)}</span>` : ''}${privX('pessoal', o.id)}</div>
+        ${meta ? `<div style="height:8px;background:#E3EEF2;border-radius:4px;overflow:hidden;margin-top:5px;"><div style="width:${pc}%;height:100%;background:#2E7D46;"></div></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px;">${Math.round(pc)}%${o.prazo ? ' · até ' + new Date(o.prazo + '-15T12:00:00').toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'}) : ''}${porMes ? ' · ' + porMes : ''}${pc >= 100 ? ' · 🎉 conseguido!' : ''}</div>` : ''}
+        <div style="display:flex;gap:6px;margin-top:6px;"><input id="pm-${o.id}" type="number" step="0.01" inputmode="decimal" placeholder="€" style="${PRIV_ST}margin:0;"><button class="econ-btn" style="margin:0;white-space:nowrap;" onclick="privPoupMov('${o.id}',1)">＋ Pôr</button><button class="econ-btn" style="margin:0;white-space:nowrap;" onclick="privPoupMov('${o.id}',-1)">− Tirar</button></div></div>`; }).join('') : '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;">Ainda não há poupanças. Crie uma com um objetivo (férias, carro, emergência…).</div>'}
+    <details style="margin-top:8px;"><summary style="font-size:12.5px;color:var(--navy);cursor:pointer;">＋ Nova poupança</summary><input id="po-t" placeholder="Para quê (férias em Marrocos, fundo de emergência…)" style="${PRIV_ST}"><div style="display:flex;gap:6px;"><input id="po-m" type="number" step="0.01" inputmode="decimal" placeholder="Meta (€)" style="${PRIV_ST}"><input id="po-d" type="month" title="Até quando" style="${PRIV_ST}"></div><button class="btn-primary" style="margin:8px 0 0;" onclick="privPoupNovo()">Criar</button></details></div>`;
+}
+function privFinancasHtml(){ return privPagPoupHtml('pag') + privFinancasMesHtml() + privPagPoupHtml('poup'); }
 
 function privDespesasHtml(){
   const area = 'filhos';
