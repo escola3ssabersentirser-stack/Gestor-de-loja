@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-checklist-editavel';
+const APP_V='2026-12-12-checklist-folha';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15528,71 +15528,97 @@ async function horBlocoEquipa(){
     ${semAb.length || semFe.length ? `<div style="font-size:12px;color:#B4231A;font-weight:700;margin-top:6px;">${semAb.length ? `⚠ Dias sem gerência na abertura: ${semAb.join(', ')}` : ''}${semAb.length && semFe.length ? '<br>' : ''}${semFe.length ? `⚠ Dias sem gerência no fecho: ${semFe.join(', ')}` : ''}</div>` : `<div style="font-size:12px;color:#12506B;font-weight:700;margin-top:6px;">✓ Todos os dias têm gerência na abertura e no fecho.</div>`}</div>`;
   return h;
 }
-// ---------- Checklist diário da Equipa de Gerência (como o cartaz «Equipa de Gerência · Checklist diário») ----------
+// ---------- Checklist diário da Equipa de Gerência (igual à folha em papel: uma coluna por pessoa + prazo + validação final) ----------
 const GER_CHECK = [
-  ['Abertura', '☀️', ['Cumprimentar a equipa', 'Realizar reunião de MC', 'Enviar mensagem à equipa', 'Verificar listas da manhã', 'Verificar roturas da manhã', 'Verificar cacifos', 'Verificar limpeza de parque (manhã)']],
-  ['Fecho', '🌙', ['Encerrar bem, para um novo dia ainda melhor!', 'Validar higienizações', 'Verificar roturas (se aplicável)', 'Verificar OSA', 'Confirmar limpeza de parque (noite)', 'Registar ocorrências', 'Fechar listas']],
-  ['Gestão e Acompanhamento da Equipa', '⚙️', ['Realizar reunião com os responsáveis de secção', 'Realizar avaliações intercalares dos colaboradores', 'Registar feedback e pontos de melhoria', 'Definir objetivos e ações de acompanhamento', 'Efetuar pedido da produção']],
-  ['Recursos e Infraestruturas', '⛽', ['Verificar níveis de água e gasóleo até dia 5', 'Verificar água uma vez por semana', 'Verificar equipamentos e funcionamento geral']],
-  ['Controlo e Planeamento', '📋', ['Dar seguimento às pendências', 'Organizar o dia e definir prioridades', 'Verificar planogramas']]];
+  ['Abertura', '☀️', ['Cumprimentar a equipa', 'Realizar reunião Bom Dia', 'Transmitir objetivos e prioridades', 'Verificar câmaras e e-mail de validades', 'Validar mapas de produção', 'Verificar roturas na loja', 'Verificar roturas em Frescos', 'Fazer fotos às 08h00', 'Fazer fotos às 11h30', 'Garantir listas de reposição', 'Verificar limpeza', 'Garantir parque limpo', 'Garantir ecopontos limpos', 'Ter pessoa na torre', 'Verificar cacifos', 'Verificar limpeza de parque (manhã)'], 'Começar o dia com a loja no seu melhor!'],
+  ['Fecho', '🌙', ['Validar higienizações', 'Validar rotina de validades', 'Validar sem stock', 'Validar OSA', 'Verificar quebras', 'Verificar temperaturas', 'Verificar casas de banho', 'Confirmar limpeza e organização geral', 'Enviar vendas', 'Registar ocorrências', 'Confirmar tarefas pendentes', 'Contar o cofre', 'Fazer fotos às 14h00', 'Fazer fotos às 18h00'], 'Encerrar bem, para um novo dia ainda melhor!'],
+  ['Gestão e Planeamento', '⚙️', ['Dar baixa do economato', 'Fazer pedido de economato', 'Enviar email pendentes manutenção', 'Fazer horários (até dia 15)', 'Fazer simulador (até dia 15)', 'Fazer planogramas', 'Fazer inventários diários'], 'Organizar hoje, para um amanhã melhor.'],
+  ['Controlo e Verificações Diárias', '🔍', ['Verificar rastreabilidades todos os dias', 'Verificar roturas manhã', 'Verificar listas manhã'], 'Garantir o bom funcionamento da loja.']];
 const GER_V = '#1F5A2E', GER_CLARO = '#E4F0D6', GER_LINHA = '#CFE3BC';
 let gerEditar = false;
 async function gerLista(){ const r = await supCarregar('gercfg', 'lista'); return (r.dados && Array.isArray(r.dados.secoes) && r.dados.secoes.length) ? r.dados.secoes : GER_CHECK; }
-async function gerGuardarLista(){
-  const L = await gerLista(), novo = [];
-  L.forEach((g, j) => { const t = (document.getElementById('ger-ed-t' + j) || {}).value, n = ((document.getElementById('ger-ed-n' + j) || {}).value || '').trim();
-    const itens = String(t || '').split('\n').map(x => x.trim()).filter(Boolean); if(n && itens.length) novo.push([n, g[1], itens]); });
-  const nn = ((document.getElementById('ger-ed-novo') || {}).value || '').trim(), ni = String((document.getElementById('ger-ed-novo-t') || {}).value || '').split('\n').map(x => x.trim()).filter(Boolean);
-  if(nn && ni.length) novo.push([nn, '📌', ni]);
-  if(!novo.length) return alert('A lista ficou vazia.');
-  const row = await supCarregar('gercfg', 'lista', true); row.dados = {secoes: novo};
-  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
-  gerEditar = false; renderSupervisao();
-}
-async function gerRepor(){ if(!confirm('Voltar à lista original do cartaz?')) return; const row = await supCarregar('gercfg', 'lista', true); row.dados = {}; try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } gerEditar = false; renderSupervisao(); }
-function gerEdicaoHtml(L){
-  const ta = (id, v, r) => `<textarea id="${id}" rows="${r}" style="width:100%;box-sizing:border-box;border:1px solid ${GER_LINHA};border-radius:10px;padding:8px;font-family:inherit;font-size:14px;line-height:1.5;">${rpEsc(v)}</textarea>`;
-  return `<div class="card" style="border:2px solid ${GER_V};"><b style="font-size:15px;">✏️ Editar o checklist</b><div style="font-size:12.5px;color:var(--ink-soft);margin:4px 0 8px;">Uma tarefa por linha. Para tirar uma tarefa, apague a linha. Para tirar um cartão, apague o nome dele.</div>
-    ${L.map(([sec, ic, itens], j) => `<div style="margin-top:12px;"><div style="display:flex;align-items:center;gap:6px;"><span style="font-size:20px;">${ic}</span><input id="ger-ed-n${j}" value="${rpEsc(sec)}" style="flex:1;border:1px solid ${GER_LINHA};border-radius:10px;padding:8px;font-weight:800;font-size:14px;font-family:inherit;"></div>${ta('ger-ed-t' + j, itens.join('\n'), Math.max(3, itens.length + 1))}</div>`).join('')}
-    <div style="margin-top:14px;padding-top:10px;border-top:1px dashed ${GER_LINHA};"><b style="font-size:13.5px;">＋ Novo cartão</b><input id="ger-ed-novo" placeholder="Nome (ex.: Segurança, Clientes…)" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid ${GER_LINHA};border-radius:10px;padding:8px;font-size:14px;font-family:inherit;">${ta('ger-ed-novo-t', '', 3).replace('></textarea>', ' placeholder="Tarefas, uma por linha"></textarea>')}</div>
-    <button class="btn-primary" style="margin:12px 0 0;" onclick="gerGuardarLista()">💾 Guardar checklist</button>
-    <div style="display:flex;gap:8px;margin-top:8px;"><button class="econ-btn" style="margin:0;flex:1;" onclick="gerEditar=false;renderSupervisao()">Cancelar</button><button class="econ-btn" style="margin:0;flex:1;" onclick="gerRepor()">↺ Lista original</button></div></div>`;
-}
-async function gerMarcar(k){
-  const row = await supCarregar('gerdia', supData, true); row.dados = row.dados || {};
-  row.dados[k] = row.dados[k] && row.dados[k].ok ? null : {ok: true, ...supQuem()};
+async function gerPessoas(){ const r = await supCarregar('gercfg', 'pessoas'); const L = r.dados && Array.isArray(r.dados.pessoas) ? r.dados.pessoas.filter(Boolean) : []; return L.length ? L : [String((currentUser && currentUser.name) || 'Eu').split(' ')[0]]; }
+// coluna da pessoa que entrou: procura o primeiro nome dela no nome completo da sessão
+function gerEu(P){ const n = impNorm((currentUser && currentUser.name) || ''); return P.find(p => n.split(/\s+/).includes(impNorm(p))) || ''; }
+const gerPode = (P, p) => souDona() || gerEu(P) === p;
+async function gerMarcar(k, p){
+  const P = await gerPessoas(); if(!gerPode(P, p)) return alert('Só pode marcar na sua coluna (' + (gerEu(P) || 'sem coluna') + ').');
+  const row = await supCarregar('gerdia', supData, true); row.dados = row.dados || {}; const x = row.dados[k] = (row.dados[k] && typeof row.dados[k] === 'object' && !row.dados[k].ok) ? row.dados[k] : {};
+  x[p] = x[p] ? null : {hora: new Date().toTimeString().slice(0, 5), por: (currentUser && currentUser.name) || ''}; if(!x[p]) delete x[p];
   if(!row.responsavel && currentUser) row.responsavel = currentUser.name;
-  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
-  renderSupervisao();
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao();
+}
+async function gerPrazo(k){
+  const row = await supCarregar('gerdia', supData, true); row.dados = row.dados || {}; const x = row.dados[k] = (row.dados[k] && !row.dados[k].ok) ? row.dados[k] : {};
+  const v = prompt('Prazo (ex.: 15/12, hoje, sexta):', x._prazo || ''); if(v == null) return; x._prazo = v.trim();
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao();
+}
+async function gerValidar(p){
+  const P = await gerPessoas(); if(!gerPode(P, p)) return alert('Só pode validar a sua coluna.');
+  const row = await supCarregar('gerdia', supData, true); row.dados = row.dados || {}; const V = row.dados._valid = row.dados._valid || {};
+  V[p] = V[p] ? null : {hora: new Date().toTimeString().slice(0, 5)}; if(!V[p]) delete V[p];
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao();
 }
 async function gerObs(){
   const row = await supCarregar('gerdia', supData, true); row.dados = row.dados || {}; row.dados._obs = (document.getElementById('ger-obs') || {}).value || '';
   try{ await supGravar(row); const b = document.getElementById('ger-obs-ok'); if(b){ b.textContent = '✓ Guardado'; setTimeout(() => b.textContent = '💾 Guardar observações', 1500); } }catch(e){ alert('Não consegui guardar.'); }
 }
+async function gerGuardarLista(){
+  const L = await gerLista(), novo = [];
+  L.forEach((g, j) => { const t = (document.getElementById('ger-ed-t' + j) || {}).value, n = ((document.getElementById('ger-ed-n' + j) || {}).value || '').trim();
+    const itens = String(t || '').split('\n').map(x => x.trim()).filter(Boolean); if(n && itens.length) novo.push([n, g[1], itens, g[3] || '']); });
+  const nn = ((document.getElementById('ger-ed-novo') || {}).value || '').trim(), ni = String((document.getElementById('ger-ed-novo-t') || {}).value || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if(nn && ni.length) novo.push([nn, '📌', ni, '']);
+  if(!novo.length) return alert('A lista ficou vazia.');
+  const pes = ((document.getElementById('ger-ed-pes') || {}).value || '').split(',').map(x => x.trim()).filter(Boolean);
+  const row = await supCarregar('gercfg', 'lista', true); row.dados = {secoes: novo};
+  try{ await supGravar(row); if(pes.length){ const rp = await supCarregar('gercfg', 'pessoas', true); rp.dados = {pessoas: pes}; await supGravar(rp); } }catch(e){ return alert('Não consegui guardar.'); }
+  gerEditar = false; renderSupervisao();
+}
+async function gerRepor(){ if(!confirm('Voltar à lista original da folha?')) return; const row = await supCarregar('gercfg', 'lista', true); row.dados = {}; try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } gerEditar = false; renderSupervisao(); }
+function gerEdicaoHtml(L, P){
+  const ta = (id, v, r, ph) => `<textarea id="${id}" rows="${r}" placeholder="${ph || ''}" style="width:100%;box-sizing:border-box;border:1px solid ${GER_LINHA};border-radius:10px;padding:8px;font-family:inherit;font-size:14px;line-height:1.5;">${rpEsc(v)}</textarea>`;
+  const inp = (id, v, ph, b) => `<input id="${id}" value="${rpEsc(v)}" placeholder="${ph}" style="width:100%;box-sizing:border-box;border:1px solid ${GER_LINHA};border-radius:10px;padding:8px;font-size:14px;font-family:inherit;${b ? 'font-weight:800;' : ''}">`;
+  return `<div class="card" style="border:2px solid ${GER_V};"><b style="font-size:15px;">✏️ Editar o checklist</b><div style="font-size:12.5px;color:var(--ink-soft);margin:4px 0 8px;">Uma tarefa por linha. Para tirar uma tarefa, apague a linha. Para tirar um cartão, apague o nome dele.</div>
+    <b style="font-size:13.5px;">👥 Colunas (pessoas), separadas por vírgulas</b>${inp('ger-ed-pes', P.join(', '), 'Conceição, …')}
+    ${L.map(([sec, ic, itens], j) => `<div style="margin-top:12px;"><div style="display:flex;align-items:center;gap:6px;"><span style="font-size:20px;">${ic}</span>${inp('ger-ed-n' + j, sec, '', 1)}</div>${ta('ger-ed-t' + j, itens.join('\n'), Math.max(3, itens.length + 1))}</div>`).join('')}
+    <div style="margin-top:14px;padding-top:10px;border-top:1px dashed ${GER_LINHA};"><b style="font-size:13.5px;">＋ Novo cartão</b>${inp('ger-ed-novo', '', 'Nome (ex.: Clientes)')}${ta('ger-ed-novo-t', '', 3, 'Tarefas, uma por linha')}</div>
+    <button class="btn-primary" style="margin:12px 0 0;" onclick="gerGuardarLista()">💾 Guardar checklist</button>
+    <div style="display:flex;gap:8px;margin-top:8px;"><button class="econ-btn" style="margin:0;flex:1;" onclick="gerEditar=false;renderSupervisao()">Cancelar</button><button class="econ-btn" style="margin:0;flex:1;" onclick="gerRepor()">↺ Lista da folha</button></div></div>`;
+}
 async function gerBlocoChecklist(){
-  const GL = await gerLista(); if(gerEditar && souDona()) return gerEdicaoHtml(GL);
-  const row = await supCarregar('gerdia', supData), D = row.dados || {}, dt = new Date(supData + 'T12:00:00');
-  const tot = GL.reduce((t, g) => t + g[2].length, 0), feitos = GL.reduce((t, [s, , L]) => t + L.filter((_, i) => D[s + '|' + i] && D[s + '|' + i].ok).length, 0), pc = Math.round(feitos / tot * 100);
-  const cartao = ([sec, ic, L]) => { const f = L.filter((_, i) => D[sec + '|' + i] && D[sec + '|' + i].ok).length;
+  const GL = await gerLista(), P = await gerPessoas(); if(gerEditar && souDona()) return gerEdicaoHtml(GL, P);
+  const row = await supCarregar('gerdia', supData), D = row.dados || {}, dt = new Date(supData + 'T12:00:00'), eu = gerEu(P);
+  const marc = k => { const x = D[k]; return x && typeof x === 'object' && !x.ok ? x : {}; }, feita = k => P.some(p => marc(k)[p]);
+  const tot = GL.reduce((t, g) => t + g[2].length, 0), feitos = GL.reduce((t, [s, , L]) => t + L.filter((_, i) => feita(s + '|' + i)).length, 0), pc = Math.round(feitos / tot * 100);
+  const ini = p => p.slice(0, 3), cols = `grid-template-columns:minmax(0,1fr) repeat(${P.length},30px) 40px`;
+  const cab = `<div style="display:grid;${cols};gap:2px;align-items:end;padding:6px 0 4px;border-bottom:1.5px solid ${GER_V};font-size:10px;font-weight:800;color:#163B1F;"><span style="font-size:11.5px;">Tarefa</span>${P.map(p => `<span title="${rpEsc(p)}" style="text-align:center;${p === eu ? 'background:' + GER_CLARO + ';border-radius:6px;padding:2px 0;' : ''}">${rpEsc(ini(p))}</span>`).join('')}<span style="text-align:center;">Prazo</span></div>`;
+  const cartao = ([sec, ic, L, sub]) => { const f = L.filter((_, i) => feita(sec + '|' + i)).length;
     return `<div style="border:1.5px solid ${GER_V};border-radius:16px;overflow:hidden;background:#fff;margin-top:12px;">
-      <div style="display:flex;align-items:center;gap:10px;background:${GER_CLARO};padding:8px 12px;"><span style="width:40px;height:40px;border-radius:50%;background:${GER_V};display:flex;align-items:center;justify-content:center;font-size:20px;flex:none;">${ic}</span>
-        <b style="flex:1;font-size:16px;color:#163B1F;line-height:1.2;">${sec}</b><span style="font-size:12.5px;font-weight:800;color:${f === L.length ? GER_V : '#6B7A6E'};">${f}/${L.length}</span></div>
-      <div style="padding:2px 12px 6px;">${L.map((t, i) => { const k = sec + '|' + i, c = D[k] && D[k].ok ? D[k] : null;
-        return `<button type="button" onclick="gerMarcar('${k.replace(/'/g, "\\'")}')" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:${i < L.length - 1 ? '1px solid ' + GER_LINHA : '0'};">
-          <span style="width:24px;height:24px;border-radius:6px;border:2px solid ${c ? GER_V : '#3B4A3E'};background:${c ? GER_V : '#fff'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;flex:none;">${c ? '✓' : ''}</span>
-          <span style="flex:1;min-width:0;"><span style="font-size:14px;color:#1C2A1F;${c ? 'text-decoration:line-through;text-decoration-color:#9DB58A;' : ''}">${rpEsc(t)}</span>${c ? `<span style="display:block;font-size:10.5px;color:#6B7A6E;">${rpEsc(c.nome || '')}${c.hora ? ' · ' + rpEsc(c.hora) : ''}</span>` : ''}</span></button>`; }).join('')}</div></div>`; };
+      <div style="display:flex;align-items:center;gap:10px;background:${GER_V};padding:8px 12px;color:#fff;"><span style="font-size:22px;flex:none;">${ic}</span>
+        <div style="flex:1;min-width:0;"><b style="font-size:16px;line-height:1.15;display:block;">${rpEsc(sec)}</b>${sub ? `<i style="font-size:11.5px;opacity:.85;">${rpEsc(sub)}</i>` : ''}</div><span style="font-size:12.5px;font-weight:800;">${f}/${L.length}</span></div>
+      <div style="padding:0 8px 4px;">${cab}${L.map((t, i) => { const k = sec + '|' + i, m = marc(k), ok = feita(k), kq = k.replace(/'/g, "\\'");
+        return `<div style="display:grid;${cols};gap:2px;align-items:center;padding:5px 0;border-bottom:${i < L.length - 1 ? '1px solid ' + GER_LINHA : '0'};">
+          <span style="font-size:13px;line-height:1.25;color:#1C2A1F;${ok ? 'color:#5E7A55;' : ''}">${ok ? '✓ ' : ''}${rpEsc(t)}</span>
+          ${P.map(p => { const c = m[p], pode = gerPode(P, p); return `<button type="button" onclick="gerMarcar('${kq}','${rpEsc(p).replace(/'/g, "\\'")}')" title="${rpEsc(p)}${c ? ' · ' + c.hora : ''}" style="all:unset;box-sizing:border-box;cursor:${pode ? 'pointer' : 'default'};width:28px;height:28px;margin:0 auto;border-radius:6px;border:1.5px solid ${c ? GER_V : pode ? '#6B7A6E' : '#D5DED0'};background:${c ? GER_V : p === eu ? '#F4F9EE' : '#fff'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;">${c ? '✓' : ''}</button>`; }).join('')}
+          <button type="button" onclick="gerPrazo('${kq}')" style="all:unset;box-sizing:border-box;cursor:pointer;font-size:10.5px;text-align:center;color:${m._prazo ? '#163B1F' : '#B5C2B0'};min-height:28px;display:flex;align-items:center;justify-content:center;border-bottom:1px dotted #B5C2B0;">${rpEsc(m._prazo || '—')}</button></div>`; }).join('')}</div></div>`; };
+  const V = D._valid || {};
   return `<div class="card" style="padding:14px;">
-      <div style="text-align:center;"><div style="font-size:24px;font-weight:900;color:#163B1F;line-height:1.1;">Equipa de Gerência</div><div style="font-size:13px;letter-spacing:4px;color:#163B1F;margin-top:4px;">CHECKLIST DIÁRIO</div><div style="width:70%;height:2px;background:#8DC63F;margin:8px auto 0;"></div>${souDona() ? `<button class="econ-btn" style="margin:10px 0 0;font-size:12.5px;" onclick="gerEditar=true;renderSupervisao()">✏️ Editar tarefas</button>` : ''}</div>
+      <div style="background:${GER_V};color:#fff;border-radius:14px;padding:12px;text-align:center;"><div style="font-size:23px;font-weight:900;line-height:1.1;">Equipa de Gerência</div><div style="font-family:Georgia,serif;font-style:italic;font-size:22px;margin-top:2px;">Checklist Diário</div><div style="font-family:Georgia,serif;font-style:italic;font-size:12.5px;opacity:.85;margin-top:4px;">Juntos fazemos a diferença!</div></div>
+      ${souDona() ? `<div style="text-align:center;"><button class="econ-btn" style="margin:10px 0 0;font-size:12.5px;" onclick="gerEditar=true;renderSupervisao()">✏️ Editar tarefas e pessoas</button></div>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;"><button class="econ-btn" style="margin:0;" onclick="supMudarDia(-1)">‹</button>
-        <b style="font-size:14.5px;text-transform:capitalize;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b>
+        <b style="font-size:14.5px;text-transform:capitalize;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'})}</b>
         <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
       <div style="height:10px;background:${GER_CLARO};border-radius:5px;overflow:hidden;margin-top:10px;"><div style="width:${pc}%;height:100%;background:${GER_V};"></div></div>
-      <div style="font-size:12.5px;text-align:center;margin-top:4px;color:#3B4A3E;"><b>${feitos}</b> de ${tot} feitos · ${pc}%${pc === 100 ? ' · 🎉 dia completo!' : ''}</div>
+      <div style="font-size:12.5px;text-align:center;margin-top:4px;color:#3B4A3E;"><b>${feitos}</b> de ${tot} tarefas feitas · ${pc}%${pc === 100 ? ' · 🎉' : ''}</div>
+      <div style="font-size:11.5px;color:#5E6B60;text-align:center;margin-top:4px;">${P.map(p => `<b>${rpEsc(ini(p))}</b> ${rpEsc(p)}`).join(' · ')}${eu ? ` — a sua coluna é a de <b>${rpEsc(eu)}</b>` : ''}</div>
       ${GL.map(cartao).join('')}
-      <div style="border:1.5px solid ${GER_V};border-radius:16px;overflow:hidden;margin-top:12px;"><div style="display:flex;align-items:center;gap:10px;background:${GER_CLARO};padding:8px 12px;"><span style="width:40px;height:40px;border-radius:50%;background:${GER_V};display:flex;align-items:center;justify-content:center;font-size:20px;">⚠️</span><b style="font-size:16px;color:#163B1F;">Observações</b></div>
-        <div style="padding:10px 12px;"><textarea id="ger-obs" rows="4" placeholder="O que ficou por fazer, ocorrências, recados para o turno seguinte…" style="width:100%;box-sizing:border-box;border:0;border-bottom:1px solid ${GER_LINHA};font-family:inherit;font-size:14px;background:repeating-linear-gradient(transparent,transparent 27px,${GER_LINHA} 28px);line-height:28px;resize:vertical;">${rpEsc(D._obs || '')}</textarea>
+      <div style="border:1.5px solid ${GER_V};border-radius:16px;overflow:hidden;margin-top:12px;"><div style="display:flex;align-items:center;gap:10px;background:${GER_V};color:#fff;padding:8px 12px;"><span style="font-size:22px;">📋</span><b style="font-size:16px;">Validação Final</b></div>
+        <div style="display:grid;grid-template-columns:repeat(${P.length},1fr);gap:6px;padding:10px;">${P.map(p => { const c = V[p], pode = gerPode(P, p); return `<button type="button" onclick="gerValidar('${rpEsc(p).replace(/'/g, "\\'")}')" style="all:unset;box-sizing:border-box;cursor:${pode ? 'pointer' : 'default'};border:1.5px solid ${c ? GER_V : GER_LINHA};border-radius:10px;padding:8px 2px;text-align:center;background:${c ? GER_CLARO : '#fff'};"><div style="font-size:11px;font-weight:800;color:#163B1F;overflow:hidden;text-overflow:ellipsis;">${rpEsc(p)}</div><div style="font-size:18px;margin-top:2px;">${c ? '✅' : '✍️'}</div><div style="font-size:10px;color:#6B7A6E;">${c ? c.hora : 'validar'}</div></button>`; }).join('')}</div></div>
+      <div style="border:1.5px solid ${GER_V};border-radius:16px;overflow:hidden;margin-top:12px;"><div style="display:flex;align-items:center;gap:10px;background:${GER_V};color:#fff;padding:8px 12px;"><span style="font-size:22px;">✏️</span><b style="font-size:16px;">Observações</b></div>
+        <div style="padding:10px 12px;"><textarea id="ger-obs" rows="4" placeholder="Ocorrências, o que ficou por fazer, recados para o turno seguinte…" style="width:100%;box-sizing:border-box;border:0;font-family:inherit;font-size:14px;background:repeating-linear-gradient(transparent,transparent 27px,${GER_LINHA} 28px);line-height:28px;resize:vertical;">${rpEsc(D._obs || '')}</textarea>
         <button id="ger-obs-ok" class="econ-btn" style="margin:8px 0 0;" onclick="gerObs()">💾 Guardar observações</button></div></div>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:16px;"><div style="flex:1;height:2px;background:#8DC63F;"></div><span style="font-size:11px;letter-spacing:3px;color:#163B1F;">JUNTOS FAZEMOS A DIFERENÇA</span><div style="flex:1;height:2px;background:#8DC63F;"></div></div></div>`;
+      <div style="text-align:center;font-family:Georgia,serif;font-style:italic;color:#163B1F;font-size:15px;margin-top:16px;">Disciplina · Trabalho em equipa · Excelência</div></div>`;
 }
 async function renderSupervisao(){
   const content = document.getElementById('supervisao-content'); if(!content) return;
