@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-sem-pessoal-filhos';
+const APP_V='2026-12-12-checklist-gerencia';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15391,7 +15391,7 @@ const SUP_VOLTA = [["Gerência", ["Quadros de melhoria contínua verificados", "
 const SUP_SEMANA = ["Reunião de bom dia realizada", "Planos de tarefas do dia verificados", "KPIs impressos", "YRE001441 impresso e validades do dia distribuídas por secção", "Email das validades impresso e tratado", "Validades das câmaras verificadas", "Recall verificado", "OSA verificado", "Artigos sem stock verificados", "Listas de reposição verificadas", "Ruturas verificadas", "Quadros de melhoria contínua verificados", "Mapas de limpeza assinados", "Mapa de limpeza debaixo das prateleiras assinado", "Limpeza do parque de estacionamento verificada", "Contagem da água realizada", "Picagens manuais verificadas", "Banco de horas verificado", "Formação pendente verificada e planeada", "Dia atual e dia seguinte planeados", "Manutenções pendentes verificadas", "Horários planeados", "Férias planeadas", "Limpezas planeadas", "Auditorias planeadas", "Organização da loja planeada", "Templates e regras gerais revistos (mudar templates)"];
 const SUP_HORAS = ['7:50', '11:50', '14:00', '16:50', '19:00'];
 const SUP_IC = {'Gerência': '🧭', 'Mercearia': '🥫', 'Frutas e Legumes': '🍎', 'Talho': '🥩', 'Peixaria': '🐟', 'Padaria e Pastelaria': '🥖', 'Marketing': '🏷️', 'Frente de Loja': '🛒', 'Equipa': '👥', 'Áreas Sociais': '🛋️', 'Segurança': '🛡️', 'Limpeza': '🧽'};
-let supVista = 'volta', supData = null, supHora = null, supDiaSem = null, supRow = {}, supAbertas = new Set();
+let supVista = 'gerdia', supData = null, supHora = null, supDiaSem = null, supRow = {}, supAbertas = new Set();
 const supHoje = () => impISO(new Date());
 function supHoraAtual(){ const m = new Date().getHours() * 60 + new Date().getMinutes(); let h = SUP_HORAS[0]; SUP_HORAS.forEach(x => { const [a, b] = x.split(':').map(Number); if(m >= a * 60 + b - 20) h = x; }); return h; }
 async function supCarregar(tipo, chave, forcar){ if(!forcar && supRow[tipo + chave]) return supRow[tipo + chave]; const r = await sb(`loja_supervisao?tipo=eq.${tipo}&chave=eq.${encodeURIComponent(chave)}&select=*`).catch(() => []); supRow[tipo + chave] = (r && r[0]) || {tipo, chave, dados: {}}; return supRow[tipo + chave]; }
@@ -15528,12 +15528,56 @@ async function horBlocoEquipa(){
     ${semAb.length || semFe.length ? `<div style="font-size:12px;color:#B4231A;font-weight:700;margin-top:6px;">${semAb.length ? `⚠ Dias sem gerência na abertura: ${semAb.join(', ')}` : ''}${semAb.length && semFe.length ? '<br>' : ''}${semFe.length ? `⚠ Dias sem gerência no fecho: ${semFe.join(', ')}` : ''}</div>` : `<div style="font-size:12px;color:#12506B;font-weight:700;margin-top:6px;">✓ Todos os dias têm gerência na abertura e no fecho.</div>`}</div>`;
   return h;
 }
+// ---------- Checklist diário da Equipa de Gerência (como o cartaz «Equipa de Gerência · Checklist diário») ----------
+const GER_CHECK = [
+  ['Abertura', '☀️', ['Cumprimentar a equipa', 'Realizar reunião de MC', 'Enviar mensagem à equipa', 'Verificar listas da manhã', 'Verificar roturas da manhã', 'Verificar cacifos', 'Verificar limpeza de parque (manhã)']],
+  ['Fecho', '🌙', ['Encerrar bem, para um novo dia ainda melhor!', 'Validar higienizações', 'Verificar roturas (se aplicável)', 'Verificar OSA', 'Confirmar limpeza de parque (noite)', 'Registar ocorrências', 'Fechar listas']],
+  ['Gestão e Acompanhamento da Equipa', '⚙️', ['Realizar reunião com os responsáveis de secção', 'Realizar avaliações intercalares dos colaboradores', 'Registar feedback e pontos de melhoria', 'Definir objetivos e ações de acompanhamento', 'Efetuar pedido da produção']],
+  ['Recursos e Infraestruturas', '⛽', ['Verificar níveis de água e gasóleo até dia 5', 'Verificar água uma vez por semana', 'Verificar equipamentos e funcionamento geral']],
+  ['Controlo e Planeamento', '📋', ['Dar seguimento às pendências', 'Organizar o dia e definir prioridades', 'Verificar planogramas']]];
+const GER_V = '#1F5A2E', GER_CLARO = '#E4F0D6', GER_LINHA = '#CFE3BC';
+async function gerMarcar(k){
+  const row = await supCarregar('gerdia', supData, true); row.dados = row.dados || {};
+  row.dados[k] = row.dados[k] && row.dados[k].ok ? null : {ok: true, ...supQuem()};
+  if(!row.responsavel && currentUser) row.responsavel = currentUser.name;
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
+  renderSupervisao();
+}
+async function gerObs(){
+  const row = await supCarregar('gerdia', supData, true); row.dados = row.dados || {}; row.dados._obs = (document.getElementById('ger-obs') || {}).value || '';
+  try{ await supGravar(row); const b = document.getElementById('ger-obs-ok'); if(b){ b.textContent = '✓ Guardado'; setTimeout(() => b.textContent = '💾 Guardar observações', 1500); } }catch(e){ alert('Não consegui guardar.'); }
+}
+async function gerBlocoChecklist(){
+  const row = await supCarregar('gerdia', supData), D = row.dados || {}, dt = new Date(supData + 'T12:00:00');
+  const tot = GER_CHECK.reduce((t, g) => t + g[2].length, 0), feitos = GER_CHECK.reduce((t, [s, , L]) => t + L.filter((_, i) => D[s + '|' + i] && D[s + '|' + i].ok).length, 0), pc = Math.round(feitos / tot * 100);
+  const cartao = ([sec, ic, L]) => { const f = L.filter((_, i) => D[sec + '|' + i] && D[sec + '|' + i].ok).length;
+    return `<div style="border:1.5px solid ${GER_V};border-radius:16px;overflow:hidden;background:#fff;margin-top:12px;">
+      <div style="display:flex;align-items:center;gap:10px;background:${GER_CLARO};padding:8px 12px;"><span style="width:40px;height:40px;border-radius:50%;background:${GER_V};display:flex;align-items:center;justify-content:center;font-size:20px;flex:none;">${ic}</span>
+        <b style="flex:1;font-size:16px;color:#163B1F;line-height:1.2;">${sec}</b><span style="font-size:12.5px;font-weight:800;color:${f === L.length ? GER_V : '#6B7A6E'};">${f}/${L.length}</span></div>
+      <div style="padding:2px 12px 6px;">${L.map((t, i) => { const k = sec + '|' + i, c = D[k] && D[k].ok ? D[k] : null;
+        return `<button type="button" onclick="gerMarcar('${k.replace(/'/g, "\\'")}')" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:${i < L.length - 1 ? '1px solid ' + GER_LINHA : '0'};">
+          <span style="width:24px;height:24px;border-radius:6px;border:2px solid ${c ? GER_V : '#3B4A3E'};background:${c ? GER_V : '#fff'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;flex:none;">${c ? '✓' : ''}</span>
+          <span style="flex:1;min-width:0;"><span style="font-size:14px;color:#1C2A1F;${c ? 'text-decoration:line-through;text-decoration-color:#9DB58A;' : ''}">${rpEsc(t)}</span>${c ? `<span style="display:block;font-size:10.5px;color:#6B7A6E;">${rpEsc(c.nome || '')}${c.hora ? ' · ' + rpEsc(c.hora) : ''}</span>` : ''}</span></button>`; }).join('')}</div></div>`; };
+  return `<div class="card" style="padding:14px;">
+      <div style="text-align:center;"><div style="font-size:24px;font-weight:900;color:#163B1F;line-height:1.1;">Equipa de Gerência</div><div style="font-size:13px;letter-spacing:4px;color:#163B1F;margin-top:4px;">CHECKLIST DIÁRIO</div><div style="width:70%;height:2px;background:#8DC63F;margin:8px auto 0;"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;"><button class="econ-btn" style="margin:0;" onclick="supMudarDia(-1)">‹</button>
+        <b style="font-size:14.5px;text-transform:capitalize;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b>
+        <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
+      <div style="height:10px;background:${GER_CLARO};border-radius:5px;overflow:hidden;margin-top:10px;"><div style="width:${pc}%;height:100%;background:${GER_V};"></div></div>
+      <div style="font-size:12.5px;text-align:center;margin-top:4px;color:#3B4A3E;"><b>${feitos}</b> de ${tot} feitos · ${pc}%${pc === 100 ? ' · 🎉 dia completo!' : ''}</div>
+      ${GER_CHECK.map(cartao).join('')}
+      <div style="border:1.5px solid ${GER_V};border-radius:16px;overflow:hidden;margin-top:12px;"><div style="display:flex;align-items:center;gap:10px;background:${GER_CLARO};padding:8px 12px;"><span style="width:40px;height:40px;border-radius:50%;background:${GER_V};display:flex;align-items:center;justify-content:center;font-size:20px;">⚠️</span><b style="font-size:16px;color:#163B1F;">Observações</b></div>
+        <div style="padding:10px 12px;"><textarea id="ger-obs" rows="4" placeholder="O que ficou por fazer, ocorrências, recados para o turno seguinte…" style="width:100%;box-sizing:border-box;border:0;border-bottom:1px solid ${GER_LINHA};font-family:inherit;font-size:14px;background:repeating-linear-gradient(transparent,transparent 27px,${GER_LINHA} 28px);line-height:28px;resize:vertical;">${rpEsc(D._obs || '')}</textarea>
+        <button id="ger-obs-ok" class="econ-btn" style="margin:8px 0 0;" onclick="gerObs()">💾 Guardar observações</button></div></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:16px;"><div style="flex:1;height:2px;background:#8DC63F;"></div><span style="font-size:11px;letter-spacing:3px;color:#163B1F;">JUNTOS FAZEMOS A DIFERENÇA</span><div style="flex:1;height:2px;background:#8DC63F;"></div></div></div>`;
+}
 async function renderSupervisao(){
   const content = document.getElementById('supervisao-content'); if(!content) return;
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#12506B', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';renderSupervisao()">${t}</button>`;
-  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('volta', '🚶 Volta à loja')}${tab('hist', '📊 Resultados')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}</div>`;
+  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('gerdia', '✅ Checklist diário')}${tab('volta', '🚶 Volta à loja')}${tab('hist', '📊 Resultados')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}</div>`;
+  if(supVista === 'gerdia'){ h += await gerBlocoChecklist(); content.innerHTML = h; return; }
   if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
   if(supVista === 'hist'){ h += await supBlocoHistorico(); content.innerHTML = h; return; }
   if(supVista === 'volta'){
@@ -15630,7 +15674,7 @@ async function supGuardarPlano(sec, k){
   supPlanoAberto = sec;
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
 function supToggle(s){ supAbertas.has(s) ? supAbertas.delete(s) : supAbertas.add(s); renderSupervisao(); }
-function supMudarDia(n){ const d = new Date(supData + 'T12:00:00'); d.setDate(d.getDate() + n); const iso = impISO(d); if(iso > supHoje()) return; supData = iso; delete supRow['volta' + iso]; renderSupervisao(); }
+function supMudarDia(n){ const d = new Date(supData + 'T12:00:00'); d.setDate(d.getDate() + n); const iso = impISO(d); if(iso > supHoje()) return; supData = iso; delete supRow['volta' + iso]; delete supRow['gerdia' + iso]; renderSupervisao(); }
 function supQuem(){ return {nome: currentUser ? currentUser.name : '', quando: new Date().toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit'})}; }
 async function supMarcar(k, v){
   let obs = '';
