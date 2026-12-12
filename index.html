@@ -1723,7 +1723,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-agenda-caderno';
+const APP_V='2026-12-12-roda-desenhada';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -7473,7 +7473,7 @@ function privFerrDefs(filho){
   const D = [
     {id: 'roda', ic: '🎡', nome: c ? 'A minha roda' : 'Roda da Vida', desc: c ? 'Vê como estás em cada parte da tua vida e escolhe uma para melhorar.' : 'Avalie as áreas da vida e receba um plano para a mais baixa.',
       passos: [{tipo: 'roda', q: c ? 'De 1 a 10, como estás em cada coisa?' : 'De 1 a 10, como está cada área hoje?'},
-        {tipo: 'info', q: r => `A área mais baixa é <b>${baixa(r)}</b> (${Math.min(...(r.roda || [0]))}/10). É por aí que ${tu ? 'vais' : 'vai'} começar.`},
+        {tipo: 'info', q: r => privRodaSvg(RODA, r.roda || [], false) + `<div style="margin-top:6px;">A área mais baixa é <b>${baixa(r)}</b> (${Math.min(...(r.roda || [0]))}/10). É por aí que ${tu ? 'vais' : 'vai'} começar.</div>`},
         {tipo: 'texto', k: 'nota10', q: r => `Como seria um 10 em ${baixa(r)}? ${tu ? 'Descreve' : 'Descreva'} em poucas palavras.`},
         {tipo: 'escala', k: 'compromisso', q: c ? 'Quanto queres mesmo mudar isto? (1 a 10)' : 'Qual o seu compromisso com esta mudança? (1 a 10)'}],
       plano: r => ({titulo: (c ? 'Melhorar: ' : 'Subir a área ') + baixa(r), porque: r.nota10 || '', passos: (PRIV_PLANO_AREA[baixa(r)] || PRIV_PLANO_AREA_DEF)})},
@@ -7563,6 +7563,34 @@ async function privWizGuardar(seguir){
   if(seguir && pl){ if(area === 'pessoal') privAba.pessoal = 'objetivos'; else privSub = 'objetivos'; }
   renderPrivado(area); window.scrollTo(0, 0);
 }
+// Roda da Vida desenhada: tocar num anel de uma fatia dá a nota (1 no centro, 10 na borda)
+const PRIV_RODA_COR = ['#E8735A', '#F2A65A', '#E9C46A', '#8AB17D', '#2A9D8F', '#3D85A8', '#6A6FB5', '#B5648F'];
+let privRodaV = null;
+function privRodaSvg(R, V, toque){
+  const n = R.length, cx = 170, cy = 170, rm = 112, a0 = -Math.PI / 2, pt = (r, a) => [(cx + r * Math.cos(a)).toFixed(1), (cy + r * Math.sin(a)).toFixed(1)];
+  let s = '';
+  for(let i = 0; i < n; i++){ const a1 = a0 + i * 2 * Math.PI / n, a2 = a1 + 2 * Math.PI / n, v = Math.max(0, Math.min(10, Number(V[i]) || 0)), r = rm * v / 10;
+    const fat = rr => { const [x1, y1] = pt(rr, a1), [x2, y2] = pt(rr, a2); return `M${cx},${cy} L${x1},${y1} A${rr},${rr} 0 0 1 ${x2},${y2} Z`; };
+    s += `<path d="${fat(rm)}" fill="${PRIV_RODA_COR[i % 8]}" fill-opacity=".13"/>`;
+    if(v) s += `<path d="${fat(r)}" fill="${PRIV_RODA_COR[i % 8]}" fill-opacity=".85"/>`;
+    const am = (a1 + a2) / 2, [lx, ly] = pt(rm + 26, am), pal = R[i].split(' '), anc = Math.abs(Math.cos(am)) < .3 ? 'middle' : Math.cos(am) > 0 ? 'start' : 'end', [vx, vy] = pt(Math.max(r - 12, 14), am);
+    const lx2 = Number(lx);
+    s += `<text x="${lx2}" y="${Number(ly) - (pal.length - 1) * 6}" text-anchor="${anc}" font-size="13.5" font-weight="700" fill="#22282C">${pal.map((p, j) => `<tspan x="${lx2}" dy="${j ? 14 : 0}">${p}</tspan>`).join('')}</text>`;
+    if(v) s += `<text x="${vx}" y="${Number(vy) + 4}" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${v}</text>`; }
+  for(let k = 1; k <= 10; k++) s += `<circle cx="${cx}" cy="${cy}" r="${rm * k / 10}" fill="none" stroke="#0B3346" stroke-opacity="${k === 10 ? .5 : .12}" stroke-width="${k === 10 ? 1.5 : 1}"/>`;
+  for(let i = 0; i < n; i++){ const [x, y] = pt(rm, a0 + i * 2 * Math.PI / n); s += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#0B3346" stroke-opacity=".35"/>`; }
+  return `<svg viewBox="-35 -5 410 350" style="width:100%;max-width:380px;display:block;margin:0 auto;touch-action:none;${toque ? 'cursor:pointer;' : ''}" ${toque ? 'onpointerdown="privRodaToque(event)" onpointermove="if(event.buttons)privRodaToque(event)"' : ''}>${s}</svg>`;
+}
+function privRodaToque(ev){
+  const svg = ev.currentTarget, b = svg.getBoundingClientRect(), k = 410 / b.width, x = (ev.clientX - b.left) * k - 35 - 170, y = (ev.clientY - b.top) * k - 5 - 170;
+  const W = privWiz, R = W.filho ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO, n = R.length, d = Math.hypot(x, y); if(d > 128) return;
+  let a = Math.atan2(y, x) + Math.PI / 2; if(a < 0) a += 2 * Math.PI; const i = Math.floor(a / (2 * Math.PI / n)) % n, v = Math.max(1, Math.min(10, Math.ceil(d / 112 * 10)));
+  if(privRodaV[i] === v) return; privRodaV[i] = v; const e = document.getElementById('wz-r' + i); if(e) e.value = v;
+  document.getElementById('wz-roda').innerHTML = privRodaSvg(R, privRodaV, true); privRodaLegenda(R);
+}
+function privRodaLegenda(R){ const el = document.getElementById('wz-leg'); if(!el) return; const V = privRodaV, med = V.reduce((t, v) => t + v, 0) / V.length, mn = Math.min(...V);
+  el.innerHTML = `Média <b>${med.toFixed(1).replace('.', ',')}</b> · mais baixa: <b>${R.filter((_, i) => V[i] === mn).join(', ')}</b> (${mn})`; }
+
 function privWizHtml(){
   const W = privWiz, D = privFerrDefs(W.filho), d = D.find(x => x.id === W.id), n = d.passos.length, peq = !!W.filho && (privIdade(W.filho) ?? 99) < 10;
   const barra = `<div style="display:flex;gap:4px;margin:6px 0 12px;">${Array.from({length: n + 1}, (_, i) => `<div style="flex:1;height:6px;border-radius:3px;background:${i <= W.i ? 'var(--teal)' : '#E3EEF2'};"></div>`).join('')}</div>`;
@@ -7583,7 +7611,10 @@ function privWizHtml(){
   else if(p.tipo === 'escolha') campo = `<input type="hidden" id="wz-v" value="${rpEsc(cur || '')}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">${p.opcoes.map(o => `<button type="button" class="wz-op" data-v="${rpEsc(o)}" onclick="privWizEscolher(this.dataset.v)" style="all:unset;box-sizing:border-box;cursor:pointer;padding:12px 8px;border-radius:12px;text-align:center;font-size:13.5px;font-weight:700;border:1px solid var(--line);background:${o === cur ? 'var(--navy)' : 'var(--paper)'};color:${o === cur ? '#fff' : 'var(--ink)'};">${rpEsc(o)}</button>`).join('')}</div>`;
   else if(p.tipo === 'lista') campo = Array.from({length: p.n}, (_, i) => `<input id="wz-v${i}" value="${rpEsc((cur || [])[i] || '')}" placeholder="${i + 1}." style="${PRIV_ST}font-size:15px;">`).join('');
   else if(p.tipo === 'roda'){ const R = W.filho ? PRIV_RODA_FILHO : PRIV_RODA_ADULTO, ant = ((privDados[W.area] || {}).itens || []).filter(x => x.tipo === 'ferr-roda' && (W.filho ? x.filho === W.filho : !x.filho)).sort((a, b) => String(b.data).localeCompare(a.data))[0];
-    campo = R.map((a, i) => { const v = (W.r.roda || (ant && ant.valores) || [])[i] || 5; return `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;"><span style="width:44%;">${a}</span><input id="wz-r${i}" type="range" min="1" max="10" value="${v}" oninput="this.nextElementSibling.textContent=this.value" style="flex:1;"><b style="width:22px;text-align:right;">${v}</b></div>`; }).join('') + (ant ? `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;">Os valores começam nos da última vez (${privDia(ant.data)}).</div>` : ''); }
+    privRodaV = R.map((_, i) => Number((W.r.roda || (ant && ant.valores) || [])[i]) || 5);
+    campo = `<div style="font-size:12.5px;color:var(--ink-soft);margin:4px 0;">${W.filho ? 'Toca' : 'Toque'} em cada fatia: perto do centro é 1, na borda é 10. ${W.filho ? 'Podes' : 'Pode'} arrastar o dedo.</div><div id="wz-roda">${privRodaSvg(R, privRodaV, true)}</div><div id="wz-leg" style="text-align:center;font-size:13px;margin-top:4px;"></div>`
+      + R.map((a, i) => `<input type="hidden" id="wz-r${i}" value="${privRodaV[i]}">`).join('') + (ant ? `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;text-align:center;">Começa nos valores da última vez (${privDia(ant.data)}).</div>` : '');
+    setTimeout(() => privRodaLegenda(R), 0); }
   else if(p.tipo === 'respirar') campo = `<div style="display:flex;flex-direction:column;align-items:center;margin:14px 0;"><div id="wz-bal" style="width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#F6B4A3,#E8735A);transform:scale(1);"></div><div id="wz-bt" style="margin-top:46px;font-size:16px;font-weight:800;color:var(--navy);">Toque em «Começar»</div><button class="econ-btn" style="margin:12px 0 0;" onclick="privRespirar(${peq})">▶ Começar</button></div>`;
   else if(p.tipo === 'frase') campo = `<div style="font-size:16px;font-style:italic;line-height:1.5;padding:14px;border-radius:12px;background:#FCE7E1;margin-top:8px;">«${rpEsc(p.f(W.r))}»</div><button class="econ-btn" style="margin:8px 0 0;" onclick="navigator.clipboard&&navigator.clipboard.writeText(${rpEsc(JSON.stringify(p.f(W.r)))}).then(()=>alert('Frase copiada.'))">Copiar a frase</button>`;
   return topo + `<div style="font-size:11.5px;color:var(--ink-soft);">Passo ${W.i + 1} de ${n}</div><div style="font-size:16px;font-weight:800;margin-top:4px;line-height:1.35;">${q}</div>${p.dica && p.tipo !== 'texto' ? `<div style="font-size:12px;color:var(--ink-soft);">${rpEsc(p.dica)}</div>` : ''}${campo}${nav(W.i === n - 1)}</div>`;
