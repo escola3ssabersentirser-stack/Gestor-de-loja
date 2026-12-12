@@ -1723,7 +1723,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-cartoes';
+const APP_V='2026-12-12-gfamilia';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -7227,7 +7227,7 @@ function privAbaHtml(area, aba){
 async function privMudar(area, id, campo, valor){
   const it = ((privDados[area] || {}).itens || []).find(x => x.id === id); if(!it) return;
   if(campo === '_apagar'){ if(!confirm('Apagar «' + (it.titulo || 'isto') + '»?')) return; privDados[area].itens = privDados[area].itens.filter(x => x.id !== id);
-    if(it.gid && gTok) gApagar(it.gid).catch(() => {}); if(it.docId) sb('loja_privado?id=eq.' + encodeURIComponent(it.docId), {method: 'DELETE'}).catch(() => {}); }
+    if(it.gid && gTok) gApagar(it.gid, it.gcal).catch(() => {}); if(it.docId) sb('loja_privado?id=eq.' + encodeURIComponent(it.docId), {method: 'DELETE'}).catch(() => {}); }
   else it[campo] = valor;
   await privGuardar(area); renderPrivado(area);
 }
@@ -7237,6 +7237,8 @@ async function privJuntar(area, it){ const d = privDados[area] = privDados[area]
 const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 let gTok = null, gTokAte = 0, gEventos = null, gErro = '';
 const gCliente = () => (((privDados.pessoal || {}).cfg || {}).gclient || '');
+const gFamilia = () => (((privDados.pessoal || {}).cfg || {}).gfam || '');
+const gCal = area => area === 'filhos' && gFamilia() ? gFamilia() : 'primary';
 function gCarregarLib(){ if(window.google && google.accounts && google.accounts.oauth2) return Promise.resolve(); return infoCarregarScript('https://accounts.google.com/gsi/client'); }
 function gLigado(){ return !!(gTok && Date.now() < gTokAte - 30000); }
 function gLigar(){
@@ -7253,8 +7255,10 @@ async function gApi(path, opt){
 }
 async function gAtualizar(){
   try{ const t0 = new Date(); t0.setHours(0, 0, 0, 0); const t1 = new Date(t0.getTime() + 45 * 86400000);
-    const j = await gApi(`calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=150&timeMin=${encodeURIComponent(t0.toISOString())}&timeMax=${encodeURIComponent(t1.toISOString())}`);
-    gEventos = (j && j.items) || []; gErro = ''; }catch(x){ gErro = x.message || String(x); }
+    const q = `/events?singleEvents=true&orderBy=startTime&maxResults=150&timeMin=${encodeURIComponent(t0.toISOString())}&timeMax=${encodeURIComponent(t1.toISOString())}`;
+    const cals = ['primary'].concat(gFamilia() ? [gFamilia()] : []), out = [];
+    for(const c of cals){ const j = await gApi('calendars/' + encodeURIComponent(c) + q); ((j && j.items) || []).forEach(e => { e._cal = c; out.push(e); }); }
+    gEventos = out; gErro = ''; }catch(x){ gErro = x.message || String(x); }
   if(currentScreen === 'escolha') renderEscolha(); else renderPrivado(privAreaAtual);
 }
 function gEvento(x){
@@ -7265,10 +7269,14 @@ function gEvento(x){
 }
 async function gEnviar(area, id){
   const it = ((privDados[area] || {}).itens || []).find(x => x.id === id); if(!it || !gLigado()) return;
-  try{ const g = await gApi('calendars/primary/events', {method: 'POST', body: JSON.stringify(gEvento(it))}); it.gid = g.id; await privGuardar(area); gAtualizar(); }catch(x){ alert(x.message || x); }
+  try{ const cal = gCal(area), g = await gApi('calendars/' + encodeURIComponent(cal) + '/events', {method: 'POST', body: JSON.stringify(gEvento(it))}); it.gid = g.id; it.gcal = cal; await privGuardar(area); gAtualizar(); }catch(x){ alert(x.message || x); }
 }
-async function gApagar(gid){ return gApi('calendars/primary/events/' + encodeURIComponent(gid), {method: 'DELETE'}); }
+async function gApagar(gid, cal){ if(!cal){ const e = (gEventos || []).find(x => x.id === gid); cal = e && e._cal; } return gApi('calendars/' + encodeURIComponent(cal || 'primary') + '/events/' + encodeURIComponent(gid), {method: 'DELETE'}); }
 async function gApagarSo(gid){ if(!confirm('Apagar este compromisso do Google Calendar?')) return; try{ await gApagar(gid); gAtualizar(); }catch(x){ alert(x.message || x); } }
+function gFamHtml(){ const f = gFamilia();
+  return `<details class="card"><summary style="cursor:pointer;"><b>👨‍👩‍👦 Calendário da família</b> <span style="font-size:12px;color:var(--ink-soft);">${f ? '✅ ligado' : 'opcional'}</span></summary>
+    <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0;">Os compromissos e consultas dos filhos vão para o calendário «Family» do Google, que eles também veem no telemóvel. O resto fica no seu calendário.</div>
+    <input id="g-fam" value="${rpEsc(f)}" placeholder="ID do calendário (…@group.calendar.google.com)" style="${PRIV_ST}"><button class="btn-primary" style="margin:8px 0 0;" onclick="privCampo('pessoal','cfg','gfam',privVal('g-fam')).then(()=>{gEventos=null;renderPrivado('pessoal')})">Guardar</button></details>`; }
 async function gGuardarCliente(){ const v = privVal('g-cli'); if(!/\.apps\.googleusercontent\.com$/.test(v)) return alert('O ID tem de acabar em .apps.googleusercontent.com'); await privCampo('pessoal', 'cfg', 'gclient', v); renderPrivado('pessoal'); }
 
 // ---------------- Agenda (mãe) ----------------
@@ -7302,9 +7310,9 @@ function privAgendaHtml(){
         <li>Em <b>Ecrã de consentimento OAuth</b>: tipo <b>Externo</b>, nome da app «Conceição», o seu email; em <b>Utilizadores de teste</b> junte o seu email Google.</li>
         <li>Em <b>Credenciais › Criar credenciais › ID de cliente OAuth</b>: tipo <b>Aplicação Web</b>. Em <b>Origens JavaScript autorizadas</b> ponha: <code>https://escola3ssabersentirser-stack.github.io</code></li>
         <li>Copie o <b>ID de cliente</b> (acaba em <i>.apps.googleusercontent.com</i>) e cole aqui.</li></ol>
-      <input id="g-cli" placeholder="…apps.googleusercontent.com" style="${PRIV_ST}"><button class="btn-primary" style="margin:8px 0 0;" onclick="gGuardarCliente()">Guardar</button></details>`
+      <input id="g-cli" placeholder="…apps.googleusercontent.com" style="${PRIV_ST}"><button class="btn-primary" style="margin:8px 0 0;" onclick="gGuardarCliente()">Guardar</button></details>` + gFamHtml()
     : `<div class="card" style="display:flex;align-items:center;gap:10px;"><div style="flex:1;font-size:13px;">${lig ? '✅ <b>Ligado ao Google Calendar.</b> O que juntar aqui vai para o Google, com o alerta escolhido.' : '📅 Google Calendar <b>desligado</b>. A ligação dura 1 hora de cada vez.'}${gErro ? `<div style="color:#C62828;font-size:12px;">${rpEsc(gErro)}</div>` : ''}</div>
-       ${lig ? `<button class="econ-btn" style="margin:0;" onclick="gAtualizar()">↻</button>` : `<button class="btn-primary" style="margin:0;width:auto;padding:9px 14px;" onclick="gLigar()">Ligar ao Google</button>`}</div>`;
+       ${lig ? `<button class="econ-btn" style="margin:0;" onclick="gAtualizar()">↻</button>` : `<button class="btn-primary" style="margin:0;width:auto;padding:9px 14px;" onclick="gLigar()">Ligar ao Google</button>`}</div>` + gFamHtml();
   const E = privEventos(45), D = {}; E.forEach(x => (D[x.data] = D[x.data] || []).push(x));
   const lista = Object.keys(D).length ? Object.keys(D).map(d => `<div class="card"><b style="color:${d === privHoje() ? '#C62828' : 'var(--navy)'};text-transform:capitalize;">${d === privHoje() ? 'Hoje · ' : ''}${new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b>${D[d].map(x => privEventoLinha(x, true)).join('')}</div>`).join('')
     : '<div class="card" style="font-size:13px;color:var(--ink-soft);">Nada marcado nas próximas semanas.</div>';
