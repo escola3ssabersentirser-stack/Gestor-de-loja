@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Conceição</title>
-<link rel="manifest" href="manifest.webmanifest?v=8">
-<link rel="icon" type="image/png" href="favicon.png?v=8">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=8">
+<link rel="manifest" href="manifest.webmanifest?v=9">
+<link rel="icon" type="image/png" href="favicon.png?v=9">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Conceição">
 <meta name="theme-color" content="#12506B">
@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
+  @font-face{font-family:'Playfair Display';font-style:normal;font-weight:700;font-display:swap;src:url(playfair-700.woff2) format('woff2');}
   :root{
     --navy:#12506B;
     --navy-dark:#0B3346;
@@ -687,7 +688,9 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   <!-- ===================== LOGIN ===================== -->
   <div id="login-screen" class="login-screen">
     <div class="login-brand">
-      <h1 aria-label="Conceição Alves" style="display:grid;grid-template-columns:repeat(9,1.05em);grid-auto-rows:1.05em;justify-content:center;font-family:Georgia,'Times New Roman',serif;font-size:30px;letter-spacing:0;margin:4px auto 10px;line-height:1.05em;text-align:center;"><span style="grid-column:1;grid-row:1;">C</span><span style="grid-column:2;grid-row:1;">O</span><span style="grid-column:3;grid-row:1;">N</span><span style="grid-column:4;grid-row:1;">C</span><span style="grid-column:5;grid-row:1;">E</span><span style="grid-column:6;grid-row:1;">I</span><span style="grid-column:7;grid-row:1;">Ç</span><span style="grid-column:8;grid-row:1;color:#E3C35A;">Ã</span><span style="grid-column:9;grid-row:1;">O</span><span style="grid-column:8;grid-row:2;color:#E3C35A;">L</span><span style="grid-column:8;grid-row:3;color:#E3C35A;">V</span><span style="grid-column:8;grid-row:4;color:#E3C35A;">E</span><span style="grid-column:8;grid-row:5;color:#E3C35A;">S</span></h1>
+      <h1 aria-label="Conceição Alves" style="margin:2px 0 0;font-family:'Playfair Display',Georgia,'Times New Roman',serif;font-weight:700;font-size:40px !important;letter-spacing:.5px;line-height:1.1;">Conceição</h1>
+      <div aria-hidden="true" style="width:120px;height:2px;background:#D6B252;margin:8px auto 6px;"></div>
+      <div aria-hidden="true" style="font-family:Georgia,'Times New Roman',serif;color:#D6B252;font-size:16px;letter-spacing:9px;padding-left:9px;margin-bottom:10px;">ALVES</div>
       <p class="login-nome">Loja 747 · Viana do Castelo – Portuzelo</p>
       <p class="login-tag">Gestão e comunicação da equipa</p>
     </div>
@@ -736,7 +739,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
     <div class="topbar">
       <div class="topbar-left">
         <button class="menu-btn btn-topo-home" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
-        <img id="header-logo" src="icon-192.png?v=8" alt="Liderança 3S" style="width:40px;height:40px;border-radius:10px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.25);">
+        <img id="header-logo" src="icon-192.png?v=9" alt="Liderança 3S" style="width:40px;height:40px;border-radius:10px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.25);">
         <div>
           <div class="who">Bem-vinda</div>
           <div class="name" id="header-name">—</div>
@@ -1722,7 +1725,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-dourado-nome';
+const APP_V='2026-12-12-icone-classico';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -7168,7 +7171,7 @@ function renderEscolha(){
   if(t) t.textContent = 'Início';
   const h = new Date().getHours(), ola = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
   const C = [['priv:pessoal', '👤', 'Pessoal', 'Agenda, finanças, objetivos e ferramentas'], ['dashboard', '🏪', 'Loja 747', 'Vendas, quebras, RH, formação e supervisão'], ['priv:filhos', '👦', 'Filhos', 'BI de cada um, evolução, escala e despesas']];
-  w.innerHTML = `<div style="text-align:center;margin:8px 0 16px;"><img src="icon-192.png?v=8" alt="" width="64" height="64" style="border-radius:18px;"><div style="font-size:22px;font-weight:900;color:var(--navy);margin-top:8px;">${ola}, Conceição</div><div style="font-size:13px;color:var(--ink-soft);">O que quer abrir?</div></div>
+  w.innerHTML = `<div style="text-align:center;margin:8px 0 16px;"><img src="icon-192.png?v=9" alt="" width="64" height="64" style="border-radius:18px;"><div style="font-size:22px;font-weight:900;color:var(--navy);margin-top:8px;">${ola}, Conceição</div><div style="font-size:13px;color:var(--ink-soft);">O que quer abrir?</div></div>
 `
     + `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">${C.map(([id, ic, l]) => `<button type="button" onclick="selectMenu('${id}','${l}')" style="all:unset;box-sizing:border-box;cursor:pointer;height:96px;border-radius:16px;background:var(--paper);border:1px solid var(--line);box-shadow:0 2px 6px rgba(11,51,70,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;"><span style="font-size:30px;line-height:1;">${ic}</span><span style="font-size:13px;font-weight:800;color:var(--navy);">${l}</span></button>`).join('')}</div><div id="priv-alertas">${privAlertasHtml()}</div>`;
 }
@@ -20860,7 +20863,7 @@ function logo3SDataURL(nome, tam, maskable){ const cv = document.createElement('
 function aplicarIconePessoal(nomeCompleto){
   // o ícone da app é sempre o logótipo «Liderança 3S · Conceição Alves» dos ficheiros icon-*.png (manifest.webmanifest):
   // o Android só instala o ícone a partir do manifesto em ficheiro, por isso já não se troca por imagens geradas.
-  try{ const hl = document.getElementById('header-logo'); if(hl && !/icon-192/.test(hl.getAttribute('src') || '')) hl.src = 'icon-192.png?v=8';
+  try{ const hl = document.getElementById('header-logo'); if(hl && !/icon-192/.test(hl.getAttribute('src') || '')) hl.src = 'icon-192.png?v=9';
     let mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(!mt){ mt = document.createElement('meta'); mt.name = 'apple-mobile-web-app-title'; document.head.appendChild(mt); } mt.content = 'Conceição'; }catch(e){}
 }
 
