@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-checklist-yre1516';
+const APP_V='2026-12-12-checklist-ymb';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15531,7 +15531,7 @@ async function horBlocoEquipa(){
 // ---------- Checklist diário da Equipa de Gerência (igual à folha em papel: uma coluna por pessoa + prazo + validação final) ----------
 const GER_CHECK = [
   ['Abertura', '☀️', ['Cumprimentar a equipa', 'Realizar reunião Bom Dia', 'Transmitir objetivos e prioridades', 'Verificar câmaras e e-mail de validades', 'Validar mapas de produção', 'Verificar roturas na loja', 'Verificar roturas em Frescos', 'Fazer fotos às 08h00', 'Fazer fotos às 11h30', 'Garantir listas de reposição', 'Verificar limpeza', 'Garantir parque limpo', 'Garantir ecopontos limpos', 'Ter pessoa na torre', 'Verificar cacifos', 'Verificar limpeza de parque (manhã)', 'Validar recall', 'Verificar email de validades', 'Garantir impressão de preços', 'Tiras de cross-merchandising'], 'Começar o dia com a loja no seu melhor!'],
-  ['Fecho', '🌙', ['Validar higienizações', 'Validar rotina de validades', 'Validar sem stock', 'Validar OSA', 'Verificar quebras', 'Verificar temperaturas', 'Verificar casas de banho', 'Confirmar limpeza e organização geral', 'Enviar vendas', 'Registar ocorrências', 'Confirmar tarefas pendentes', 'Contar o cofre', 'Fazer fotos às 14h00', 'Fazer fotos às 18h00', 'Ver a YRE001441 (noite)', 'Ver a YRE00796', 'Ver a YRE001516'], 'Encerrar bem, para um novo dia ainda melhor!'],
+  ['Fecho', '🌙', ['Validar higienizações', 'Validar rotina de validades', 'Validar sem stock', 'Validar OSA', 'Verificar quebras', 'Verificar temperaturas', 'Verificar casas de banho', 'Confirmar limpeza e organização geral', 'Enviar vendas', 'Registar ocorrências', 'Confirmar tarefas pendentes', 'Contar o cofre', 'Fazer fotos às 14h00', 'Fazer fotos às 18h00', 'Ver a YRE001441 (noite)', 'Ver a YRE00796', 'Ver a YRE001516', 'Ver a YMB00009 (2006, 2007, 2009 e 2010)'], 'Encerrar bem, para um novo dia ainda melhor!'],
   ['Gestão e Planeamento', '⚙️', ['Dar baixa do economato', 'Fazer pedido de economato', 'Enviar email pendentes manutenção', 'Fazer horários (até dia 15)', 'Fazer simulador (até dia 15)', 'Fazer planogramas', 'Fazer inventários diários', 'Validar trocas de horário', 'Ver e planear formação'], 'Organizar hoje, para um amanhã melhor.'],
   ['Controlo e Verificações Diárias', '🔍', ['Verificar rastreabilidades todos os dias', 'Verificar roturas manhã', 'Verificar listas manhã', 'Mapa de roturas da Dona Rosa'], 'Garantir o bom funcionamento da loja.']];
 const GER_V = '#1F5A2E', GER_CLARO = '#E4F0D6', GER_LINHA = '#CFE3BC';
