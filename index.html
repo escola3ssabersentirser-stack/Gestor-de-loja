@@ -1723,7 +1723,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-roda-desenhada';
+const APP_V='2026-12-12-menos-codigos';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -5686,6 +5686,7 @@ async function login(){
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('header-name').textContent = currentUser.name;
     guardarSessaoAtiva();
+    if(souDona() && !privChave) await privTentarCodigo(codigo);
     entrarNaTelaInicial();
     if(r.temporario) setTimeout(() => mudarMeuCodigo(true, codigo), 400);
   }catch(e){
@@ -5755,7 +5756,7 @@ function entrarComCodigoDemo(){
 
 
 
-function logout(){ if(privModo === 'filho'){ location.reload(); return; }
+function logout(){ if(privModo === 'filho'){ privIDB('del', 'filho').then(() => location.reload()); return; }
   currentUser = null;
   foundColaborador = null;
   avisoAniversarioMostrado = false;
@@ -7108,6 +7109,29 @@ const NAV_TEMA_COR = {
   'Auditorias':'sales', 'Atendimento ao Cliente':'loss', 'Supervisão':'absence'
 };
 
+// ---------------- Lembrar a chave neste aparelho (para não pedir códigos a toda a hora) ----------------
+// A chave fica no próprio telemóvel (IndexedDB), como objeto não exportável: não sai do aparelho nem vai para o servidor.
+function privIDB(op, chave, valor){
+  return new Promise(res => { try{ const rq = indexedDB.open('conceicao_app', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('chaves');
+    rq.onsuccess = () => { try{ const tx = rq.result.transaction('chaves', op === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('chaves'), r = op === 'get' ? st.get(chave) : op === 'del' ? st.delete(chave) : st.put(valor, chave);
+      r.onsuccess = () => res(op === 'get' ? r.result : true); r.onerror = () => res(null); }catch(e){ res(null); } }; rq.onerror = () => res(null); }catch(e){ res(null); } });
+}
+async function privTentarCodigo(codigo){
+  try{ const R = await sb('loja_privado?id=eq._codigo&select=sal,iv,dados'), r = R && R[0]; if(!r || !codigo) return false;
+    const k = await privDerivar(codigo, privDeB64(r.sal)); await privDecifrar(r, k); privChave = {k, sal: r.sal}; await privIDB('put', 'mae', privChave); return true; }catch(e){ return false; }
+}
+async function privChaveLembrada(){
+  const g = await privIDB('get', 'mae'); if(!g || !g.k) return false;
+  try{ const R = await sb('loja_privado?id=eq._codigo&select=sal,iv,dados'), r = R && R[0]; if(!r || r.sal !== g.sal) return false; await privDecifrar(r, g.k); privChave = {k: g.k, sal: g.sal}; return true; }catch(e){ return false; }
+}
+async function privFilhoLembrado(){
+  const g = await privIDB('get', 'filho'); if(!g || !g.fk) return false;
+  try{ const F = await sb('loja_privado?id=eq.filhos&select=iv,dados'); privDados.filhos = F && F[0] ? await privDecifrar(F[0], g.fk) : {itens: []};
+    privFK = g.fk; privChave = {filho: g.nome}; privMigrar(); privAba.filhos = 'bi:' + Math.max(0, privFilhos().findIndex(n => impNorm(n) === impNorm(g.nome))); return true; }catch(e){ return false; }
+}
+// ao abrir a app no telemóvel do filho: entra logo na área dele
+setTimeout(async () => { try{ if(currentUser) return; const g = await privIDB('get', 'filho'); if(g && g.fk && !currentUser) privEntrarFilho(); }catch(e){} }, 300);
+
 // ===================== A MINHA APP: PESSOAL E FILHOS (só a dona e, com código próprio, um filho) =====================
 // Tudo sai do telemóvel já cifrado (AES-GCM). Pessoal: chave do código da mãe. Filhos: chave própria, aberta pela mãe ou pelo filho com acesso.
 let privChave = null, privDados = {}, privAba = {pessoal: 'agenda', filhos: 'bi:0'};
@@ -7164,7 +7188,8 @@ async function renderPrivado(area){
   if(t) t.textContent = privModo === 'filho' ? '⭐ Área dos filhos' : area === 'filhos' ? '👦 Filhos' : '👤 Pessoal';
   const trocar = privModo === 'filho' ? '' : privTiles([['escolha', '🏠', 'Início'], ['pessoal', '👤', 'Pessoal'], ['loja', '🏪', 'Loja'], ['filhos', '👦', 'Filhos']], area, a => a === 'escolha' ? `selectMenu('escolha','Início')` : a === 'loja' ? `selectMenu('dashboard','Dashboard')` : `selectMenu('priv:${a}','${a}')`, 4);
   if(privModo === 'filho' && !privFK){
-    w.innerHTML = `<div class="card"><b style="font-size:15px;">🔒 Área dos filhos</b><div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">Escreve o código que a mãe te deu.</div>
+    if(!privFilhoTentado){ privFilhoTentado = true; w.innerHTML = '<div class="card">A abrir…</div>'; if(await privFilhoLembrado()) return renderPrivado('filhos'); }
+    w.innerHTML = `<div class="card"><b style="font-size:15px;">🔒 Área dos filhos</b><div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">Escreve o código que a mãe te deu. Só é preciso uma vez neste telemóvel.</div>
       <input id="priv-c1" type="password" autocomplete="off" placeholder="Código" style="${PRIV_ST}font-size:16px;">
       <div id="priv-erro" style="color:#C62828;font-size:12.5px;margin-top:6px;"></div><button class="btn-primary" style="margin:10px 0 0;" onclick="privAbrirFilho()">Entrar</button>
       <p class="login-note" style="cursor:pointer;text-decoration:underline;margin-top:10px;" onclick="location.reload()">‹ Voltar à entrada</p></div>`;
@@ -7172,10 +7197,11 @@ async function renderPrivado(area){
   if(privModo !== 'filho' && !souDona()){ w.innerHTML = '<div class="card">Esta área é só da Conceição.</div>'; return; }
   if(!privChave && privModo !== 'filho'){
     w.innerHTML = trocar + '<div class="card">A abrir…</div>';
+    if(await privChaveLembrada()) return renderPrivado(area);
     const R = await sb('loja_privado?id=eq._codigo&select=id').catch(() => null);
     const novo = !(R && R.length), inp = (id, ph) => `<input id="${id}" type="password" autocomplete="off" placeholder="${ph}" style="${PRIV_ST}font-size:16px;">`;
     w.innerHTML = trocar + `<div class="card"><b style="font-size:15px;">🔒 ${novo ? 'Crie o seu código' : 'Escreva o seu código'}</b>
-      <div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">${novo ? 'As áreas Pessoal e Filhos ficam fechadas com este código. Sem ele ninguém as lê. <b>Guarde-o bem: se o esquecer, não há forma de recuperar o que lá estiver.</b>' : 'O código só fica guardado enquanto a app estiver aberta.'}</div>
+      <div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">${novo ? 'As áreas Pessoal e Filhos ficam fechadas com este código. Sem ele ninguém as lê. <b>Guarde-o bem: se o esquecer, não há forma de recuperar o que lá estiver.</b>' : 'Só pede este código uma vez neste telemóvel. Depois abre sozinho quando entrar com o seu número.'}</div>
       ${inp('priv-c1', 'Código')}${novo ? inp('priv-c2', 'Repetir o código') : ''}
       <div id="priv-erro" style="color:#C62828;font-size:12.5px;margin-top:6px;"></div>
       <button class="btn-primary" style="margin:10px 0 0;" onclick="privAbrirCodigo(${novo})">${novo ? 'Criar e abrir' : 'Abrir'}</button></div>`;
@@ -7332,7 +7358,7 @@ function privEventoLinha(x, mae){
   return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);"><div style="width:5px;align-self:stretch;border-radius:3px;background:${g ? '#9AA8B0' : c[3]};"></div><div style="width:40px;font-size:12.5px;font-weight:800;color:var(--navy);">${rpEsc(x.hora || '—')}</div>
     <div style="flex:1;min-width:0;"><b style="font-size:13.5px;">${g ? '' : c[1] + ' '}${rpEsc(x.titulo)}</b><div style="font-size:11.5px;color:${atraso ? '#C62828' : 'var(--ink-soft)'};">${[atraso ? '⏰ em atraso desde ' + privDia(x.data) : '', x.para && x.para !== 'Eu' ? '👦 ' + x.para : '', g ? '📅 Google' : x.gid ? '📅 também no Google' : '', x.alerta && x.alerta !== '0' ? '🔔 ' + ((PRIV_ALERTAS.find(a => a[0] === String(x.alerta)) || [])[1] || '') : '', x.nota].filter(Boolean).map(rpEsc).join(' · ')}</div></div>${acoes}</div>`;
 }
-let privAgSub = 'mes', privAgMes = '', privAgDia = '';
+let privFilhoTentado = false, privAgSub = 'mes', privAgMes = '', privAgDia = '';
 function privCad(){ const p = privDados.pessoal = privDados.pessoal || {itens: []}; p.cad = p.cad || {mes: {}, ano: {}}; return p.cad; }
 async function privCadGuardar(tipo, chave, campos){
   const C = privCad(), o = C[tipo][chave] = C[tipo][chave] || {};
@@ -7832,7 +7858,7 @@ async function privAbrirFilho(){
   const e = document.getElementById('priv-erro'), c1 = (document.getElementById('priv-c1') || {}).value || '', erro = t => { if(e) e.textContent = t; };
   try{ const R = await sb('loja_privado?id=eq._fk_filho&select=sal,iv,dados'), r = R && R[0]; if(!r) return erro('Ainda não há acesso criado. Peça à mãe.');
     const k = await privDerivar(c1, privDeB64(r.sal)); let o; try{ o = await privDecifrar(r, k); }catch(x){ return erro('Código errado.'); }
-    privFKraw = privDeB64(o.k); privFK = await privImportFK(privFKraw); privChave = {filho: o.nome};
+    privFKraw = privDeB64(o.k); privFK = await privImportFK(privFKraw); privChave = {filho: o.nome}; await privIDB('put', 'filho', {fk: privFK, nome: o.nome});
     const F = await sb('loja_privado?id=eq.filhos&select=iv,dados'); privDados.filhos = F && F[0] ? await privDecifrar(F[0], privFK) : {itens: []};
     privMigrar(); privAba.filhos = 'bi:' + Math.max(0, privFilhos().findIndex(n => impNorm(n) === impNorm(o.nome))); renderPrivado('filhos');
   }catch(x){ console.error('priv', x); erro('Não consegui abrir: ' + (x.message || x)); }
@@ -7861,6 +7887,7 @@ async function privAbrirCodigo(novo){
       try{ await privDecifrar(r, k); }catch(x){ return erro('Código errado.'); }
       privChave = {k, sal: r.sal};
     }
+    await privIDB('put', 'mae', privChave);
     renderPrivado(privAreaAtual);
   }catch(x){ console.error('priv', x); erro('Não consegui abrir: ' + (x.message || x)); }
 }
