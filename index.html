@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-13-checklist-melhor';
+const APP_V='2026-12-13-ferias-feriados-pd';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -17632,7 +17632,7 @@ function ferFeriados(ano){
   const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
   const P = new Date(ano, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1), r = n => impISO(new Date(P.getTime() + n * 86400000));
   const F = {[r(-47)]: 'Carnaval', [r(-2)]: 'Sexta-feira Santa', [r(0)]: 'Páscoa', [r(60)]: 'Corpo de Deus'};
-  [['01-01', 'Ano Novo'], ['04-25', '25 de Abril'], ['05-01', 'Dia do Trabalhador'], ['06-10', 'Dia de Portugal'], ['08-15', 'Assunção'], ['08-20', 'Feriado municipal (Viana)'], ['10-05', 'Implantação da República'], ['11-01', 'Todos os Santos'], ['12-01', 'Restauração'], ['12-08', 'Imaculada Conceição'], ['12-25', 'Natal']].forEach(([md, n]) => F[ano + '-' + md] = n);
+  [['01-01', 'Ano Novo'], ['04-25', '25 de Abril'], ['05-01', 'Dia do Trabalhador'], ['06-10', 'Dia de Portugal'], ['08-15', 'Assunção'], ['10-05', 'Implantação da República'], ['11-01', 'Todos os Santos'], ['12-01', 'Restauração'], ['12-08', 'Imaculada Conceição'], ['12-25', 'Natal']].forEach(([md, n]) => F[ano + '-' + md] = n);
   return F;
 }
 // dias úteis de férias de um período (sem fins de semana nem feriados)
@@ -17679,7 +17679,7 @@ async function ferDesenhar(tent){
     <div class="card"><b style="font-size:14px;">📅 Mapa do ano</b><div style="font-size:11px;color:var(--ink-soft);margin:2px 0 8px;">🟩 há férias · 🟧 no limite · 🟥 acima de 10% · laranja-claro feriado · cinzento fim de semana. Toque num dia com férias para ver quem.</div>${cal}<div id="fer-dia"></div></div>
     ${secs.map(sec => { const L = G[sec].sort((a, b) => String(a.nome).localeCompare(String(b.nome))), sm = L.filter(p => !p.dias.length).length;
       return `<details class="card" style="padding:4px 12px;margin-bottom:8px;" ${ferAberto && L.some(p => p.num === ferAberto) ? 'open' : ''}><summary style="padding:10px 0;cursor:pointer;font-size:14.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);font-size:12.5px;">· ${L.length}${sm ? ` · <span style="color:#B4231A;">${sm} sem férias</span>` : ''}</span></summary>${L.map(linha).join('')}</details>`; }).join('')}
-    ${dona ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Toque num nome para marcar as férias (até 4 períodos). Fins de semana e feriados não contam.</div>' : ''}`;
+    ${dona ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Toque num nome para marcar as férias (até 4 períodos). Fins de semana e feriados (os do calendário Pingo Doce) não contam.</div>' : ''}`;
 }
 function ferVerDia(iso){ const L = (ferCache.porDia[iso] || []), el = document.getElementById('fer-dia'); if(!el) return;
   el.innerHTML = `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#EEF2F7;font-size:12.5px;"><b>${new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b> · ${L.length} de férias${L.length > ferCache.lim ? ' <b style="color:#C62828;">(acima de 10%)</b>' : ''}<br>${L.map(p => rpEsc(p.nome) + ' <span style="color:var(--ink-soft);">(' + rpEsc(p.sec) + ')</span>').join('<br>')}</div>`; }
