@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-13-ferias-feriados-pd';
+const APP_V='2026-12-13-abertura-takeaway';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -17723,9 +17723,10 @@ async function cartBlocoAno(){
   const ano = cartAno;
   const C = {}; (CC || []).forEach(c => C[String(c.codigo).toUpperCase()] = c);
   const min = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-  const turno = cod => { const c = C[cod]; if(!c) return null; const e = min(c.entrada), s = min(c.saida); if(e == null || s == null) return null;
+  // Take-Away / Pronto a Comer: entrar às 7h, 8h ou 9h também é abertura
+  const turno = (cod, sec) => { const c = C[cod]; if(!c) return null; const ta = /take|pronto/i.test(sec || ''); const e = min(c.entrada), s = min(c.saida); if(e == null || s == null) return null;
     const p1 = min(c.pausa_ini), p2 = min(c.pausa_fim), pausa = (p1 != null && p2 != null) ? ((p2 - p1 + 1440) % 1440) : 0, horas = (((s - e + 1440) % 1440) - pausa) / 60;
-    const t = e >= 21 * 60 ? 'noite' : e < 8 * 60 ? 'abertura' : (s >= 21 * 60 || s < e) ? 'fecho' : 'meio'; return {t, horas}; };
+    const t = e >= 21 * 60 ? 'noite' : (e < 8 * 60 || (ta && e <= 9 * 60)) ? 'abertura' : (s >= 21 * 60 || s < e) ? 'fecho' : 'meio'; return {t, horas}; };
   const tipo = c => c === 'FO' ? 'folga' : c === 'F' ? 'ferias' : c === 'A' ? 'ausencia' : c === 'LP' ? 'lp' : 'trab';
   const dia = {}, nomes = {}; // numero -> {iso: [codigo, secao]}
   L.filter(x => String(x.mes).startsWith(ano)).forEach(x => { nomes[x.numero] = x.nome; const D = dia[x.numero] = dia[x.numero] || {};
@@ -17735,7 +17736,7 @@ async function cartBlocoAno(){
   Object.entries(dia).forEach(([num, D]) => Object.entries(D).forEach(([iso, [c, sec]]) => {
     const k = sec + '|' + num, o = R[k] = R[k] || Object.assign({sec, num, nome: nomes[num], meses: new Set()}, Object.fromEntries(K.map(x => [x, 0])));
     o.meses.add(Number(iso.slice(5, 7))); let ct = tipo(c);
-    if(ct === 'trab'){ const t = turno(c); if(t){ o[t.t]++; o.dias++; o.horas += t.horas; } else ct = 'outro'; } else o[ct]++;
+    if(ct === 'trab'){ const t = turno(c, sec); if(t){ o[t.t]++; o.dias++; o.horas += t.horas; } else ct = 'outro'; } else o[ct]++;
     const wd = new Date(iso + 'T12:00:00').getDay();
     if(wd === 6){ if(ct === 'trab') o.sab_trab++; if(ct === 'folga') o.sab_folga++;
       const dom = D[isoMais(iso, 1)]; if(dom){ const cd = tipo(dom[0]); if(ct !== 'trab' && ct !== 'outro' && cd !== 'trab') o.fds_nao++; if(ct === 'folga' && cd === 'folga') o.fds_folga++; } }
