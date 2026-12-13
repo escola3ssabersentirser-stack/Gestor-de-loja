@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-12-sem-avaliacoes-aqui';
+const APP_V='2026-12-13-ferias-pastas';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -17606,22 +17606,106 @@ function rhAbrir(id, manter){
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   d.style.display = 'block'; d.style.marginTop = '0'; ov.querySelector('#rh-ov-corpo').appendChild(d);
   if(id === 'cart' && typeof cartDesenhar === 'function') cartDesenhar();
+  if(id === 'fer') ferDesenhar();
 }
 // ===== Cartões RH por secção — contas do ano a partir dos horários mensais (folhas «Plano» e «Horário») =====
 let cartDados = null, cartSec = null;
 let cartModo = 'pessoa', cartBusca = '';
+// ===== Férias por ano (pastas 2026 / 2027): até 4 períodos por pessoa, máximo 10% da loja de férias no mesmo dia =====
+let ferAno = String(new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()), ferAberto = '', ferCache = null;
+function ferFeriados(ano){
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const P = new Date(ano, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1), r = n => impISO(new Date(P.getTime() + n * 86400000));
+  const F = {[r(-47)]: 'Carnaval', [r(-2)]: 'Sexta-feira Santa', [r(0)]: 'Páscoa', [r(60)]: 'Corpo de Deus'};
+  [['01-01', 'Ano Novo'], ['04-25', '25 de Abril'], ['05-01', 'Dia do Trabalhador'], ['06-10', 'Dia de Portugal'], ['08-15', 'Assunção'], ['08-20', 'Feriado municipal (Viana)'], ['10-05', 'Implantação da República'], ['11-01', 'Todos os Santos'], ['12-01', 'Restauração'], ['12-08', 'Imaculada Conceição'], ['12-25', 'Natal']].forEach(([md, n]) => F[ano + '-' + md] = n);
+  return F;
+}
+// dias úteis de férias de um período (sem fins de semana nem feriados)
+function ferDias(de, ate, F){ const L = []; if(!de || !ate || ate < de) return L; const d = new Date(de + 'T12:00:00'), fim = new Date(ate + 'T12:00:00');
+  while(d <= fim){ const iso = impISO(d), wd = d.getDay(); if(wd && wd !== 6 && !F[iso]) L.push(iso); d.setDate(d.getDate() + 1); } return L; }
+async function ferCarregar(){
+  const [C, R] = await Promise.all([sb('loja_colaboradores?select=numero_pessoal,nome,secao,no_quadro&order=nome').catch(() => []), sb(`loja_ferias?ano=eq.${ferAno}&select=*`).catch(() => [])]);
+  const temQ = (C || []).some(c => c.no_quadro), pes = (C || []).filter(c => c.numero_pessoal && (temQ ? c.no_quadro : c.no_quadro !== false));
+  const M = {}; (R || []).forEach(r => M[r.numero] = r); const F = ferFeriados(Number(ferAno));
+  const P = pes.map(c => { const r = M[c.numero_pessoal] || {periodos: [], direito: 22, atraso: 0}; const dias = (r.periodos || []).flatMap(([a, b]) => ferDias(a, b, F));
+    return {num: c.numero_pessoal, nome: c.nome, sec: c.secao || 'Sem secção', periodos: r.periodos || [], direito: Number(r.direito) || 22, atraso: Number(r.atraso) || 0, dias: [...new Set(dias)].sort()}; });
+  const porDia = {}; P.forEach(p => p.dias.forEach(d => (porDia[d] = porDia[d] || []).push(p)));
+  ferCache = {P, porDia, F, lim: Math.max(1, Math.floor(P.length * 0.10))}; return ferCache;
+}
+async function ferDesenhar(tent){
+  const w = document.getElementById('fer-wrap'); if(!w){ if((tent || 0) < 60) setTimeout(() => ferDesenhar((tent || 0) + 1), 250); return; }
+  w.innerHTML = '<div class="card">A carregar…</div>';
+  const {P, porDia, F, lim} = await ferCarregar(), dona = souDona(), ano = Number(ferAno);
+  const anos = [String(new Date().getFullYear()), String(new Date().getFullYear() + 1)];
+  const pastas = `<div style="display:flex;gap:8px;margin-bottom:10px;">${anos.map(a => `<button type="button" onclick="ferAno='${a}';ferAberto='';ferDesenhar()" style="flex:1;cursor:pointer;font-family:inherit;border-radius:12px;padding:10px 8px;border:1.5px solid ${a === ferAno ? '#12506B' : 'var(--line)'};background:${a === ferAno ? '#12506B' : '#fff'};color:${a === ferAno ? '#fff' : 'var(--ink)'};font-weight:800;font-size:15px;">${a === ferAno ? '📂' : '📁'} Férias ${a}</button>`).join('')}</div>`;
+  const marc = P.reduce((t, p) => t + p.dias.length, 0), dir = P.reduce((t, p) => t + p.direito + p.atraso, 0), semNada = P.filter(p => !p.dias.length).length;
+  const acima = Object.entries(porDia).filter(([, L]) => L.length > lim).sort();
+  const atrasoAviso = ano === new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0) ? P.filter(p => p.atraso > 0 && p.dias.filter(d => d <= ano + '-04-30').length < p.atraso) : [];
+  const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  // calendário do ano: um quadradinho por dia, cor pela quantidade de pessoas de férias
+  const cal = MES.map((m, mi) => { const nd = new Date(ano, mi + 1, 0).getDate();
+    return `<div style="display:flex;align-items:center;gap:4px;margin-bottom:3px;"><span style="width:28px;font-size:10.5px;font-weight:700;color:var(--ink-soft);">${m}</span><div style="display:grid;grid-template-columns:repeat(31,1fr);gap:1px;flex:1;">${Array.from({length: 31}, (_, d) => { if(d >= nd) return '<span></span>';
+      const iso = `${ano}-${String(mi + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`, wd = new Date(iso + 'T12:00:00').getDay(), n = (porDia[iso] || []).length;
+      const bg = F[iso] ? '#F2B36B' : (wd === 0 || wd === 6) ? '#E9ECEF' : n > lim ? '#C62828' : n === lim ? '#E8A33D' : n ? '#7FB38A' : '#fff';
+      return `<span title="${iso}${F[iso] ? ' · ' + F[iso] : ''}${n ? ' · ' + n + ' de férias' : ''}" onclick="${n ? `ferVerDia('${iso}')` : ''}" style="height:14px;border-radius:2px;border:1px solid #E3E6EA;background:${bg};${n ? 'cursor:pointer;' : ''}font-size:8px;color:#fff;text-align:center;line-height:13px;">${n > lim ? n : ''}</span>`; }).join('')}</div></div>`; }).join('');
+  const G = {}; P.forEach(p => (G[p.sec] = G[p.sec] || []).push(p));
+  const secs = Object.keys(G).sort((x, y) => ((CART_ORD.indexOf(x) + 1) || 99) - ((CART_ORD.indexOf(y) + 1) || 99) || x.localeCompare(y));
+  const linha = p => { const tot = p.direito + p.atraso, falta = tot - p.dias.length, ab = ferAberto === p.num;
+    return `<div style="border-top:1px solid var(--line);padding:7px 0;"><div onclick="ferAberto=${ab ? "''" : `'${p.num}'`};ferDesenhar()" style="display:flex;align-items:center;gap:8px;cursor:pointer;"><b style="flex:1;font-size:13.5px;">${rpEsc(p.nome)}</b>
+      <span style="font-size:12px;font-weight:800;color:${falta > 0 ? '#B4231A' : falta < 0 ? '#C77F12' : '#2E7D46'};">${p.dias.length}/${tot}</span><span style="font-size:12px;color:var(--ink-soft);">${ab ? '▲' : '▼'}</span></div>
+      ${p.periodos.length ? `<div style="font-size:11.5px;color:var(--ink-soft);">${p.periodos.map(([a, b]) => `${a.slice(8)}/${a.slice(5, 7)} a ${b.slice(8)}/${b.slice(5, 7)}`).join(' · ')}${p.atraso ? ` · ${p.atraso} dias de ${ano - 1} em atraso` : ''}</div>` : `<div style="font-size:11.5px;color:#B4231A;">Sem férias marcadas${p.atraso ? ` · ${p.atraso} dias de ${ano - 1} em atraso` : ''}</div>`}
+      ${ab ? (dona ? ferEditorHtml(p) : '') : ''}</div>`; };
+  w.innerHTML = pastas + `<div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
+      <div><div style="font-size:22px;font-weight:800;">${marc}</div><div style="font-size:11px;color:var(--ink-soft);">dias marcados de ${dir}</div></div>
+      <div><div style="font-size:22px;font-weight:800;color:${semNada ? '#B4231A' : '#2E7D46'};">${semNada}</div><div style="font-size:11px;color:var(--ink-soft);">pessoas sem férias marcadas</div></div>
+      <div><div style="font-size:22px;font-weight:800;color:${acima.length ? '#B4231A' : '#2E7D46'};">${acima.length}</div><div style="font-size:11px;color:var(--ink-soft);">dias acima de 10% (máx. ${lim})</div></div></div></div>
+    ${acima.length ? `<div class="card" style="border-left:5px solid #C62828;"><b>⚠️ Dias com mais de ${lim} pessoas de férias</b>${acima.slice(0, 20).map(([d, L]) => `<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--line);"><b>${d.slice(8)}/${d.slice(5, 7)}</b> · ${L.length}: ${L.map(p => rpEsc(String(p.nome).split(' ')[0])).join(', ')}</div>`).join('')}</div>` : ''}
+    ${atrasoAviso.length ? `<div class="card" style="border-left:5px solid #C77F12;"><b>⏰ Férias de ${ano - 1} em atraso por marcar até 30/04</b>${atrasoAviso.map(p => `<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--line);">${rpEsc(p.nome)} · ${p.atraso} dias</div>`).join('')}</div>` : ''}
+    <div class="card"><b style="font-size:14px;">📅 Mapa do ano</b><div style="font-size:11px;color:var(--ink-soft);margin:2px 0 8px;">🟩 há férias · 🟧 no limite · 🟥 acima de 10% · laranja-claro feriado · cinzento fim de semana. Toque num dia com férias para ver quem.</div>${cal}<div id="fer-dia"></div></div>
+    ${secs.map(sec => { const L = G[sec].sort((a, b) => String(a.nome).localeCompare(String(b.nome))), sm = L.filter(p => !p.dias.length).length;
+      return `<details class="card" style="padding:4px 12px;margin-bottom:8px;" ${ferAberto && L.some(p => p.num === ferAberto) ? 'open' : ''}><summary style="padding:10px 0;cursor:pointer;font-size:14.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);font-size:12.5px;">· ${L.length}${sm ? ` · <span style="color:#B4231A;">${sm} sem férias</span>` : ''}</span></summary>${L.map(linha).join('')}</details>`; }).join('')}
+    ${dona ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Toque num nome para marcar as férias (até 4 períodos). Fins de semana e feriados não contam.</div>' : ''}`;
+}
+function ferVerDia(iso){ const L = (ferCache.porDia[iso] || []), el = document.getElementById('fer-dia'); if(!el) return;
+  el.innerHTML = `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#EEF2F7;font-size:12.5px;"><b>${new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b> · ${L.length} de férias${L.length > ferCache.lim ? ' <b style="color:#C62828;">(acima de 10%)</b>' : ''}<br>${L.map(p => rpEsc(p.nome) + ' <span style="color:var(--ink-soft);">(' + rpEsc(p.sec) + ')</span>').join('<br>')}</div>`; }
+function ferEditorHtml(p){
+  const per = [0, 1, 2, 3].map(i => p.periodos[i] || ['', '']), st = 'flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;';
+  return `<div style="background:#F6F8FA;border-radius:12px;padding:10px;margin-top:8px;">${per.map(([a, b], i) => `<div style="font-size:11px;color:var(--ink-soft);margin-top:${i ? 6 : 0}px;">${i + 1}.º período</div><div style="display:flex;gap:6px;align-items:center;"><input type="date" id="fer-de${i}" value="${a}" style="${st}"><span>a</span><input type="date" id="fer-ate${i}" value="${b}" style="${st}"></div>`).join('')}
+    <div style="display:flex;gap:6px;margin-top:8px;"><label style="flex:1;font-size:11px;color:var(--ink-soft);">Direito (dias)<input type="number" id="fer-dir" value="${p.direito}" style="${st}width:100%;"></label><label style="flex:1;font-size:11px;color:var(--ink-soft);">Em atraso ${Number(ferAno) - 1}<input type="number" id="fer-atr" value="${p.atraso}" style="${st}width:100%;"></label></div>
+    <button class="btn-primary" style="margin:10px 0 0;" onclick="ferGuardar('${p.num}')">💾 Guardar férias</button></div>`;
+}
+async function ferGuardar(num){
+  if(!souDona()) return alert('Só a Conceição pode marcar férias.');
+  const per = [0, 1, 2, 3].map(i => [(document.getElementById('fer-de' + i) || {}).value || '', (document.getElementById('fer-ate' + i) || {}).value || '']).filter(([a, b]) => a || b);
+  for(const [a, b] of per){ if(!a || !b) return alert('Cada período precisa do dia «de» e do dia «até».'); if(b < a) return alert('O «até» não pode ser antes do «de».'); if(!a.startsWith(ferAno) && !b.startsWith(ferAno)) return alert('As datas têm de ser de ' + ferAno + '.'); }
+  const row = {ano: Number(ferAno), numero: num, periodos: per.sort((x, y) => x[0].localeCompare(y[0])), direito: Number((document.getElementById('fer-dir') || {}).value) || 22, atraso: Number((document.getElementById('fer-atr') || {}).value) || 0, atualizado_em: new Date().toISOString()};
+  try{ await sb('loja_ferias?on_conflict=ano,numero', {method: 'POST', body: JSON.stringify([row]), headers: {Prefer: 'resolution=merge-duplicates'}}); }catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
+  // avisa se algum dia passa os 10%
+  const {porDia, lim} = await ferCarregar(), F = ferFeriados(Number(ferAno)), meus = per.flatMap(([a, b]) => ferDias(a, b, F)), mal = meus.filter(d => (porDia[d] || []).length > lim);
+  if(mal.length) alert(`Atenção: em ${mal.length} dia(s) passa os 10% da loja de férias (máx. ${lim}): ${mal.slice(0, 8).map(d => d.slice(8) + '/' + d.slice(5, 7)).join(', ')}${mal.length > 8 ? '…' : ''}`);
+  ferDesenhar();
+}
 const CART_ORD = ['Direcção Loja','Charcut. Lactic. e Take-Away','Pronto a Comer','Frutas e Vegetais','Livre Serviço','Padaria','Peixaria','Talho','Frente de Loja','Limpeza'];
-async function blocoCartoesSecao(){
-  const [PDF, L, CC] = await Promise.all([sb('loja_cartoes_rh?select=ano,fonte,dados&order=ano.desc&limit=1').catch(() => []), impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias').catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]).then(r => r.map(x => x || []));
+async function blocoCartoesSecao(){ return `<div id="cart-box">` + await cartBlocoAno() + `</div>`; }
+// pastas por ano: 2026 (arquivo), 2027… — cada ano usa o histórico em PDF desse ano, se houver, ou os horários mensais desse ano
+let cartAno = null;
+async function cartTrocarAno(a){ cartAno = String(a); const b = document.getElementById('cart-box'); if(b) b.innerHTML = await cartBlocoAno(); }
+async function cartBlocoAno(){
+  let [PDF, L, CC] = await Promise.all([sb('loja_cartoes_rh?select=ano,fonte,dados&order=ano.desc').catch(() => []), impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias').catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]).then(r => r.map(x => x || []));
   // o histórico anual (PDF) só vale enquanto não houver horários mensais de um ano mais recente: os horários carregados todos os meses passam à frente
-  const anoMes = (L || []).length ? Number([...new Set(L.map(x => String(x.mes).slice(0, 4)))].sort().pop()) : 0;
-  if(PDF.length && PDF[0].dados && PDF[0].dados.c && Number(PDF[0].ano) >= anoMes){ const {k, c} = PDF[0].dados, ren = {abert: 'abertura', aus: 'ausencia', secao: 'sec', numero: 'num'};
+  const anos = [...new Set([...(PDF || []).filter(x => x.dados && x.dados.c).map(x => String(x.ano)), ...(L || []).map(x => String(x.mes).slice(0, 4))])].sort();
+  if(!anos.includes(String(new Date().getFullYear() + 1)) && new Date().getMonth() === 11) anos.push(String(new Date().getFullYear() + 1));
+  if(!cartAno || !anos.includes(cartAno)) cartAno = anos.filter(a => (PDF || []).some(x => String(x.ano) === a) || (L || []).some(x => String(x.mes).startsWith(a))).pop() || anos[anos.length - 1];
+  const pastas = `<div style="display:flex;gap:8px;margin-bottom:10px;">${anos.map(a => `<button type="button" onclick="cartTrocarAno('${a}')" style="flex:1;cursor:pointer;font-family:inherit;border-radius:12px;padding:10px 8px;border:1.5px solid ${a === cartAno ? '#12506B' : 'var(--line)'};background:${a === cartAno ? '#12506B' : '#fff'};color:${a === cartAno ? '#fff' : 'var(--ink)'};font-weight:800;font-size:15px;">${a === cartAno ? '📂' : '📁'} ${a}<div style="font-size:10.5px;font-weight:600;opacity:.8;">${(PDF || []).some(x => String(x.ano) === a) ? 'arquivo' : (L || []).some(x => String(x.mes).startsWith(a)) ? [...new Set(L.filter(x => String(x.mes).startsWith(a)).map(x => x.mes))].length + ' mês(es) de horário' : 'vazio'}</div></button>`).join('')}</div>`;
+  const P1 = (PDF || []).find(x => String(x.ano) === cartAno && x.dados && x.dados.c);
+  L = (L || []).filter(x => String(x.mes).startsWith(cartAno));
+  if(P1){ const {k, c} = P1.dados, ren = {abert: 'abertura', aus: 'ausencia', secao: 'sec', numero: 'num'};
     const lista = c.map(r => { const o = {}; k.forEach((x, i) => o[ren[x] || x] = r[i]); o.mesesTxt = o.meses; o.meses = []; return o; });
     const secs = [...new Set(lista.map(o => o.sec))].sort((a, b) => ((CART_ORD.indexOf(a) + 1) || 99) - ((CART_ORD.indexOf(b) + 1) || 99) || a.localeCompare(b));
-    cartDados = {ano: String(PDF[0].ano), lista, secs, mesesCarregados: [1,2,3,4,5,6,7,8,9,10,11,12], fonte: PDF[0].fonte}; if(!secs.includes(cartSec)) cartSec = secs[0];
-    setTimeout(cartDesenhar, 0); return `<div id="cart-wrap"></div>`; }
-  if(!(L || []).length) return `<div class="card" style="font-size:13px;color:var(--ink-soft);">Ainda não há horários carregados. Carregue os Excel dos horários mensais (folhas «Plano» e «Horário») nos ficheiros do dia.</div>`;
-  const ano = [...new Set(L.map(x => String(x.mes).slice(0, 4)))].sort().pop();
+    cartDados = {ano: String(P1.ano), lista, secs, mesesCarregados: [1,2,3,4,5,6,7,8,9,10,11,12], fonte: P1.fonte}; if(!secs.includes(cartSec)) cartSec = secs[0];
+    setTimeout(cartDesenhar, 0); return pastas + `<div id="cart-wrap"></div>`; }
+  if(!(L || []).length){ cartDados = null; return pastas + `<div class="card" style="font-size:13px;color:var(--ink-soft);">📂 <b>${cartAno}</b> ainda está vazio. Quando carregar o horário mensal de ${cartAno} (Excel com as folhas «Plano» e «Horário»), aparecem aqui, por pessoa: aberturas, fechos, fins de semana, domingos e férias.</div>`; }
+  const ano = cartAno;
   const C = {}; (CC || []).forEach(c => C[String(c.codigo).toUpperCase()] = c);
   const min = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const turno = cod => { const c = C[cod]; if(!c) return null; const e = min(c.entrada), s = min(c.saida); if(e == null || s == null) return null;
@@ -17647,7 +17731,7 @@ async function blocoCartoesSecao(){
   const mesesCarregados = [...new Set(L.filter(x => String(x.mes).startsWith(ano)).map(x => Number(String(x.mes).slice(5))))].sort((a, b) => a - b);
   cartDados = {ano, lista, secs, mesesCarregados}; if(!secs.includes(cartSec)) cartSec = secs[0];
   setTimeout(cartDesenhar, 0);
-  return `<div id="cart-wrap"></div>`;
+  return pastas + `<div id="cart-wrap"></div>`;
 }
 function cartMeses(ms){ const M = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'], out = []; let i = 0;
   while(i < ms.length){ let j = i; while(j + 1 < ms.length && ms[j + 1] === ms[j] + 1) j++; out.push(i === j ? M[ms[i] - 1] : `${M[ms[i] - 1]}–${M[ms[j] - 1]}`); i = j + 1; }
@@ -17676,7 +17760,7 @@ function cartCartaoPessoa(p){
 }
 // tabela geral: uma linha por secção (conta o trabalho na secção onde foi feito)
 function cartTabelaSecoes(){
-  const K = [['dias','Dias'],['abertura','Abert.'],['fecho','Fecho'],['noite','Noite'],['ferias','Férias'],['ausencia','Ausên.'],['dom_trab','Dom.']];
+  const K = [['dias','Dias'],['abertura','Abert.'],['fecho','Fecho'],['noite','Noite'],['fds_folga','FDS folga'],['dom_trab','Dom. trab.'],['dom_folga','Dom. folga'],['ferias','Férias'],['ausencia','Ausên.']];
   const S = {}; cartDados.lista.forEach(o => { const r = S[o.sec] = S[o.sec] || {sec: o.sec, pes: new Set(), ...Object.fromEntries(K.map(([k]) => [k, 0]))}; r.pes.add(o.num); K.forEach(([k]) => r[k] += Number(o[k]) || 0); });
   const L = Object.values(S).sort((a, b) => ((CART_ORD.indexOf(a.sec) + 1) || 99) - ((CART_ORD.indexOf(b.sec) + 1) || 99) || a.sec.localeCompare(b.sec));
   const T = {sec: 'Total da loja', pes: new Set(cartDados.lista.map(o => o.num)), ...Object.fromEntries(K.map(([k]) => [k, L.reduce((t, r) => t + r[k], 0)]))};
@@ -17803,10 +17887,11 @@ async function renderFormacoesScreen(){
       {id: 'o11', ic: '🌙', t: 'Descanso < 11h', v: n11, ok: !n11, s: 'ocorrências no mês', html: o11},
       {id: 'trc', ic: '🔁', t: 'Trocas de horário', v: nTr, ok: !nTrAcima, s: `no mês · ${nTrAcima} acima de ${IND_MAX_TROCAS}`, html: trc},
       {id: 'dform', ic: '📅', t: 'Formação planeada', v: dForm.n, ok: true, s: dForm.total ? 'dias marcados por fazer' : 'nenhum dia marcado', html: dForm.html},
+      {id: 'fer', ic: '🏖️', t: 'Férias', v: '📂', ok: true, s: 'mapa anual · pastas por ano', html: '<div id="fer-wrap"></div>'},
       {id: 'cart', ic: '🗂️', t: 'Histórico por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.ano}${cartDados.fonte ? '' : ' · ' + cartMeses(cartDados.mesesCarregados)}` : 'carregue o horário do mês', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#12506B;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${['dform', 'form', 'pic', 'ass', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${['dform', 'form', 'pic', 'ass', 'fer', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#12506B' : '#B4231A'};">${x.v}</div>
         <div style="font-size:10.5px;color:var(--ink-soft);">${x.s}</div></button>`).join('')}</div>`;
