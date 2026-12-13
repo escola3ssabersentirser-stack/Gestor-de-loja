@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-13-ferias-pastas';
+const APP_V='2026-12-13-secoes-nos-separadores';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2549,7 +2549,7 @@ function renderPainelResumo(){
   }
 
   // ---- Secções: vendas e quebra do mês comparadas com o mesmo período de 2025 (ficheiro «Vendas e Quebras Mensal»)
-  h += `<div class="rp-bloco-tit">Secções vs ano anterior</div><div class="sec-aa" data-tipo="v"></div><div class="sec-aa" data-tipo="q"></div>`;
+  // (vendas e quebra por secção vs ano anterior passaram para os separadores Vendas e Quebras)
 
   // ---- Vendas e quebra mês a mês
   if((r.meses||[]).length){
@@ -21722,7 +21722,7 @@ async function renderControloQuebra(){
 
   let html = '';
   // a pedido da gestora: o Controlo de Quebra mostra só a quebra do dia anterior, do mês e do ano
-  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>` + blocoRegrasMapaProducao(); try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } html += await blocoAlertasQuebraArtigo(null, {semDiaMes: true}); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } content.innerHTML = html; return; }
+  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>` + blocoRegrasMapaProducao(); try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } html += await blocoAlertasQuebraArtigo(null, {semDiaMes: true}); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } html += `<div class="sec-aa" data-tipo="q"></div>`; content.innerHTML = html; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
 
   html += `<div class="sec-aa" data-tipo="q"></div>`; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80);
   try{ html += await blocoTopQuebraVQ(); }catch(e){ console.error('top quebra VQ', e); }
