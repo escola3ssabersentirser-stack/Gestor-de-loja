@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-13-secoes-nos-separadores';
+const APP_V='2026-12-13-sem-graficos-mes';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2551,8 +2551,8 @@ function renderPainelResumo(){
   // ---- Secções: vendas e quebra do mês comparadas com o mesmo período de 2025 (ficheiro «Vendas e Quebras Mensal»)
   // (vendas e quebra por secção vs ano anterior passaram para os separadores Vendas e Quebras)
 
-  // ---- Vendas e quebra mês a mês
-  if((r.meses||[]).length){
+  // ---- Vendas e quebra mês a mês (retirado da primeira página a pedido)
+  if(false && (r.meses||[]).length){
     h += `<div class="rp-bloco-tit">Vendas e quebra mês a mês</div>
     <div class="rp-graficos">
       <div class="h3s-card"><div class="rp-graf-tit">Vendas mês a mês (€)</div>${legenda}<span><i class="rp-tick"></i>Budget</span></div>${rpGraficoVendas(r.meses)}</div>
