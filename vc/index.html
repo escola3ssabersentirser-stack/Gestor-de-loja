@@ -2437,7 +2437,7 @@ app.addEventListener("change",e=>{const t=e.target;if((t.id==="rj-g1"||t.id==="r
 });
 app.addEventListener("click",e=>{
   {const tr=e.target.closest("tr[data-dashab]");if(tr&&!e.target.closest("a")){const k=tr.dataset.dashab;window._dashAb=window._dashAb===k?"":k;rerender();return}}
-  {const an=e.target.closest("a[data-psdone]");if(an){const [k,key]=an.dataset.psdone.split("|");const o=relObj(k);if(o){o.r.posFeito=Object.assign({},o.r.posFeito,{[key]:true});posAutoArq(o);save();setTimeout(rerender,300)}return}}
+  {const an=e.target.closest("a[data-psdone]");if(an)return}
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.reupasso){keepDraft();reuPasso=+b.dataset.reupasso;rerender();const z=document.querySelector('[data-k="reu"]');if(z)z.scrollIntoView({block:"start"});return}
   if(b.dataset.reunstart||b.dataset.reunstop){const a=db.arb.arbitros.find(x=>x.id===location.hash.slice(8));if(!a)return;keepDraft();const c=a.relDraft.cart=a.relDraft.cart||{};if(b.dataset.reunstart){c.rIni=hhmm();c.rFim="";c.rFeita="Sim";if(!(c.rPres||[]).length)c.rPres=["A","AA1","AA2"];reuPasso=2;msg="Reunião a contar desde as "+c.rIni+"."}else{c.rFim=hhmm();reuPasso=3;msg="Reunião terminada: "+reunDur(c)+" min."}save();rerender();const z=document.querySelector('[data-k="reu"]');if(z)z.scrollIntoView({block:"start"});return}
@@ -2568,8 +2568,8 @@ app.addEventListener("click",e=>{
    if(w==="alb"||w==="pat"){db.arb.msgDest=w==="alb"?"Sr. Albano":"Sra. Patrícia";v=msgSaud(v);if(t)t.value=v;ok=env(msgTelV(),msgMailV(),msgNomeD())}
    else if(w==="sc"){const sc=(db.arb.zoomCc!=null&&db.arb.zoomCc!==""?db.arb.zoomCc:"seccao.classificacoes.ca@fpf.pt");mt(sc,key==="fpf"?msgMailV():"");ok=true}
    else if(w==="arb"){ok=env(o.a.tel,o.r.arbMail,"o árbitro")}
-   if(ok){o.r.posFeito=Object.assign({},o.r.posFeito,{[key]:true});posAutoArq(o)}save();setTimeout(rerender,300);return}
-  if(b.dataset.psend){const [k,key,how]=b.dataset.psend.split("|");const o=relObj(k);if(!o)return;const t=document.querySelector(`textarea[data-reled="${k}|${key}"]`);const v=t?t.value:"";o.r.posFeito=Object.assign({},o.r.posFeito,{[key]:true});posAutoArq(o);save();
+   save();return}
+  if(b.dataset.psend){const [k,key,how]=b.dataset.psend.split("|");const o=relObj(k);if(!o)return;const t=document.querySelector(`textarea[data-reled="${k}|${key}"]`);const v=t?t.value:"";save();
    if(how==="wa")window.open("https://wa.me/"+msgTelN()+"?text="+encodeURIComponent(v),"_blank");else if(how==="sms")location.href="sms:"+(msgTelN()?"+"+msgTelN():"")+"?&body="+encodeURIComponent(v);else if(how==="mail")location.href="mailto:"+encodeURIComponent(msgMailV()).replace("%40","@")+"?subject="+encodeURIComponent(emailAssunto(o.a,o.r))+"&body="+encodeURIComponent(v);else if(how==="relsc"){const sc=(db.arb.zoomCc!=null&&db.arb.zoomCc!==""?db.arb.zoomCc:"seccao.classificacoes.ca@fpf.pt");const cc=msgMailV();location.href="mailto:"+encodeURIComponent(sc).replace("%40","@")+"?"+(cc?"cc="+encodeURIComponent(cc).replace("%40","@")+"&":"")+"subject="+encodeURIComponent("Relatório de Observação – "+emailAssunto(o.a,o.r))+"&body="+encodeURIComponent(v)}else if(how==="arbwa")window.open("https://wa.me/"+String(o.a.tel).replace(/\D/g,"").replace(/^(\d{9})$/,"351$1")+"?text="+encodeURIComponent(v),"_blank");setTimeout(rerender,300);return}
   if(b.dataset.reclest){const [k,e]=b.dataset.reclest.split("|");const o=relObj(k);if(o){o.r.recl=Object.assign({},o.r.recl,{est:e});save()}rerender();return}
   if(b.dataset.reclreab){const o=relObj(b.dataset.reclreab);if(!o)return;const c=o.r.recl=o.r.recl||{};c.reab=`Já depois da reunião com a equipa de arbitragem, foi verificada uma situação aos ${c.min||"…"} minutos, pelo que, em face disso, o que foi transmitido à equipa de arbitragem não corresponde ao lance em causa. Assim, deve ser considerado ${c.resp||"……"}.`;save();rerender();return}
