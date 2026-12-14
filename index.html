@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-14-rh-dom-folga';
+const APP_V='2026-12-14-quebra-967129';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2967,7 +2967,7 @@ async function impBomDia(wb){
         }
         for(const a of novos){
           const ex = ja.find(j => String(j.material) === a.material);
-          const corpo = {...a, secao: secaoPorDescricao(a.descricao), data: dataOntem, resolvido: false};
+          const corpo = {...a, secao: secaoPorDescricao(a.descricao, a.material), data: dataOntem, resolvido: false};
           if(ex) await sb(`loja_alertas_quebra_artigo?id=eq.${ex.id}`, {method:'PATCH', body: JSON.stringify(corpo)});
           else await sb('loja_alertas_quebra_artigo', {method:'POST', body: JSON.stringify(corpo)});
           alertas++;
@@ -14695,17 +14695,20 @@ async function quebraArtigosAtuais(limite){
   const dAnt = ant.length ? ant[0].data : null; const mesmoMes = dAnt && dAnt.slice(0, 7) === ultima.slice(0, 7);
   const antPor = {}; ant.filter(r => r.data === dAnt).forEach(r => { antPor[String(r.material || r.descricao)] = Number(r.valor_quebra) || 0; });
   const vistos = new Set(); const out = [];
-  rows.filter(r => r.data === ultima).forEach(r => { if(!r.secao) r.secao = secaoPorDescricao(r.descricao); const k = String(r.material||r.descricao); if(!vistos.has(k)){ vistos.add(k);
+  rows.filter(r => r.data === ultima).forEach(r => { const fx = QUEBRA_SEC_COD[String(r.material || '').replace(/^0+/, '')]; if(fx) r.secao = fx; else if(!r.secao) r.secao = secaoPorDescricao(r.descricao, r.material); const k = String(r.material||r.descricao); if(!vistos.has(k)){ vistos.add(k);
     r.mes = Number(r.valor_quebra) || 0; r.dataAnterior = dAnt;
     r.ontem = !dAnt ? null : !mesmoMes ? r.mes : (k in antPor ? Math.round((r.mes - antPor[k]) * 100) / 100 : null);
     out.push(r); } });
   out.sort((a,b)=>Number(b.valor_quebra)-Number(a.valor_quebra));
   return limite ? out.slice(0, limite) : out;
 }
-function secaoPorDescricao(d){
+// artigos que o relatório põe na secção errada: código → secção certa
+const QUEBRA_SEC_COD = {'967129': 'Take-Away'};
+function secaoPorDescricao(d, cod){
+  if(cod != null && QUEBRA_SEC_COD[String(cod).replace(/^0+/, '')]) return QUEBRA_SEC_COD[String(cod).replace(/^0+/, '')];
   const t = String(d||'').toUpperCase();
   const regras = [
-    [/BACALHAU/, 'Bacalhau'], [/VITEL|NOVILHO|BOVINO|PORCO|FRANGO|PERU|BORREGO|LEIT[AÃ]O|GALINHA|CABRITO|HAMBURG|ALM[OÔ]NDEG/, 'Talho'],
+    [/BACALHAU/, 'Bacalhau'], [/CHURRASCO|ASSAD[OA]/, 'Take-Away'], [/VITEL|NOVILHO|BOVINO|PORCO|FRANGO|PERU|BORREGO|LEIT[AÃ]O|GALINHA|CABRITO|HAMBURG|ALM[OÔ]NDEG/, 'Talho'],
     [/DOURADA|ROBALO|SALM[AÃ]O|PESCADA|POLVO|LULA|CAMAR|SARDINH|CARAPAU|PEIXE/, 'Peixaria'],
     [/PIZZA|SALADA DE|SOPA|CALDO|REFEI|TAKE/, 'Take-Away'], [/P[AÃ]O |BOLO|BROA|CROISS|PASTEL/, 'Padaria/Pastelaria'],
     [/QUEIJO|QJ /, 'Queijos'], [/FIAMBRE|CHOURI|PRESUNTO|AZEITONA|SALSICH|LOMBO .*FUM/, 'Charcutaria'],
