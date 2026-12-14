@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-13-abertura-takeaway';
+const APP_V='2026-12-14-rh-mes-ano';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -17703,15 +17703,16 @@ async function ferGuardar(num){
 const CART_ORD = ['Direcção Loja','Charcut. Lactic. e Take-Away','Pronto a Comer','Frutas e Vegetais','Livre Serviço','Padaria','Peixaria','Talho','Frente de Loja','Limpeza'];
 async function blocoCartoesSecao(){ return `<div id="cart-box">` + await cartBlocoAno() + `</div>`; }
 // pastas por ano: 2026 (arquivo), 2027… — cada ano usa o histórico em PDF desse ano, se houver, ou os horários mensais desse ano
-let cartAno = null;
-async function cartTrocarAno(a){ cartAno = String(a); const b = document.getElementById('cart-box'); if(b) b.innerHTML = await cartBlocoAno(); }
+let cartAno = null, cartMes = '';
+async function cartTrocarMes(m){ cartMes = m; const b = document.getElementById('cart-box'); if(b) b.innerHTML = await cartBlocoAno(); }
+async function cartTrocarAno(a){ cartAno = String(a); cartMes = ''; const b = document.getElementById('cart-box'); if(b) b.innerHTML = await cartBlocoAno(); }
 async function cartBlocoAno(){
   let [PDF, L, CC] = await Promise.all([sb('loja_cartoes_rh?select=ano,fonte,dados&order=ano.desc').catch(() => []), impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias').catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]).then(r => r.map(x => x || []));
   // o histórico anual (PDF) só vale enquanto não houver horários mensais de um ano mais recente: os horários carregados todos os meses passam à frente
   const anos = [...new Set([...(PDF || []).filter(x => x.dados && x.dados.c).map(x => String(x.ano)), ...(L || []).map(x => String(x.mes).slice(0, 4))])].sort();
   if(!anos.includes(String(new Date().getFullYear() + 1)) && new Date().getMonth() === 11) anos.push(String(new Date().getFullYear() + 1));
   if(!cartAno || !anos.includes(cartAno)) cartAno = anos.filter(a => (PDF || []).some(x => String(x.ano) === a) || (L || []).some(x => String(x.mes).startsWith(a))).pop() || anos[anos.length - 1];
-  const pastas = `<div style="display:flex;gap:8px;margin-bottom:10px;">${anos.map(a => `<button type="button" onclick="cartTrocarAno('${a}')" style="flex:1;cursor:pointer;font-family:inherit;border-radius:12px;padding:10px 8px;border:1.5px solid ${a === cartAno ? '#12506B' : 'var(--line)'};background:${a === cartAno ? '#12506B' : '#fff'};color:${a === cartAno ? '#fff' : 'var(--ink)'};font-weight:800;font-size:15px;">${a === cartAno ? '📂' : '📁'} ${a}<div style="font-size:10.5px;font-weight:600;opacity:.8;">${(PDF || []).some(x => String(x.ano) === a) ? 'arquivo' : (L || []).some(x => String(x.mes).startsWith(a)) ? [...new Set(L.filter(x => String(x.mes).startsWith(a)).map(x => x.mes))].length + ' mês(es) de horário' : 'vazio'}</div></button>`).join('')}</div>`;
+  let pastas = `<div style="display:flex;gap:8px;margin-bottom:10px;">${anos.map(a => `<button type="button" onclick="cartTrocarAno('${a}')" style="flex:1;cursor:pointer;font-family:inherit;border-radius:12px;padding:10px 8px;border:1.5px solid ${a === cartAno ? '#12506B' : 'var(--line)'};background:${a === cartAno ? '#12506B' : '#fff'};color:${a === cartAno ? '#fff' : 'var(--ink)'};font-weight:800;font-size:15px;">${a === cartAno ? '📂' : '📁'} ${a}<div style="font-size:10.5px;font-weight:600;opacity:.8;">${(PDF || []).some(x => String(x.ano) === a) ? 'arquivo' : (L || []).some(x => String(x.mes).startsWith(a)) ? [...new Set(L.filter(x => String(x.mes).startsWith(a)).map(x => x.mes))].length + ' mês(es) de horário' : 'vazio'}</div></button>`).join('')}</div>`;
   const P1 = (PDF || []).find(x => String(x.ano) === cartAno && x.dados && x.dados.c);
   L = (L || []).filter(x => String(x.mes).startsWith(cartAno));
   if(P1){ const {k, c} = P1.dados, ren = {abert: 'abertura', aus: 'ausencia', secao: 'sec', numero: 'num'};
@@ -17719,6 +17720,14 @@ async function cartBlocoAno(){
     const secs = [...new Set(lista.map(o => o.sec))].sort((a, b) => ((CART_ORD.indexOf(a) + 1) || 99) - ((CART_ORD.indexOf(b) + 1) || 99) || a.localeCompare(b));
     cartDados = {ano: String(P1.ano), lista, secs, mesesCarregados: [1,2,3,4,5,6,7,8,9,10,11,12], fonte: P1.fonte}; if(!secs.includes(cartSec)) cartSec = secs[0];
     setTimeout(cartDesenhar, 0); return pastas + `<div id="cart-wrap"></div>`; }
+  // meses do ano: ver o ano inteiro ou só um mês
+  const MESN = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const mesesAno = [...new Set((L || []).map(x => String(x.mes).slice(5, 7)))].sort();
+  if(cartMes && !mesesAno.includes(cartMes)) cartMes = '';
+  if(mesesAno.length){ const bt = (v, t) => `<button type="button" onclick="cartTrocarMes('${v}')" style="cursor:pointer;font-family:inherit;border-radius:20px;padding:6px 12px;font-size:13px;font-weight:700;border:1.5px solid ${cartMes === v ? '#12506B' : 'var(--line)'};background:${cartMes === v ? '#12506B' : '#fff'};color:${cartMes === v ? '#fff' : 'var(--ink)'};">${t}</button>`;
+    pastas += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${bt('', '📅 Ano ' + cartAno)}${mesesAno.map(m => bt(m, MESN[Number(m) - 1])).join('')}</div>`
+      + `<div style="font-size:13px;font-weight:800;color:#12506B;margin-bottom:8px;">${cartMes ? MESN[Number(cartMes) - 1] + ' ' + cartAno : 'Ano ' + cartAno + ' (' + mesesAno.length + (mesesAno.length === 1 ? ' mês' : ' meses') + ')'} · aberturas, fechos, fins de semana e domingos por pessoa</div>`;
+    if(cartMes) L = L.filter(x => String(x.mes) === cartAno + '-' + cartMes); }
   if(!(L || []).length){ cartDados = null; return pastas + `<div class="card" style="font-size:13px;color:var(--ink-soft);">📂 <b>${cartAno}</b> ainda está vazio. Quando carregar o horário mensal de ${cartAno} (Excel com as folhas «Plano» e «Horário»), aparecem aqui, por pessoa: aberturas, fechos, fins de semana, domingos e férias.</div>`; }
   const ano = cartAno;
   const C = {}; (CC || []).forEach(c => C[String(c.codigo).toUpperCase()] = c);
@@ -17776,7 +17785,7 @@ function cartCartaoPessoa(p){
 }
 // tabela geral: uma linha por secção (conta o trabalho na secção onde foi feito)
 function cartTabelaSecoes(){
-  const K = [['dias','Dias'],['abertura','Abert.'],['fecho','Fecho'],['noite','Noite'],['fds_folga','FDS folga'],['dom_trab','Dom. trab.'],['dom_folga','Dom. folga'],['ferias','Férias'],['ausencia','Ausên.']];
+  const K = [['dias','Dias trab.'],['abertura','Abert.'],['meio','Meio'],['fecho','Fecho'],['noite','Noite'],['folga','Folgas'],['fds_folga','FDS folga'],['sab_trab','Sáb. trab.'],['dom_trab','Dom. trab.'],['dom_folga','Dom. folga'],['ferias','Férias gozadas'],['ausencia','Ausên.']];
   const S = {}; cartDados.lista.forEach(o => { const r = S[o.sec] = S[o.sec] || {sec: o.sec, pes: new Set(), ...Object.fromEntries(K.map(([k]) => [k, 0]))}; r.pes.add(o.num); K.forEach(([k]) => r[k] += Number(o[k]) || 0); });
   const L = Object.values(S).sort((a, b) => ((CART_ORD.indexOf(a.sec) + 1) || 99) - ((CART_ORD.indexOf(b.sec) + 1) || 99) || a.sec.localeCompare(b.sec));
   const T = {sec: 'Total da loja', pes: new Set(cartDados.lista.map(o => o.num)), ...Object.fromEntries(K.map(([k]) => [k, L.reduce((t, r) => t + r[k], 0)]))};
@@ -17788,7 +17797,7 @@ function cartTabelaSecoes(){
 }
 // tabela de uma secção: uma linha por pessoa e o total
 function cartTabelaPessoas(L, toque){
-  const K = [['dias','Dias'],['abertura','Abert.'],['fecho','Fecho'],['noite','Noite'],['ferias','Férias'],['ausencia','Ausên.'],['dom_trab','Dom.']];
+  const K = [['dias','Dias trab.'],['abertura','Abert.'],['meio','Meio'],['fecho','Fecho'],['noite','Noite'],['folga','Folgas'],['fds_folga','FDS folga'],['sab_trab','Sáb. trab.'],['dom_trab','Dom. trab.'],['dom_folga','Dom. folga'],['ferias','Férias gozadas'],['ausencia','Ausên.']];
   const f = v => Math.round(v).toLocaleString('pt-PT'), td = 'padding:5px 6px;text-align:right;border-top:1px solid #E3E6EA;', nm = n => { const a = String(n).split(' '); return a.length > 2 ? a[0] + ' ' + a[a.length - 1] : n; };
   const T = Object.fromEntries(K.map(([k]) => [k, L.reduce((t, p) => t + (Number(p[k]) || 0), 0)]));
   const MX = Object.fromEntries(K.map(([k]) => [k, Math.max(0, ...L.map(p => Number(p[k]) || 0))]));
