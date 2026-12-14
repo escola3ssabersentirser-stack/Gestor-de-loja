@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-14-rh-visual';
+const APP_V='2026-12-14-rh-dom-folga';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -17819,7 +17819,7 @@ let cartVista = 'visual';
 // vista visual: por pessoa, uma barra com a mistura de turnos e círculos coloridos (mais escuro = mais vezes)
 function cartVisualHtml(G, secs){
   const all = secs.flatMap(s => G[s]), mx = k => Math.max(1, ...all.map(p => Number(p[k]) || 0));
-  const K = [['fecho', 'Fechos', '217,130,43'], ['fds_folga', 'FDS folga', '46,125,70'], ['dom_trab', 'Dom. trab.', '198,40,40'], ['ferias', 'Férias', '18,80,107']], M = Object.fromEntries(K.map(([k]) => [k, mx(k)]));
+  const K = [['fecho', 'Fechos', '217,130,43'], ['fds_folga', 'FDS folga', '46,125,70'], ['dom_folga', 'Dom. folga', '106,75,176'], ['ferias', 'Férias', '18,80,107']], M = Object.fromEntries(K.map(([k]) => [k, mx(k)]));
   const cores = {abertura: '#2F6DB5', meio: '#8FB3DD', fecho: '#D9822B', noite: '#555'};
   const nome = n => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1] : p[0]; };
   const cab = `<div style="display:grid;grid-template-columns:minmax(0,1fr) repeat(4,34px);gap:4px;align-items:end;font-size:9.5px;font-weight:800;color:var(--ink-soft);padding:0 0 4px;"><span>Turnos (abert. · meio · fecho · noite)</span>${K.map(([, t]) => `<span style="text-align:center;line-height:1.1;">${t}</span>`).join('')}</div>`;
