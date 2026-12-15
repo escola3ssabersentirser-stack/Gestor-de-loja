@@ -2399,7 +2399,9 @@ function definicoes(){return `<h2>Definições</h2>
 ${msg?`<p class="note">${esc(msg)}</p>`:""}`}
 
 const app=document.getElementById("app");
+function terrRecupera(){if(!location.hash.startsWith("#arbrel-"))return;const a=(db.arb.arbitros||[]).find(x=>x.id===location.hash.slice(8));if(!a)return;const d=a.relDraft;if(d&&(d.editId||draftAtivo(d)))return;const r=(a.rels||[]).filter(x=>(x.live||[]).length&&!x.arq&&(d?((d.jogoId&&x.jogoId===d.jogoId)||(d.jogo&&x.jogo===d.jogo&&x.data===d.data)):true)).sort((x,y)=>String(y.data||"").localeCompare(String(x.data||"")))[0];if(!r)return;if(!d&&(r.data||"")<new Date(Date.now()-3*864e5).toISOString().slice(0,10))return;a.relDraft=Object.assign(JSON.parse(JSON.stringify(r)),{editId:r.id});save()}
 function route(){
+  try{terrRecupera()}catch(e){}
   const h=(location.hash||"#arb-dash").slice(1);
   const fpf=/^(arb|jogo|arbitros|fpf|assist|jdash|jresumo)/.test(h);
   document.getElementById("gJM").classList.toggle("on",!fpf);document.body.classList.toggle("jm",!fpf);document.body.classList.toggle("fpf",fpf);document.getElementById("papel").textContent=fpf?"Observador de árbitros · Federação Portuguesa de Futebol":"Replenishment Planning";document.getElementById("avisoJM").style.display=fpf?"none":"";document.getElementById("gFPF").classList.toggle("on",fpf);
