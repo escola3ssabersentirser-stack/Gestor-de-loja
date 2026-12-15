@@ -2769,5 +2769,22 @@ document.getElementById("syncChip").addEventListener("click",syDialog);syChip();
 <script>document.getElementById("app").addEventListener("click",e=>{const a=e.target.closest("#pMail");if(!a)return;setTimeout(()=>{const g=document.getElementById("guardar");if(g)g.click()},400)});</script>
 <script>(function(){const b=document.getElementById("maisBtn"),s=document.getElementById("maisSheet");b.addEventListener("click",e=>{e.stopPropagation();s.hidden=!s.hidden;b.setAttribute("aria-expanded",String(!s.hidden));if(!s.hidden&&window.innerWidth>760){const r=b.getBoundingClientRect();s.style.top=(r.bottom+window.scrollY+4)+"px";s.style.position="absolute"}else{s.style.top="";s.style.position=""}});document.addEventListener("click",e=>{if(!s.hidden&&!s.contains(e.target))s.hidden=true});s.addEventListener("click",e=>{if(e.target.closest("a"))s.hidden=true})})();</script>
 <script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{}));</script>
+<script>
+// PDF que funciona no telemóvel: na app instalada o «imprimir» não abre, por isso cria-se o ficheiro PDF e partilha-se ou descarrega-se
+(function(){const nativo=window.print.bind(window);let aCorrer=false;
+const carregar=src=>new Promise((ok,ko)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const e=document.createElement("script");e.src=src;e.onload=ok;e.onerror=ko;document.head.appendChild(e)});
+async function vcPdf(){if(aCorrer)return;aCorrer=true;const aviso=document.createElement("div");aviso.textContent="⏳ A preparar o PDF…";aviso.style.cssText="position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#123f73;color:#fff;padding:10px 16px;border-radius:12px;z-index:99999;font-weight:700";document.body.appendChild(aviso);
+ const escond=[];try{await carregar("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");await carregar("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  const alvo=document.body.classList.contains("ppPrint")&&document.getElementById("ppWrap")?document.getElementById("ppWrap"):(document.getElementById("modeloFPF")||document.getElementById("app")||document.body);
+  aviso.style.display="none";alvo.querySelectorAll("header,nav,.noprint,.grp,#nav,button").forEach(el=>{escond.push([el,el.style.display]);el.style.display="none"});
+  const cv=await html2canvas(alvo,{scale:2,backgroundColor:"#ffffff",useCORS:true});
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"mm",format:"a4"});const W=210,H=297,m=8,lw=W-2*m,ph=H-2*m;const pxmm=cv.width/lw,fatia=Math.floor(ph*pxmm);
+  for(let y=0,i=0;y<cv.height;y+=fatia,i++){const c=document.createElement("canvas");c.width=cv.width;c.height=Math.min(fatia,cv.height-y);c.getContext("2d").drawImage(cv,0,y,cv.width,c.height,0,0,cv.width,c.height);if(i)pdf.addPage();pdf.addImage(c.toDataURL("image/jpeg",.92),"JPEG",m,m,lw,c.height/pxmm)}
+  const tit=(alvo.querySelector("h1,h2,h3")||{}).textContent||"documento";const nome=("VC "+tit).replace(/[^\wÀ-ú \-]+/g,"").trim().slice(0,60)+".pdf";
+  const blob=pdf.output("blob"),f=new File([blob],nome,{type:"application/pdf"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:nome})}catch(e){}}else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+ }catch(e){console.warn("pdf",e);try{nativo()}catch(_){}}finally{escond.forEach(([el,d])=>el.style.display=d);aviso.remove();aCorrer=false}}
+window.print=vcPdf;window.vcPdf=vcPdf;})();
+</script>
 </body>
 </html>
