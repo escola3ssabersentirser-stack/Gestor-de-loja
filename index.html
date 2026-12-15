@@ -1724,7 +1724,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-14-quebra-967129';
+const APP_V='2026-12-15-secoes-bacalhau-takeaway';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -2589,8 +2589,8 @@ function renderPainelResumo(){
 
 // divisões do ficheiro «Vendas e Quebras Mensal» agrupadas pelas secções da loja
 const RP_SECOES_AA = [
-  ['🥩 Talho', /^talho/i], ['🐟 Peixaria', /^peixaria/i], ['🍎 Fruta e Legumes', /frutas/i], ['🥖 Padaria', /^padaria/i],
-  ['🍗 Pronto a Comer', /take-?away|pronto a comer|restaura/i], ['🧀 Charcutaria e Queijos', /charcutaria|queijos/i], ['💐 Flores', /^flores/i]
+  ['🥩 Talho', /^talho/i], ['🐟 Peixaria', /^peixaria|^bacalhau/i], ['🍎 Fruta e Legumes', /frutas/i], ['🥖 Padaria', /^padaria/i],
+  ['🥡 Take-Away', /take-?away/i], ['🍗 Pronto a Comer', /pronto a comer|restaura/i], ['🧀 Charcutaria e Queijos', /charcutaria|queijos/i], ['💐 Flores', /^flores/i]
 ];
 function rpSecaoDe(div){ const i = RP_SECOES_AA.findIndex(([, re]) => re.test(div || '')); return i >= 0 ? [RP_SECOES_AA[i][0], i + 1] : ['🛒 Livre Serviço', RP_SECOES_AA.length + 1]; }
 async function rpSecoesGuardarMes(lista, dataRef){
