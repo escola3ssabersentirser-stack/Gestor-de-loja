@@ -1682,6 +1682,8 @@ function wzGet(key){const [aid,rid]=String(key).split("~");const a=(db.arb.arbit
 const WZ_TL={FA:"Falta",FB:"Falta",PS:"Penálti (desempate)"};
 const wzLab=x=>WZ_TL[x.tipo]||String((x.tipo==="CV"&&x.mot==="2Adv"?"🟨🟥 Vermelho (2.º amarelo)":(LIVE_T.find(t=>t[0]===x.tipo)||[0,x.tipo])[1])).replace(/^\S+\s/,"");
 const wzNum=v=>{const x=+String(v==null?"":v).replace(",",".");return x>0?x:null};
+function melhLimpa(r){if(!r||!Array.isArray(r.melh)||!r.melh.some(Boolean))return false;const L=r.live||[];const nm=e=>jdNome(r,e);const lt=x=>`${typeof minTxt==="function"?minTxt(x):x.min+"’"} ${wzLab(x)}${x.eq?" ("+nm(x.eq)+")":""}${x.mot?" – "+motTxt(x):""}${x.obs?": "+x.obs:""}`;const S=new Set();L.forEach(x=>{try{const t=lt(x);S.add(t);S.add(t+" (omitido)")}catch(e){}});const V=r.melh.filter(Boolean).map(x=>String(x).trim());if(V.length&&V.every(v=>S.has(v)||S.has(v.replace(/'/g,"’")))){r.melh=["","",""];return true}return false}
+function melhLimpaTudo(){let n=0;try{(db.arb&&db.arb.arbitros||[]).forEach(a=>{if(melhLimpa(a.relDraft))n++;(a.rels||[]).forEach(x=>{if(melhLimpa(x))n++})});if(n)save()}catch(e){console.warn(e)}}
 function wzPre(a,r){r.v=r.v||2;r.fun=r.fun||"Árbitro";r.it=r.it||{};r.ds=r.ds||{};r.inc=r.inc||[];r.cart=r.cart||{};const c=r.cart;const L=r.live||[];const s=jdResumo(r);const nm=e=>jdNome(r,e);
  if(!r.res&&L.length)r.res=s.gA+"–"+s.gB;if(!r.aa1&&c.aa1&&c.aa1.n)r.aa1=c.aa1.n;if(!r.aa2&&c.aa2&&c.aa2.n)r.aa2=c.aa2.n;if(!r.local&&c.rLoc)r.local="";
  const lt=x=>`${typeof minTxt==="function"?minTxt(x):x.min+"’"} ${wzLab(x)}${x.eq?" ("+nm(x.eq)+")":""}${x.mot?" – "+motTxt(x):""}${x.obs?": "+x.obs:""}`;
@@ -2535,7 +2537,7 @@ function definicoes(){return `<h2>Definições</h2>
 ${msg?`<p class="note">${esc(msg)}</p>`:""}`}
 
 const app=document.getElementById("app");
-function terrRecupera(){if(!location.hash.startsWith("#arbrel-"))return;const a=(db.arb.arbitros||[]).find(x=>x.id===location.hash.slice(8));if(!a)return;const d=a.relDraft;if(d&&(d.editId||draftAtivo(d)))return;const r=(a.rels||[]).filter(x=>(x.live||[]).length&&!x.arq&&(d?((d.jogoId&&x.jogoId===d.jogoId)||(d.jogo&&x.jogo===d.jogo&&x.data===d.data)):true)).sort((x,y)=>String(y.data||"").localeCompare(String(x.data||"")))[0];if(!r)return;if(!d&&(r.data||"")<new Date(Date.now()-3*864e5).toISOString().slice(0,10))return;a.relDraft=Object.assign(JSON.parse(JSON.stringify(r)),{editId:r.id});save()}
+function terrRecupera(){if(!window._mlz){window._mlz=1;melhLimpaTudo()}if(!location.hash.startsWith("#arbrel-"))return;const a=(db.arb.arbitros||[]).find(x=>x.id===location.hash.slice(8));if(!a)return;const d=a.relDraft;if(d&&(d.editId||draftAtivo(d)))return;const r=(a.rels||[]).filter(x=>(x.live||[]).length&&!x.arq&&(d?((d.jogoId&&x.jogoId===d.jogoId)||(d.jogo&&x.jogo===d.jogo&&x.data===d.data)):true)).sort((x,y)=>String(y.data||"").localeCompare(String(x.data||"")))[0];if(!r)return;if(!d&&(r.data||"")<new Date(Date.now()-3*864e5).toISOString().slice(0,10))return;a.relDraft=Object.assign(JSON.parse(JSON.stringify(r)),{editId:r.id});save()}
 function route(){
   try{terrRecupera()}catch(e){}
   const h=(location.hash||"#arb-dash").slice(1);
