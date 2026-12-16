@@ -1256,7 +1256,7 @@ function tarLiveSec(r){const L=[[1,"📨","1.ª mensagem","Nota proposta à SC"]
 // resumo da reunião (pré-definição): só os lances do Score, sem opinião — «Score: PP para a Equipa A»
 function reuScore(r){const ok=(r.cart||{}).rConf||{};const D=lancesDir(r).filter(x=>(x.dest==="Score"||x.dest==="Formação")&&ok[x.id]);const ext=(r.inc||[]).filter(x=>!x.auto&&x.cod&&(x.cod!=="OUTR"||x.m)).map((x,i)=>({x,k:"inc"+i})).filter(o=>ok[o.k]);
  const L=[...D.map(x=>({p:x.p||1,m:x.m,d:x.dest,txt:x.dest==="Score"?smsLinha(x):x.t})),...ext.map(({x})=>({p:1,m:x.m,d:"Score",txt:(x.cod==="OUTR"?"OUTRAS ":x.cod+" ")+(x.d||"")}))].sort((a,b)=>(a.p-b.p)||((parseInt(a.m)||0)-(parseInt(b.m)||0)));
- return L.map(x=>`${x.m}’ ${String(x.txt).trim()} (${x.d})`).join("\n\n")}
+ return L.map(x=>`${x.m}’ ${String(x.txt).trim()}`).join("\n\n")}
 // confirmar antes da reunião: tudo o que vai para o Score e para a Formação
 function reuConfHtml(r){const c=r.cart||{};const ok=c.rConf||{};const D=lancesDir(r).sort((a,b)=>(a.p-b.p)||((parseInt(a.m)||0)-(parseInt(b.m)||0)));const ext=(r.inc||[]).filter(x=>!x.auto&&x.cod&&(x.cod!=="OUTR"||x.m));
  const S=D.filter(x=>x.dest==="Score"),F=D.filter(x=>x.dest==="Formação");const tot=S.length+F.length+ext.length;const n=[...S,...F].filter(x=>ok[x.id]).length+ext.filter((x,i)=>ok["inc"+i]).length;
