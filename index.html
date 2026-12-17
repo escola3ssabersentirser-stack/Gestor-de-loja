@@ -688,6 +688,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:6px;}
   .rpl-kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
   .rpl-kpi b{display:block;font-size:20px;color:var(--navy);}
+  .rpl-kn{border-left:5px solid var(--navy);} .rpl-kd{border-left:5px solid #E0A526;}
   .rpl-kpi span{font-size:11.5px;color:var(--ink-soft);}
   .rpl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:10px;}
   .rpl-t{border-collapse:collapse;width:100%;font-size:12px;}
@@ -22580,14 +22581,14 @@ function rplVerificar(ym, hor, reais){
     const nx = new Date(rplData(iso)); nx.setDate(nx.getDate()+1);
     const fechado = RPL_FECHADO.includes(iso), semNoite = fechado || RPL_FECHADO.includes(rplISO(nx));
     const p = rplPaletesDia(iso, reais), r = rplNecessidades(p, w);
-    let pn = 0, hn = 0, hl = 0, hf = 0, ab = 0, fe = 0, fab = 0, ffe = 0;
+    let pn = 0, pd = 0, hn = 0, hl = 0, hf = 0, ab = 0, fe = 0, fab = 0, ffe = 0;
     RPL_EQUIPA.forEach(e => {
       const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c]) return;
       const t = rplTipo(c);
-      if(e.sec === 'LS'){ const x = rplHorasNoite(c); hn += x; if(t === 'Noite') pn++; hl += rplHoras(c) - x; if(['Abertura','Madrugada'].includes(t)) ab++; if(t === 'Fecho' || c === 'R65') fe++; }
+      if(e.sec === 'LS'){ const x = rplHorasNoite(c); hn += x; if(t === 'Noite') pn++; else pd++; hl += rplHoras(c) - x; if(['Abertura','Madrugada'].includes(t)) ab++; if(t === 'Fecho' || c === 'R65') fe++; }
       else { hf += rplHoras(c); if(t.startsWith('Abertura')) fab++; if(t.startsWith('Fecho') || t === 'Tarde-noite') ffe++; }
     });
-    out.push({iso, w, p, fechado, nn: semNoite ? 0 : r.hNoite, nl: fechado ? 0 : r.hLS, nf: fechado ? 0 : r.hFV, pn, hn, hl, hf, ab, fe, fab, ffe});
+    out.push({iso, w, p, fechado, nn: semNoite ? 0 : r.hNoite, nl: fechado ? 0 : r.hLS, nf: fechado ? 0 : r.hFV, pn, pd, hn, hl, hf, ab, fe, fab, ffe});
   }
   return out;
 }
@@ -22656,10 +22657,10 @@ function rplDash(){
   const hTot = nec.map(n => n.hNoite + n.hLS);
   let h = `<div class="rpl-barra">${rplSelMes('rpl-mes', ym, 'rplMes=this.value;rplDesenhar()')}<span class="rpl-fonte">Paletes: ${rplE(fontes)}</span></div>`;
   h += `<div class="rpl-kpis">
-    <div class="rpl-kpi"><b>${rplN(avg(tLS))}</b><span>paletes LS / dia</span></div>
-    <div class="rpl-kpi"><b>${rplN(avg(nec.map(n => n.hNoite)))} h</b><span>noite / dia</span></div>
-    <div class="rpl-kpi"><b>${rplN(avg(hTot))} h</b><span>necessárias / dia</span></div>
-    <div class="rpl-kpi"><b>${rplN(avg(hTot)/8)}</b><span>pessoas / dia (8 h)</span></div>
+    <div class="rpl-kpi rpl-kn"><b>${rplN(avg(nec.map(n => n.hNoite)))} h</b><span>🌙 noite: horas / dia</span></div>
+    <div class="rpl-kpi rpl-kd"><b>${rplN(avg(nec.map(n => n.hLS)))} h</b><span>☀️ dia: horas / dia</span></div>
+    <div class="rpl-kpi rpl-kn"><b>${rplN(avg(nec.map(n => n.hNoite))/8)}</b><span>🌙 noite: pessoas (8 h)</span></div>
+    <div class="rpl-kpi rpl-kd"><b>${rplN(avg(nec.map(n => n.hLS))/8)}</b><span>☀️ dia: pessoas (8 h)</span></div>
   </div>`;
   const linha = (lab, arr, fmt = x => rplN(x), cls = '') => `<tr class="${cls}"><th>${lab}</th>${arr.map(x => `<td>${fmt(x)}</td>`).join('')}<td class="rpl-med">${fmt(avg(arr))}</td></tr>`;
   const cab = `<tr><th></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}<th>Média</th></tr>`;
@@ -22667,23 +22668,22 @@ function rplDash(){
     ${linha('Não perecíveis', med.map(m => m.np))}${linha('Frescos (OPLS)', med.map(m => m.op))}${linha('Congelados', med.map(m => m.cg))}
     ${linha('Total', tLS, x => rplN(x), 'rpl-tot')}</table>
     <div class="rpl-nota">${med.some(m => m.fonte !== 'histórico') ? 'Com as paletes registadas no separador «Paletes do dia».' : 'Ainda sem paletes registadas para este mês: média histórica do mês (ficheiro de necessidades).'}</div></div>`;
-  h += `<div class="section-title">⏱️ Média de horas necessárias e pessoas</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
-    ${linha('Noite (h)', nec.map(n => n.hNoite))}${linha('Noite (pessoas)', nec.map(n => n.hNoite/8), x => rplN(x), 'rpl-pes')}
-    ${linha('LS dia (h)', nec.map(n => n.hLS))}${linha('LS dia (pessoas)', nec.map(n => n.hLS/8), x => rplN(x), 'rpl-pes')}
-    ${linha('Total (h)', hTot, x => rplN(x), 'rpl-tot')}${linha('Total (pessoas)', hTot.map(x => x/8), x => rplN(x), 'rpl-tot')}</table>
-    <div class="rpl-graf">${hTot.map((x, w) => { const mx = Math.max(...hTot); return `<div class="rpl-gc"><div class="rpl-gb" style="height:${Math.round(x/mx*90)}px"><i style="height:${Math.round(nec[w].hNoite/x*100)}%"></i></div><span>${RPL_DIAS[w]}</span></div>`; }).join('')}</div>
-    <div class="rpl-nota">Barra = horas totais; parte escura = noite. Pessoas = horas ÷ 8 h líquidas.</div></div>`;
   const hor = rplHorario(ym);
-  if(hor){
-    const v = rplVerificar(ym, hor, reais).filter(x => !x.fechado);
-    const porDia = w => v.filter(x => x.w === w);
-    const m = (w, f) => { const a = porDia(w); return a.length ? avg(a.map(f)) : 0; };
-    h += `<div class="section-title">👥 Horário de ${rplNomeMes(ym)}: escalados (média) vs necessário</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
-      ${linha('Noite: pessoas', [0,1,2,3,4,5,6].map(w => m(w, x => x.pn)))}
-      ${linha('Noite: diferença (h)', [0,1,2,3,4,5,6].map(w => m(w, x => x.hn - x.nn)), rplDif)}
-      ${linha('LS dia: diferença (h)', [0,1,2,3,4,5,6].map(w => m(w, x => x.hl - x.nl)), rplDif)}</table>
-      <div class="rpl-nota">Negativo (vermelho) = faltam horas; positivo = há margem. Detalhe por dia no separador «Horários».</div></div>`;
-  } else h += `<div class="card rpl-nota">Ainda não há horário para ${rplNomeMes(ym)}. Pode gerá-lo no separador «Horários».</div>`;
+  const v = hor ? rplVerificar(ym, hor, reais).filter(x => !x.fechado) : null;
+  const m = (w, f) => { const a = v.filter(x => x.w === w); return a.length ? avg(a.map(f)) : 0; };
+  const W7 = [0,1,2,3,4,5,6];
+  const graf = (arr, cor) => { const mx = Math.max(...arr, 1); return `<div class="rpl-graf">${arr.map((x, w) => `<div class="rpl-gc"><div class="rpl-gb" style="height:${Math.round(x/mx*90)}px;background:${cor}"></div><span>${RPL_DIAS[w]}</span></div>`).join('')}</div>`; };
+  h += `<div class="section-title">🌙 Noite — reposição</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
+    ${linha('Horas necessárias', nec.map(n => n.hNoite), x => rplN(x), 'rpl-tot')}${linha('Pessoas necessárias', nec.map(n => n.hNoite/8))}
+    ${v ? linha('Pessoas escaladas', W7.map(w => m(w, x => x.pn))) + linha('Diferença (h)', W7.map(w => m(w, x => x.hn - x.nn)), rplDif) : ''}</table>
+    ${graf(nec.map(n => n.hNoite), 'var(--navy)')}
+    <div class="rpl-nota">Massiva NP, OPLS e Congelados, des-picking, paletes inteiras, mural (2ª), precificação e inventário (domingo).${v ? ' Escalados: média do horário de ' + rplNomeMes(ym) + ' (inclui 3 h do E82 e do R65).' : ''}</div></div>`;
+  h += `<div class="section-title">☀️ Dia — abertura, meio e fecho</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
+    ${linha('Horas necessárias', nec.map(n => n.hLS), x => rplN(x), 'rpl-tot')}${linha('Pessoas necessárias', nec.map(n => n.hLS/8))}
+    ${v ? linha('Pessoas escaladas', W7.map(w => m(w, x => x.pd))) + linha('Diferença (h)', W7.map(w => m(w, x => x.hl - x.nl)), rplDif) : ''}</table>
+    ${graf(nec.map(n => n.hLS), '#E0A526')}
+    <div class="rpl-nota">Reposição seletiva, igualização, inventários, markdown, armazém e tarefas do fecho.</div></div>`;
+  if(!hor) h += `<div class="card rpl-nota">Ainda não há horário para ${rplNomeMes(ym)}. Pode gerá-lo no separador «Horários».</div>`;
   return h;
 }
 
@@ -22779,7 +22779,7 @@ function rplPlano(){
   const hn = {noite: n.hNoite, dia: n.hLS}[rplSecPlano];
   h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : 'Livre Serviço de dia'}</div>
     <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : '(média)'}: NP ${rplN(p.np,0)} · OPLS ${rplN(p.op,0)} · CG ${rplN(p.cg,0)} → ${rplN(hn)} h necessárias (${rplN(hn/8)} pessoas)</div>`;
-  h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplFolhaPDF(rplDia)">📄 Folha de tarefas do dia (PDF)</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplSemana(rplDia))">📄 7 dias a partir deste</button></div>`;
+  h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplFolhaPDF(rplDia, rplSecPlano)">📄 Folha ${rplSecPlano === 'noite' ? 'da noite' : 'do dia'} (PDF)</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplSemana(rplDia), rplSecPlano)">📄 7 dias (${rplSecPlano === 'noite' ? 'noite' : 'dia'})</button></div>`;
   h += rplPlanoTabela(iso, rplSecPlano);
   return h;
 }
@@ -22807,7 +22807,7 @@ function rplFolhaLinhas(iso, sec){
   linhas.sort((a, b) => a.ini - b.ini || a.num - b.num);
   return linhas;
 }
-async function rplFolhaPDF(dias){
+async function rplFolhaPDF(dias, so){
   if(!Array.isArray(dias)) dias = [dias];
   try{
     await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
@@ -22815,7 +22815,7 @@ async function rplFolhaPDF(dias){
     const W = 210, M = 12, larg = W - 2*M;
     const cols = [{t:'Hora', w:26}, {t:'Num', w:13}, {t:'Descrição', w:70}, {t:'Momento', w:26}, {t:'Colaborador', w:31}, {t:'Feito', w:20}];
     let primeira = true, paginas = 0;
-    const secs = [['noite','LIVRE SERVIÇO - NOITE','LS'], ['dia','LIVRE SERVIÇO - DIA','LS']];
+    const secs = [['noite','LIVRE SERVIÇO - NOITE','LS'], ['dia','LIVRE SERVIÇO - DIA','LS']].filter(x => !so || x[0] === so);
     for(const iso of dias){
       for(const [sec, titulo, s] of secs){
         const linhas = rplFolhaLinhas(iso, sec);
@@ -22870,7 +22870,7 @@ async function rplFolhaPDF(dias){
     }
     if(!paginas){ alert('Não há ninguém escalado nesse dia. Confirme o horário no separador «Horários».'); return; }
     const n = doc.getNumberOfPages(); for(let i = 1; i <= n; i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140,140,140); doc.text(`Pagina ${i} de ${n}`, W - M, 292, {align:'right'}); }
-    const nome = dias.length > 1 ? `Folhas_tarefas_${dias[0]}_a_${dias[dias.length-1]}` : `Folha_tarefas_${dias[0]}`;
+    const nome = (so ? `Folha_tarefas_${so}_` : 'Folha_tarefas_') + (dias.length > 1 ? `${dias[0]}_a_${dias[dias.length-1]}` : dias[0]);
     await partilharOuDescarregarFicheiro(doc.output('blob'), nome + '.pdf', 'Folha de tarefas');
   }catch(e){ alert('Não consegui criar o PDF: ' + (e && e.message || e)); }
 }
@@ -22931,17 +22931,19 @@ function rplHor(){
   h += `<div class="rpl-barra">${rplSelMes('rpl-mes-h', ym, 'rplMes=this.value;rplDesenhar()', meses)}${hor ? `<button class="rpl-btn sec" onclick="rplExportar('${ym}')">⬇️ Excel</button>` : ''}</div>`;
   if(!hor) return h + '<div class="card rpl-nota">Sem horário para este mês.</div>';
   const n = rplDiasMes(ym), {v, al} = rplAlertas(ym, hor);
-  let t = `<div class="card rpl-scroll"><table class="rpl-t rpl-hor"><tr><th class="rpl-fix">Pessoa</th>${v.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}</tr>`;
-  ['LS'].forEach(sec => {
-    t += `<tr class="rpl-secl"><th class="rpl-fix">Livre Serviço</th><td colspan="${n}"></td></tr>`;
-    RPL_EQUIPA.filter(e => e.sec === sec).forEach(e => {
-      t += `<tr><th class="rpl-fix">${rplE(e.nome)}</th>` + (hor[e.nome] || []).map((c, i) => `<td class="rpl-c rpl-${c === 'FO' ? 'fo' : ['F','A','LP','FE'].includes(c) ? 'fe' : (rplTipo(c) || '').replace(/[^A-Za-z]/g,'').toLowerCase()}" onclick="rplEditar('${ym}','${rplE(e.nome)}',${i})">${rplE(c)}</td>`).join('') + '</tr>';
-    });
-  });
+  const cabH = `<tr><th class="rpl-fix">Pessoa</th>${v.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}</tr>`;
+  const pessoa = e => `<tr><th class="rpl-fix">${rplE(e.nome)}</th>` + (hor[e.nome] || []).map((c, i) => `<td class="rpl-c rpl-${c === 'FO' ? 'fo' : ['F','A','LP','FE'].includes(c) ? 'fe' : (rplTipo(c) || '').replace(/[^A-Za-z]/g,'').toLowerCase()}" onclick="rplEditar('${ym}','${rplE(e.nome)}',${i})">${rplE(c)}</td>`).join('') + '</tr>';
   const lin = (lab, f) => `<tr class="rpl-chk"><th class="rpl-fix">${lab}</th>${v.map(x => `<td>${x.fechado ? '—' : f(x)}</td>`).join('')}</tr>`;
-  t += `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`;
-  t += lin('Noite: pessoas', x => x.pn) + lin('Noite: dif. (h)', x => rplDif(x.hn - x.nn)) + lin('LS: abre / fecha', x => x.ab + '/' + x.fe) + lin('LS dia: dif. (h)', x => rplDif(x.hl - x.nl));
-  t += '</table><div class="rpl-nota">Toque num código para o alterar. Cores: noite, abertura, meio, fecho, folga.</div></div>';
+  let t = `<div class="section-title">🌙 Noite — reposição</div><div class="card rpl-scroll"><table class="rpl-t rpl-hor">${cabH}`
+    + RPL_EQUIPA.filter(e => e.eq === 'noite').map(pessoa).join('')
+    + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
+    + lin('Pessoas de noite', x => x.pn) + lin('Horas necessárias', x => rplN(x.nn, 0)) + lin('Diferença (h)', x => rplDif(x.hn - x.nn))
+    + '</table><div class="rpl-nota">O Nilo passa a R65 (17h–02h) nos dias em que falta o fecho de dia. Toque num código para o alterar.</div></div>';
+  t += `<div class="section-title">☀️ Dia — abertura, meio e fecho</div><div class="card rpl-scroll"><table class="rpl-t rpl-hor">${cabH}`
+    + RPL_EQUIPA.filter(e => e.eq === 'dia').map(pessoa).join('')
+    + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
+    + lin('Pessoas de dia', x => x.pd) + lin('Abre / fecha', x => x.ab + '/' + x.fe) + lin('Horas necessárias', x => rplN(x.nl, 0)) + lin('Diferença (h)', x => rplDif(x.hl - x.nl))
+    + '</table><div class="rpl-nota">Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
   h += t;
   h += `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
   return h;
@@ -22961,9 +22963,10 @@ function rplExportar(ym){
   const hor = rplHorario(ym), n = rplDiasMes(ym), v = rplVerificar(ym, hor, rplDados.paletes);
   const L = ['S','T','Q','Q','S','S','D'];
   const aoa = [[rplNomeMes(ym)], [], ['Subárea RH', '0324 - VCast-Portuzelo'], [], ['Secção / Nº Colaborador', 'Nome Colaborador'].concat(v.map(x => L[x.w] + '\n' + x.iso.slice(8)))];
-  [['LS','0324 Livre Serviço']].forEach(([sec, lab]) => {
+  [['noite','0324 Livre Serviço — Noite'], ['dia','0324 Livre Serviço — Dia']].forEach(([eq, lab]) => {
     aoa.push([lab]);
-    RPL_EQUIPA.filter(e => e.sec === sec).forEach(e => aoa.push([e.num, e.nome].concat(hor[e.nome] || [])));
+    RPL_EQUIPA.filter(e => e.eq === eq).forEach(e => aoa.push([e.num, e.nome].concat(hor[e.nome] || [])));
+    aoa.push([]);
   });
   aoa.push([]); aoa.push(['Verificação']);
   aoa.push(['', 'Noite: pessoas'].concat(v.map(x => x.pn)));
