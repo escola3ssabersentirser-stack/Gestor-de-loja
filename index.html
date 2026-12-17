@@ -755,6 +755,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-seg button.on{background:var(--navy);color:#fff;}
   .rpl-plano td{font-weight:700;color:var(--navy-dark);min-width:62px;height:30px;border:2px solid var(--paper);border-radius:8px;}
   .rpl-plano th small{display:block;font-weight:400;color:var(--ink-soft);}
+  .rpl-mapa th.rpl-fix{position:sticky;left:0;background:var(--paper);z-index:1;text-align:left;min-width:70px;}
+  .rpl-mapa td{min-width:46px!important;font-size:11.5px;}
   .rpl-pausa{background:#EDEDED;color:#888!important;font-weight:400!important;font-style:italic;}
   .rpl-fora{background:#F7F7F7;}
   .rpl-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:11.5px;}
@@ -22814,19 +22816,19 @@ function rplPlanoTabela(iso, sec){
   const blocos = pes.map((x, i) => rplBlocos(x.e.sec, x.c, w, {role: i, p}));
   const hs = [...new Set(blocos.flat().map(b => b.h))].sort((a, b) => a - b);
   const usados = new Set();
-  let h = `<div class="card rpl-scroll"><table class="rpl-t rpl-plano"><tr><th>Hora</th>${pes.map(x => `<th>${rplE(x.e.nome.split(' ')[0])}<small>${x.c}</small></th>`).join('')}</tr>`;
-  hs.forEach(hr => {
-    h += `<tr><th>${rplHoraTxt(hr)}–${rplHoraTxt(hr+1)}</th>` + blocos.map(bl => { const b = bl.find(z => z.h === hr);
+  let h = `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th>${rplHoraTxt(hr).toUpperCase()}</th>`).join('')}</tr>`;
+  pes.forEach((x, i) => {
+    h += `<tr><th class="rpl-fix">${rplE(x.e.nome.split(' ')[0])}<small>${x.c}</small></th>` + hs.map(hr => { const b = blocos[i].find(z => z.h === hr);
       if(!b) return '<td class="rpl-fora"></td>';
       if(b.pausa) return '<td class="rpl-pausa">pausa</td>';
       b.txt.split(' · ').forEach(t => { if(/^\d+$/.test(t)) usados.add(Number(t)); });
       const n1 = Number((b.txt.match(/\d+/) || [0])[0]), cor = RPL_COR[n1] || '#F7F7F7';
-      return `<td style="background:${cor};color:${rplCorTxt(cor)}">${rplE(b.txt)}</td>`; }).join('') + '</tr>';
+      return `<td style="background:${cor};color:${rplCorTxt(cor)}">${rplE(b.txt.replace(' (½ pausa)', ' ½p'))}</td>`; }).join('') + '</tr>';
   });
   h += '</table>';
   const banco = sec === 'fv' ? RPL_BANCO_FV : RPL_BANCO_LS;
   h += '<div class="rpl-leg">' + [...usados].sort((a, b) => a - b).map(n => { const c = RPL_COR[n] || '#eee'; return `<span><b class="rpl-lb" style="background:${c};color:${rplCorTxt(c)}">${n}</b> ${rplE(banco[n] || '')}</span>`; }).join('') + '</div>';
-  h += '<div class="rpl-nota">(½ pausa) = meia hora de pausa nesse bloco. Ordem das tarefas dentro de cada hora: da esquerda para a direita.</div></div>';
+  h += '<div class="rpl-nota">Cada coluna é 1 hora (ex.: 22H = 22h00–23h00). ½p = meia hora de pausa nesse bloco.</div></div>';
   return h;
 }
 function rplPlano(){
@@ -22839,7 +22841,7 @@ function rplPlano(){
   const hn = {noite: n.hNoite, dia: n.hLS}[rplSecPlano];
   h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : 'Livre Serviço de dia'}</div>
     <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : '(média)'}: NP ${rplN(p.np,0)} · OPLS ${rplN(p.op,0)} · CG ${rplN(p.cg,0)} → ${rplN(hn)} h necessárias (${rplN(hn/8)} pessoas)</div>`;
-  h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplFolhaPDF(rplDia, rplSecPlano)">📄 Folha ${rplSecPlano === 'noite' ? 'da noite' : 'do dia'} (PDF)</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplSemana(rplDia), rplSecPlano)">📄 7 dias (${rplSecPlano === 'noite' ? 'noite' : 'dia'})</button></div>`;
+  h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplMapaPDF(rplDia, rplSecPlano)">🗺️ Plano de trabalho ${rplSecPlano === 'noite' ? 'noturno' : 'diurno'} (PDF)</button><button class="rpl-btn sec" onclick="rplMapaPDF(rplSemana(rplDia), rplSecPlano)">🗺️ 7 dias</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplDia, rplSecPlano)">📄 Folha de tarefas</button></div>`;
   h += rplPlanoTabela(iso, rplSecPlano);
   return h;
 }
@@ -22935,6 +22937,79 @@ async function rplFolhaPDF(dias, so){
   }catch(e){ alert('Não consegui criar o PDF: ' + (e && e.message || e)); }
 }
 function rplSemana(iso){ const d = rplData(iso), a = []; for(let i = 0; i < 7; i++){ const x = new Date(d); x.setDate(d.getDate() + i); a.push(rplISO(x)); } return a; }
+
+
+// ---------- MAPA «PLANO DE TRABALHO» (PDF A4 deitado: horas em cima, nomes de lado) ----------
+async function rplMapaPDF(dias, sec){
+  if(!Array.isArray(dias)) dias = [dias];
+  try{
+    await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
+    const doc = new window.jspdf.jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+    const W = 297, H = 210, M = 8, larg = W - 2*M;
+    let primeira = true, paginas = 0;
+    for(const iso of dias){
+      const pes = rplPlanoPessoas(iso, sec); if(!pes || !pes.length) continue;
+      const w = rplDiaSem(iso), p = rplPaletesDia(iso, rplDados.paletes);
+      const blocos = pes.map((x, i) => rplBlocos(x.e.sec, x.c, w, {role: i, p}));
+      let hs = [...new Set(blocos.flat().map(b => b.h))].sort((a, b) => a - b);
+      while(hs.length < 11) hs.push(hs[hs.length - 1] + 1);
+      if(!primeira) doc.addPage('a4', 'landscape'); primeira = false; paginas++;
+      // título
+      doc.setFillColor(13,27,33); doc.rect(M, 10, larg, 15, 'F');
+      doc.setTextColor(255,255,255); doc.setFont('helvetica','normal'); doc.setFontSize(17);
+      doc.text(pdfLimpo('PLANO DE TRABALHO - ' + (sec === 'noite' ? 'NOTURNO' : 'DIURNO')), W/2, 20, {align:'center'});
+      doc.setFontSize(10.5); doc.text(pdfLimpo(rplDataTxt(iso) + '/' + iso.slice(0,4)), W - M - 4, 19.5, {align:'right'});
+      // cabeçalho
+      const cN = 30, cH = (larg - cN) / hs.length, y0 = 25, hCab = 11;
+      doc.setDrawColor(0,0,0); doc.setLineWidth(0.3); doc.setTextColor(0,0,0);
+      doc.setFillColor(191,191,191); doc.rect(M, y0, cN, hCab, 'FD');
+      doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('NOME', M + cN/2, y0 + 7.4, {align:'center'});
+      hs.forEach((hr, j) => { const x = M + cN + j*cH; doc.setFillColor(191,191,191); doc.rect(x, y0, cH, hCab, 'FD'); doc.text(String(hr % 24).padStart(2,'0') + 'H', x + cH/2, y0 + 7.4, {align:'center'}); });
+      // linhas (uma por pessoa; no mínimo 10 linhas, como a folha original)
+      const nL = Math.max(10, pes.length), hL = Math.min(15.5, (H - 22 - y0 - hCab) / nL);
+      for(let i = 0; i < nL; i++){
+        const y = y0 + hCab + i*hL, cinza = i % 2 === 0 ? [191,191,191] : [242,242,242], x0 = pes[i];
+        doc.setFillColor(255,255,255); doc.rect(M, y, cN, hL, 'FD');
+        if(x0){
+          doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(0,0,0);
+          doc.text(pdfLimpo(x0.e.nome.split(' ')[0]), M + 2, y + hL/2 - 0.3);
+          doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(90,90,90);
+          doc.text(pdfLimpo(x0.c + ' ' + rplHM(RPL_COD[x0.c][0]) + '-' + rplHM(RPL_COD[x0.c][1])), M + 2, y + hL/2 + 3.6);
+        }
+        hs.forEach((hr, j) => {
+          const x = M + cN + j*cH, b = x0 && blocos[i].find(z => z.h === hr);
+          doc.setFillColor(...(b && b.pausa ? [128,128,128] : cinza)); doc.rect(x, y, cH, hL, 'FD');
+          if(!b) return;
+          doc.setTextColor(b.pausa ? 255 : 0, b.pausa ? 255 : 0, b.pausa ? 255 : 0);
+          const meia = b.txt.includes('(½ pausa)'), t = b.pausa ? 'PAUSA' : b.txt.replace(' (½ pausa)', '').replace(/ · /g, ' - ');
+          doc.setFont('helvetica', b.pausa ? 'normal' : 'bold'); doc.setFontSize(t.length > 9 ? 8.5 : 11);
+          const ln = doc.splitTextToSize(pdfLimpo(t), cH - 2);
+          ln.slice(0, 2).forEach((l, k) => doc.text(l, x + cH/2, y + hL/2 + 1.2 - (Math.min(ln.length, 2) - 1) * 1.9 + k * 3.8 - (meia ? 1.4 : 0), {align:'center'}));
+          if(meia){ doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(80,80,80); doc.text('1/2 pausa', x + cH/2, y + hL - 1.6, {align:'center'}); }
+        });
+      }
+      // rodapé
+      const yF = y0 + hCab + nL*hL + 8; doc.setTextColor(0,0,0); doc.setFont('helvetica','normal'); doc.setFontSize(11.5);
+      const real = p.fonte === 'real' ? '' : ' (média)';
+      if(sec === 'noite'){
+        doc.text(pdfLimpo(`PALETES RECEBIDAS OPLS/CONGELADOS: ${rplN((+p.op||0) + (+p.cg||0), 0)}${real}`), M + 4, yF);
+        doc.text(pdfLimpo(`PALETES RECEBIDAS NP MISTAS: ${rplN(+p.np||0, 0)}${real}`), W/2 + 20, yF);
+      } else {
+        const n = rplNecessidades(p, w);
+        doc.text(pdfLimpo(`HORAS NECESSÁRIAS (DIA): ${rplN(n.hLS)} h`), M + 4, yF);
+        doc.text(pdfLimpo(`PESSOAS NECESSÁRIAS: ${rplN(n.hLS/8)}`), W/2 + 20, yF);
+      }
+      // legenda dos números usados
+      const us = new Set(); blocos.flat().forEach(b => { if(!b.pausa) (b.txt.match(/\d+/g) || []).forEach(n => us.add(Number(n))); });
+      doc.setFontSize(7.5); doc.setTextColor(70,70,70);
+      const leg = [...us].sort((a, b) => a - b).map(n => n + ' ' + (RPL_BANCO_LS[n] || '')).join('   |   ');
+      doc.text(doc.splitTextToSize(pdfLimpo(leg), larg - 8), M + 4, yF + 6);
+    }
+    if(!paginas){ alert('Não há ninguém escalado nesse turno. Confirme o horário no separador «Horários».'); return; }
+    const nome = `Plano_de_trabalho_${sec === 'noite' ? 'noturno' : 'diurno'}_` + (dias.length > 1 ? `${dias[0]}_a_${dias[dias.length-1]}` : dias[0]);
+    await partilharOuDescarregarFicheiro(doc.output('blob'), nome + '.pdf', 'Plano de trabalho');
+  }catch(e){ alert('Não consegui criar o PDF: ' + (e && e.message || e)); }
+}
 
 // ---------- HORÁRIOS ----------
 function rplFixos(){
