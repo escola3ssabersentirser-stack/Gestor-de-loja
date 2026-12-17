@@ -689,6 +689,42 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
   .rpl-kpi b{display:block;font-size:20px;color:var(--navy);}
   .rpl-kn{border-left:5px solid var(--navy);} .rpl-kd{border-left:5px solid #E0A526;}
+  .rpl-kpi b{margin:2px 0;}
+  .rpl-stack{display:flex;align-items:flex-end;gap:8px;height:150px;padding:0 2px;}
+  .rpl-sc{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--ink-soft);}
+  .rpl-sc b{font-size:12px;color:var(--ink);}
+  .rpl-sb{width:100%;max-width:36px;display:flex;flex-direction:column;border-radius:6px 6px 2px 2px;overflow:hidden;}
+  .rpl-sb i{display:block;width:100%;}
+  .rpl-legc{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:11.5px;color:var(--ink-soft);}
+  .rpl-legc i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;}
+  .rpl-legc i.nec,.rpl-db i.nec{background:#D0D5D9;}
+  .rpl-dupla{display:flex;align-items:flex-end;gap:6px;padding:0 2px;}
+  .rpl-dc{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--ink-soft);}
+  .rpl-db{height:112px;display:flex;align-items:flex-end;gap:2px;}
+  .rpl-db i{display:block;width:13px;border-radius:4px 4px 1px 1px;}
+  .rpl-dp{font-weight:700;color:var(--ink);font-size:12px;}
+  .rpl-chip{color:#fff;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:700;}
+  .rpl-pess{display:flex;gap:6px;margin-top:10px;}
+  .rpl-pess div{flex:1;text-align:center;background:#F3F8FA;border-radius:8px;padding:5px 0;}
+  .rpl-pess b{display:block;font-size:13px;color:var(--navy);} .rpl-pess span{font-size:10.5px;color:var(--ink-soft);}
+  .rpl-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .rpl-calh{text-align:center;font-size:11px;font-weight:700;color:var(--ink-soft);}
+  .rpl-cald{border:1px solid var(--line);border-radius:8px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-height:54px;}
+  .rpl-cald b{font-size:12px;}
+  .rpl-cald span{width:100%;text-align:center;border-radius:5px;color:#fff;font-size:10px;font-weight:700;padding:1px 0;}
+  .rpl-cald.fech{background:#EDEDED;color:#888;cursor:default;} .rpl-cald small{font-size:9.5px;}
+  .rpl-det summary{cursor:pointer;font-weight:600;color:var(--navy);}
+  .rpl-resumo{display:flex;gap:8px;margin-bottom:8px;}
+  .rpl-resumo div{flex:1;background:#F3F8FA;border-radius:10px;padding:8px;text-align:center;}
+  .rpl-resumo b{display:block;font-size:18px;color:var(--navy);} .rpl-resumo span{font-size:11px;color:var(--ink-soft);}
+  .rpl-prog{height:10px;background:#E3E7EA;border-radius:999px;overflow:hidden;} .rpl-prog i{display:block;height:100%;border-radius:999px;}
+  .rpl-hb{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);}
+  .rpl-hb:last-child{border-bottom:0;}
+  .rpl-hn{flex:none;min-width:34px;text-align:center;border-radius:7px;padding:4px 5px;font-weight:700;font-size:12px;}
+  .rpl-hm{flex:1;min-width:0;} .rpl-ht{font-size:12.5px;line-height:1.25;}
+  .rpl-hbar{height:7px;background:#EEF1F3;border-radius:999px;margin-top:4px;overflow:hidden;} .rpl-hbar i{display:block;height:100%;border-radius:999px;}
+  .rpl-hb > b{flex:none;font-size:12.5px;color:var(--navy);}
+  .rpl-lb{display:inline-block;min-width:20px;text-align:center;border-radius:5px;padding:0 3px;}
   .rpl-kpi span{font-size:11.5px;color:var(--ink-soft);}
   .rpl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:10px;}
   .rpl-t{border-collapse:collapse;width:100%;font-size:12px;}
@@ -717,7 +753,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
   .rpl-seg button{border:0;background:var(--paper);padding:8px 10px;font-size:12.5px;cursor:pointer;color:var(--ink);}
   .rpl-seg button.on{background:var(--navy);color:#fff;}
-  .rpl-plano td{font-weight:700;color:var(--navy-dark);min-width:56px;}
+  .rpl-plano td{font-weight:700;color:var(--navy-dark);min-width:62px;height:30px;border:2px solid var(--paper);border-radius:8px;}
   .rpl-plano th small{display:block;font-weight:400;color:var(--ink-soft);}
   .rpl-pausa{background:#EDEDED;color:#888!important;font-weight:400!important;font-style:italic;}
   .rpl-fora{background:#F7F7F7;}
@@ -22648,42 +22684,61 @@ function rplSelMes(id, val, onch, lista){
 }
 
 // ---------- DASHBOARD ----------
+// cores por tipo de tarefa (Livre Serviço)
+const RPL_COR = {14:'#F4B183', 28:'#2F5597', 29:'#548235', 27:'#2E9CCA', 18:'#5BC0DE', 26:'#8FAADC', 17:'#8FAADC', 19:'#BDD7EE', 20:'#C5E0B4', 21:'#DDEBF7', 16:'#DDEBF7', 22:'#DDEBF7', 30:'#B4A7D6', 23:'#B4A7D6', 25:'#B4A7D6', 12:'#FFE699', 5:'#FFE699', 3:'#FFE699', 10:'#FFE699', 11:'#FFE699', 4:'#FFE699', 24:'#FFE699', 13:'#FFE699', 1:'#E7E6E6', 2:'#E7E6E6', 6:'#E7E6E6', 8:'#E7E6E6', 9:'#C9A27E', 15:'#C9A27E'};
+const RPL_GRUPOS = [['Receção do camião', [14], '#F4B183'], ['Massiva NP', [28], '#2F5597'], ['Massiva OPLS', [29], '#548235'], ['Congelados', [27,18], '#2E9CCA'], ['Paletes inteiras / des-picking', [17,26], '#8FAADC'], ['Seletiva NP / OPLS / mural / igualização', [19,20,21,16,22], '#BDD7EE'], ['Promoção, mural e planogramas', [30,23,25], '#B4A7D6'], ['Pedido, inventário, preços, quebras, armazém', [3,5,12,10,11,4,24,13], '#FFE699'], ['Reuniões, higiene e temperaturas', [1,2,6,8], '#E7E6E6'], ['Resíduos e higienização', [9,15], '#C9A27E']];
+function rplCorTxt(c){ return ['#2F5597','#548235','#2E9CCA'].includes(c) ? '#fff' : '#1d2a33'; }
+function rplCorDif(d){ return d < -2 ? 'var(--red)' : d < -0.5 ? '#E0A526' : 'var(--green)'; }
 function rplDash(){
-  const ym = rplMes, reais = rplDados.paletes;
-  const med = [0,1,2,3,4,5,6].map(w => rplMedia(ym, w, reais));
+  const ym = rplMes, reais = rplDados.paletes, W7 = [0,1,2,3,4,5,6];
+  const med = W7.map(w => rplMedia(ym, w, reais));
   const nec = med.map((p, w) => rplNecessidades(p, w));
   const fontes = [...new Set(med.map(m => m.fonte))].join(' + ');
   const tLS = med.map(m => m.np + m.op + m.cg), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-  const hTot = nec.map(n => n.hNoite + n.hLS);
+  const hor = rplHorario(ym);
+  const vv = hor ? rplVerificar(ym, hor, reais) : null, v = vv ? vv.filter(x => !x.fechado) : null;
+  const m = (w, f) => { const a = v.filter(x => x.w === w); return a.length ? avg(a.map(f)) : 0; };
   let h = `<div class="rpl-barra">${rplSelMes('rpl-mes', ym, 'rplMes=this.value;rplDesenhar()')}<span class="rpl-fonte">Paletes: ${rplE(fontes)}</span></div>`;
   h += `<div class="rpl-kpis">
-    <div class="rpl-kpi rpl-kn"><b>${rplN(avg(nec.map(n => n.hNoite)))} h</b><span>🌙 noite: horas / dia</span></div>
-    <div class="rpl-kpi rpl-kd"><b>${rplN(avg(nec.map(n => n.hLS)))} h</b><span>☀️ dia: horas / dia</span></div>
-    <div class="rpl-kpi rpl-kn"><b>${rplN(avg(nec.map(n => n.hNoite))/8)}</b><span>🌙 noite: pessoas (8 h)</span></div>
-    <div class="rpl-kpi rpl-kd"><b>${rplN(avg(nec.map(n => n.hLS))/8)}</b><span>☀️ dia: pessoas (8 h)</span></div>
+    <div class="rpl-kpi rpl-kn"><span>🌙 Noite</span><b>${rplN(avg(nec.map(n => n.hNoite)))} h</b><span>${rplN(avg(nec.map(n => n.hNoite))/8)} pessoas / dia</span></div>
+    <div class="rpl-kpi rpl-kd"><span>☀️ Dia</span><b>${rplN(avg(nec.map(n => n.hLS)))} h</b><span>${rplN(avg(nec.map(n => n.hLS))/8)} pessoas / dia</span></div>
   </div>`;
-  const linha = (lab, arr, fmt = x => rplN(x), cls = '') => `<tr class="${cls}"><th>${lab}</th>${arr.map(x => `<td>${fmt(x)}</td>`).join('')}<td class="rpl-med">${fmt(avg(arr))}</td></tr>`;
-  const cab = `<tr><th></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}<th>Média</th></tr>`;
-  h += `<div class="section-title">📦 Média de paletes por dia</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
-    ${linha('Não perecíveis', med.map(m => m.np))}${linha('Frescos (OPLS)', med.map(m => m.op))}${linha('Congelados', med.map(m => m.cg))}
-    ${linha('Total', tLS, x => rplN(x), 'rpl-tot')}</table>
-    <div class="rpl-nota">${med.some(m => m.fonte !== 'histórico') ? 'Com as paletes registadas no separador «Paletes do dia».' : 'Ainda sem paletes registadas para este mês: média histórica do mês (ficheiro de necessidades).'}</div></div>`;
-  const hor = rplHorario(ym);
-  const v = hor ? rplVerificar(ym, hor, reais).filter(x => !x.fechado) : null;
-  const m = (w, f) => { const a = v.filter(x => x.w === w); return a.length ? avg(a.map(f)) : 0; };
-  const W7 = [0,1,2,3,4,5,6];
-  const graf = (arr, cor) => { const mx = Math.max(...arr, 1); return `<div class="rpl-graf">${arr.map((x, w) => `<div class="rpl-gc"><div class="rpl-gb" style="height:${Math.round(x/mx*90)}px;background:${cor}"></div><span>${RPL_DIAS[w]}</span></div>`).join('')}</div>`; };
-  h += `<div class="section-title">🌙 Noite — reposição</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
-    ${linha('Horas necessárias', nec.map(n => n.hNoite), x => rplN(x), 'rpl-tot')}${linha('Pessoas necessárias', nec.map(n => n.hNoite/8))}
-    ${v ? linha('Pessoas escaladas', W7.map(w => m(w, x => x.pn))) + linha('Diferença (h)', W7.map(w => m(w, x => x.hn - x.nn)), rplDif) : ''}</table>
-    ${graf(nec.map(n => n.hNoite), 'var(--navy)')}
-    <div class="rpl-nota">Massiva NP, OPLS e Congelados, des-picking, paletes inteiras, mural (2ª), precificação e inventário (domingo).${v ? ' Escalados: média do horário de ' + rplNomeMes(ym) + ' (inclui 3 h do E82 e do R65).' : ''}</div></div>`;
-  h += `<div class="section-title">☀️ Dia — abertura, meio e fecho</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
-    ${linha('Horas necessárias', nec.map(n => n.hLS), x => rplN(x), 'rpl-tot')}${linha('Pessoas necessárias', nec.map(n => n.hLS/8))}
-    ${v ? linha('Pessoas escaladas', W7.map(w => m(w, x => x.pd))) + linha('Diferença (h)', W7.map(w => m(w, x => x.hl - x.nl)), rplDif) : ''}</table>
-    ${graf(nec.map(n => n.hLS), '#E0A526')}
-    <div class="rpl-nota">Reposição seletiva, igualização, inventários, markdown, armazém e tarefas do fecho.</div></div>`;
-  if(!hor) h += `<div class="card rpl-nota">Ainda não há horário para ${rplNomeMes(ym)}. Pode gerá-lo no separador «Horários».</div>`;
+  // paletes: barras empilhadas
+  const mxP = Math.max(...tLS, 1);
+  h += `<div class="section-title">📦 Paletes por dia (média)</div><div class="card">
+    <div class="rpl-stack">${W7.map(w => { const x = med[w], t = tLS[w], k = 120 / mxP;
+      return `<div class="rpl-sc"><b>${rplN(t,0)}</b><div class="rpl-sb">${x.cg ? `<i style="height:${x.cg*k}px;background:#2E9CCA"></i>` : ''}${x.op ? `<i style="height:${x.op*k}px;background:#548235"></i>` : ''}${x.np ? `<i style="height:${x.np*k}px;background:#2F5597"></i>` : ''}</div><span>${RPL_DIAS[w]}</span></div>`; }).join('')}</div>
+    <div class="rpl-legc"><span><i style="background:#2F5597"></i>Não perecíveis ${rplN(avg(med.map(x => x.np)))}</span><span><i style="background:#548235"></i>Frescos ${rplN(avg(med.map(x => x.op)))}</span><span><i style="background:#2E9CCA"></i>Congelados ${rplN(avg(med.map(x => x.cg)))}</span></div>
+    <div class="rpl-nota">${med.some(x => x.fonte !== 'histórico') ? 'Com as paletes registadas.' : 'Sem paletes registadas neste mês: média histórica do mês.'}</div></div>`;
+  // noite e dia: necessário vs escalado
+  const painel = (tit, cor, hn, esc, pes) => {
+    const mx = Math.max(...hn, ...(esc || [0]), 1), k = 110 / mx;
+    return `<div class="section-title">${tit}</div><div class="card">
+      <div class="rpl-dupla">${W7.map(w => { const d = esc ? esc[w] - hn[w] : null;
+        return `<div class="rpl-dc"><div class="rpl-db"><i class="nec" style="height:${hn[w]*k}px"></i>${esc ? `<i style="height:${esc[w]*k}px;background:${cor}"></i>` : ''}</div>
+          <span class="rpl-dp">${rplN(hn[w]/8)}</span>${d != null ? `<span class="rpl-chip" style="background:${rplCorDif(d)}">${d > 0 ? '+' : ''}${rplN(d,0)}h</span>` : ''}<span>${RPL_DIAS[w]}</span></div>`; }).join('')}</div>
+      <div class="rpl-legc"><span><i class="nec"></i>horas necessárias</span>${esc ? `<span><i style="background:${cor}"></i>horas escaladas</span>` : ''}<span>número = pessoas necessárias</span></div>
+      ${pes ? `<div class="rpl-pess">${W7.map(w => `<div><b>${rplN(pes[w])}</b><span>${RPL_DIAS[w]}</span></div>`).join('')}</div><div class="rpl-nota" style="margin-top:2px">Pessoas escaladas em média (horário de ${rplNomeMes(ym)}).</div>` : `<div class="rpl-nota">Sem horário para ${rplNomeMes(ym)}: gere-o em «Horários» para comparar.</div>`}</div>`;
+  };
+  h += painel('🌙 Noite — reposição', 'var(--navy)', nec.map(n => n.hNoite), v ? W7.map(w => m(w, x => x.hn)) : null, v ? W7.map(w => m(w, x => x.pn)) : null);
+  h += painel('☀️ Dia — abertura, meio e fecho', '#E0A526', nec.map(n => n.hLS), v ? W7.map(w => m(w, x => x.hl)) : null, v ? W7.map(w => m(w, x => x.pd)) : null);
+  // calendário do mês
+  if(vv){
+    const off = rplDiaSem(ym + '-01');
+    h += `<div class="section-title">🗓️ ${rplNomeMes(ym)} dia a dia</div><div class="card"><div class="rpl-cal">${RPL_DIAS.map(d => `<div class="rpl-calh">${d}</div>`).join('')}${'<div></div>'.repeat(off)}${vv.map(x => {
+        if(x.fechado) return `<div class="rpl-cald fech"><b>${Number(x.iso.slice(8))}</b><small>fechado</small></div>`;
+        const dn = x.hn - x.nn, dd = x.hl - x.nl;
+        return `<div class="rpl-cald" onclick="rplDia='${x.iso}';rplIr('plano')"><b>${Number(x.iso.slice(8))}</b><span style="background:${x.nn ? rplCorDif(dn) : '#ccc'}">🌙${x.nn ? (dn > 0 ? '+' : '') + rplN(dn,0) : ''}</span><span style="background:${rplCorDif(dd)}">☀️${dd > 0 ? '+' : ''}${rplN(dd,0)}</span></div>`; }).join('')}</div>
+      <div class="rpl-legc"><span><i style="background:var(--green)"></i>chega</span><span><i style="background:#E0A526"></i>falta até 2 h</span><span><i style="background:var(--red)"></i>falta mais de 2 h</span></div>
+      <div class="rpl-nota">Horas escaladas menos horas necessárias. Toque num dia para ver o plano de trabalho.</div></div>`;
+  }
+  // números
+  const linha = (lab, arr, fmt = x => rplN(x)) => `<tr><th>${lab}</th>${arr.map(x => `<td>${fmt(x)}</td>`).join('')}<td class="rpl-med">${fmt(avg(arr))}</td></tr>`;
+  h += `<details class="card rpl-det"><summary>Ver os números</summary><div class="rpl-scroll"><table class="rpl-t"><tr><th></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}<th>Média</th></tr>
+    ${linha('Paletes NP', med.map(x => x.np))}${linha('Paletes OPLS', med.map(x => x.op))}${linha('Paletes CONG', med.map(x => x.cg))}
+    ${linha('Noite: horas', nec.map(n => n.hNoite))}${linha('Noite: pessoas', nec.map(n => n.hNoite/8))}${v ? linha('Noite: escaladas', W7.map(w => m(w, x => x.pn))) + linha('Noite: dif. (h)', W7.map(w => m(w, x => x.hn - x.nn)), rplDif) : ''}
+    ${linha('Dia: horas', nec.map(n => n.hLS))}${linha('Dia: pessoas', nec.map(n => n.hLS/8))}${v ? linha('Dia: escaladas', W7.map(w => m(w, x => x.pd))) + linha('Dia: dif. (h)', W7.map(w => m(w, x => x.hl - x.nl)), rplDif) : ''}
+    </table></div></details>`;
   return h;
 }
 
@@ -22703,10 +22758,14 @@ function rplPal(){
   const v = hor ? rplVerificar(iso.slice(0,7), hor, rplDados.paletes)[d-1] : null;
   const bloco = (tit, lista, esc, nome) => {
     const tot = lista.reduce((a, t) => a + t[2], 0);
-    return `<div class="section-title">${tit}</div><div class="card"><table class="rpl-t rpl-tl"><tr><th>Nº</th><th>Tarefa</th><th>Horas</th></tr>
-      ${lista.filter(t => t[2] > 0.005).map(t => `<tr><td class="rpl-num">${t[0]}</td><td>${t[1]}</td><td>${rplN(t[2],2)}</td></tr>`).join('')}
-      <tr class="rpl-tot"><td></td><td>Total · pessoas necessárias</td><td>${rplN(tot)} h · ${rplN(tot/8)}</td></tr>
-      ${esc != null ? `<tr><td></td><td>Escalados no horário (${rplE(nome)})</td><td>${rplN(esc)} h ${rplDif(esc - tot)}</td></tr>` : ''}</table></div>`;
+    const it = lista.filter(t => t[2] > 0.005), mx = Math.max(...it.map(t => t[2]), 0.1);
+    const pct = esc != null && tot ? Math.min(100, esc / tot * 100) : null;
+    return `<div class="section-title">${tit}</div><div class="card">
+      <div class="rpl-resumo"><div><b>${rplN(tot)} h</b><span>necessárias</span></div><div><b>${rplN(tot/8)}</b><span>pessoas</span></div>${esc != null ? `<div><b style="color:${rplCorDif(esc - tot)}">${esc - tot > 0 ? '+' : ''}${rplN(esc - tot)} h</b><span>${rplE(nome)}</span></div>` : ''}</div>
+      ${pct != null ? `<div class="rpl-prog"><i style="width:${pct}%;background:${rplCorDif(esc - tot)}"></i></div><div class="rpl-nota" style="margin:2px 0 8px">Escalado: ${rplN(esc)} h de ${rplN(tot)} h</div>` : ''}
+      ${it.map(t => { const n = Number(String(t[0]).split(' ')[0]), cor = RPL_COR[n] || '#BDD7EE';
+        return `<div class="rpl-hb"><span class="rpl-hn" style="background:${cor};color:${rplCorTxt(cor)}">${t[0]}</span><div class="rpl-hm"><div class="rpl-ht">${t[1]}</div><div class="rpl-hbar"><i style="width:${t[2]/mx*100}%;background:${cor}"></i></div></div><b>${rplN(t[2],1)} h</b></div>`; }).join('')}
+    </div>`;
   };
   h += `<div class="rpl-dia-tit">Análise de ${rplDataTxt(iso)}</div>`;
   h += bloco('🌙 Noite — reposição (começa nesta noite)', n.noite, v ? v.hn : null, v ? v.pn + ' pessoas de noite' : '');
@@ -22761,11 +22820,12 @@ function rplPlanoTabela(iso, sec){
       if(!b) return '<td class="rpl-fora"></td>';
       if(b.pausa) return '<td class="rpl-pausa">pausa</td>';
       b.txt.split(' · ').forEach(t => { if(/^\d+$/.test(t)) usados.add(Number(t)); });
-      return `<td>${rplE(b.txt)}</td>`; }).join('') + '</tr>';
+      const n1 = Number((b.txt.match(/\d+/) || [0])[0]), cor = RPL_COR[n1] || '#F7F7F7';
+      return `<td style="background:${cor};color:${rplCorTxt(cor)}">${rplE(b.txt)}</td>`; }).join('') + '</tr>';
   });
   h += '</table>';
   const banco = sec === 'fv' ? RPL_BANCO_FV : RPL_BANCO_LS;
-  h += '<div class="rpl-leg">' + [...usados].sort((a, b) => a - b).map(n => `<span><b>${n}</b> ${rplE(banco[n] || '')}</span>`).join('') + '</div>';
+  h += '<div class="rpl-leg">' + [...usados].sort((a, b) => a - b).map(n => { const c = RPL_COR[n] || '#eee'; return `<span><b class="rpl-lb" style="background:${c};color:${rplCorTxt(c)}">${n}</b> ${rplE(banco[n] || '')}</span>`; }).join('') + '</div>';
   h += '<div class="rpl-nota">(½ pausa) = meia hora de pausa nesse bloco. Ordem das tarefas dentro de cada hora: da esquerda para a direita.</div></div>';
   return h;
 }
