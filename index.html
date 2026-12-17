@@ -22822,7 +22822,7 @@ async function rplFolhaPDF(dias){
     const W = 210, M = 12, larg = W - 2*M;
     const cols = [{t:'Hora', w:26}, {t:'Num', w:13}, {t:'Descrição', w:70}, {t:'Momento', w:26}, {t:'Colaborador', w:31}, {t:'Feito', w:20}];
     let primeira = true, paginas = 0;
-    const secs = [['noite','LIVRE SERVIÇO - NOITE','LS'], ['dia','LIVRE SERVIÇO - DIA','LS'], ['fv','FRUTAS E VEGETAIS','FV']];
+    const secs = [['noite','LIVRE SERVIÇO - NOITE','LS'], ['dia','LIVRE SERVIÇO - DIA','LS']];
     for(const iso of dias){
       for(const [sec, titulo, s] of secs){
         const linhas = rplFolhaLinhas(iso, sec);
