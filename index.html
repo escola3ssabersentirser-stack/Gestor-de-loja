@@ -678,6 +678,60 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .rp-areas-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;position:sticky;top:-14px;background:#F4F1EA;padding:6px 0;z-index:1;}
 .rp-areas-x{all:unset;cursor:pointer;font-size:18px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff;}
 @media print{ body.folha-print > *:not(#folha-ov){display:none!important;} body.folha-print #folha-ov{position:static!important;overflow:visible!important;background:#fff!important;padding:0!important;} body.folha-print .nao-imprimir{display:none!important;} .folha{page-break-after:always;box-shadow:none!important;} }
+  /* ---------- REPOSIÇÃO: paletes, necessidades, plano e horários ---------- */
+  .rpl-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch;}
+  .rpl-tab{flex:none;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;}
+  .rpl-tab.on{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .rpl-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 2px 10px;}
+  .rpl-sel{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;background:var(--paper);color:var(--ink);}
+  .rpl-fonte{font-size:11.5px;color:var(--ink-soft);}
+  .rpl-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:6px;}
+  .rpl-kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+  .rpl-kpi b{display:block;font-size:20px;color:var(--navy);}
+  .rpl-kpi span{font-size:11.5px;color:var(--ink-soft);}
+  .rpl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:10px;}
+  .rpl-t{border-collapse:collapse;width:100%;font-size:12px;}
+  .rpl-t th,.rpl-t td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;}
+  .rpl-t tr th:first-child{text-align:left;}
+  .rpl-tl td{white-space:normal;text-align:left;}
+  .rpl-tl td:last-child{text-align:right;white-space:nowrap;}
+  .rpl-num{font-weight:700;color:var(--navy);white-space:nowrap!important;}
+  .rpl-med{font-weight:700;background:#F3F8FA;}
+  .rpl-tot th,.rpl-tot td{font-weight:700;background:#FFF6E0;}
+  .rpl-pes th,.rpl-pes td{color:var(--ink-soft);font-style:italic;}
+  .rpl-neg{color:var(--red);font-weight:700;}
+  .rpl-pos{color:var(--green);font-weight:700;}
+  .rpl-nota{font-size:11.5px;color:var(--ink-soft);margin-top:8px;line-height:1.4;}
+  .rpl-graf{display:flex;align-items:flex-end;gap:6px;height:112px;margin-top:12px;padding:0 4px;}
+  .rpl-gc{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ink-soft);}
+  .rpl-gb{width:100%;max-width:34px;background:#9FC3D3;border-radius:6px 6px 2px 2px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;}
+  .rpl-gb i{display:block;background:var(--navy);}
+  .rpl-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .rpl-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-soft);min-width:0;}
+  .rpl-form input,.rpl-form select{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;color:var(--ink);background:#fff;}
+  .rpl-botoes{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .rpl-btn{border:0;background:var(--navy);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer;}
+  .rpl-btn.sec{background:var(--paper);color:var(--navy);border:1px solid var(--navy);}
+  .rpl-dia-tit{font-weight:700;font-size:15px;margin:16px 2px 4px;color:var(--navy-dark);}
+  .rpl-seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+  .rpl-seg button{border:0;background:var(--paper);padding:8px 10px;font-size:12.5px;cursor:pointer;color:var(--ink);}
+  .rpl-seg button.on{background:var(--navy);color:#fff;}
+  .rpl-plano td{font-weight:700;color:var(--navy-dark);min-width:56px;}
+  .rpl-plano th small{display:block;font-weight:400;color:var(--ink-soft);}
+  .rpl-pausa{background:#EDEDED;color:#888!important;font-weight:400!important;font-style:italic;}
+  .rpl-fora{background:#F7F7F7;}
+  .rpl-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:11.5px;}
+  .rpl-leg b{color:var(--navy);}
+  .rpl-hor{font-size:11px;}
+  .rpl-hor .rpl-fix{position:sticky;left:0;background:var(--paper);z-index:1;min-width:104px;max-width:104px;white-space:normal;}
+  .rpl-hor td,.rpl-hor th{padding:4px 2px;min-width:34px;}
+  .rpl-fds{background:#FFF6E0;}
+  .rpl-c{cursor:pointer;font-weight:600;}
+  .rpl-noite{background:#DCE6F2;} .rpl-abertura,.rpl-aberturacurta,.rpl-madrugada{background:#E2F0D9;} .rpl-meio,.rpl-meiocurto{background:#FFF2CC;} .rpl-fecho,.rpl-fechocurto,.rpl-tardenoite{background:#FCE4D6;}
+  .rpl-fo{background:#EDEDED;color:#888;} .rpl-fe{background:#D9D2E9;}
+  .rpl-secl th,.rpl-secl td{background:#F3F8FA;font-weight:700;text-align:left;}
+  .rpl-chk th{font-weight:600;font-size:10.5px;}
+  .rpl-al{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -794,6 +848,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn" onclick="selectMenu('area:lflarea','Loja vs Área')"><span class="rp-nav-ic">🏁</span><span><b>Loja vs Área</b><small>ranking das lojas da área, LFL e quebra por secção</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>horários, banco de horas, formação</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>listas automáticas, reposição e plano de ação</small></span></button>
+          <button class="rp-nav-btn" onclick="selectMenu('reposicao-plan','Reposição')"><span class="rp-nav-ic">📦</span><span><b>Reposição</b><small>paletes, horas necessárias, plano de trabalho e horários</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('supervisao','Supervisão e planeamento')"><span class="rp-nav-ic">🧭</span><span><b>Supervisão e planeamento</b><small>checklist da volta à loja e planeamento da semana</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('dash:gestao:avaliacao-cliente','Avaliação do Cliente')"><span class="rp-nav-ic">⭐</span><span><b>Avaliação do Cliente</b><small>atendimento avaliado pelos clientes</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-nav-ic">🔔</span><span><b>Lembretes</b><small>banco de horas, horários, formação, ausências</small></span></button>
@@ -1383,6 +1438,23 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
       <button class="logout" onclick="logout()">Sair</button>
     </div>
     <div class="content" id="econ-content">
+      <div class="placeholder-body"><p>A carregar...</p></div>
+    </div>
+  </div>
+
+  <!-- ===================== REPOSIÇÃO (paletes, horas, plano e horários) ===================== -->
+  <div id="reposicao-plan-screen" class="hidden">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
+        <div>
+          <div class="who">Livre Serviço e F&amp;V</div>
+          <div class="name">Reposição</div>
+        </div>
+      </div>
+      <button class="logout" onclick="logout()">Sair</button>
+    </div>
+    <div class="content" id="rpl-content">
       <div class="placeholder-body"><p>A carregar...</p></div>
     </div>
   </div>
@@ -5484,6 +5556,7 @@ function selectMenu(id, label){
   document.getElementById('colaboradores-screen').classList.add('hidden');
   document.getElementById('economato-screen').classList.add('hidden');
   document.getElementById('planogramas-screen').classList.add('hidden');
+  { const _r = document.getElementById('reposicao-plan-screen'); if(_r) _r.classList.add('hidden'); }
   document.getElementById('melhoria-screen').classList.add('hidden');
   { const _o = document.getElementById('objetivos-screen'); if(_o) _o.classList.add('hidden'); }
   document.getElementById('rastreabilidade-screen').classList.add('hidden');
@@ -5532,6 +5605,9 @@ function selectMenu(id, label){
   } else if(id === 'economato'){
     document.getElementById('economato-screen').classList.remove('hidden');
     renderEconomato();
+  } else if(id === 'reposicao-plan'){
+    document.getElementById('reposicao-plan-screen').classList.remove('hidden');
+    renderReposicaoPlan();
   } else if(id === 'planogramas'){
     document.getElementById('planogramas-screen').classList.remove('hidden');
     renderPlanogramas();
@@ -22155,6 +22231,679 @@ async function gerarCodigoPara(id){
     </div>`;
     (ov || document.body).appendChild(caixa);
   }catch(e){ alert('Sem ligação. Tente novamente.'); }
+}
+
+</script>
+<script>
+/* ===================== REPOSIÇÃO: paletes, necessidades, plano e horários (núcleo) ===================== */
+const RPL_DIAS = ['2ª','3ª','4ª','5ª','6ª','Sáb','Dom'];
+const RPL_MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+// média de paletes por dia da semana (2ª..Dom), loja 747, por mês — ficheiro «Cálculo de Necessidades Equipas LS & FV»
+const RPL_HIST = {"1":{"np":[18,11,10,10,13,13,0],"op":[4,4,5,4,6,5,0],"cg":[2,2,3,1,3,0,0],"fv":[0,4,3,3,3,3,4]},"2":{"np":[17,10,10,12,13,15,0],"op":[4,4,5,4,6,4,0],"cg":[2,2,3,0,4,0,0],"fv":[0,3,3,4,4,3,4]},"3":{"np":[18,9,13,12,12,13,0],"op":[4,4,3,4,5,5,0],"cg":[1,2,3,0,4,0,0],"fv":[0,4,3,3,3,3,4]},"4":{"np":[18,8,17,15,14,18,0],"op":[3,5,6,5,6,5,0],"cg":[2,2,3,0,4,2,0],"fv":[0,4,3,3,3,3,5]},"5":{"np":[16,11,12,13,11,17,0],"op":[4,4,5,5,6,5,0],"cg":[2,2,3,0,3,3,0],"fv":[0,4,3,4,4,4,5]},"6":{"np":[23,10,17,12,17,17,0],"op":[4,4,6,4,5,5,0],"cg":[3,3,4,0,3,2,0],"fv":[0,4,3,4,4,5,4]},"7":{"np":[26,10,17,14,17,22,1],"op":[4,4,4,6,7,6,0],"cg":[3,3,3,0,4,3,0],"fv":[0,4,4,4,4,4,5]},"8":{"np":[24,10,18,15,20,19,2],"op":[4,4,5,5,6,6,0],"cg":[3,3,3,0,4,3,0],"fv":[0,5,3,3,5,4,7]},"9":{"np":[19,9,16,12,15,17,0],"op":[5,4,5,4,6,5,0],"cg":[3,2,3,0,4,3,0],"fv":[0,4,3,3,4,4,5]},"10":{"np":[15,11,17,13,17,14,0],"op":[4,4,6,5,6,6,0],"cg":[2,3,3,0,3,3,0],"fv":[0,4,3,4,4,4,5]},"11":{"np":[17,9,15,12,12,16,0],"op":[3,6,6,5,6,5,0],"cg":[2,3,3,0,3,3,0],"fv":[0,4,3,4,4,3,4]},"12":{"np":[15,8,13,15,15,17,0],"op":[4,4,5,5,5,5,0],"cg":[3,2,3,0,3,3,0],"fv":[0,4,3,4,4,3,5]}};
+// tempos por palete (modelo de reposição C, ficheiro de necessidades)
+const RPL_T = {np:0.54933, op:0.90125, cg:0.38625, desp:0.1365, inteira:0.0171667, inteira3:1.0815, desc:0.0515, rec:0.103, res:0.02575, descFV:3.17/60};
+// Banco de Tarefas (PDF)
+const RPL_BANCO_LS = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Markdown',5:'Inventário',6:'Verificação Higienização',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Igualização',17:'Reposição Paletes Inteiras / MPA',18:'Reposição Seletiva CONG',19:'Reposição Seletiva NP',20:'Reposição Seletiva OPLS',21:'Reposição Seletiva Mural / Ilhas',22:'OSA Promocional',23:'Picking Montagem Promoção',24:'Devoluções / Outlet',25:'Montagem planograma',26:'Des-Picking',27:'Reposição Massiva CONG',28:'Reposição Massiva NP',29:'Reposição Massiva OPLS',30:'Montagem Mural e Ilhas'};
+const RPL_BANCO_FV = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Markdown',5:'Inventário',6:'Verificação Higienização',7:'Rastreabilidades',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Reposição Seletiva + triagem F&V',17:'Reposição Seletiva + triagem flores',18:'Checklist da secção',19:'Triagem Profunda + Quebra',20:'Fruta partida / cortada',21:'Desinfeção laranjas de sumo',22:'Higienização máquina de sumos',23:'Montagem planograma'};
+// códigos de horário: entrada, saída, pausa (horas decimais)
+const RPL_COD = {
+  E82:[4,13,9,10], F3:[5,9,0,0], G3:[6,10,0,0], G74:[6,15,9,10], G96:[6,16,11,13], H96:[7,17,12,14],
+  I74:[8,17,12,13], I96:[8,18,13,15], J3:[9,13,0,0], J74:[9,18,13,14], J92:[9,19,13,15], J96:[9,19,14,16],
+  K74:[10,19,13,14], L3:[11,15,0,0], L74:[11,20,14,15], L194:[11.5,21.5,14.5,16.5], M90:[12,22,15,17], M93:[12,22,16,18],
+  Q39:[16,25,21,22], Q179:[16.5,20.5,0,0], R65:[17,26,22,23], S104:[18,22,0,0], V185:[21.5,30.5,26.5,27.5], W80:[22,31,26.5,27.5]
+};
+const RPL_LIVRES = ['FO','F','A','LP','FE',''];
+function rplHoras(c){ const k = RPL_COD[c]; if(!k) return 0; return (k[1]-k[0]) - (k[3]-k[2]); }
+function rplTipo(c){
+  const k = RPL_COD[c]; if(!k) return null;
+  const [ini, fim] = k, liq = rplHoras(c);
+  if(ini >= 21) return 'Noite';
+  if(ini <= 4.5) return 'Madrugada';
+  if(fim > 24) return 'Tarde-noite';
+  if(ini <= 7) return liq <= 4.5 ? 'Abertura curta' : 'Abertura';
+  if(ini < 11) return liq <= 4.5 ? 'Meio curto' : 'Meio';
+  if(liq <= 4.5 && fim <= 16) return 'Meio curto';
+  return liq <= 4.5 ? 'Fecho curto' : 'Fecho';
+}
+function rplHorasNoite(c){ const t = rplTipo(c); return t === 'Noite' ? rplHoras(c) : (c === 'E82' || c === 'R65') ? 3 : 0; }
+
+// equipa (nº de colaborador do horário)
+const RPL_EQUIPA = [
+  {nome:'Teresa Bastos', num:'01006330', sec:'LS', eq:'noite', cod:'V185'},
+  {nome:'Patrícia Gomes', num:'01094528', sec:'LS', eq:'noite', cod:'W80'},
+  {nome:'Daniel Barreiras', num:'00225951', sec:'LS', eq:'noite', cod:'W80'},
+  {nome:'Nilo Neto', num:'62339239', sec:'LS', eq:'noite', cod:'W80'},
+  {nome:'Elisabete Alves', num:'01070649', sec:'LS', eq:'dia'},
+  {nome:'Rita Ferreira', num:'01069370', sec:'LS', eq:'dia'},
+  {nome:'Elisabete Mariz', num:'01083695', sec:'LS', eq:'dia'},
+  {nome:'Liliana Soares', num:'01196364', sec:'FV', eq:'fv', pt:false},
+  {nome:'Sofia Araujo', num:'01092941', sec:'FV', eq:'fv', pt:false},
+  {nome:'Filipa Araújo', num:'01094503', sec:'FV', eq:'fv', pt:true},
+  {nome:'Tatiana Horácio', num:'01196341', sec:'FV', eq:'fv', pt:true}
+];
+// horário de dezembro 2026 (ficheiro «Dezembro») e férias já marcadas nos horários de fevereiro a abril de 2027
+const RPL_BASE_HOR = {"2026-12":{"Liliana Soares":["G96","J96","FO","FO","G96","G96","G96","G96","J96","FO","FO","G96","M90","M90","J96","FO","J96","J96","FO","M90","J96","J96","J96","K74","FO","G96","FO","J96","J96","J96","G74"],"Sofia Araujo":["M90","M90","J96","J96","FO","FO","J96","M90","FO","J96","J96","FO","G96","G96","G96","J96","FO","FO","G96","G96","G96","FO","FO","G74","FO","I96","G96","G96","FO","G96","G74"],"Filipa Araújo":["FO","G3","G3","G3","L3","S104","FO","F3","G3","G3","G3","G3","FO","FO","FO","G3","G3","G3","L3","L3","FO","G3","G3","G3","FO","S104","S104","FO","G3","S104","FO"],"Tatiana Horácio":["Q39","FO","Q39","Q39","M90","J96","S104","FO","S104","S104","S104","S104","FO","FO","S104","S104","S104","S104","S104","FO","S104","S104","S104","FO","FO","FO","L3","S104","S104","FO","Q179"],"Elisabete Alves":["G96","H96","H96","H96","H96","FO","H96","G96","H96","M90","FO","FO","H96","FO","FO","H96","H96","H96","H96","H96","FO","G96","H96","H96","FO","G96","H96","H96","FO","FO","J74"],"Rita Ferreira":["H96","M93","FO","FO","M90","M90","M93","J74","FO","H96","H96","H96","FO","H96","G96","M93","FO","FO","M90","J96","H96","FO","FO","G74","FO","E82","J92","FO","H96","H96","I74"],"Teresa Bastos":["FO","V185","V185","FO","W80","V185","W80","V185","V185","FO","FO","W80","V185","V185","FO","V185","V185","W80","W80","FO","V185","W80","W80","FO","FO","W80","W80","W80","W80","W80","FO"],"Patrícia Gomes":["W80","W80","W80","W80","FO","FO","W80","FO","W80","W80","W80","FO","W80","W80","W80","W80","FO","FO","W80","W80","W80","W80","W80","FO","FO","W80","W80","W80","FO","W80","FO"],"Daniel Barreiras":["A","FO","FO","W80","W80","W80","W80","W80","FO","W80","W80","W80","FO","W80","W80","FO","W80","W80","W80","FO","W80","W80","W80","FO","FO","W80","W80","W80","W80","W80","FO"],"Nilo Neto":["R65","FO","R65","R65","R65","FO","FO","R65","R65","R65","R65","FO","FO","FO","R65","R65","R65","FO","R65","R65","R65","R65","FO","K74","FO","M90","M90","R65","R65","FO","L74"],"Elisabete Mariz":["FO","FO","M90","M90","J96","J96","FO","J96","M90","FO","M90","M90","M90","M90","M90","FO","M90","M90","FO","M90","M90","M90","M90","J74","FO","L194","FO","M90","M90","M90","J74"]}};
+const RPL_BASE_FERIAS = {"2027-02":{"Liliana Soares":[22,23,24,25],"Sofia Araujo":[8,9,10,11,12],"Filipa Araújo":[1,2,3,4],"Daniel Barreiras":[8,9,10,11,12,15,16],"Nilo Neto":[1,2,3,4,5,6,7]},"2027-03":{"Elisabete Alves":[29,30,31],"Rita Ferreira":[1,2,3,4,5],"Teresa Bastos":[29,30,31],"Patrícia Gomes":[15,16,17,18,19]},"2027-04":{"Elisabete Alves":[1,2],"Teresa Bastos":[1,2,5],"Elisabete Mariz":[26,27,28,29,30]}};
+// dias com a loja fechada (sem trabalho e sem reposição na noite anterior)
+const RPL_FECHADO = ['2026-12-25','2027-01-01','2027-12-25','2028-01-01'];
+
+function rplISO(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function rplData(iso){ const [y,m,d] = iso.split('-').map(Number); return new Date(y, m-1, d); }
+function rplDiaSem(iso){ return (rplData(iso).getDay() + 6) % 7; }
+function rplDiasMes(ym){ const [y,m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); }
+function rplSomaMes(ym, n){ const [y,m] = ym.split('-').map(Number); const d = new Date(y, m-1+n, 1); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+function rplNomeMes(ym){ const [y,m] = ym.split('-').map(Number); return RPL_MESES[m-1] + ' ' + y; }
+const rplR = x => Math.round(x*10)/10;
+
+// ---------- paletes: reais (registadas) ou média ----------
+function rplMedia(ym, w, reais){
+  const mes = Number(ym.split('-')[1]);
+  const doMes = Object.keys(reais || {}).filter(k => k.startsWith(ym) && rplDiaSem(k) === w);
+  let lista = doMes, fonte = 'real';
+  if(!lista.length){
+    // últimas 8 semanas com registo
+    const todos = Object.keys(reais || {}).filter(k => rplDiaSem(k) === w).sort().slice(-8);
+    if(todos.length >= 2){ lista = todos; fonte = 'real recente'; } else lista = [];
+  }
+  if(lista.length){
+    const m = {np:0, op:0, cg:0, fv:0};
+    lista.forEach(k => ['np','op','cg','fv'].forEach(t => m[t] += Number(reais[k][t] || 0)));
+    ['np','op','cg','fv'].forEach(t => m[t] = m[t] / lista.length);
+    m.fonte = fonte; m.n = lista.length; return m;
+  }
+  const h = RPL_HIST[mes];
+  return {np:h.np[w], op:h.op[w], cg:h.cg[w], fv:h.fv[w], fonte:'histórico', n:0};
+}
+function rplPaletesDia(iso, reais){
+  if(reais && reais[iso]) return Object.assign({fonte:'real'}, reais[iso]);
+  return rplMedia(iso.slice(0,7), rplDiaSem(iso), reais);
+}
+
+// ---------- horas necessárias por tarefa ----------
+function rplNecessidades(p, w){
+  const T = RPL_T, np = +p.np||0, op = +p.op||0, cg = +p.cg||0, fv = +p.fv||0, tot = np+op+cg;
+  const hNP = T.np*np;
+  const noite = [
+    ['14','Receção e descarga do camião NP / Frescos / Congelados', T.rec*((np>0)+(op>0)+(cg>0)) + T.desc*tot],
+    ['28','Reposição massiva NP', hNP],
+    ['29','Reposição massiva OPLS (Frescos)', T.op*op],
+    ['27','Reposição massiva Congelados', T.cg*cg],
+    ['26','Des-picking', T.desp*hNP],
+    ['17','Reposição paletes inteiras / MPA', T.inteira*np + (w === 1 && np ? T.inteira3 : 0)],
+    ['9','Tratamento de resíduos da massiva', T.res*tot],
+    ['30','Montagem mural e ilhas', w === 0 ? 5.665 : 0],
+    ['12','Precificação NP / OPLS / CONG', [2.62,0,0.511,1.533,0,0,0][w]],
+    ['5','Inventário NP', w === 6 ? 16 : 0],
+    ['25','Montagem de planogramas', w === 6 ? 2.555 : 0]
+  ];
+  const ab = [
+    ['19 · 20 · 18','Reposição seletiva NP / OPLS / CONG (com igualização 16)', [5.364,5.364,5.364,5.364,5.364,10.705,5.848][w]],
+    ['5','Inventário OPLS + Congelados', w === 5 ? 0 : 1],
+    ['—','Supervisão «Esta Semana» (gerência)', w === 1 ? 2 : 0]
+  ];
+  const fe = [
+    ['19 · 20 · 18','Reposição seletiva NP / OPLS / CONG', [2.259,2.259,2.259,2.259,2.259,6.458,6.458][w]],
+    ['4 · 13 · 8 · 24','Markdown, armazém, temperaturas, devoluções', 2.139],
+    ['—','Confirmação do processo da seletiva + inesperadas', 1.643],
+    ['23 · 30','Picking da promoção e preparação do mural (gerência)', w === 0 ? 6 : 0]
+  ];
+  const sel = [2.254,2.175,2.198,2.504,3.178,2.818,0][w];
+  const fva = [
+    ['16','Reposição seletiva + triagem F&V', sel],
+    ['14','Receção e descarga do camião F&V', fv > 0 ? T.rec + T.descFV*fv : 0],
+    ['20','Fruta partida / fracionada', [0.12,0.09,0.13,0.14,0.17,0.09,0.07][w]],
+    ['4 · 3 · 5','Markdown, pedido e inventário F&V', 0.43+0.24+0.62],
+    ['19 · 17 · 18','Triagem, flores e checklist', 0.33+0.38+0.09],
+    ['12','Precificação F&V', [0.42,0,0.42,0.42,0,0,0][w]]
+  ];
+  const fvf = [
+    ['16','Reposição seletiva + triagem F&V', sel],
+    ['20','Fruta partida e fruta cortada / 4.ª gama', [0.34,0.32,0.35,0.35,0.36,0.32,0.31][w]],
+    ['4 · 15','Markdown e higienização', 0.43+0.78],
+    ['19 · 13 · 18','Triagem, arrumar câmara e checklist', 0.33+1.3+0.19],
+    ['23','Montagem planograma F&V', w === 0 ? 1.52 : 0]
+  ];
+  const s = a => a.reduce((x, t) => x + t[2], 0);
+  return {noite, ab, fe, fva, fvf, hNoite:s(noite), hLS:s(ab)+s(fe), hFV:s(fva)+s(fvf)};
+}
+
+// ---------- plano de trabalho em blocos de 60 minutos ----------
+function rplHoraTxt(h){ return String(Math.floor(h) % 24).padStart(2,'0') + 'h'; }
+function rplModelo(sec, tipo, w, ctx){
+  // devolve {hora: 'tarefas'} para as horas do turno (hora relativa: 24, 25... = depois da meia-noite)
+  const m = {}, mural = w === 0, prec = [0,2,3].includes(w);
+  if(sec === 'LS' && tipo === 'Noite'){
+    if(w === 6){ Object.assign(m, {21:'— plano', 22:'5', 23:'5', 24:'5', 25:'5', 26:'5', 27:'5', 28:'25', 29:'25 · 9', 30:'9'}); return m; }
+    const r = ctx.role || 0, temCG = ctx.p && ctx.p.cg > 0;
+    const R = [
+      {21:'— plano', 22:'14', 23:'28', 24:'28', 25:'28', 26:'28', 27: temCG ? '27' : '26', 28:'17', 29: prec ? '12' : '26', 30:'9'},
+      {22:'14', 23:'29', 24:'29', 25:'29', 26:'28', 27:'26', 28: mural ? '30' : '28', 29: mural ? '30' : '17', 30:'9'},
+      {22:'14', 23:'28', 24:'28', 25:'28', 26:'28', 27: mural ? '30' : '28', 28: mural ? '30' : '26', 29: mural ? '30' : '28', 30:'9'},
+      {22:'28', 23:'28', 24:'28', 25:'29', 26:'29', 27:'28', 28:'17', 29:'28', 30:'9'}
+    ];
+    return Object.assign(m, R[Math.min(r, 3)]);
+  }
+  if(sec === 'LS' && tipo === 'Madrugada') return {4:'28', 5:'29', 6:'17', 7:'1 · 6', 8:'19 · 20 · 18 · 22', 10:'16', 11:'3 · 10', 12:'8 · 21'};
+  if(sec === 'LS' && tipo === 'Abertura') return {6:'19 · 20 · 18', 7:'1 · 6', 8:'19 · 20 · 18 · 8', 9: w === 6 ? '22 · 16' : '14 · 22', 10:'16', 11: w === 5 ? '3 · 21' : '5 · 3', 12:'10', 13:'11', 14:'10 · 11', 15:'2 · 21', 16:'21'};
+  if(sec === 'LS' && tipo === 'Meio') return {8:'19 · 20 · 18', 9:'19 · 20 · 18', 10:'21', 11:'22 · 16', 12:'11', 13:'21', 14:'21', 15: mural ? '2 · 23' : '2 · 16', 16: mural ? '23' : '21', 17:'24', 18:'21'};
+  if(sec === 'LS' && tipo === 'Fecho') return {11:'19 · 20', 12:'4', 13:'19 · 20 · 18', 14: mural ? '23' : '19 · 20', 15:'2', 16:'21', 17: mural ? '30 · 13' : '13', 18: mural ? '30 · 24' : '24', 19: mural ? '30 · 4' : '4 · 21', 20: mural ? '30 · 15' : '15 · 21', 21:'8 · 9'};
+  if(sec === 'LS' && tipo === 'Tarde-noite') return {17:'13', 18:'24', 19:'4 · 21', 20:'15', 21:'9', 23: w === 6 ? '5' : '28 · 29', 24: w === 6 ? '5' : '28', 25: w === 6 ? '5' : '29'};
+  const rec = ctx.p && ctx.p.fv > 0;
+  if(sec === 'FV' && tipo === 'Abertura') return {6: rec ? '14 · 19' : '19', 7:'1 · 6 · 16 · 17', 8:'8 · 20', 9:'4 · 7', 10: prec ? '12 · 5 · 3' : '5 · 3', 11:'16', 12:'16', 13:'16', 14:'10', 15:'18 · 9'};
+  if(sec === 'FV' && tipo === 'Abertura curta') return {5:'19', 6: rec ? '14 · 19' : '19', 7:'6 · 16 · 17', 8:'20', 9:'4'};
+  if(sec === 'FV' && tipo === 'Meio') return {8:'16', 9:'16', 10:'16', 11:'20', 12:'11', 13:'13', 14:'13', 15:'2 · 13', 16:'7 · 13', 17:'16', 18:'4 · 16'};
+  if(sec === 'FV' && tipo === 'Meio curto') return {11:'16', 12:'20', 13:'13', 14:'4'};
+  if(sec === 'FV' && tipo === 'Fecho') return {11:'20', 12:'20', 13:'13', 14:'13', 15:'2', 16:'16', 17: mural ? '23' : '16', 18: mural ? '23 · 16' : '16', 19:'16', 20:'4 · 15', 21:'18 · 9'};
+  if(sec === 'FV' && tipo === 'Fecho curto') return {16:'16', 17:'16', 18:'16', 19:'16', 20:'4 · 15', 21:'18 · 9'};
+  if(sec === 'FV' && tipo === 'Tarde-noite') return {16:'20 · 16', 17:'16', 18:'16', 19:'16', 20:'4 · 15', 22:'13', 23:'18', 24:'9'};
+  return m;
+}
+// blocos de 60 min de um código: [{h, txt, pausa}]
+function rplBlocos(sec, cod, w, ctx){
+  const k = RPL_COD[cod]; if(!k) return [];
+  const [ini, fim, p1, p2] = k, tipo = rplTipo(cod), mod = rplModelo(sec, tipo, w, ctx), out = [];
+  for(let h = Math.floor(ini); h < fim; h++){
+    const a = Math.max(h, ini), b = Math.min(h+1, fim);
+    const pausa = p2 > p1 ? Math.max(0, Math.min(b, p2) - Math.max(a, p1)) : 0;
+    let txt = mod[h] || (sec === 'FV' ? '16' : '21');
+    if(pausa >= (b - a) - 0.01) txt = 'pausa';
+    else if(pausa > 0) txt += ' (½ pausa)';
+    out.push({h, txt, pausa: txt === 'pausa'});
+  }
+  return out;
+}
+
+// ---------- gerador de horários ----------
+function rplGerar(inicioYM, meses, reais, fixos){
+  // fixos: {ym: {nome: [codes ou null]}} (férias e o que estiver fixo); devolve {ym: {nome:[codes]}}
+  const ymFim = rplSomaMes(inicioYM, meses - 1);
+  const d0 = rplData(inicioYM + '-01'), dFim = rplData(ymFim + '-' + rplDiasMes(ymFim));
+  const ini = new Date(d0); ini.setDate(ini.getDate() - (ini.getDay() + 6) % 7);
+  const fim = new Date(dFim); fim.setDate(fim.getDate() + 6 - (fim.getDay() + 6) % 7);
+  const dias = []; for(let d = new Date(ini); d <= fim; d.setDate(d.getDate()+1)) dias.push(rplISO(d));
+  const N = dias.length;
+  const need = dias.map(iso => {
+    if(RPL_FECHADO.includes(iso)) return {noite:0, ls:0, fv:0, fechado:true};
+    const w = rplDiaSem(iso), nx = new Date(rplData(iso)); nx.setDate(nx.getDate()+1);
+    const r = rplNecessidades(rplPaletesDia(iso, reais), w);
+    return {noite: RPL_FECHADO.includes(rplISO(nx)) ? 0 : r.hNoite, ls:r.hLS, fv:r.hFV};
+  });
+  const fixo = (nome, i) => { const iso = dias[i], f = fixos && fixos[iso.slice(0,7)] && fixos[iso.slice(0,7)][nome]; const v = f && f[Number(iso.slice(8)) - 1]; return v || null; };
+  const res = {};
+  const equipas = {noite: RPL_EQUIPA.filter(p => p.eq === 'noite'), dia: RPL_EQUIPA.filter(p => p.eq === 'dia'), fv: RPL_EQUIPA.filter(p => p.eq === 'fv')};
+  // fase 1: dias de trabalho / folga (2 folgas por semana, seguidas sempre que possível, máx. 5 dias seguidos)
+  const trab = {};
+  [['dia', equipas.dia], ['noite', equipas.noite], ['fv', equipas.fv]].forEach(([eq, ps]) => {
+    let beam = [{cost:0, run: ps.map(() => 0), wk: ps.map(() => 0), last: ps.map(() => -1), sched: ps.map(() => [])}];
+    for(let s = 0; s < N/7; s++){
+      const base = s*7;
+      const opcoes = ps.map(p => {
+        const livre = [], indis = [];
+        for(let d = 0; d < 7; d++){ const f = fixo(p.nome, base+d); (f && RPL_LIVRES.includes(f) && f !== 'FO') || need[base+d].fechado ? indis.push(d) : livre.push(d); }
+        const nFO = Math.min(2, livre.length), ops = [];
+        if(nFO === 0) ops.push([]);
+        else if(nFO === 1) livre.forEach(d => ops.push([d]));
+        else {
+          for(let i = 0; i < livre.length; i++) for(let j = i+1; j < livre.length; j++){
+            const a = livre[i], b = livre[j], seg = b - a === 1;
+            if(seg || indis.length || eq === 'dia') ops.push([a, b]);
+          }
+          if(!ops.length) for(let i = 0; i < livre.length; i++) for(let j = i+1; j < livre.length; j++) ops.push([livre[i], livre[j]]);
+        }
+        return ops.map(o => {
+          const work = []; for(let d = 0; d < 7; d++) work.push(!o.includes(d) && !indis.includes(d));
+          return {fo:o, work, seg: o.length < 2 || o[1] - o[0] === 1, fds: o.includes(5) && o.includes(6)};
+        });
+      });
+      const novos = [];
+      beam.forEach(st => {
+        const idx = ps.map(() => 0), tot = opcoes.reduce((a, o) => a * o.length, 1);
+        for(let c = 0; c < tot; c++){
+          let r = c; const esc = opcoes.map(o => { const k = r % o.length; r = Math.floor(r / o.length); return o[k]; });
+          let cost = st.cost, ok = true; const run = st.run.slice();
+          for(let pi = 0; pi < ps.length && ok; pi++){
+            const o = esc[pi];
+            for(let d = 0; d < 7; d++){ run[pi] = o.work[d] ? run[pi] + 1 : 0; if(run[pi] > 5){ ok = false; break; } }
+            if(!o.seg) cost += 4;
+            if(o.fds) cost += 1.5 * st.wk[pi];
+            if(o.fo.length && o.fo[0] === st.last[pi]) cost += 1;
+            if(o.fo.length && o.fo[0] === st.last[pi] - 1) cost -= 0.5;
+          }
+          if(!ok) continue;
+          for(let d = 0; d < 7; d++){
+            const nd = need[base+d]; if(nd.fechado) continue;
+            let n = 0, h = 0;
+            esc.forEach((o, pi) => { if(o.work[d]){ n++; h += ps[pi].pt ? 4 : 8; } });
+            if(eq === 'noite'){
+              if(nd.noite > 0 && n < 2) cost += 200;
+              if(nd.r65){ const ni = ps.findIndex(p => p.nome === 'Nilo Neto'); if(n < 3 || !esc[ni].work[d]) cost += 150; }
+              cost += 3 * Math.max(0, nd.noite - h) + 0.15 * Math.max(0, h - nd.noite - 6);
+            } else if(eq === 'dia'){
+              if(n === 0) cost += 500; else if(n < 2) cost += 120;
+              cost += 3 * Math.max(0, nd.ls - h) + 0.15 * Math.max(0, h - nd.ls - 6);
+            } else {
+              if(n === 0) cost += 500; else if(n < 2) cost += 200;
+              cost += 3 * Math.max(0, nd.fv - h) + 0.1 * Math.max(0, h - nd.fv - 6);
+            }
+          }
+          novos.push({cost, run, wk: st.wk.map((v, pi) => v + (esc[pi].fds ? 1 : 0)), last: esc.map((o, pi) => o.fo.length ? o.fo[0] : st.last[pi]), sched: st.sched.map((sc, pi) => sc.concat(esc[pi].work))});
+        }
+      });
+      novos.sort((a, b) => a.cost - b.cost);
+      beam = novos.slice(0, 25);
+      if(!beam.length) throw new Error('Sem solução para a semana ' + dias[base]);
+    }
+    ps.forEach((p, pi) => trab[p.nome] = beam[0].sched[pi]);
+    if(eq === 'dia') for(let i = 0; i < N; i++) need[i].r65 = !need[i].fechado && ps.filter(p => trab[p.nome][i]).length < 2;
+  });
+  // fase 2: códigos de cada dia
+  const cod = {};
+  equipas.noite.forEach(p => cod[p.nome] = trab[p.nome].map(t => t ? p.cod : 'FO'));
+  const dp = (ps, opc, custoDia, proibido, pref) => {
+    let est = [{k:'', c:0, prev:null, codes: ps.map(() => null), hist:[]}];
+    const lista = [];
+    for(let i = 0; i < N; i++){
+      const opPorPessoa = ps.map(p => trab[p.nome][i] ? opc(p) : ['FO']);
+      const combos = [[]];
+      opPorPessoa.forEach(o => { const nv = []; combos.forEach(cb => o.forEach(x => nv.push(cb.concat(x)))); combos.length = 0; nv.forEach(x => combos.push(x)); });
+      const mapa = new Map();
+      est.forEach(st => combos.forEach(cb => {
+        let c = st.c;
+        for(let pi = 0; pi < ps.length; pi++){
+          const ant = st.codes[pi];
+          if(ant && proibido(ant, cb[pi])){ c = Infinity; break; }
+          if(ant && ant !== 'FO' && cb[pi] !== 'FO' && ant !== cb[pi]) c += 1.5;
+        }
+        if(c === Infinity) return;
+        c += custoDia(cb, i);
+        if(pref) for(let pi = 0; pi < ps.length; pi++){ const want = pref(pi, Math.floor(i/7)); if(want && cb[pi] !== 'FO' && !want.includes(cb[pi])) c += 0.6; }
+        const k = cb.join('|');
+        if(!mapa.has(k) || mapa.get(k).c > c) mapa.set(k, {k, c, codes: cb, back: st});
+      }));
+      est = [...mapa.values()];
+      lista.push(est);
+    }
+    let best = est.reduce((a, b) => a.c < b.c ? a : b);
+    const out = ps.map(() => new Array(N));
+    for(let i = N - 1; i >= 0; i--){ best.codes.forEach((x, pi) => out[pi][i] = x); best = best.back; }
+    ps.forEach((p, pi) => cod[p.nome] = out[pi]);
+  };
+  const tarde = c => ['M90','M93','S104','R65','Q39'].includes(c);
+  const cedo = c => ['H96','E82','G96','G3'].includes(c);
+  const proib = (a, b) => tarde(a) && cedo(b);
+  dp(equipas.dia, p => p.nome === 'Elisabete Mariz' ? ['H96','J92','M90'] : ['H96','J92','M90','E82'], (cb, i) => {
+    const w = cb.filter(x => x !== 'FO'), ab = w.filter(x => x === 'H96' || x === 'E82').length, fe = w.filter(x => x === 'M90').length;
+    let c = 0;
+    if(!w.length) return 0;
+    if(ab === 0) c += 100; if(fe === 0) c += 60;
+    if(w.length === 2){ if(ab !== 1) c += 4; if(w.includes('J92')) c += 4; }
+    if(w.length >= 3){ c += 2*Math.max(0, ab-1) + 2*Math.max(0, fe-1); }
+    const e = w.filter(x => x === 'E82').length;
+    if(e && w.length === 1) c += 8;
+    if(e){ const n = need[i], hn = cod['Teresa Bastos'] ? equipas.noite.filter(p => cod[p.nome][i] !== 'FO').length*8 : 0; c += 3 - 2*Math.min(3, Math.max(0, n.noite - hn)); }
+    return c;
+  }, proib, (pi, s) => [['H96','E82'],['M90'],['J92','H96','M90']][(s + pi) % 3]);
+  dp(equipas.fv, p => p.pt ? ['G3','S104'] : ['G96','J92','M90'], (cb) => {
+    const w = cb.filter(x => x !== 'FO'); if(!w.length) return 0;
+    let c = 0;
+    if(!w.some(x => x === 'G96' || x === 'G3')) c += 100;
+    if(!w.some(x => x === 'M90' || x === 'S104')) c += 100;
+    const pt = cb.filter((x, pi) => equipas.fv[pi].pt && x !== 'FO');
+    if(pt.length === 2 && pt[0] === pt[1]) c += 100;
+    const ft = cb.filter((x, pi) => !equipas.fv[pi].pt && x !== 'FO');
+    if(ft.length === 2 && ft[0] === ft[1]) c += 3;
+    if(ft.length === 1 && w.length === 2 && ft[0] === 'J92') c += 3;
+    return c;
+  }, proib, (pi, s) => equipas.fv[pi].pt ? [['G3'],['S104']][(s + pi) % 2] : [['G96'],['M90']][(s + pi) % 2]);
+  // sem fecho no LS de dia: o Nilo passa a R65 nesse dia (se estiver de noite e ficarem 2 na noite)
+  for(let i = 0; i < N; i++){
+    const fe = equipas.dia.some(p => cod[p.nome][i] === 'M90');
+    const ab = equipas.dia.some(p => ['H96','E82'].includes(cod[p.nome][i]));
+    if(!fe && cod['Nilo Neto'][i] === 'W80'){
+      const noite = equipas.noite.filter(p => cod[p.nome][i] !== 'FO').length;
+      if(noite >= 3) cod['Nilo Neto'][i] = 'R65';
+    }
+  }
+  // aplicar férias e cortar pelos meses pedidos
+  for(let i = 0; i < N; i++){
+    const iso = dias[i];
+    RPL_EQUIPA.forEach(p => { const f = fixo(p.nome, i); if(f && f !== 'FO' && RPL_LIVRES.includes(f)) cod[p.nome][i] = f; if(need[i].fechado) cod[p.nome][i] = 'FE'; });
+  }
+  for(let m = 0; m < meses; m++){
+    const ym = rplSomaMes(inicioYM, m); res[ym] = {};
+    RPL_EQUIPA.forEach(p => { res[ym][p.nome] = dias.map((iso, i) => iso.startsWith(ym) ? cod[p.nome][i] : null).filter(x => x !== null); });
+  }
+  return res;
+}
+
+// verificação diária de um horário
+function rplVerificar(ym, hor, reais){
+  const n = rplDiasMes(ym), out = [];
+  for(let d = 1; d <= n; d++){
+    const iso = ym + '-' + String(d).padStart(2,'0'), w = rplDiaSem(iso);
+    const nx = new Date(rplData(iso)); nx.setDate(nx.getDate()+1);
+    const fechado = RPL_FECHADO.includes(iso), semNoite = fechado || RPL_FECHADO.includes(rplISO(nx));
+    const p = rplPaletesDia(iso, reais), r = rplNecessidades(p, w);
+    let pn = 0, hn = 0, hl = 0, hf = 0, ab = 0, fe = 0, fab = 0, ffe = 0;
+    RPL_EQUIPA.forEach(e => {
+      const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c]) return;
+      const t = rplTipo(c);
+      if(e.sec === 'LS'){ const x = rplHorasNoite(c); hn += x; if(t === 'Noite') pn++; hl += rplHoras(c) - x; if(['Abertura','Madrugada'].includes(t)) ab++; if(t === 'Fecho' || c === 'R65') fe++; }
+      else { hf += rplHoras(c); if(t.startsWith('Abertura')) fab++; if(t.startsWith('Fecho') || t === 'Tarde-noite') ffe++; }
+    });
+    out.push({iso, w, p, fechado, nn: semNoite ? 0 : r.hNoite, nl: fechado ? 0 : r.hLS, nf: fechado ? 0 : r.hFV, pn, hn, hl, hf, ab, fe, fab, ffe});
+  }
+  return out;
+}
+// export (testes)
+if(typeof module !== 'undefined' && module.exports) module.exports = {rplGerar, rplVerificar, rplNecessidades, rplBlocos, rplMedia, rplPaletesDia, RPL_BASE_HOR, RPL_BASE_FERIAS, RPL_EQUIPA, rplTipo, rplHoras};
+
+/* ===================== REPOSIÇÃO: ecrã ===================== */
+const RPL_ID = 20;   // linha em loja_resumo_painel
+let rplDados = null, rplSep = 'dash', rplMes = null, rplDia = null, rplSecPlano = 'noite';
+function rplHoje(){ return rplISO(new Date()); }
+async function rplCarregar(){
+  let d = null;
+  try{ const r = await sb(`loja_resumo_painel?id=eq.${RPL_ID}&select=dados`); d = r && r[0] && r[0].dados; }catch(e){}
+  if(!d){ try{ d = JSON.parse(localStorage.getItem('rpl_dados') || 'null'); }catch(e){} }
+  rplDados = Object.assign({paletes:{}, horarios:{}}, d || {});
+}
+async function rplGuardar(){
+  rplDados.atualizado = new Date().toISOString();
+  try{ localStorage.setItem('rpl_dados', JSON.stringify(rplDados)); }catch(e){}
+  try{
+    await sb('loja_resumo_painel?on_conflict=id', {method:'POST', headers:{'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify({id: RPL_ID, dados: rplDados, atualizado_em: new Date().toISOString()})});
+    return true;
+  }catch(e){ console.warn('Reposição: guardado só neste aparelho', e); return false; }
+}
+function rplHorario(ym){ return (rplDados && rplDados.horarios[ym]) || RPL_BASE_HOR[ym] || null; }
+function rplMesesDisp(){ return [...new Set(Object.keys(RPL_BASE_HOR).concat(Object.keys((rplDados && rplDados.horarios) || {})))].sort(); }
+const rplE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rplN = (x, c=1) => (Math.round(x * Math.pow(10, c)) / Math.pow(10, c)).toLocaleString('pt-PT', {minimumFractionDigits: c, maximumFractionDigits: c});
+const rplDif = x => `<span class="${x < -0.5 ? 'rpl-neg' : x > 0.5 ? 'rpl-pos' : ''}">${x > 0 ? '+' : ''}${rplN(x)}</span>`;
+function rplDataTxt(iso){ const d = rplData(iso); return RPL_DIAS[rplDiaSem(iso)] + ' ' + d.toLocaleDateString('pt-PT', {day:'2-digit', month:'2-digit'}); }
+
+async function renderReposicaoPlan(){
+  const el = document.getElementById('rpl-content');
+  el.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
+  await rplCarregar();
+  if(!rplMes) rplMes = rplHoje().slice(0,7);
+  if(!rplDia) rplDia = rplHoje();
+  rplDesenhar();
+}
+function rplIr(sep){ rplSep = sep; rplDesenhar(); window.scrollTo(0,0); }
+function rplDesenhar(){
+  const el = document.getElementById('rpl-content');
+  const tabs = [['dash','📊 Dashboard'], ['pal','📦 Paletes do dia'], ['plano','🕐 Plano de trabalho'], ['hor','🗓️ Horários'], ['banco','🔢 Tarefas']];
+  let h = '<div class="rpl-tabs">' + tabs.map(([k, t]) => `<button class="rpl-tab${rplSep === k ? ' on' : ''}" onclick="rplIr('${k}')">${t}</button>`).join('') + '</div>';
+  try{
+    if(rplSep === 'dash') h += rplDash();
+    else if(rplSep === 'pal') h += rplPal();
+    else if(rplSep === 'plano') h += rplPlano();
+    else if(rplSep === 'hor') h += rplHor();
+    else h += rplBancoHtml();
+  }catch(e){ console.error(e); h += `<div class="card">Erro: ${rplE(e.message)}</div>`; }
+  el.innerHTML = h;
+}
+function rplSelMes(id, val, onch, lista){
+  const meses = lista || (() => { const a = []; for(let i = -2; i <= 6; i++) a.push(rplSomaMes(rplHoje().slice(0,7), i)); return a; })();
+  return `<select id="${id}" class="rpl-sel" onchange="${onch}">` + meses.map(m => `<option value="${m}"${m === val ? ' selected' : ''}>${rplNomeMes(m)}</option>`).join('') + '</select>';
+}
+
+// ---------- DASHBOARD ----------
+function rplDash(){
+  const ym = rplMes, reais = rplDados.paletes;
+  const med = [0,1,2,3,4,5,6].map(w => rplMedia(ym, w, reais));
+  const nec = med.map((p, w) => rplNecessidades(p, w));
+  const fontes = [...new Set(med.map(m => m.fonte))].join(' + ');
+  const tLS = med.map(m => m.np + m.op + m.cg), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const hTot = nec.map(n => n.hNoite + n.hLS + n.hFV);
+  let h = `<div class="rpl-barra">${rplSelMes('rpl-mes', ym, 'rplMes=this.value;rplDesenhar()')}<span class="rpl-fonte">Paletes: ${rplE(fontes)}</span></div>`;
+  h += `<div class="rpl-kpis">
+    <div class="rpl-kpi"><b>${rplN(avg(tLS))}</b><span>paletes LS / dia</span></div>
+    <div class="rpl-kpi"><b>${rplN(avg(med.map(m => m.fv)))}</b><span>paletes F&V / dia</span></div>
+    <div class="rpl-kpi"><b>${rplN(avg(hTot))} h</b><span>necessárias / dia</span></div>
+    <div class="rpl-kpi"><b>${rplN(avg(hTot)/8)}</b><span>pessoas / dia (8 h)</span></div>
+  </div>`;
+  const linha = (lab, arr, fmt = x => rplN(x), cls = '') => `<tr class="${cls}"><th>${lab}</th>${arr.map(x => `<td>${fmt(x)}</td>`).join('')}<td class="rpl-med">${fmt(avg(arr))}</td></tr>`;
+  const cab = `<tr><th></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}<th>Média</th></tr>`;
+  h += `<div class="section-title">📦 Média de paletes por dia</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
+    ${linha('Não perecíveis', med.map(m => m.np))}${linha('Frescos (OPLS)', med.map(m => m.op))}${linha('Congelados', med.map(m => m.cg))}
+    ${linha('Total LS', tLS, x => rplN(x), 'rpl-tot')}${linha('Frutas & Vegetais', med.map(m => m.fv))}</table>
+    <div class="rpl-nota">${med.some(m => m.fonte !== 'histórico') ? 'Com as paletes registadas no separador «Paletes do dia».' : 'Ainda sem paletes registadas para este mês: média histórica do mês (ficheiro de necessidades).'}</div></div>`;
+  h += `<div class="section-title">⏱️ Média de horas necessárias e pessoas</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
+    ${linha('Noite (h)', nec.map(n => n.hNoite))}${linha('Noite (pessoas)', nec.map(n => n.hNoite/8), x => rplN(x), 'rpl-pes')}
+    ${linha('LS dia (h)', nec.map(n => n.hLS))}${linha('LS dia (pessoas)', nec.map(n => n.hLS/8), x => rplN(x), 'rpl-pes')}
+    ${linha('F&V (h)', nec.map(n => n.hFV))}${linha('F&V (pessoas)', nec.map(n => n.hFV/8), x => rplN(x), 'rpl-pes')}
+    ${linha('Total (h)', hTot, x => rplN(x), 'rpl-tot')}${linha('Total (pessoas)', hTot.map(x => x/8), x => rplN(x), 'rpl-tot')}</table>
+    <div class="rpl-graf">${hTot.map((x, w) => { const mx = Math.max(...hTot); return `<div class="rpl-gc"><div class="rpl-gb" style="height:${Math.round(x/mx*90)}px"><i style="height:${Math.round(nec[w].hNoite/x*100)}%"></i></div><span>${RPL_DIAS[w]}</span></div>`; }).join('')}</div>
+    <div class="rpl-nota">Barra = horas totais; parte escura = noite. Pessoas = horas ÷ 8 h líquidas.</div></div>`;
+  const hor = rplHorario(ym);
+  if(hor){
+    const v = rplVerificar(ym, hor, reais).filter(x => !x.fechado);
+    const porDia = w => v.filter(x => x.w === w);
+    const m = (w, f) => { const a = porDia(w); return a.length ? avg(a.map(f)) : 0; };
+    h += `<div class="section-title">👥 Horário de ${rplNomeMes(ym)}: escalados (média) vs necessário</div><div class="card rpl-scroll"><table class="rpl-t">${cab}
+      ${linha('Noite: pessoas', [0,1,2,3,4,5,6].map(w => m(w, x => x.pn)))}
+      ${linha('Noite: diferença (h)', [0,1,2,3,4,5,6].map(w => m(w, x => x.hn - x.nn)), rplDif)}
+      ${linha('LS dia: diferença (h)', [0,1,2,3,4,5,6].map(w => m(w, x => x.hl - x.nl)), rplDif)}
+      ${linha('F&V: diferença (h)', [0,1,2,3,4,5,6].map(w => m(w, x => x.hf - x.nf)), rplDif)}</table>
+      <div class="rpl-nota">Negativo (vermelho) = faltam horas; positivo = há margem. Detalhe por dia no separador «Horários».</div></div>`;
+  } else h += `<div class="card rpl-nota">Ainda não há horário para ${rplNomeMes(ym)}. Pode gerá-lo no separador «Horários».</div>`;
+  return h;
+}
+
+// ---------- PALETES DO DIA ----------
+function rplPal(){
+  const iso = rplDia, r = rplDados.paletes[iso] || {}, w = rplDiaSem(iso);
+  const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, w);
+  let h = `<div class="card"><div class="rpl-form">
+    <label>Dia<input type="date" id="rpl-d" value="${iso}" onchange="rplDia=this.value;rplDesenhar()"></label>
+    <label>Não perecíveis<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-np" value="${r.np ?? ''}" placeholder="${rplN(p.np)}"></label>
+    <label>Frescos (OPLS)<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-op" value="${r.op ?? ''}" placeholder="${rplN(p.op)}"></label>
+    <label>Congelados<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-cg" value="${r.cg ?? ''}" placeholder="${rplN(p.cg)}"></label>
+    <label>Frutas & Vegetais<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-fv" value="${r.fv ?? ''}" placeholder="${rplN(p.fv)}"></label>
+  </div>
+  <div class="rpl-botoes"><button class="rpl-btn" onclick="rplGuardarPaletes()">💾 Guardar paletes</button>${rplDados.paletes[iso] ? `<button class="rpl-btn sec" onclick="rplApagarPaletes()">Apagar</button>` : ''}</div>
+  <div class="rpl-nota">${rplDados.paletes[iso] ? '✅ Paletes reais deste dia.' : 'Sem registo: a análise usa a média (' + rplE(p.fonte) + '). Os números a cinzento são essa média.'}</div></div>`;
+  const hor = rplHorario(iso.slice(0,7)), d = Number(iso.slice(8));
+  const v = hor ? rplVerificar(iso.slice(0,7), hor, rplDados.paletes)[d-1] : null;
+  const bloco = (tit, lista, esc, nome) => {
+    const tot = lista.reduce((a, t) => a + t[2], 0);
+    return `<div class="section-title">${tit}</div><div class="card"><table class="rpl-t rpl-tl"><tr><th>Nº</th><th>Tarefa</th><th>Horas</th></tr>
+      ${lista.filter(t => t[2] > 0.005).map(t => `<tr><td class="rpl-num">${t[0]}</td><td>${t[1]}</td><td>${rplN(t[2],2)}</td></tr>`).join('')}
+      <tr class="rpl-tot"><td></td><td>Total · pessoas necessárias</td><td>${rplN(tot)} h · ${rplN(tot/8)}</td></tr>
+      ${esc != null ? `<tr><td></td><td>Escalados no horário (${rplE(nome)})</td><td>${rplN(esc)} h ${rplDif(esc - tot)}</td></tr>` : ''}</table></div>`;
+  };
+  h += `<div class="rpl-dia-tit">Análise de ${rplDataTxt(iso)}</div>`;
+  h += bloco('🌙 Noite — reposição (começa nesta noite)', n.noite, v ? v.hn : null, v ? v.pn + ' pessoas de noite' : '');
+  h += bloco('☀️ Livre Serviço — dia', n.ab.concat(n.fe), v ? v.hl : null, 'abertura, meio e fecho');
+  h += bloco('🥦 Frutas & Vegetais', n.fva.concat(n.fvf), v ? v.hf : null, 'F&V');
+  const regs = Object.keys(rplDados.paletes).sort().reverse().slice(0, 31);
+  if(regs.length){
+    h += `<div class="section-title">📋 Dias registados</div><div class="card rpl-scroll"><table class="rpl-t"><tr><th>Dia</th><th>NP</th><th>OPLS</th><th>CG</th><th>F&V</th><th>Noite (h)</th><th>Dif.</th></tr>` +
+      regs.map(k => { const x = rplDados.paletes[k], nn = rplNecessidades(x, rplDiaSem(k)); const hh = rplHorario(k.slice(0,7)); const vv = hh ? rplVerificar(k.slice(0,7), hh, rplDados.paletes)[Number(k.slice(8))-1] : null;
+        return `<tr onclick="rplDia='${k}';rplDesenhar()" style="cursor:pointer"><th>${rplDataTxt(k)}</th><td>${x.np ?? 0}</td><td>${x.op ?? 0}</td><td>${x.cg ?? 0}</td><td>${x.fv ?? 0}</td><td>${rplN(nn.hNoite)}</td><td>${vv ? rplDif(vv.hn - vv.nn) : '—'}</td></tr>`; }).join('') + '</table></div>';
+  }
+  return h;
+}
+async function rplGuardarPaletes(){
+  const g = id => { const v = document.getElementById(id).value; return v === '' ? 0 : Number(String(v).replace(',', '.')); };
+  rplDia = document.getElementById('rpl-d').value || rplDia;
+  rplDados.paletes[rplDia] = {np: g('rpl-np'), op: g('rpl-op'), cg: g('rpl-cg'), fv: g('rpl-fv')};
+  const ok = await rplGuardar();
+  if(typeof showToast === 'function') showToast();
+  if(!ok) alert('Guardado neste aparelho. Não foi possível guardar na base de dados da loja.');
+  rplDesenhar();
+}
+async function rplApagarPaletes(){
+  if(!confirm('Apagar as paletes registadas de ' + rplDataTxt(rplDia) + '?')) return;
+  delete rplDados.paletes[rplDia]; await rplGuardar(); rplDesenhar();
+}
+
+// ---------- PLANO DE TRABALHO (blocos de 60 min) ----------
+function rplPlanoPessoas(iso, sec){
+  const hor = rplHorario(iso.slice(0,7)); if(!hor) return null;
+  const d = Number(iso.slice(8)), out = [];
+  RPL_EQUIPA.forEach(e => {
+    const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c]) return;
+    const t = rplTipo(c);
+    if(sec === 'noite' && e.sec === 'LS' && t === 'Noite') out.push({e, c});
+    if(sec === 'dia' && e.sec === 'LS' && t !== 'Noite') out.push({e, c});
+    if(sec === 'fv' && e.sec === 'FV') out.push({e, c});
+  });
+  out.sort((a, b) => RPL_COD[a.c][0] - RPL_COD[b.c][0]);
+  return out;
+}
+function rplPlanoTabela(iso, sec){
+  const pes = rplPlanoPessoas(iso, sec);
+  if(pes === null) return `<div class="card rpl-nota">Não há horário para ${rplNomeMes(iso.slice(0,7))}. Gere-o no separador «Horários».</div>`;
+  if(!pes.length) return `<div class="card rpl-nota">Ninguém escalado neste turno.</div>`;
+  const w = rplDiaSem(iso), p = rplPaletesDia(iso, rplDados.paletes);
+  const blocos = pes.map((x, i) => rplBlocos(x.e.sec, x.c, w, {role: i, p}));
+  const hs = [...new Set(blocos.flat().map(b => b.h))].sort((a, b) => a - b);
+  const usados = new Set();
+  let h = `<div class="card rpl-scroll"><table class="rpl-t rpl-plano"><tr><th>Hora</th>${pes.map(x => `<th>${rplE(x.e.nome.split(' ')[0])}<small>${x.c}</small></th>`).join('')}</tr>`;
+  hs.forEach(hr => {
+    h += `<tr><th>${rplHoraTxt(hr)}–${rplHoraTxt(hr+1)}</th>` + blocos.map(bl => { const b = bl.find(z => z.h === hr);
+      if(!b) return '<td class="rpl-fora"></td>';
+      if(b.pausa) return '<td class="rpl-pausa">pausa</td>';
+      b.txt.split(' · ').forEach(t => { if(/^\d+$/.test(t)) usados.add(Number(t)); });
+      return `<td>${rplE(b.txt)}</td>`; }).join('') + '</tr>';
+  });
+  h += '</table>';
+  const banco = sec === 'fv' ? RPL_BANCO_FV : RPL_BANCO_LS;
+  h += '<div class="rpl-leg">' + [...usados].sort((a, b) => a - b).map(n => `<span><b>${n}</b> ${rplE(banco[n] || '')}</span>`).join('') + '</div>';
+  h += '<div class="rpl-nota">(½ pausa) = meia hora de pausa nesse bloco. Ordem das tarefas dentro de cada hora: da esquerda para a direita.</div></div>';
+  return h;
+}
+function rplPlano(){
+  const iso = rplDia;
+  const secs = [['noite','🌙 Noite LS'], ['dia','☀️ Dia LS'], ['fv','🥦 F&V']];
+  let h = `<div class="rpl-barra"><input type="date" class="rpl-sel" value="${iso}" onchange="rplDia=this.value;rplDesenhar()">
+    <div class="rpl-seg">${secs.map(([k, t]) => `<button class="${rplSecPlano === k ? 'on' : ''}" onclick="rplSecPlano='${k}';rplDesenhar()">${t}</button>`).join('')}</div></div>`;
+  const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, rplDiaSem(iso));
+  const hn = {noite: n.hNoite, dia: n.hLS, fv: n.hFV}[rplSecPlano];
+  h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : rplSecPlano === 'dia' ? 'Livre Serviço de dia' : 'Frutas & Vegetais'}</div>
+    <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : '(média)'}: NP ${rplN(p.np,0)} · OPLS ${rplN(p.op,0)} · CG ${rplN(p.cg,0)} · F&V ${rplN(p.fv,0)} → ${rplN(hn)} h necessárias (${rplN(hn/8)} pessoas)</div>`;
+  h += rplPlanoTabela(iso, rplSecPlano);
+  return h;
+}
+
+// ---------- HORÁRIOS ----------
+function rplFixos(){
+  const f = {};
+  Object.entries(RPL_BASE_FERIAS).forEach(([ym, o]) => { f[ym] = {}; const n = rplDiasMes(ym); Object.entries(o).forEach(([nm, ds]) => { const a = new Array(n).fill(null); ds.forEach(d => a[d-1] = 'F'); f[ym][nm] = a; }); });
+  // férias e ausências que já estejam num horário guardado mantêm-se
+  Object.entries(rplDados.horarios || {}).forEach(([ym, o]) => { f[ym] = f[ym] || {}; Object.entries(o).forEach(([nm, a]) => { const b = f[ym][nm] || new Array(a.length).fill(null); a.forEach((c, i) => { if(['F','A','LP'].includes(c)) b[i] = c; }); f[ym][nm] = b; }); });
+  return f;
+}
+async function rplGerarClick(){
+  const ini = document.getElementById('rpl-ini').value;
+  const existentes = [0,1,2].map(i => rplSomaMes(ini, i)).filter(m => rplDados.horarios[m]);
+  if(existentes.length && !confirm('Já há horário guardado para ' + existentes.map(rplNomeMes).join(', ') + '. Substituir? (As férias mantêm-se.)')) return;
+  const el = document.getElementById('rpl-gerar-msg'); if(el) el.textContent = 'A gerar os horários… pode demorar alguns segundos.';
+  await new Promise(r => setTimeout(r, 50));
+  try{
+    const res = rplGerar(ini, 3, rplDados.paletes, rplFixos());
+    Object.assign(rplDados.horarios, res);
+    rplMes = ini;
+    const ok = await rplGuardar();
+    if(!ok) alert('Horários gerados e guardados neste aparelho. Não foi possível guardar na base de dados da loja.');
+  }catch(e){ alert('Não foi possível gerar: ' + e.message); }
+  rplDesenhar();
+}
+function rplAlertas(ym, hor){
+  const v = rplVerificar(ym, hor, rplDados.paletes), al = [];
+  v.forEach(x => {
+    if(x.fechado) return;
+    const d = rplDataTxt(x.iso);
+    if(x.ab === 0) al.push(`${d}: Livre Serviço sem ninguém a abrir`);
+    if(x.fe === 0) al.push(`${d}: Livre Serviço sem fecho (pedir apoio)`);
+    if(x.fab === 0) al.push(`${d}: F&V sem abertura`);
+    if(x.ffe === 0) al.push(`${d}: F&V sem fecho`);
+    if(x.nn > 0 && x.pn < 2) al.push(`${d}: só ${x.pn} pessoa(s) de noite`);
+  });
+  RPL_EQUIPA.forEach(e => {
+    const a = hor[e.nome] || []; let run = 0;
+    a.forEach((c, i) => {
+      run = RPL_COD[c] ? run + 1 : 0;
+      if(run === 6) al.push(`${e.nome}: mais de 5 dias seguidos (até ${i+1})`);
+      const ant = i ? a[i-1] : null;
+      if(ant && RPL_COD[ant] && RPL_COD[c]){ const fimAnt = RPL_COD[ant][1], ini = RPL_COD[c][0] + 24; if(ini - fimAnt < 11 - 0.01) al.push(`${e.nome}: menos de 11 h de descanso entre ${i} e ${i+1}`); }
+    });
+  });
+  return {v, al};
+}
+function rplHor(){
+  const meses = rplMesesDisp();
+  if(!meses.includes(rplMes)) rplMes = meses[meses.length - 1];
+  const ym = rplMes, hor = rplHorario(ym);
+  const prox = rplSomaMes(rplHoje().slice(0,7), 1);
+  let h = `<div class="card"><div class="rpl-form">
+    <label>Gerar 3 meses a partir de${rplSelMes('rpl-ini', Object.keys(RPL_BASE_FERIAS)[0] > prox ? Object.keys(RPL_BASE_FERIAS)[0] : prox, '', (() => { const a = []; for(let i = 0; i <= 8; i++) a.push(rplSomaMes(rplHoje().slice(0,7), i)); return a; })())}</label>
+  </div><div class="rpl-botoes"><button class="rpl-btn" onclick="rplGerarClick()">⚙️ Gerar horários (LS e F&V)</button></div>
+  <div class="rpl-nota" id="rpl-gerar-msg">Usa a média de paletes por dia da semana (reais, se houver; senão a do ficheiro de necessidades), as férias já marcadas e as regras: 2 folgas por semana, máximo 5 dias seguidos, 11 h de descanso, alguém a abrir e a fechar, mínimo 2 de noite, part-times da F&V em turnos diferentes.</div></div>`;
+  h += `<div class="rpl-barra">${rplSelMes('rpl-mes-h', ym, 'rplMes=this.value;rplDesenhar()', meses)}${hor ? `<button class="rpl-btn sec" onclick="rplExportar('${ym}')">⬇️ Excel</button>` : ''}</div>`;
+  if(!hor) return h + '<div class="card rpl-nota">Sem horário para este mês.</div>';
+  const n = rplDiasMes(ym), {v, al} = rplAlertas(ym, hor);
+  let t = `<div class="card rpl-scroll"><table class="rpl-t rpl-hor"><tr><th class="rpl-fix">Pessoa</th>${v.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}</tr>`;
+  ['LS','FV'].forEach(sec => {
+    t += `<tr class="rpl-secl"><th class="rpl-fix">${sec === 'LS' ? 'Livre Serviço' : 'Frutas & Vegetais'}</th><td colspan="${n}"></td></tr>`;
+    RPL_EQUIPA.filter(e => e.sec === sec).forEach(e => {
+      t += `<tr><th class="rpl-fix">${rplE(e.nome)}</th>` + (hor[e.nome] || []).map((c, i) => `<td class="rpl-c rpl-${c === 'FO' ? 'fo' : ['F','A','LP','FE'].includes(c) ? 'fe' : (rplTipo(c) || '').replace(/[^A-Za-z]/g,'').toLowerCase()}" onclick="rplEditar('${ym}','${rplE(e.nome)}',${i})">${rplE(c)}</td>`).join('') + '</tr>';
+    });
+  });
+  const lin = (lab, f) => `<tr class="rpl-chk"><th class="rpl-fix">${lab}</th>${v.map(x => `<td>${x.fechado ? '—' : f(x)}</td>`).join('')}</tr>`;
+  t += `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`;
+  t += lin('Noite: pessoas', x => x.pn) + lin('Noite: dif. (h)', x => rplDif(x.hn - x.nn)) + lin('LS: abre / fecha', x => x.ab + '/' + x.fe) + lin('LS dia: dif. (h)', x => rplDif(x.hl - x.nl)) + lin('F&V: abre / fecha', x => x.fab + '/' + x.ffe) + lin('F&V: dif. (h)', x => rplDif(x.hf - x.nf));
+  t += '</table><div class="rpl-nota">Toque num código para o alterar. Cores: noite, abertura, meio, fecho, folga.</div></div>';
+  h += t;
+  h += `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
+  return h;
+}
+async function rplEditar(ym, nome, i){
+  const hor = rplHorario(ym); const atual = hor[nome][i];
+  const novo = prompt(`${nome} — ${rplDataTxt(ym + '-' + String(i+1).padStart(2,'0'))}\nCódigo (ex.: H96, M90, J92, G96, G3, S104, W80, V185, R65, E82, FO, F):`, atual);
+  if(novo == null) return;
+  const c = novo.trim().toUpperCase();
+  if(!RPL_COD[c] && !RPL_LIVRES.includes(c)) return alert('Código desconhecido: ' + c);
+  if(!rplDados.horarios[ym]) rplDados.horarios[ym] = JSON.parse(JSON.stringify(hor));
+  rplDados.horarios[ym][nome][i] = c;
+  await rplGuardar(); rplDesenhar();
+}
+function rplExportar(ym){
+  if(typeof XLSX === 'undefined') return alert('A biblioteca de Excel não carregou.');
+  const hor = rplHorario(ym), n = rplDiasMes(ym), v = rplVerificar(ym, hor, rplDados.paletes);
+  const L = ['S','T','Q','Q','S','S','D'];
+  const aoa = [[rplNomeMes(ym)], [], ['Subárea RH', '0324 - VCast-Portuzelo'], [], ['Secção / Nº Colaborador', 'Nome Colaborador'].concat(v.map(x => L[x.w] + '\n' + x.iso.slice(8)))];
+  [['FV','0324 Frutas e Vegetais'], ['LS','0324 Livre Serviço']].forEach(([sec, lab]) => {
+    aoa.push([lab]);
+    RPL_EQUIPA.filter(e => e.sec === sec).forEach(e => aoa.push([e.num, e.nome].concat(hor[e.nome] || [])));
+  });
+  aoa.push([]); aoa.push(['Verificação']);
+  aoa.push(['', 'Noite: pessoas'].concat(v.map(x => x.pn)));
+  aoa.push(['', 'Noite: diferença (h)'].concat(v.map(x => rplR(x.hn - x.nn))));
+  aoa.push(['', 'LS dia: diferença (h)'].concat(v.map(x => rplR(x.hl - x.nl))));
+  aoa.push(['', 'F&V: diferença (h)'].concat(v.map(x => rplR(x.hf - x.nf))));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:14}, {wch:20}].concat(new Array(n).fill({wch:6}));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Plano');
+  // plano de trabalho do mês (tarefas por pessoa e dia, com as horas)
+  const pt = [['Plano de trabalho — ' + rplNomeMes(ym) + ' (números do Banco de Tarefas, blocos de 60 min)'], ['Dia', 'Secção', 'Pessoa', 'Código', 'Hora', 'Tarefas']];
+  for(let d = 1; d <= n; d++){
+    const iso = ym + '-' + String(d).padStart(2,'0'), w = rplDiaSem(iso), p = rplPaletesDia(iso, rplDados.paletes);
+    ['noite','dia','fv'].forEach(sec => (rplPlanoPessoas(iso, sec) || []).forEach((x, i) => rplBlocos(x.e.sec, x.c, w, {role:i, p}).forEach(b => pt.push([rplDataTxt(iso), sec === 'fv' ? 'F&V' : sec === 'noite' ? 'LS noite' : 'LS dia', x.e.nome, x.c, rplHoraTxt(b.h) + '–' + rplHoraTxt(b.h+1), b.txt]))));
+  }
+  const ws2 = XLSX.utils.aoa_to_sheet(pt); ws2['!cols'] = [{wch:10},{wch:9},{wch:18},{wch:7},{wch:10},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Plano de trabalho');
+  XLSX.writeFile(wb, 'Horarios ' + rplNomeMes(ym) + ' LS FV.xlsx');
+}
+
+// ---------- BANCO DE TAREFAS ----------
+function rplBancoHtml(){
+  const lista = (tit, b) => `<div class="section-title">${tit}</div><div class="card"><table class="rpl-t rpl-tl">${Object.entries(b).sort((a, c) => a[0] - c[0]).map(([k, t]) => `<tr><td class="rpl-num">${k}</td><td>${rplE(t)}</td></tr>`).join('')}</table></div>`;
+  return lista('🧺 Livre Serviço', RPL_BANCO_LS) + lista('🥦 Frutas & Vegetais', RPL_BANCO_FV);
 }
 
 </script>
