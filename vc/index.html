@@ -1208,7 +1208,7 @@ function jogoForm(id){
   ${id?`<button type="button" class="pri" data-jobs="${esc(id)}" style="width:100%;min-height:60px;font-size:18px;margin:4px 0 12px">⏱️ Ir para o Terreno e começar a observação</button>`:""}
   <div class="row"><button type="button" class="pri" id="gJogo">Guardar jogo</button>${id?`<button type="button" id="cpRel">Copiar relatório</button><a href="mailto:?subject=${encodeURIComponent("Relatório de jogo "+(jg.casa||"")+" – "+(jg.fora||"")+" "+fmtD(jg.data))}&body=${encodeURIComponent(relJogo(jg))}">Enviar por email</a><button type="button" class="warn" data-jdel="${esc(id)}">${delId==="j"+id?"Confirmar apagar":"Apagar jogo"}</button>`:""}</div>
   ${msg?`<p class="note">${esc(msg)}</p>`:""}
-  ${id?`<div class="card"><b>Relatório de jogo</b><pre class="rep">${esc(relJogo(jg))}</pre></div>`:""}`;
+  `;
 }
 function relJogo(j){const c=j.chk||{};const L=[`RELATÓRIO DE JOGO`,`${j.comp||""} ${j.escalao||""}`.trim(),`${fmtD(j.data)} às ${j.hora||"—"}${c.inicio?" (início real "+c.inicio+")":""} · ${j.campo||"—"}`,`Função: ${j.funcao||"—"} · Equipa de arbitragem: ${j.equipa||"—"}`,``,`RESULTADO FINAL`,c.interromp==="Sim"?"Jogo interrompido – ver Complemento ao Relatório.":`${j.casa||"—"} ${j.gc!==""?j.gc:"—"} – ${j.gf!==""?j.gf:"—"} ${j.fora||"—"}`,(c.comp1||c.comp2)?`Compensação: 1.ª parte ${c.comp1||0} min · 2.ª parte ${c.comp2||0} min`:"",``,`ADVERTÊNCIAS E EXPULSÕES`];
   (j.cartoes||[]).length?(j.cartoes||[]).forEach(x=>L.push(`- ${x.tipo||"Cartão"} · ${x.eq||"—"} · ${x.jog||"—"}${x.num?" (n.º "+x.num+")":""}${x.min?" · "+x.min+"'":""}${x.mot?" · "+x.mot:""}`)):L.push("- Sem advertências nem expulsões");
