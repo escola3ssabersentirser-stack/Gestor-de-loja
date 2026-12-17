@@ -22786,9 +22786,102 @@ function rplPlano(){
   const hn = {noite: n.hNoite, dia: n.hLS, fv: n.hFV}[rplSecPlano];
   h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : rplSecPlano === 'dia' ? 'Livre Serviço de dia' : 'Frutas & Vegetais'}</div>
     <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : '(média)'}: NP ${rplN(p.np,0)} · OPLS ${rplN(p.op,0)} · CG ${rplN(p.cg,0)} · F&V ${rplN(p.fv,0)} → ${rplN(hn)} h necessárias (${rplN(hn/8)} pessoas)</div>`;
+  h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplFolhaPDF(rplDia)">📄 Folha de tarefas do dia (PDF)</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplSemana(rplDia))">📄 7 dias a partir deste</button></div>`;
   h += rplPlanoTabela(iso, rplSecPlano);
   return h;
 }
+
+
+// ---------- FOLHA DE TAREFAS DIÁRIA (PDF, no formato do Banco de Tarefas) ----------
+const RPL_MOM_LS = {1:'ABERT',5:'ABERT',6:'ABERT',12:'ABERT',14:'ABERT',16:'ABERT / FUNC',17:'ABERT / FUNC',18:'ABERT / FUNC',19:'ABERT / FUNC',20:'ABERT / FUNC',21:'ABERT / FUNC',22:'ABERT / FUNC',2:'FUNC',3:'FUNC',4:'FUNC',8:'FUNC',10:'FUNC',11:'FUNC',23:'FUNC',24:'FUNC',13:'FUNC',9:'FUNC / FECH',15:'FUNC / FECH',25:'FECH',26:'FECH',27:'FECH',28:'FECH',29:'FECH',30:'FECH'};
+const RPL_MOM_FV = {1:'ABERT',5:'ABERT',6:'ABERT',12:'ABERT',14:'ABERT',16:'ABERT / FUNC',17:'ABERT / FUNC',2:'FUNC',3:'FUNC',4:'FUNC',7:'FUNC',8:'FUNC',10:'FUNC',11:'FUNC',13:'FUNC',15:'FUNC',18:'FUNC',19:'FUNC',20:'FUNC',21:'FUNC',9:'FUNC / FECH',22:'FUNC / FECH',23:'FECH'};
+function rplHM(h){ const x = ((h % 24) + 24) % 24, hh = Math.floor(x), mm = Math.round((x - hh) * 60); return String(hh).padStart(2,'0') + 'h' + (mm ? String(mm).padStart(2,'0') : ''); }
+// linhas da folha: uma por tarefa e pessoa, com o intervalo de horas
+function rplFolhaLinhas(iso, sec){
+  const pes = rplPlanoPessoas(iso, sec); if(!pes) return null;
+  const w = rplDiaSem(iso), p = rplPaletesDia(iso, rplDados.paletes), linhas = [];
+  pes.forEach((x, i) => {
+    const k = RPL_COD[x.c], bl = rplBlocos(x.e.sec, x.c, w, {role: i, p}), porTarefa = {};
+    bl.forEach(b => { if(b.pausa) return; b.txt.replace(' (½ pausa)', '').split(' · ').forEach(t => { if(!/^\d+$/.test(t)) return; (porTarefa[t] = porTarefa[t] || []).push(b.h); }); });
+    Object.entries(porTarefa).forEach(([t, hs]) => {
+      hs.sort((a, b) => a - b);
+      let ini = hs[0], ant = hs[0];
+      const fecha = (a, b) => linhas.push({num: Number(t), ini: Math.max(a, k[0]), fim: Math.min(b + 1, k[1]), quem: x.e.nome.split(' ')[0], cod: x.c});
+      hs.slice(1).forEach(h => { if(h !== ant + 1){ fecha(ini, ant); ini = h; } ant = h; });
+      fecha(ini, ant);
+    });
+  });
+  linhas.sort((a, b) => a.ini - b.ini || a.num - b.num);
+  return linhas;
+}
+async function rplFolhaPDF(dias){
+  if(!Array.isArray(dias)) dias = [dias];
+  try{
+    await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
+    const doc = new window.jspdf.jsPDF({unit:'mm', format:'a4'});
+    const W = 210, M = 12, larg = W - 2*M;
+    const cols = [{t:'Hora', w:26}, {t:'Num', w:13}, {t:'Descrição', w:70}, {t:'Momento', w:26}, {t:'Colaborador', w:31}, {t:'Feito', w:20}];
+    let primeira = true, paginas = 0;
+    const secs = [['noite','LIVRE SERVIÇO - NOITE','LS'], ['dia','LIVRE SERVIÇO - DIA','LS'], ['fv','FRUTAS E VEGETAIS','FV']];
+    for(const iso of dias){
+      for(const [sec, titulo, s] of secs){
+        const linhas = rplFolhaLinhas(iso, sec);
+        if(!linhas || !linhas.length) continue;
+        const banco = s === 'FV' ? RPL_BANCO_FV : RPL_BANCO_LS, mom = s === 'FV' ? RPL_MOM_FV : RPL_MOM_LS;
+        const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, rplDiaSem(iso));
+        const hn = sec === 'noite' ? n.hNoite : sec === 'dia' ? n.hLS : n.hFV;
+        const pes = rplPlanoPessoas(iso, sec);
+        let y = 0;
+        const cab = (cont) => {
+          if(!primeira) doc.addPage(); primeira = false; paginas++;
+          doc.setFillColor(17,30,36); doc.rect(M, 10, larg, 14, 'F');
+          doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(14);
+          doc.text(pdfLimpo('FOLHA DE TAREFAS - ' + titulo), M + 5, 19.2);
+          doc.setFont('helvetica','normal'); doc.setFontSize(10);
+          doc.text(pdfLimpo(rplDataTxt(iso) + '/' + iso.slice(0,4) + (cont ? ' (cont.)' : '')), W - M - 4, 19.2, {align:'right'});
+          doc.setTextColor(40,40,40); doc.setFontSize(9);
+          const pal = sec === 'fv' ? `Paletes F&V: ${rplN(p.fv,0)}` : `Paletes: NP ${rplN(p.np,0)} - OPLS ${rplN(p.op,0)} - CONG ${rplN(p.cg,0)}`;
+          doc.text(pdfLimpo(`Loja 747 Portuzelo   |   ${pal} (${p.fonte === 'real' ? 'reais' : 'media'})   |   Horas necessarias: ${rplN(hn)} h (${rplN(hn/8)} pessoas)`), M, 29.5);
+          doc.text(pdfLimpo('Equipa: ' + pes.map(x => x.e.nome.split(' ')[0] + ' ' + x.c + ' (' + rplHM(RPL_COD[x.c][0]) + '-' + rplHM(RPL_COD[x.c][1]) + ')').join('   ')), M, 34.5, {maxWidth: larg});
+          y = 39;
+          doc.setFillColor(128,128,128); doc.setDrawColor(0,0,0); doc.setLineWidth(0.3);
+          let x = M; doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(0,0,0);
+          cols.forEach(c => { doc.rect(x, y, c.w, 10, 'FD'); doc.text(c.t, x + c.w/2, y + 6.6, {align:'center'}); x += c.w; });
+          y += 10;
+        };
+        cab(false);
+        doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+        linhas.forEach(l => {
+          const desc = doc.splitTextToSize(pdfLimpo(banco[l.num] || ''), cols[2].w - 4);
+          const h = Math.max(7.5, desc.length * 4.2 + 3.3);
+          if(y + h > 270){ cab(true); doc.setFont('helvetica','normal'); doc.setFontSize(9.5); }
+          const m = mom[l.num] || '';
+          const fill = m === 'ABERT' ? [128,128,128] : m === 'FECH' ? [89,89,89] : [191,191,191];
+          let x = M;
+          const cel = (i, txt, f, cor) => { const c = cols[i]; doc.setFillColor(...f); doc.rect(x, y, c.w, h, 'FD'); doc.setTextColor(...(cor || [0,0,0]));
+            const t = Array.isArray(txt) ? txt : [txt]; t.forEach((tt, j) => doc.text(tt, x + c.w/2, y + h/2 + 1.3 - (t.length - 1) * 2.1 + j * 4.2, {align:'center'})); x += c.w; };
+          cel(0, rplHM(l.ini) + ' - ' + rplHM(l.fim), [230,230,230]);
+          cel(1, String(l.num), [230,230,230]);
+          cel(2, desc, [230,230,230]);
+          cel(3, m, fill, m === 'FECH' ? [255,255,255] : [0,0,0]);
+          cel(4, pdfLimpo(l.quem), [230,230,230]);
+          cel(5, '', [255,255,255]);
+          doc.setDrawColor(0,0,0); doc.rect(x - cols[5].w/2 - 2.5, y + h/2 - 2.5, 5, 5);
+          y += h;
+        });
+        if(y + 22 > 285) cab(true);
+        y += 10; doc.setFontSize(9.5); doc.setTextColor(40,40,40);
+        doc.text('Responsavel do turno: ______________________________', M, y);
+        doc.text('Observacoes: ____________________________', W - M, y, {align:'right'});
+      }
+    }
+    if(!paginas){ alert('Não há ninguém escalado nesse dia. Confirme o horário no separador «Horários».'); return; }
+    const n = doc.getNumberOfPages(); for(let i = 1; i <= n; i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140,140,140); doc.text(`Pagina ${i} de ${n}`, W - M, 292, {align:'right'}); }
+    const nome = dias.length > 1 ? `Folhas_tarefas_${dias[0]}_a_${dias[dias.length-1]}` : `Folha_tarefas_${dias[0]}`;
+    await partilharOuDescarregarFicheiro(doc.output('blob'), nome + '.pdf', 'Folha de tarefas');
+  }catch(e){ alert('Não consegui criar o PDF: ' + (e && e.message || e)); }
+}
+function rplSemana(iso){ const d = rplData(iso), a = []; for(let i = 0; i < 7; i++){ const x = new Date(d); x.setDate(d.getDate() + i); a.push(rplISO(x)); } return a; }
 
 // ---------- HORÁRIOS ----------
 function rplFixos(){
