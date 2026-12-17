@@ -22282,7 +22282,7 @@ const RPL_HIST = {"1":{"np":[18,11,10,10,13,13,0],"op":[4,4,5,4,6,5,0],"cg":[2,2
 // tempos por palete (modelo de reposição C, ficheiro de necessidades)
 const RPL_T = {np:0.54933, op:0.90125, cg:0.38625, desp:0.1365, inteira:0.0171667, inteira3:1.0815, desc:0.0515, rec:0.103, res:0.02575, descFV:3.17/60};
 // Banco de Tarefas (PDF)
-const RPL_BANCO_LS = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Markdown',5:'Inventário',6:'Verificação Higienização',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Igualização',17:'Reposição Paletes Inteiras / MPA',18:'Reposição Seletiva CONG',19:'Reposição Seletiva NP',20:'Reposição Seletiva OPLS',21:'Reposição Seletiva Mural / Ilhas',22:'OSA Promocional',23:'Picking Montagem Promoção',24:'Devoluções / Outlet',25:'Montagem planograma',26:'Des-Picking',27:'Reposição Massiva CONG',28:'Reposição Massiva NP',29:'Reposição Massiva OPLS',30:'Montagem Mural e Ilhas'};
+const RPL_BANCO_LS = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Markdown',5:'Inventário',6:'Verificação Higienização',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Igualização',17:'Reposição Paletes Inteiras / MPA',18:'Reposição Seletiva CONG',19:'Reposição Seletiva NP',20:'Reposição Seletiva OPLS',21:'Reposição Seletiva Mural / Ilhas',22:'OSA Promocional',23:'Picking Montagem Promoção',24:'Devoluções / Outlet',25:'Montagem planograma',27:'Reposição Massiva CONG',28:'Reposição Massiva NP',29:'Reposição Massiva OPLS',30:'Montagem Mural e Ilhas'};
 const RPL_BANCO_FV = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Markdown',5:'Inventário',6:'Verificação Higienização',7:'Rastreabilidades',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Reposição Seletiva + triagem F&V',17:'Reposição Seletiva + triagem flores',18:'Checklist da secção',19:'Triagem Profunda + Quebra',20:'Fruta partida / cortada',21:'Desinfeção laranjas de sumo',22:'Higienização máquina de sumos',23:'Montagem planograma'};
 // códigos de horário: entrada, saída, pausa (horas decimais)
 const RPL_COD = {
@@ -22363,7 +22363,6 @@ function rplNecessidades(p, w){
     ['28','Reposição massiva NP', hNP],
     ['29','Reposição massiva OPLS (Frescos)', T.op*op],
     ['27','Reposição massiva Congelados', T.cg*cg],
-    ['26','Des-picking', T.desp*hNP],
     ['17','Reposição paletes inteiras / MPA', T.inteira*np + (w === 1 && np ? T.inteira3 : 0)],
     ['9','Tratamento de resíduos da massiva', T.res*tot],
     ['30','Montagem mural e ilhas', w === 0 ? 5.665 : 0],
@@ -22411,9 +22410,9 @@ function rplModelo(sec, tipo, w, ctx){
     if(w === 6){ Object.assign(m, {21:'— plano', 22:'5', 23:'5', 24:'5', 25:'5', 26:'5', 27:'5', 28:'25', 29:'25 · 9', 30:'9'}); return m; }
     const r = ctx.role || 0, temCG = ctx.p && ctx.p.cg > 0;
     const R = [
-      {21:'— plano', 22:'14', 23:'28', 24:'28', 25:'28', 26:'28', 27: temCG ? '27' : '26', 28:'17', 29: prec ? '12' : '26', 30:'9'},
-      {22:'14', 23:'29', 24:'29', 25:'29', 26:'28', 27:'26', 28: mural ? '30' : '28', 29: mural ? '30' : '17', 30:'9'},
-      {22:'14', 23:'28', 24:'28', 25:'28', 26:'28', 27: mural ? '30' : '28', 28: mural ? '30' : '26', 29: mural ? '30' : '28', 30:'9'},
+      {21:'— plano', 22:'14', 23:'28', 24:'28', 25:'28', 26:'28', 27: temCG ? '27' : '28', 28:'17', 29: prec ? '12' : '28', 30:'9'},
+      {22:'14', 23:'29', 24:'29', 25:'29', 26:'28', 27:'28', 28: mural ? '30' : '28', 29: mural ? '30' : '17', 30:'9'},
+      {22:'14', 23:'28', 24:'28', 25:'28', 26:'28', 27: mural ? '30' : '28', 28: mural ? '30' : '17', 29: mural ? '30' : '28', 30:'9'},
       {22:'28', 23:'28', 24:'28', 25:'29', 26:'29', 27:'28', 28:'17', 29:'28', 30:'9'}
     ];
     return Object.assign(m, R[Math.min(r, 3)]);
@@ -22688,7 +22687,7 @@ function rplSelMes(id, val, onch, lista){
 // ---------- DASHBOARD ----------
 // cores por tipo de tarefa (Livre Serviço)
 const RPL_COR = {14:'#F4B183', 28:'#2F5597', 29:'#548235', 27:'#2E9CCA', 18:'#5BC0DE', 26:'#8FAADC', 17:'#8FAADC', 19:'#BDD7EE', 20:'#C5E0B4', 21:'#DDEBF7', 16:'#DDEBF7', 22:'#DDEBF7', 30:'#B4A7D6', 23:'#B4A7D6', 25:'#B4A7D6', 12:'#FFE699', 5:'#FFE699', 3:'#FFE699', 10:'#FFE699', 11:'#FFE699', 4:'#FFE699', 24:'#FFE699', 13:'#FFE699', 1:'#E7E6E6', 2:'#E7E6E6', 6:'#E7E6E6', 8:'#E7E6E6', 9:'#C9A27E', 15:'#C9A27E'};
-const RPL_GRUPOS = [['Receção do camião', [14], '#F4B183'], ['Massiva NP', [28], '#2F5597'], ['Massiva OPLS', [29], '#548235'], ['Congelados', [27,18], '#2E9CCA'], ['Paletes inteiras / des-picking', [17,26], '#8FAADC'], ['Seletiva NP / OPLS / mural / igualização', [19,20,21,16,22], '#BDD7EE'], ['Promoção, mural e planogramas', [30,23,25], '#B4A7D6'], ['Pedido, inventário, preços, quebras, armazém', [3,5,12,10,11,4,24,13], '#FFE699'], ['Reuniões, higiene e temperaturas', [1,2,6,8], '#E7E6E6'], ['Resíduos e higienização', [9,15], '#C9A27E']];
+const RPL_GRUPOS = [['Receção do camião', [14], '#F4B183'], ['Massiva NP', [28], '#2F5597'], ['Massiva OPLS', [29], '#548235'], ['Congelados', [27,18], '#2E9CCA'], ['Paletes inteiras / MPA', [17], '#8FAADC'], ['Seletiva NP / OPLS / mural / igualização', [19,20,21,16,22], '#BDD7EE'], ['Promoção, mural e planogramas', [30,23,25], '#B4A7D6'], ['Pedido, inventário, preços, quebras, armazém', [3,5,12,10,11,4,24,13], '#FFE699'], ['Reuniões, higiene e temperaturas', [1,2,6,8], '#E7E6E6'], ['Resíduos e higienização', [9,15], '#C9A27E']];
 function rplCorTxt(c){ return ['#2F5597','#548235','#2E9CCA'].includes(c) ? '#fff' : '#1d2a33'; }
 function rplCorDif(d){ return d < -2 ? 'var(--red)' : d < -0.5 ? '#E0A526' : 'var(--green)'; }
 function rplDash(){
