@@ -2455,7 +2455,7 @@ function obGrafSec(O){const L=O.filter(o=>+String(o.av).replace(",",".")>0).map(
  return `<div style="margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)">
  <h3 style="margin-top:0">📊 Avaliação global dada</h3>${fx.map(([l,n,c])=>bar(l,"",n+(n===1?" jogo":" jogos"),n/mx*100,c)).join("")}
  <h3>👤 Nota média por árbitro</h3><p class="note">${A.length} árbitros · toque no nome para abrir as observações.</p>${A.map(x=>bar(x.nome,(x.cat?x.cat+" · ":"")+x.c+(x.c===1?" observação":" observações")+(x.c>1?" ("+x.l.map(f1).join(" · ")+")":""),f1(x.m),x.m*10,cor(x.m),x.nome)).join("")}</div>`}
-function vObsGraf(){const f=focoJogo();return `<h2>🎯 Resumo do jogo</h2>${focoHTML(true)}${f?eqCampHTML(f):""}${(()=>{const x=f&&focoRel(f);const jg=x&&((x.m.r.cart||{}).jg||{});return x&&jg&&(jg.ini1||jg.ini2)?focoDados(f):""})()}`}
+function vObsGraf(){const f=focoJogo();return `<h2>🎯 Resumo do jogo</h2>${focoHTML(true)}${f?eqCampHTML(f):""}`}
 // cartão «As equipas no campeonato»: classificação, golos, cartões e melhor marcador de cada equipa (preenchido na ficha do jogo)
 let ecEdit=null;
 const EC_CAMPOS=[["pos","Classificação","n.º"],["pts","Pontos",""],["gm","Golos marcados",""],["gs","Golos sofridos",""],["ca","Amarelos",""],["cv","Vermelhos",""],["mm","Melhor marcador","nome"],["mmg","Golos do melhor marcador",""]];
