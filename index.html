@@ -23086,9 +23086,7 @@ function rplPal(){
         return `<div class="rpl-hb"><span class="rpl-hn" style="background:${cor};color:${rplCorTxt(cor)}">${t[0]}</span><div class="rpl-hm"><div class="rpl-ht">${t[1]}</div><div class="rpl-hbar"><i style="width:${t[2]/mx*100}%;background:${cor}"></i></div></div><b>${rplN(t[2],1)} h</b></div>`; }).join('')}
     </div>`;
   };
-  h += `<div class="rpl-dia-tit">Plano de trabalho de ${rplDataTxt(iso)}</div><div class="rpl-nota" style="margin:0 2px 6px">Toque numa hora para escolher outra tarefa.</div>`;
-  h += `<div class="section-title">☀️ Dia</div>` + rplPlanoTabela(iso, 'dia');
-  h += `<div class="section-title">🌙 Noite (começa neste dia)</div>` + rplPlanoTabela(iso, 'noite');
+  // o plano de trabalho por hora fica só no mapa de tarefas (não se repete aqui)
   h += `<div class="rpl-dia-tit">Análise de ${rplDataTxt(iso)}</div>`;
   h += bloco('🌙 Noite — reposição (começa nesta noite)', n.noite, v ? v.hn : null, v ? v.pn + ' pessoas de noite' : '');
   h += bloco('☀️ Livre Serviço — dia', n.ab.concat(n.fe), v ? v.hl : null, 'abertura, meio e fecho');
