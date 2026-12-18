@@ -23106,7 +23106,8 @@ async function rplGuardarPaletes(){
   const ok = await rplGuardar();
   if(typeof showToast === 'function') showToast();
   if(!ok) alert('Guardado neste aparelho. Não foi possível guardar na base de dados da loja.');
-  rplDesenhar();
+  // depois de pôr as paletes, abre logo o mapa de tarefas desse dia
+  rplIr('plano');
 }
 async function rplApagarPaletes(){
   if(!confirm('Apagar as paletes registadas de ' + rplDataTxt(rplDia) + '?')) return;
@@ -23221,7 +23222,7 @@ function rplPlanoTabela(iso, sec){
         const sobra = -falta, muitas = sobra >= 4 && mx > mn ? cv.filter(c => c[1] === mx).map(c => c[0]) : [];
         muitas.forEach(hr => marcaH[hr] = 's');
         resumo = `<div class="card" style="border-left:5px solid #2E7D32;margin-bottom:8px"><div style="font-weight:800;color:#2E7D32;font-size:15px">✅ Chega gente</div>
-          <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas${sobra > 0.25 ? `: sobram <b>${rplN(sobra)} h</b> (≈ ${ppl(sobra/8)}), ${sec === 'noite' ? ', que vão para as listas no fim da noite' : ', que vão para a reposição seletiva'}` : ''}.</div>
+          <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas${sobra > 0.25 ? `: sobram <b>${rplN(sobra)} h</b> (≈ ${ppl(sobra/8)})${sec === 'noite' ? ', que vão para as listas no fim da noite' : ', que vão para a reposição seletiva'}` : ''}.</div>
           ${muitas.length ? `<div style="font-size:13px;margin-top:4px">Mais folga: <b>${grTxt(muitas)}</b> (${mx} pessoas a trabalhar).</div>` : ''}
           ${tarefasFalham ? `<div style="font-size:13px;margin-top:4px;color:#B4231A">⚠️ Mesmo assim há horas com problema: ver o aviso abaixo e as horas a vermelho.</div>` : ''}</div>`;
       }
