@@ -16009,9 +16009,34 @@ function supVoltaResumo(D){
   const nc = []; todos.forEach(x => { const r = D[x.k]; if(!r) return; SUP_HORAS.forEach(hh => { const c = r[hh]; if(c && c.ok === false) nc.push({...x, hora: hh, obs: c.obs || '', nome: c.nome || '', resolvido: !!(r.res && SUP_HORAS.indexOf(r.res.hora) >= SUP_HORAS.indexOf(hh)) || SUP_HORAS.slice(SUP_HORAS.indexOf(hh) + 1).some(h2 => r[h2] && r[h2].ok), res: r.res}); }); });
   return {voltas, nc, total: todos.length};
 }
+// fotos dos acontecimentos (tabela loja_relatorio_fotos; cada foto reduzida a 1280 px)
+let supFotosNovas = [];
+async function supFotoReduzir(f, L = 1280){
+  const img = await new Promise((ok, falha) => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = falha; im.src = u; });
+  const k = Math.min(1, L / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.72);
+}
+async function supFotosDia(dia){ try{ return await sb(`loja_relatorio_fotos?dia=eq.${dia}&select=id,acont_id,foto&order=criado_em.asc`) || []; }catch(e){ return []; } }
+async function supFotosEscolher(input){
+  const fs = [...(input.files || [])]; input.value = ''; if(!fs.length) return;
+  for(const f of fs){ try{ supFotosNovas.push(await supFotoReduzir(f)); }catch(e){} }
+  supFotosNovasMostrar(); }
+function supFotosNovasMostrar(){ const el = document.getElementById('sup-ac-fotos'); if(!el) return;
+  el.innerHTML = supFotosNovas.map((u, i) => `<span style="position:relative;display:inline-block;"><img src="${u}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;"><button type="button" onclick="supFotosNovas.splice(${i},1);supFotosNovasMostrar()" style="position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:20px;height:20px;background:#B4231A;color:#fff;font-size:11px;cursor:pointer;">✕</button></span>`).join(''); }
+async function supFotosGravar(acontId, urls){
+  for(let i = 0; i < urls.length; i++) await sb('loja_relatorio_fotos', {method: 'POST', prefer: 'return=minimal', body: JSON.stringify({id: acontId + '-' + Date.now().toString(36) + i, dia: supData, acont_id: acontId, foto: urls[i]})}); }
+async function supFotosJuntar(acontId, input){
+  const fs = [...(input.files || [])]; input.value = ''; if(!fs.length) return;
+  try{ const urls = []; for(const f of fs) urls.push(await supFotoReduzir(f)); await supFotosGravar(acontId, urls); }catch(e){ return alert('Não consegui guardar a foto.'); }
+  renderSupervisao(); }
+async function supFotoApagar(id){ if(!confirm('Apagar esta foto?')) return; try{ await sb(`loja_relatorio_fotos?id=eq.${encodeURIComponent(id)}`, {method: 'DELETE', prefer: 'return=minimal'}); }catch(e){ return alert('Não consegui apagar.'); } renderSupervisao(); }
+function supFotoVer(url){ const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:10px;';
+  ov.innerHTML = `<img src="${url}" style="max-width:100%;max-height:100%;border-radius:8px;">`; ov.onclick = () => ov.remove(); document.body.appendChild(ov); }
 async function supBlocoRelatorio(){
   const rowV = await supCarregar('volta', supData, true), rowA = await supCarregar('dia', supData, true);
   const D = rowV.dados || {}, R = supVoltaResumo(D), A = supAcontLista(rowA), dt = new Date(supData + 'T12:00:00');
+  const F = await supFotosDia(supData), fotosDe = id => F.filter(f => f.acont_id === id);
   const agora = new Date().toTimeString().slice(0, 5);
   let h = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
       <button class="econ-btn" style="margin:0;" onclick="supMudarDia(-1)">‹</button>
@@ -16027,10 +16052,12 @@ async function supBlocoRelatorio(){
       <input type="time" id="sup-ac-hora" value="${supData === supHoje() ? agora : ''}" style="padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;">
       <select id="sup-ac-cat" style="padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;background:#fff;">${SUP_CAT_ACONT.map(c => `<option>${c}</option>`).join('')}</select></div>
     <textarea id="sup-ac-txt" rows="3" placeholder="O que aconteceu? (ex.: avaria na câmara do talho, auditoria HACCP sem falhas, falta de pessoal na frente de loja…)" style="width:100%;box-sizing:border-box;margin-top:6px;padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;"></textarea>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;"><label class="econ-btn" style="margin:0;cursor:pointer;">📷 Anexar fotos<input type="file" accept="image/*" multiple class="hidden" onchange="supFotosEscolher(this)"></label><div id="sup-ac-fotos" style="display:flex;gap:6px;flex-wrap:wrap;">${supFotosNovas.map(u => `<img src="${u}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">`).join('')}</div></div>
     <button class="btn-primary" style="margin:6px 0 0;padding:9px;" onclick="supAcontAdd()">＋ Registar acontecimento</button>
     ${A.length ? supAcontPorSec(A).map(([sec, L]) => `<div style="margin-top:12px;font-size:12.5px;font-weight:800;color:#12506B;">${rpEsc(sec)} · ${L.length}</div>` + L.map(x => `<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);">
       <div style="font-weight:800;color:#12506B;min-width:44px;">${rpEsc(x.hora || '—')}</div>
-      <div style="flex:1;min-width:0;"><div style="font-size:13.5px;white-space:pre-wrap;">${rpEsc(x.texto)}</div><div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.nome || '')}</div></div>
+      <div style="flex:1;min-width:0;"><div style="font-size:13.5px;white-space:pre-wrap;">${rpEsc(x.texto)}</div><div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.nome || '')}</div>${fotosDe(x.id).length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${fotosDe(x.id).map(f => `<span style="position:relative;display:inline-block;"><img src="${f.foto}" onclick="supFotoVer(this.src)" style="width:72px;height:72px;object-fit:cover;border-radius:8px;cursor:pointer;"><button type="button" onclick="supFotoApagar('${rpEsc(f.id)}')" style="position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:20px;height:20px;background:#B4231A;color:#fff;font-size:11px;cursor:pointer;">✕</button></span>`).join('')}</div>` : ''}</div>
+      <label class="econ-btn" style="margin:0;padding:4px 9px;cursor:pointer;" title="Juntar foto">📷<input type="file" accept="image/*" multiple class="hidden" onchange="supFotosJuntar('${rpEsc(x.id)}', this)"></label>
       <button type="button" class="econ-btn" style="margin:0;padding:4px 9px;" onclick="supAcontApagar('${rpEsc(x.id)}')" aria-label="Apagar">✕</button></div>`).join('')).join('') : '<div class="rpl-nota" style="margin-top:8px;font-size:12px;color:var(--ink-soft);">Ainda sem acontecimentos neste dia.</div>'}</div>`;
   // volta à loja
   h += `<div class="section-title" style="margin-top:14px;">🚶 Volta à loja</div><div class="card">`;
@@ -16045,12 +16072,15 @@ async function supBlocoRelatorio(){
 async function supAcontAdd(){
   const txt = (document.getElementById('sup-ac-txt').value || '').trim(); if(!txt) return alert('Escreva o que aconteceu.');
   const row = await supCarregar('dia', supData, true); row.dados = row.dados || {}; row.dados.acont = row.dados.acont || [];
-  row.dados.acont.push({id: Date.now().toString(36), hora: document.getElementById('sup-ac-hora').value || '', cat: document.getElementById('sup-ac-cat').value, texto: txt, nome: currentUser ? currentUser.name : ''});
-  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+  const novoId = Date.now().toString(36);
+  row.dados.acont.push({id: novoId, hora: document.getElementById('sup-ac-hora').value || '', cat: document.getElementById('sup-ac-cat').value, texto: txt, nome: currentUser ? currentUser.name : ''});
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
+  if(supFotosNovas.length){ try{ await supFotosGravar(novoId, supFotosNovas); supFotosNovas = []; }catch(e){ alert('O acontecimento ficou guardado, mas não consegui guardar as fotos.'); } }
+  renderSupervisao(); }
 async function supAcontApagar(id){
   if(!confirm('Apagar este acontecimento?')) return;
   const row = await supCarregar('dia', supData, true); row.dados = row.dados || {}; row.dados.acont = (row.dados.acont || []).filter(x => x.id !== id);
-  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+  try{ await supGravar(row); sb(`loja_relatorio_fotos?acont_id=eq.${encodeURIComponent(id)}&dia=eq.${supData}`, {method: 'DELETE', prefer: 'return=minimal'}).catch(() => {}); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
 async function supRelDados(){
   const rowV = await supCarregar('volta', supData, true), rowA = await supCarregar('dia', supData, true);
   const R = supVoltaResumo(rowV.dados || {}), A = supAcontLista(rowA);
@@ -16061,8 +16091,27 @@ async function supRelDados(){
   return {dia, R, A, tAc, tVo, tNc, resp: rowV.responsavel || ''};
 }
 async function supRelPDF(){
-  try{ const x = await supRelDados();
-    await pdfTexto(`Relatório do dia - ${x.dia}`, [{label: 'Acontecimentos', valor: x.tAc}, {label: 'Volta à loja', valor: x.tVo}, {label: 'Não conformidades da volta à loja', valor: x.tNc}], x.resp || (currentUser ? currentUser.name : ''), `Relatorio_do_dia_${supData}`);
+  try{ const x = await supRelDados(), F = await supFotosDia(supData);
+    await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
+    const doc = new window.jspdf.jsPDF({unit: 'mm', format: 'a4'}), W = 210, M = 14, larg = W - 2 * M; let y = 0;
+    const cab = () => { doc.setFillColor(18, 80, 107); doc.rect(0, 0, W, 22, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(pdfLimpo('Relatório do dia - ' + x.dia), M, 10); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(pdfLimpo('Loja 747 - Portuzelo' + (x.resp ? ' - Responsável: ' + x.resp : '')), M, 16.5); y = 31; };
+    const espaco = h => { if(y + h > 284){ doc.addPage(); cab(); } };
+    const titulo = t => { espaco(14); doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5); doc.setTextColor(18, 80, 107); doc.text(pdfLimpo(t), M, y); y += 2; doc.setDrawColor(200, 214, 222); doc.line(M, y, W - M, y); y += 6; };
+    const texto = (t, b, cor) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(10.5); doc.setTextColor(...(cor || [30, 30, 30])); doc.splitTextToSize(pdfLimpo(t) || ' ', larg).forEach(l => { espaco(5.2); doc.text(l, M, y); y += 5.2; }); };
+    const fotos = async L => { const lado = (larg - 6) / 3; let col = 0;
+      for(const f of L){ const im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = f.foto; }); if(!im) continue;
+        const h = lado * im.naturalHeight / im.naturalWidth, hh = Math.min(h, lado * 1.4), ww = hh === h ? lado : lado * hh / h;
+        if(col === 0) espaco(hh + 3); doc.addImage(f.foto, 'JPEG', M + col * (lado + 3), y, ww, hh); col++; if(col === 3){ col = 0; y += lado * 1.4 + 3; } }
+      if(col) y += lado * 1.4 + 3; };
+    cab();
+    titulo('Acontecimentos');
+    if(!x.A.length) texto('Sem acontecimentos.');
+    for(const [sec, L] of supAcontPorSec(x.A)){ espaco(10); texto(sec.toUpperCase(), true, [18, 80, 107]);
+      for(const a of L){ texto(`${a.hora || '--:--'} - ${a.texto}${a.nome ? ' (' + a.nome + ')' : ''}`); const fa = F.filter(f => f.acont_id === a.id); if(fa.length){ y += 1; await fotos(fa); } y += 1.5; } y += 2; }
+    titulo('Volta à loja'); texto(x.tVo); y += 3;
+    titulo('Não conformidades da volta à loja'); texto(x.tNc);
+    const n = doc.getNumberOfPages(); for(let i = 1; i <= n; i++){ doc.setPage(i); doc.setFontSize(8.5); doc.setTextColor(140, 140, 140); doc.text(`Página ${i} de ${n}`, W - M, 292, {align: 'right'}); }
+    await partilharOuDescarregarFicheiro(doc.output('blob'), `Relatorio_do_dia_${supData}.pdf`, 'Relatório do dia');
   }catch(e){ alert('Não consegui criar o PDF: ' + (e && e.message || e)); } }
 async function supRelWhats(){
   const x = await supRelDados();
