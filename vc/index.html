@@ -48,7 +48,7 @@ main{max-width:1140px;margin:auto;padding:8px max(5vw,16px) 60px}
 .dbar{display:inline-block;height:10px;border-radius:5px;background:var(--bad);vertical-align:middle;margin-right:6px}
 .sec{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
 .sec h3{margin-top:0}
-details[open] .pjV,details:not([open]) .pjF{display:none}details>summary.pjS::-webkit-details-marker{display:none}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}body.pdfModo .jdGraf{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:12px;align-items:start;margin-bottom:12px}body.pdfModo .jdGraf>.two{display:block;grid-column:2;grid-row:1/3;margin:0}body.pdfModo .jdGraf>.sec{grid-column:1;margin:0;min-width:0}body.pdfModo .jdGraf .sec{box-sizing:border-box}@media print{.jdGraf{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:12px;align-items:start;margin-bottom:12px}.jdGraf>.two{display:block;grid-column:2;grid-row:1/3;margin:0}.jdGraf>.sec{grid-column:1;margin:0;min-width:0}.jdGraf .sec{box-sizing:border-box}}
+body.pdfModo #app [style*="height:170px"]{height:120px!important}body.pdfModo #app [style*="height:150px"]{height:110px!important}body.pdfModo #app .sec{margin-bottom:8px!important}details[open] .pjV,details:not([open]) .pjF{display:none}details>summary.pjS::-webkit-details-marker{display:none}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}body.pdfModo .jdGraf{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:12px;align-items:start;margin-bottom:12px}body.pdfModo .jdGraf>.two{display:block;grid-column:2;grid-row:1/3;margin:0}body.pdfModo .jdGraf>.sec{grid-column:1;margin:0;min-width:0}body.pdfModo .jdGraf .sec{box-sizing:border-box}@media print{.jdGraf{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:12px;align-items:start;margin-bottom:12px}.jdGraf>.two{display:block;grid-column:2;grid-row:1/3;margin:0}.jdGraf>.sec{grid-column:1;margin:0;min-width:0}.jdGraf .sec{box-sizing:border-box}}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--mut);font-weight:700}
@@ -3016,7 +3016,9 @@ async function vcPdf(){if(aCorrer)return;aCorrer=true;document.body.classList.ad
   const alvo=soCart?document.getElementById("cartaoReun"):document.body.classList.contains("ppPrint")&&document.getElementById("ppWrap")?document.getElementById("ppWrap"):(document.getElementById("modeloFPF")||document.getElementById("app")||document.body);
   aviso.style.display="none";alvo.querySelectorAll("header,nav,.noprint,.grp,#nav,button").forEach(el=>{escond.push([el,el.style.display]);el.style.display="none"});
   // largura de folha A4 (como no computador), para o PDF não sair com a largura do telemóvel
-  const st0=alvo.getAttribute("style")||"";alvo.style.width="780px";alvo.style.maxWidth="780px";alvo.style.boxSizing="border-box";escond.push([{style:{}},""]);
+  const st0=alvo.getAttribute("style")||"";alvo.style.boxSizing="border-box";
+  // escolher a largura da captura para o documento ficar com cerca de 2 páginas A4 (imagens e gráficos mais pequenos)
+  {const alvoPag=2.1,ratio=(297-24-16)/(210-20);let lx=780;for(const wx of [780,900,1020,1140,1260]){alvo.style.width=wx+"px";alvo.style.maxWidth=wx+"px";lx=wx;const pags=alvo.scrollHeight/(wx*ratio);if(pags<=alvoPag)break}document.body.style.setProperty("--pdfW",lx+"px")}escond.push([{style:{}},""]);
   const repor=()=>{if(st0)alvo.setAttribute("style",st0);else alvo.removeAttribute("style")};
   await new Promise(r=>setTimeout(r,60));
   // pontos onde a página pode ser cortada sem partir blocos (gráficos, lances, linhas de tabela)
