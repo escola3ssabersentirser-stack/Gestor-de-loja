@@ -22519,7 +22519,10 @@ function rplBlocosSlices(pes, sl, h0, h1){
 // inventário 15h, camião 18h (→ massiva OPLS), validades 19h (1 h), camião 20h30; o resto do tempo é reposição seletiva
 // do ficheiro: temperaturas 8,16 min, reunião (kaizen) 10 min/pessoa, lixo das seletivas 20 min/dia (repartido pelas 3 horas),
 // inventário OPLS + CG 60 min (não ao sábado); sem tempo no ficheiro: OSA, vidros (estimados), lista automática 30 min por hora e validades (1 h, regra da loja)
-const RPL_DIA_T = {temp: RPL_MIN(8.16), osa: 0.5, bomdia: RPL_MIN(10), vidros: 0.5, verhig: 0.25, lista: 0.5, lixo: RPL_MIN(20) / 3, inv: RPL_MIN(60), valid: 1};
+const RPL_DIA_T = {temp: RPL_MIN(8.16), osa: 0.5, bomdia: RPL_MIN(10), vidros: 0.5, verhig: 0.25, lista: 0.5, lixo: RPL_MIN(20) / 3, inv: RPL_MIN(60), valid: 1.03 + 0.2575, arm: 0.515};
+// lista automática de dia = reposição seletiva NP + OPLS + CG do ficheiro de cálculo de necessidades (loja 747, 3,5 min/artigo), em horas por bloco, 2ª..D
+// manhã = abertura (listas das 8h às 14h), tarde = fecho (listas das 15h às 21h). Validades = markdown OPLS/padaria/take-away 60 min + markdown NP 15 min. Arrumar armazém 30 min.
+const RPL_LISTA_DIA = {ab: [3.23, 3.23, 3.23, 3.23, 3.23, 8.572, 3.714], fe: [3.23, 3.23, 3.23, 3.23, 3.23, 7.429, 7.429]};
 function rplDiaPlano(pes, p, cam, sobra, w, fx){
   const T = RPL_T, D = RPL_DIA_T, cg = +p.cg||0, op = +p.op||0, np = +p.dnp||0;
   // 3ª (dia de campanha promocional): quem entra às 6h começa por precificação, OSA, temperaturas, vidros e massiva OPLS que vem com a fruta
@@ -22527,9 +22530,11 @@ function rplDiaPlano(pes, p, cam, sobra, w, fx){
     ? [['5', sobra['5'] || 0, 0], ['28', sobra['28'] || 0, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', RPL_PRECO_3, 0], ['22', D.osa, 0], ['8', D.temp, 0], ['15', D.vidros, 0], ['29', T.op*op, 0, 1], ['28', RPL_PAL.mista*np, 0], ['27', T.cg*cg, 10.25]]
     : [['5', sobra['5'] || 0, 0], ['28', (sobra['28'] || 0) + RPL_PAL.mista*np, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', rplPrecoDia(w), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['15', D.vidros, 0], ['27', T.cg*cg, ((p.horas && p.horas.cg) || 10) + 0.25], ['24', (+p.dev || 0) * RPL_TEMPO_EXTRA.dev, 14], ['29', T.op*op, ((p.horas && p.horas.op) || 18) + 0.25, 1]];
   const fila = L.filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1], desde: x[2], passa: !!x[3]}));
+  fila.push({tok: '13', rem: D.arm, desde: 15, passa: false});  // arrumar armazém à tarde (ficheiro: 30 min)
   // eventos de hora marcada: [início, duração, tarefa, dar a quem sai mais tarde]
   const ev = [];
-  for(let h = 8; h < 22; h++) ev.push([h, D.lista, '31', false]);
+  // lista automática de hora a hora com o tempo do ficheiro: manhã repartida pelas 8h–14h, tarde pelas 15h–21h (mais de 1 h numa hora = 2 pessoas)
+  for(let h = 8; h < 22; h++){ let d = (h < 15 ? RPL_LISTA_DIA.ab[w] : RPL_LISTA_DIA.fe[w]) / 7; while(d > 1e-9){ ev.push([h, Math.min(d, 1), '31', false]); d -= 1; } }
   const HC = Object.assign({cg: 10, op: 18, np: 20.5}, p.horas || {});
   if(cam) ev.push([HC.cg, T.rec + T.desc*cg, '14', false], [HC.op, T.rec + T.desc*op, '14', HC.op >= 15], [HC.np, 0.25, '14', HC.np >= 15]);
   ev.push([11, D.lixo, '9', false], [14, D.lixo, '9', false], [17, D.lixo, '9', true], [19, D.valid, '4', true], [21.5, D.verhig, '6', true]); const nInvD = p.invd != null && p.invd !== '' ? +p.invd || 0 : (w === 5 ? 0 : 1); if(nInvD > 0) ev.push([15, D.inv * nInvD, '5', false]);
@@ -22601,16 +22606,16 @@ function rplNecessidades(p, w, cam = true){
     ['14','Receção do camião dos congelados (10h)', cam && cg > 0 ? T.rec + T.desc*cg : 0],
     ['27','Reposição massiva de congelados', T.cg*cg],
     ['9 · 5','Lixo (11h e 14h) e inventários de dia (15h, 1 h cada)', 2*D.lixo + D.inv * (p.invd != null && p.invd !== '' ? +p.invd || 0 : (w === 5 ? 0 : 1))],
-    ['19 · 20 · 18','Reposição seletiva (o resto do tempo)', [5.364,5.364,5.364,5.364,5.364,10.705,5.848][w] / 2]
+    ['31','Lista automática da manhã (8h–14h, de hora a hora; tempo do ficheiro)', RPL_LISTA_DIA.ab[w]]
   ];
   const fe = [
-    ['31','Lista automática (de hora a hora até às 22h)', 14*D.lista],
+    ['31','Lista automática da tarde (15h–21h, de hora a hora; tempo do ficheiro)', RPL_LISTA_DIA.fe[w]],
+    ['13','Arrumar armazém (30 min)', D.arm],
     ['14','Receção do camião dos frescos (18h) e dos não perecíveis (20h30)', cam ? T.rec*((dop>0)+(np>0)) + T.desc*dop + 0.25 : 0],
     ['9 · 4','Lixo (17h) e rotina de validades (19h)', D.lixo + D.valid],
     ['24','Devoluções (4 min por artigo, à tarde)', (+p.dev || 0) * RPL_TEMPO_EXTRA.dev],
     ['MK · 30','2ª ao fecho: retirar preços velhos, colocar marketing e montar mural promocional', w === 0 ? RPL_CAMPANHA.MK + RPL_CAMPANHA.mural : 0],
     ['6','Verificação da higienização ao fecho (21h30)', D.verhig],
-    ['19 · 20 · 18','Reposição seletiva (o resto do tempo)', [2.259,2.259,2.259,2.259,2.259,6.458,6.458][w] / 2]
   ];
   const sel = [2.254,2.175,2.198,2.504,3.178,2.818,0][w];
   const fva = [
