@@ -22972,9 +22972,54 @@ function rplDesenhar(){
   if(rplSep === 'equipa') rplEquipaDesenhar();
 }
 // paletes repostas por cada colaborador e automáticas (os mesmos dados da Melhoria Contínua)
+// ---------- tempo por palete (massiva), por dia e por operador, a partir das horas de picagem ----------
+// cada palete tem uma hora de picagem; o tempo dela é até à palete seguinte da mesma pessoa no mesmo turno.
+// paletes picadas com menos de 2 min de diferença contam juntas (o tempo divide-se por elas);
+// na noite desconta-se a pausa das 02h às 03h; intervalos de mais de 2 h por palete ficam de fora (outras tarefas); a última palete do turno não tem tempo.
+function rplTempoPaletes(l){
+  const min = (d, h) => { const [y, m, dd] = d.split('-').map(Number); const [hh, mi] = String(h || '0:0').split(':').map(Number); return Date.UTC(y, m - 1, dd, hh, mi) / 60000; };
+  const iso = ms => new Date(ms * 60000).toISOString().slice(0, 10);
+  const pal = new Map();
+  (l || []).forEach(x => { if(!x.palete || !x.numero || !x.hora) return; const k = x.numero + '|' + x.palete; const t = min(x.data, x.hora);
+    const o = pal.get(k); if(!o) pal.set(k, {num: String(x.numero).replace(/^0+/, ''), t, linhas: 1}); else { o.t = Math.min(o.t, t); o.linhas++; } });
+  const turnos = {};
+  pal.forEach(p => { const h = new Date(p.t * 60000).getUTCHours(), noite = h >= 21 || h < 7;
+    const dia = noite && h < 7 ? iso(p.t - 24 * 60) : iso(p.t); const k = p.num + '|' + dia + '|' + (noite ? 'N' : 'D');
+    (turnos[k] = turnos[k] || {num: p.num, dia, noite, ps: []}).ps.push(p); });
+  const med = [];
+  Object.values(turnos).forEach(tu => {
+    const ps = tu.ps.sort((a, b) => a.t - b.t), lotes = [];
+    ps.forEach(p => { const u = lotes[lotes.length - 1]; if(u && p.t - u.fim <= 2){ u.n++; u.fim = p.t; u.linhas += p.linhas; } else lotes.push({t: p.t, fim: p.t, n: 1, linhas: p.linhas}); });
+    for(let i = 0; i + 1 < lotes.length; i++){
+      let dur = lotes[i+1].t - lotes[i].t;
+      if(tu.noite){ const [y, m, d] = tu.dia.split('-').map(Number), p0 = Date.UTC(y, m - 1, d + 1, 2) / 60000, p1 = p0 + 60;
+        dur -= Math.max(0, Math.min(lotes[i+1].t, p1) - Math.max(lotes[i].t, p0)); }
+      const cada = dur / lotes[i].n;
+      if(cada > 0 && cada <= 120) med.push({num: tu.num, dia: tu.dia, noite: tu.noite, min: cada, n: lotes[i].n, linhas: lotes[i].linhas});
+    }
+  });
+  const agr = chave => { const g = {}; med.forEach(m => { const k = chave(m); const o = g[k] = g[k] || {k, n: 0, min: 0, linhas: 0, m}; o.n += m.n; o.min += m.min * m.n; o.linhas += m.linhas; }); return Object.values(g); };
+  return {porDia: agr(m => m.dia + '|' + (m.noite ? 'N' : 'D')).sort((a, b) => a.k < b.k ? 1 : -1), porOp: agr(m => m.num).sort((a, b) => b.n - a.n), total: med.reduce((a, m) => a + m.n, 0), minTot: med.reduce((a, m) => a + m.min * m.n, 0)};
+}
+async function rplTempoPaletesHtml(){
+  const d0 = new Date(); d0.setDate(d0.getDate() - 45); const ini = rplISO(d0);
+  let l = []; try{ l = await impTodos(`loja_reposicao_linhas?tipo=eq.Massiva&data=gte.${ini}&select=data,hora,numero,palete&order=data.asc,hora.asc`) || []; }catch(e){ l = []; }
+  if(!l.length) return '';
+  let nomes = {}; try{ (await sb('loja_colaboradores?select=nome,numero_pessoal') || []).forEach(c => { nomes[String(c.numero_pessoal || '').replace(/^0+/, '')] = c.nome; }); }catch(e){}
+  const nome = n => { const x = nomes[n]; if(!x) return 'Nº ' + n; const p = x.trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1] : p[0]; };
+  const R = rplTempoPaletes(l); if(!R.total) return '';
+  const mm = v => Math.round(v) + ' min';
+  const linha = (a, b, o) => `<tr><th style="text-align:left">${a}</th><td>${b}</td><td>${o.n}</td><td><b>${mm(o.min / o.n)}</b></td><td>${rplN(o.linhas / o.n, 0)}</td></tr>`;
+  const cab = t => `<tr><th style="text-align:left">${t}</th><th>Turno</th><th>Paletes</th><th>Média por palete</th><th>Linhas/palete</th></tr>`;
+  return `<div class="section-title">⏱️ Tempo por palete (massiva)</div><div class="card">
+    <div class="rpl-resumo"><div><b>${mm(R.minTot / R.total)}</b><span>média por palete</span></div><div><b>${R.total}</b><span>paletes medidas</span></div></div>
+    <div class="rpl-nota" style="margin:6px 0">Últimos 45 dias. Tempo de cada palete = da picagem dela até à palete seguinte da mesma pessoa no mesmo turno (noite sem a pausa das 02h–03h). Paletes picadas de seguida dividem o tempo; intervalos de mais de 2 h por palete e a última palete do turno ficam de fora.</div>
+    <div class="rpl-scroll"><table class="rpl-t">${cab('Operador').replace('<th>Turno</th>', '<th>Turnos</th>')}${R.porOp.map(o => linha(rplE(nome(o.k)), new Set(l.filter(x => String(x.numero).replace(/^0+/, '') === o.k).map(x => x.data)).size + ' dias', o)).join('')}</table></div>
+    <div class="rpl-scroll" style="margin-top:10px"><table class="rpl-t">${cab('Dia')}${R.porDia.map(o => { const [dia, t] = o.k.split('|'); return linha(rplDataTxt(dia), t === 'N' ? '🌙 noite' : '☀️ dia', o); }).join('')}</table></div></div>`;
+}
 async function rplEquipaDesenhar(){
   const el = document.getElementById('rpl-equipa'); if(!el) return;
-  try{ const html = await mcReposicaoHtml(); el.innerHTML = '<div class="rpl-nota" style="margin:0 2px 8px">Paletes que cada colaborador repôs e reposições automáticas, a partir do ficheiro de reposições (carregado em «📥 Carregar relatórios» ou na Melhoria Contínua).</div>' + (html || '<div class="card rpl-nota">Ainda sem ficheiro de reposições carregado.</div>'); if(typeof mcOrganizarSeparadores === 'function') mcOrganizarSeparadores(el);
+  try{ const html = await mcReposicaoHtml(); const tempo = await rplTempoPaletesHtml().catch(() => ''); el.innerHTML = tempo + '<div class="rpl-nota" style="margin:0 2px 8px">Paletes que cada colaborador repôs e reposições automáticas, a partir do ficheiro de reposições (carregado em «📥 Carregar relatórios» ou na Melhoria Contínua).</div>' + (html || '<div class="card rpl-nota">Ainda sem ficheiro de reposições carregado.</div>'); if(typeof mcOrganizarSeparadores === 'function') mcOrganizarSeparadores(el);
     const ficam = ['auto', 'massiva', 'visivel'];
     el.querySelectorAll('.mc-sep-painel').forEach(d => { if(!ficam.includes(d.dataset.sep)) d.remove(); });
     el.querySelectorAll('.mc-sep-barra button').forEach(b => { if(!ficam.includes(b.dataset.sep)) b.remove(); });
