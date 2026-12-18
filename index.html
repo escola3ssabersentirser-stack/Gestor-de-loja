@@ -22381,10 +22381,17 @@ const RPL_EXTRA = {MK:'Retirar preços velhos e colocar marketing', P:'Trazer pa
 // 2ª à noite (véspera da campanha promocional): uma pessoa começa pela precificação, as outras seguem a ordem normal
 function rplNoitePlano(pes, p, w, fx){
   const T = RPL_T, np = +p.np||0, npi = +p.npi||0, op = +p.op||0;
-  const fila = [['28', RPL_PAL.mista*np], ['17', RPL_PAL.inteira*npi], ['9', T.res*(np+npi)], ['13', rplArrumar(np+npi)], ['29', T.op*op], ['9', T.res*op], ['13', rplArrumar(op)], ['LA', RPL_NOITE_FIM.LA], ['LV', RPL_NOITE_FIM.LV], ['16', Infinity]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1]}));
+  const fila = [['28', RPL_PAL.mista*np], ['9', T.res*(np+npi)], ['13', rplArrumar(np+npi)], ['29', T.op*op], ['9', T.res*op], ['13', rplArrumar(op)], ['LA', RPL_NOITE_FIM.LA], ['LV', RPL_NOITE_FIM.LV], ['16', Infinity]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1]}));
   const sl = pes.map(() => ({}));
   const pre = pes.map(() => 0);
   if(w === 0 && pes.length){ let ip = pes.findIndex(x => x.t === 'Noite' && x.k[0] >= 22 && x.k[0] < 23); if(ip < 0) ip = pes.findIndex(x => x.t === 'Noite'); if(ip < 0) ip = 0; pre[ip] = Math.ceil(RPL_PRECO[0] * 4) / 4; }
+  // paletes inteiras (17): sempre que houver, ficam para uma só pessoa da noite (diferente da que faz a precificação)
+  const preI = pes.map(() => 0);
+  if(npi > 0 && pes.length){
+    const ip0 = pre.findIndex(v => v > 0);
+    let ii = pes.findIndex((x, i) => i !== ip0 && x.t === 'Noite'); if(ii < 0) ii = pes.findIndex((x, i) => i !== ip0); if(ii < 0) ii = 0;
+    preI[ii] = Math.ceil(RPL_PAL.inteira * npi * 4 - 1e-9) / 4;
+  }
   const preTot = pre.reduce((a, b) => a + b, 0);
   let preFeito = 0;
   for(let t = 21; t < 31 - 1e-9; t += 0.25){
@@ -22392,17 +22399,19 @@ function rplNoitePlano(pes, p, w, fx){
       const [ini, fim, p1, p2] = x.k;
       if(t < ini - 1e-9 || t >= fim - 1e-9) return;
       const f = rplFixo(fx && fx[i], t);
-      if(f){ sl[i][t] = f; if(f === '12' && preFeito < preTot){ preFeito += 0.25; const j = pre.findIndex(v => v > 1e-9); if(j >= 0) pre[j] -= 0.25; } else if(f !== 'pausa') rplGasta(fila, f); return; }
+      if(f){ sl[i][t] = f; if(f === '17'){ const j = preI.findIndex(v => v > 1e-9); if(j >= 0) preI[j] -= 0.25; } else if(f === '12' && preFeito < preTot){ preFeito += 0.25; const j = pre.findIndex(v => v > 1e-9); if(j >= 0) pre[j] -= 0.25; } else if(f !== 'pausa') rplGasta(fila, f); return; }
       if(p2 > p1 && t >= p1 - 1e-9 && t < p2 - 1e-9){ sl[i][t] = 'pausa'; return; }
       if(t < 22 - 1e-9){ sl[i][t] = 'P'; return; }
       if(t < 22.25 - 1e-9){ sl[i][t] = '2'; return; }
       if(pre[i] > 1e-9){ sl[i][t] = '12'; pre[i] -= 0.25; preFeito += 0.25; return; }
+      if(preI[i] > 1e-9){ sl[i][t] = '17'; preI[i] -= 0.25; return; }
       const c = fila.find(c => c.rem > 1e-9); sl[i][t] = c.tok; c.rem -= 0.25;
     });
   }
   const sobra = {}, alertas = [];
   fila.forEach(c => { if(c.rem > 1e-9 && c.rem !== Infinity){ if(['28','29','17'].includes(c.tok)) sobra[c.tok] = (sobra[c.tok] || 0) + c.rem; alertas.push({tok: c.tok, h: c.rem}); } });
   const pr = pre.reduce((a, b) => a + b, 0); if(pr > 1e-9) alertas.push({tok: '12', h: pr});
+  const pi = preI.reduce((a, b) => a + b, 0); if(pi > 1e-9) alertas.push({tok: '17', h: pi});
   const res = rplBlocosSlices(pes, sl, 21, 31); res.sobra = sobra; res.alertas = alertas; return res;
 }
 // tarefa escolhida à mão para esta fatia de 15 min (as tarefas de uma hora trocada repartem-se pela hora)
