@@ -23344,7 +23344,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
             for(let d = 0; d < 7; d++){ run[pi] = o.work[d] ? run[pi] + 1 : 0; if(run[pi] > 5){ ok = false; break; } }
             if(!o.seg) cost += 4;
             if(o.fds) cost += st.fm[pi] < 2 ? -25 : 1.5 * st.wk[pi];
-            if(planoFds[pi].has(s) && !o.fds) cost += eq === 'dia' ? 180 : 300;  // fim de semana de folga planeado
+            if(planoFds[pi].has(s) && !o.fds) cost += eq === 'dia' ? 220 : 300;  // fim de semana de folga planeado
             if(planoFds[pi].has(s + 1) && o.work[6]) cost += eq === 'dia' ? 120 : 200;  // para folgar sábado e domingo na semana seguinte (2 folgas por semana, máx. 5 dias seguidos) o domingo desta semana tem de ser folga
             // se já não há fins de semana suficientes até ao fim do mês para chegar aos 2, penaliza logo (de dia, com 3 pessoas, nem sempre dá: pesa menos que ter gente para abrir e fechar)
             if(dentro(s)) cost += (eq === 'dia' ? 100 : 600) * Math.max(0, 2 - st.fm[pi] - (o.fds ? 1 : 0) - (fdsRestam(s) - 1));
@@ -23419,7 +23419,8 @@ function rplGerar(inicioYM, meses, reais, fixos){
   };
   const tarde = c => ['M90','M93','S104','R65','Q39'].includes(c);
   const cedo = c => ['H96','E82','G96','G3'].includes(c);
-  const proib = (a, b) => tarde(a) && cedo(b);
+  // descanso mínimo de 11 h entre jornadas (regra de elaboração de horários), calculado com as horas reais de cada código
+  const proib = (a, b) => { if(tarde(a) && cedo(b)) return true; const A = RPL_COD[a], B = RPL_COD[b]; return !!(A && B && B[0] + 24 - A[1] < 11); };
   // LS de dia: uma abre e outra fecha; os fechos são da Rita e da Elisabete Mariz (a Elisabete Alves só fecha se faltar, no máx. 5 por mês e nunca seguidos)
   // a Rita só entra às 4h (E82) no dia a seguir a uma noite sem equipa; nesse dia entra outra às 6h (G96) e uma ao fecho
   const semNoiteAntes = dias.map(iso => rplDiaSemNoiteAntes(iso));
@@ -24242,7 +24243,7 @@ function rplHor(){
     + RPL_EQUIPA.filter(e => e.eq === 'noite').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
     + lin('Pessoas de noite', x => x.pn) + lin('Horas necessárias', x => rplN(x.nn, 0)) + lin('Diferença (h)', x => rplDif(x.hn - x.nn))
-    + '</table><div class="rpl-nota">Regras: cada pessoa com 2 fins de semana de folga por mês (na noite cumpre-se sempre que há gente; de dia, com 3 pessoas, só cabe uma de folga em cada fim de semana); noite com pausa das 02h às 03h, só 2 pessoas nos domingos com noite e 3 à segunda; fechos da Rita e da Elisabete Mariz, com o Nilo em R65 (17h–02h) sempre que a noite o permite; a Elisabete Alves fecha no máximo 5 vezes por mês, nunca em dias seguidos; depois de um domingo sem noite, a Rita entra às 4h, outra às 6h e uma fecha. Toque num código para o alterar.</div></div>';
+    + '</table><div class="rpl-nota">Regras: 2 folgas por semana (seguidas sempre que possível), no máximo 5 dias seguidos, 11 h de descanso entre jornadas; cada pessoa com 2 fins de semana de folga por mês (na noite cumpre-se sempre que há gente; de dia, com 3 pessoas, só cabe uma de folga em cada fim de semana); noite com pausa das 02h às 03h, só 2 pessoas nos domingos com noite e 3 à segunda; fechos da Rita e da Elisabete Mariz, com o Nilo em R65 (17h–02h) sempre que a noite o permite; a Elisabete Alves fecha no máximo 5 vezes por mês, nunca em dias seguidos; depois de um domingo sem noite, a Rita entra às 4h, outra às 6h e uma fecha. Toque num código para o alterar.</div></div>';
   t += `<div class="section-title">☀️ Dia — abertura, meio e fecho</div><div class="card rpl-scroll"><table class="rpl-t rpl-hor">${cabH}`
     + RPL_EQUIPA.filter(e => e.eq === 'dia').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
