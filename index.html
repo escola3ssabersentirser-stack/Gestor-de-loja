@@ -22867,6 +22867,9 @@ function rplPal(){
         return `<div class="rpl-hb"><span class="rpl-hn" style="background:${cor};color:${rplCorTxt(cor)}">${t[0]}</span><div class="rpl-hm"><div class="rpl-ht">${t[1]}</div><div class="rpl-hbar"><i style="width:${t[2]/mx*100}%;background:${cor}"></i></div></div><b>${rplN(t[2],1)} h</b></div>`; }).join('')}
     </div>`;
   };
+  h += `<div class="rpl-dia-tit">Plano de trabalho de ${rplDataTxt(iso)}</div><div class="rpl-nota" style="margin:0 2px 6px">Toque numa hora para escolher outra tarefa.</div>`;
+  h += `<div class="section-title">☀️ Dia</div>` + rplPlanoTabela(iso, 'dia');
+  h += `<div class="section-title">🌙 Noite (começa neste dia)</div>` + rplPlanoTabela(iso, 'noite');
   h += `<div class="rpl-dia-tit">Análise de ${rplDataTxt(iso)}</div>`;
   h += bloco('🌙 Noite — reposição (começa nesta noite)', n.noite, v ? v.hn : null, v ? v.pn + ' pessoas de noite' : '');
   h += bloco('☀️ Livre Serviço — dia', n.ab.concat(n.fe), v ? v.hl : null, 'abertura, meio e fecho');
@@ -22926,6 +22929,11 @@ function rplPlanoPessoas(iso, sec){
     const nb = rplDiaPlano(out, p, rplCam(iso), sb, w); out.forEach((x, i) => { x.bl = nb[i]; });
   }
   const fim = out.filter(x => x.bl.length);
+  // trocas feitas à mão no plano (por dia, turno, pessoa e hora)
+  const tr = rplDados && rplDados.trocas && rplDados.trocas[iso] && rplDados.trocas[iso][sec];
+  if(tr) fim.forEach(x => { const m = tr[x.e.nome]; if(!m) return; x.bl.forEach(b => { if(m[b.h] == null) return;
+    const meia = b.txt.includes('(½ pausa)');
+    b.troca = true; b.pausa = m[b.h] === 'pausa'; b.txt = b.pausa ? 'pausa' : m[b.h] + (meia ? ' (½ pausa)' : ''); }); });
   if(sobra) fim.sobra = sobra;
   return fim;
 }
@@ -22941,18 +22949,52 @@ function rplPlanoTabela(iso, sec){
   const usados = new Set();
   let h = `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th>${rplHoraTxt(hr).toUpperCase()}</th>`).join('')}</tr>`;
   pes.forEach((x, i) => {
+    const clk = hr => `onclick="rplTrocar('${iso}','${sec}',${i},${hr})" style="cursor:pointer;`;
     h += `<tr><th class="rpl-fix">${rplE(x.e.nome.split(' ')[0])}<small>${x.c}</small></th>` + hs.map(hr => { const b = blocos[i].find(z => z.h === hr);
       if(!b) return '<td class="rpl-fora"></td>';
-      if(b.pausa) return '<td class="rpl-pausa">pausa</td>';
+      if(b.pausa) return `<td class="rpl-pausa" ${clk(hr)}${b.troca ? 'outline:2px dashed #E0A526;outline-offset:-3px;' : ''}">pausa</td>`;
       b.txt.replace(' (½ pausa)', '').split(' · ').forEach(t => { if(/^\d+$/.test(t)) usados.add(Number(t)); else if(RPL_EXTRA[t]) usados.add(t); });
       const n1 = b.txt.replace(' (½ pausa)', '').split(' · ')[0], cor = RPL_COR[n1] || '#F7F7F7';
-      return `<td style="background:${cor};color:${rplCorTxt(cor)}">${rplE(b.txt.replace(' (½ pausa)', ' ½p'))}</td>`; }).join('') + '</tr>';
+      return `<td ${clk(hr)}background:${cor};color:${rplCorTxt(cor)};${b.troca ? 'outline:2px dashed #E0A526;outline-offset:-3px;' : ''}">${rplE(b.txt.replace(' (½ pausa)', ' ½p'))}</td>`; }).join('') + '</tr>';
   });
   h += '</table>';
   const banco = sec === 'fv' ? RPL_BANCO_FV : RPL_BANCO_LS;
   h += '<div class="rpl-leg">' + [...usados].sort(rplOrdTok).map(n => { const c = RPL_COR[n] || '#eee'; return `<span><b class="rpl-lb" style="background:${c};color:${rplCorTxt(c)}">${n}</b> ${rplE(banco[n] || RPL_EXTRA[n] || '')}</span>`; }).join('') + '</div>';
-  h += '<div class="rpl-nota">Cada coluna é 1 hora (ex.: 22H = 22h00–23h00). Noite: das 21h00 às 7h00. ½p = meia hora de pausa nesse bloco.</div></div>';
+  h += '<div class="rpl-nota">Cada coluna é 1 hora (ex.: 22H = 22h00–23h00). Noite: das 21h00 às 7h00. ½p = meia hora de pausa nesse bloco. Toque numa hora para trocar a tarefa (as trocadas ficam com contorno tracejado).</div></div>';
   return h;
+}
+// trocar a tarefa de uma hora do plano: caixas com o Banco de Tarefas
+function rplTrocar(iso, sec, i, hr){
+  const pes = rplPlanoPessoas(iso, sec), x = pes && pes[i]; if(!x) return;
+  const b = x.bl.find(z => z.h === hr); if(!b) return;
+  const atual = b.pausa ? 'pausa' : b.txt.replace(' (½ pausa)', '');
+  const ops = Object.entries(RPL_BANCO_LS).filter(([n]) => n !== '26').map(([n, t]) => [n, n + ' · ' + t]).concat(Object.entries(RPL_EXTRA).map(([k, t]) => [k, k + ' · ' + t]), [['pausa', 'Pausa (hora inteira)']]);
+  const opt = sel => '<option value="">—</option>' + ops.map(([v, t]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${rplE(t)}</option>`).join('');
+  const partes = atual.split(' · ');
+  const m = rplDados.trocas && rplDados.trocas[iso] && rplDados.trocas[iso][sec] && rplDados.trocas[iso][sec][x.e.nome];
+  const temTroca = m && m[hr] != null;
+  const ov = document.createElement('div'); ov.id = 'rpl-troca';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:flex-end;justify-content:center;';
+  const sel = (id, v, lab) => `<label style="display:block;font-size:13px;margin:0 0 4px">${lab}</label><select id="${id}" class="rpl-sel" style="width:100%;margin-bottom:10px">${opt(v)}</select>`;
+  ov.innerHTML = `<div style="background:var(--paper,#fff);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px 16px 22px;box-shadow:0 -4px 20px rgba(0,0,0,.2)">
+    <div style="font-weight:700;font-size:16px;margin-bottom:2px">${rplE(x.e.nome.split(' ')[0])} · ${rplHoraTxt(hr).toUpperCase()}</div>
+    <div class="rpl-nota" style="margin:0 0 12px">${rplDataTxt(iso)} · ${sec === 'noite' ? 'noite' : 'dia'} · agora: ${rplE(atual)}${b.txt.includes('(½ pausa)') ? ' (½ pausa)' : ''}</div>
+    ${sel('rpl-tr1', partes[0], 'Tarefa')}${sel('rpl-tr2', partes[1] || '', '2.ª tarefa na mesma hora (opcional)')}${sel('rpl-tr3', partes[2] || '', '3.ª tarefa (opcional)')}
+    <div class="rpl-botoes" style="margin:4px 0 0"><button class="rpl-btn" onclick="rplTrocaOk('${iso}','${sec}',${i},${hr})">✓ Guardar</button>${temTroca ? `<button class="rpl-btn sec" onclick="rplTrocaOk('${iso}','${sec}',${i},${hr},true)">↺ Voltar ao automático</button>` : ''}<button class="rpl-btn sec" onclick="document.getElementById('rpl-troca').remove()">Cancelar</button></div></div>`;
+  ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+async function rplTrocaOk(iso, sec, i, hr, auto){
+  const pes = rplPlanoPessoas(iso, sec), x = pes && pes[i]; if(!x) return;
+  const nome = x.e.nome;
+  const v = ['rpl-tr1','rpl-tr2','rpl-tr3'].map(id => document.getElementById(id).value).filter(Boolean);
+  const T = rplDados.trocas = rplDados.trocas || {}; T[iso] = T[iso] || {}; T[iso][sec] = T[iso][sec] || {}; T[iso][sec][nome] = T[iso][sec][nome] || {};
+  if(auto || !v.length) delete T[iso][sec][nome][hr];
+  else T[iso][sec][nome][hr] = v.includes('pausa') ? 'pausa' : [...new Set(v)].join(' · ');
+  if(!Object.keys(T[iso][sec][nome]).length) delete T[iso][sec][nome];
+  const el = document.getElementById('rpl-troca'); if(el) el.remove();
+  rplDesenhar();
+  const ok = await rplGuardar(); if(!ok) alert('Guardado neste aparelho. Não foi possível guardar na base de dados da loja.');
 }
 function rplPlano(){
   const iso = rplDia;
