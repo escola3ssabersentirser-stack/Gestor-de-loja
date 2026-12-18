@@ -23016,7 +23016,10 @@ const RPL_COD = {
   I74:[8,17,12,13], I96:[8,18,13,15], J3:[9,13,0,0], J74:[9,18,13,14], J92:[9,19,13,15], J96:[9,19,14,16],
   K74:[10,19,13,14], L3:[11,15,0,0], L74:[11,20,14,15], L194:[11.5,21.5,14.5,16.5], M90:[12,22,15,17], M93:[12,22,16,18],
   Q39:[16,25,21,22], Q179:[16.5,20.5,0,0], R65:[17,26,22,23], S104:[18,22,0,0], V185:[21.5,30.5,26,27], W80:[22,31,26,27],
-  G108:[6,10,0,0], K89:[10,20,14,16], G6:[6,12,0,0], K6:[10,16,0,0], Q6:[16,22,0,0], G201:[6,15,10,11], J94:[9,18,13,14]
+  // códigos das outras secções (folha «Horário» do plano da loja)
+  G108:[6.5,10.5,0,0], K89:[10,20,13,15], G201:[6.5,16.5,11.5,13.5], J94:[9,19,13.5,15.5], I189:[8.5,18,11.5,13], I89:[8,18,11,13], J89:[9,19,12,14],
+  L90:[11,21,14.5,16.5], R202:[17.5,21.5,0,0], M187:[12.5,21.5,17,18], W183:[22.5,31.5,26,27], L89:[11,21,14,16], I180:[8.5,17.5,13.5,14.5], F89:[5,15,8,10],
+  G6:[6,12,0,0], K6:[10,16,0,0], Q6:[16,22,0,0]
 };  // noite: pausa fixa das 02h00 às 03h00
 const RPL_LIVRES = ['FO','F','A','LP','FE',''];
 function rplHoras(c){ const k = RPL_COD[c]; if(!k) return 0; return (k[1]-k[0]) - (k[3]-k[2]); }
@@ -23631,6 +23634,7 @@ async function rplCarregar(){
   try{ const r = await sb(`loja_resumo_painel?id=eq.${RPL_ID}&select=dados`); d = r && r[0] && r[0].dados; }catch(e){}
   if(!d){ try{ d = JSON.parse(localStorage.getItem('rpl_dados') || 'null'); }catch(e){} }
   rplDados = Object.assign({paletes:{}, horarios:{}}, d || {});
+  if(rplDados.hsec && rplDados.hsec.codigos && typeof hsCodigosAplicar === 'function') hsCodigosAplicar(rplDados.hsec.codigos);
 }
 async function rplGuardar(){
   rplDados.atualizado = new Date().toISOString();
@@ -24401,7 +24405,7 @@ const HS_COD_DEF = {A:'H96', M:'J96', F:'M90', A4:'G3', M4:'L3', F4:'S104', R:'I
 // regras de cada secção: Talho — um abre, um às 10h (K89, sai às 20h) e um ao meio-dia (M90, sai às 22h);
 // se a abertura for part-time (Catarina em G108), entra outro às 8h
 // regras por pessoa (pelo primeiro nome): Cláudia faz 6 h por dia (amamentação); Catarina é part-time e folga sempre ao sábado
-const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G96', M:'K89', F:'M90', A4:'G108', R:'I96'},
+const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'K89', F:'M90', A4:'G108', R:'I96'},
   pessoas: {claudia: {cod: {A:'G6', M:'K6', F:'Q6'}, nota: '6 h por dia (amamentação)'}, catarina: {fixa: [5], nota: 'part-time, folga ao sábado'}}},
   // Peixaria — um abre em G201, um entra às 9h (J94) e um fecha (M90; o part-time fecha em S104, 4 h)
   'Peixaria': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'J94', F:'M90', F4:'S104'}, meia: 'F'}};
@@ -24540,9 +24544,95 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados){
 }
 if(typeof module !== 'undefined' && module.exports) module.exports.hsGerar = hsGerar;
 
+// ---------- importar o horário da loja (Excel «Plano» + «Horário», todas as secções) ----------
+const HS_SEC_NOME = {'Frutas e Vegetais': 'Frutas/Vegetais'};
+function hsHoraNum(v){
+  if(v == null || v === '') return null;
+  if(typeof v === 'number') return v < 1 ? Math.round(v * 24 * 4) / 4 : v;
+  const m = String(v).match(/(\d{1,2}):(\d{2})/); return m ? +m[1] + +m[2] / 60 : null;
+}
+// folhas como listas de linhas: {Plano: [[...]], Horário: [[...]]}
+function hsLerPlano(folhas){
+  const nomes = Object.keys(folhas), P = folhas[nomes.find(n => /plano/i.test(n)) || nomes[0]] || [];
+  const meses = {janeiro:1,fevereiro:2,'março':3,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+  let ym = null;
+  for(const r of P.slice(0, 5)){ const m = String(r[0] || '').toLowerCase().match(/([a-zç]+)\s+(\d{4})/); if(m && meses[m[1]]){ ym = m[2] + '-' + String(meses[m[1]]).padStart(2,'0'); break; } }
+  const hi = P.findIndex(r => /Nome Colaborador/i.test(String(r[1] || '')));
+  if(!ym || hi < 0) return null;
+  const nd = rplDiasMes(ym), secs = {}; let sec = null;
+  for(let i = hi + 1; i < P.length; i++){
+    const r = P[i], a = String(r[0] == null ? '' : r[0]).trim(), nome = String(r[1] == null ? '' : r[1]).trim();
+    const ms = a.match(/^\d{4}\s+(.+)$/);
+    if(ms && !nome){ sec = HS_SEC_NOME[ms[1].trim()] || ms[1].trim(); secs[sec] = secs[sec] || {}; continue; }
+    if(!sec || !nome || a.replace(/\D/g, '').length < 5) continue;
+    const cod = []; for(let d = 0; d < nd; d++){ const c = String(r[2 + d] == null ? '' : r[2 + d]).trim().toUpperCase(); cod.push(c || 'FO'); }
+    secs[sec][nome] = {num: a, cod};
+  }
+  // códigos e horas (folha «Horário»: código, entrada, início da pausa, fim da pausa, saída)
+  const codigos = {}, H = folhas[nomes.find(n => /^hor[áa]rio$/i.test(n.trim()))] || [];
+  H.forEach(r => {
+    const c = String(r[0] || '').trim().toUpperCase(), e = hsHoraNum(r[1]), p1 = hsHoraNum(r[2]), p2 = hsHoraNum(r[3]); let s = hsHoraNum(r[4]);
+    if(!c || e == null || s == null || ['F','A','FO','LP'].includes(c)) return;
+    if(s <= e) s += 24;
+    let a = p1 || 0, b = p2 || 0; if(a || b){ if(a < e) a += 24; if(b < a) b += 24; }
+    codigos[c] = [e, s, a, b];
+  });
+  // só os códigos usados neste plano (a folha pode trazer o catálogo inteiro)
+  const usados = new Set(); Object.values(secs).forEach(o => Object.values(o).forEach(x => x.cod.forEach(c => usados.add(c))));
+  Object.keys(codigos).forEach(c => { if(!usados.has(c)) delete codigos[c]; });
+  return {ym, secs, codigos};
+}
+function hsCodigosAplicar(o){ Object.entries(o || {}).forEach(([c, k]) => { if(!RPL_COD[c]) RPL_COD[c] = k; }); }  // só junta códigos novos (a pausa da noite fica 02h–03h)
+if(typeof module !== 'undefined' && module.exports) module.exports.hsLerPlano = hsLerPlano;
+// guarda: cada secção no seu horário; o Livre Serviço vai para os horários da Reposição (com cópia do que lá estava)
+function hsImportarPlano(r, comLS){
+  const D = hsDados(); D.hor = D.hor || {}; D.equipa = D.equipa || {}; D.codigos = Object.assign(D.codigos || {}, r.codigos); hsCodigosAplicar(r.codigos);
+  const resumo = [];
+  Object.entries(r.secs).forEach(([sec, ps]) => {
+    const nomes = Object.keys(ps); if(!nomes.length) return;
+    const hor = {}; nomes.forEach(nm => hor[nm] = ps[nm].cod);
+    if(sec === 'Livre Serviço'){
+      if(!comLS){ resumo.push('Livre Serviço não substituído'); return; }
+      rplDados.horarios_copia = rplDados.horarios_copia || {};
+      if(rplDados.horarios[r.ym] && !rplDados.horarios_copia[r.ym]) rplDados.horarios_copia[r.ym] = rplDados.horarios[r.ym];
+      rplDados.horarios[r.ym] = hor;
+    } else {
+      D.hor[sec] = D.hor[sec] || {}; D.hor[sec][r.ym] = hor;
+      // a equipa da secção passa a ser a do horário mais recente; part-time se os turnos forem de 4–5 h
+      const ult = Object.keys(D.hor[sec]).sort().pop();
+      if(ult === r.ym) D.equipa[sec] = nomes.map(nm => { const hs = ps[nm].cod.map(c => hsHorasCod(c)).filter(h => h > 0); const med = hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : 8; return {nome: nm, num: ps[nm].num, h: med <= 5 ? 20 : med <= 6.5 ? 30 : 40}; });
+    }
+    resumo.push(`${sec} (${nomes.length})`);
+  });
+  return resumo;
+}
+async function hsCarregarExcel(inp){
+  const fs = [...(inp.files || [])]; inp.value = ''; if(!fs.length) return;
+  if(typeof XLSX === 'undefined') return alert('A biblioteca de Excel não carregou.');
+  const msg = document.getElementById('hs-imp-msg'); const out = [];
+  for(const f of fs){
+    try{
+      const wb = XLSX.read(await f.arrayBuffer(), {type:'array'}), folhas = {};
+      wb.SheetNames.forEach(n => folhas[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:'', raw:true}));
+      const r = hsLerPlano(folhas);
+      if(!r){ out.push(`❌ ${f.name}: não encontrei o plano de horários`); continue; }
+      const ls = r.secs['Livre Serviço'] && Object.keys(r.secs['Livre Serviço']).length && confirm(`${rplNomeMes(r.ym)}: substituir também os horários do Livre Serviço da Reposição pelos deste ficheiro? (Os atuais ficam guardados numa cópia.)`);
+      out.push(`✅ ${rplNomeMes(r.ym)}: ` + hsImportarPlano(r, ls).join(', '));
+      hsMes = r.ym;
+    }catch(e){ out.push(`❌ ${f.name}: ${e.message}`); }
+  }
+  const ok = await rplGuardar();
+  hsDesenhar();
+  const m = document.getElementById('hs-imp-msg'); if(m) m.innerHTML = out.map(rplE).join('<br>') + (ok ? '' : '<br>⚠️ Guardado só neste aparelho.');
+}
+
 // ---------- ecrã ----------
 function hsDados(){ rplDados.hsec = rplDados.hsec || {cfg:{}, hor:{}}; return rplDados.hsec; }
-function hsPessoas(sec){ const R = (HS_SEC_DEF[sec] || {}).pessoas || {}; return (hsCols || []).filter(c => c.secao === sec).map(c => Object.assign({nome: c.nome, num: c.numero_pessoal || '', h: +c.horas_semana || 40}, R[hsChave(c.nome)] || {})); }
+function hsPessoas(sec){
+  const R = (HS_SEC_DEF[sec] || {}).pessoas || {}, E = (hsDados().equipa || {})[sec];
+  const base = E && E.length ? E.map(x => ({nome: x.nome, num: x.num || '', h: x.h || 40})) : (hsCols || []).filter(c => c.secao === sec).map(c => ({nome: c.nome, num: c.numero_pessoal || '', h: +c.horas_semana || 40}));
+  return base.map(x => Object.assign(x, R[hsChave(x.nome)] || {}));
+}
 function hsCfg(sec, ym){
   const D = hsDados(), c = D.cfg[sec] || {};
   return {nec: c.nec || hsNecDef(sec, hsPessoas(sec), ym), cod: Object.assign({}, HS_COD_DEF, (HS_SEC_DEF[sec] || {}).cod || {}, c.cod || {}, (HS_SEC_DEF[sec] || {}).meia ? {meia: HS_SEC_DEF[sec].meia} : {}), manual: !!c.nec};
@@ -24562,11 +24652,15 @@ async function renderHorariosSec(){
   if(!hsMes) hsMes = rplSomaMes(rplHoje().slice(0,7), 1);
   hsDesenhar();
 }
-function hsSecoes(){ return ['Livre Serviço'].concat([...new Set((hsCols || []).map(c => c.secao).filter(s => s && !HS_FORA.includes(s)))].sort()); }
+function hsSecoes(){
+  const E = Object.keys(hsDados().equipa || {}).filter(s => s !== 'Livre Serviço');
+  return ['Livre Serviço'].concat(E.length ? E : [...new Set((hsCols || []).map(c => c.secao).filter(s => s && !HS_FORA.includes(s)))].sort());
+}
 function hsDesenhar(){
   const el = document.getElementById('hs-content'); if(!el) return;
   const secs = hsSecoes();
-  let h = '<div class="rpl-cards">' + secs.map(s => `<button class="rpl-cardbtn${s === hsSec ? ' on' : ''}" style="${s === hsSec ? 'border-color:#12506B;background:#E6F0F4;' : ''}" onclick="hsSec='${rplE(s)}';hsDesenhar()"><span class="ic">${HS_SIM[s] ? '📐' : '👥'}</span><span>${rplE(s)}<small style="display:block;font-size:11px;opacity:.7;">${s === 'Livre Serviço' ? 'reposição' : hsPessoas(s).length + ' pessoas'}</small></span></button>`).join('') + '</div>';
+  let h = `<div class="card"><div class="rpl-botoes" style="margin:0;"><label class="rpl-btn sec" style="cursor:pointer;">📥 Carregar horários da loja (Excel)<input type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="hsCarregarExcel(this)"></label></div><div class="rpl-nota" id="hs-imp-msg">O ficheiro do plano mensal com todas as secções (folhas «Plano» e «Horário»). Cada secção fica com o seu horário e a sua equipa; o Livre Serviço vai para os horários da Reposição.</div></div>`;
+  h += '<div class="rpl-cards">' + secs.map(s => `<button class="rpl-cardbtn${s === hsSec ? ' on' : ''}" style="${s === hsSec ? 'border-color:#12506B;background:#E6F0F4;' : ''}" onclick="hsSec='${rplE(s)}';hsDesenhar()"><span class="ic">${HS_SIM[s] ? '📐' : '👥'}</span><span>${rplE(s)}<small style="display:block;font-size:11px;opacity:.7;">${s === 'Livre Serviço' ? 'reposição' : hsPessoas(s).length + ' pessoas'}</small></span></button>`).join('') + '</div>';
   if(!hsSec){ el.innerHTML = h + '<div class="card rpl-nota">Escolha a secção. O Livre Serviço e a Fruta usam as necessidades do simulador (ficheiro «Cálculo de Necessidades»); nas outras secções define quantas pessoas abrem, fazem meio e fecham.</div>'; return; }
   const meses = []; for(let i = -1; i <= 8; i++) meses.push(rplSomaMes(rplHoje().slice(0,7), i));
   h += `<div class="section-title">${rplE(hsSec)}</div>`;
