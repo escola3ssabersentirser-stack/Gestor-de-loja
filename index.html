@@ -3616,7 +3616,7 @@ async function impResumo(wb, nomeFicheiro){
 }
 
 const IMP_NOMES = {vqano:'Venda & Quebra do ano (YTD) → Vendas', controloanalitico:'Controlo analítico do ano (análises não satisfatórias) → Auditoria HACCP', newsletter:'Newsletter semanal Melhoria Contínua → Melhoria Contínua', convocatorias:'Convocatórias da Escola de Formação JM → Formação', economato:'Consumo de economato da semana → Custos', rutcausas:'Detalhes das ruturas (causas) → Ruturas', descanso11:'Incumprimento de 11 horas de descanso → Recursos Humanos (alertas)', compliance:'Formação Compliance (colaboradores a formar) → Recursos Humanos (alertas)', trocas:'Trocas de horário do mês → Recursos Humanos (alertas)', picagens:'Mapa de controlo de picagens → Recursos Humanos', automaticas:'Reposição do mês (automática, massiva, visível) → Melhoria Contínua', ruturas:'Ruturas de stock teórico → Ruturas', vozcliente:'Resultado do atendimento (email) → Voz do Cliente', lflarea:'Vendas LFL e Quebra (todas as lojas) → Loja vs Área', mapasproducao:'Mapa de produção → Quebras', resumo:'Resumo da loja',bomdia:'Bom Dia', markdown:'Markdown', categorias:'Vendas e Quebras (categorias)', notascredito:'Notas de crédito', vendasugestiva:'Venda sugestiva', validades:'Gestão de Validades',
-  indrh:'Indicadores RH → Recursos Humanos', gozo:'Mapa de absentismo (gozo do banco de horas) → Recursos Humanos', horarios:'Assinaturas pendentes do Hello → Recursos Humanos', reposicao:'Reposição por colaborador → Melhoria Contínua', previsaopaletes:'Estimativa de paletes (loja 747) → Reposição',
+  indrh:'Indicadores RH → Recursos Humanos', gozo:'Mapa de absentismo (gozo do banco de horas) → Recursos Humanos', horarios:'Assinaturas pendentes do Hello → Recursos Humanos', reposicao:'Reposição por colaborador → Melhoria Contínua', previsaopaletes:'Estimativa de paletes (loja 747) → Reposição', audcontrolo:'Auditoria de Controlo Operacional (avaliação de riscos) → Auditorias',
   aqui:'Observações AQUI para o Cliente → Melhoria Contínua', fundacao:'Inscrições Fundação Jerónimo Martins → Recursos Humanos', bancohoras:'Banco de horas → Recursos Humanos', formacoes:'Formações → Recursos Humanos',
   contactos:'Contactos da equipa → Recursos Humanos', dadospessoais:'Dados dos colaboradores (telefone, aniversário, email) → Recursos Humanos', auditoria:'Relatório de auditoria → Auditorias', scorevalidades:'Score mensal de validades → Quebras', infoneg:'Informação de Negócio → Comunicação'};
 // ---------- mapa «Estimativa Paletes Lojas»: paletes previstas para a loja 747 ----------
@@ -3671,6 +3671,7 @@ async function rplCarregarPrevisao(inp){
 function impTipoExtra(wb, nome){
   const t = (fn) => { try{ return fn(); }catch(e){ return null; } };
   { const pv = t(() => rplLerPrevisao(wb)); if(pv && !pv.semLoja) return 'previsaopaletes'; }
+  if(t(() => audLerAvalRiscos(wb))) return 'audcontrolo';
   if(t(() => indLerExcel(wb))) return 'indrh';
   if((t(() => rhLerGozoBH(wb)) || []).length) return 'gozo';
   if((t(() => horLerExcel(wb)) || []).length) return 'horarios';
@@ -3730,6 +3731,7 @@ async function impExtraCorrer(tipo, f){
     fundacao: ['fund-estado', async () => { fundLidos = []; await fundCarregar(falso); if(fundLidos && fundLidos.length) await fundGuardar(); }],
     contactos: ['ct-estado', async () => { ctLidos = []; await ctCarregar(falso); if(ctLidos && ctLidos.length) await ctGuardar(); }],
     auditoria: ['aud-auto-estado', () => audCarregarAuto(falso)],
+    audcontrolo: ['aud-auto-estado', () => audImportarAvalRiscos(f, document.getElementById('aud-auto-estado'))],
     scorevalidades: ['val-score-estado', () => valCarregarFicheiro(falso)],
     infoneg: ['info-neg-estado', () => infoNegCarregar(falso)],
     newsletter: ['nl-estado', async () => { const m = await nlImportar(f); document.getElementById('nl-estado').textContent = m; }],
@@ -3754,7 +3756,7 @@ const IMP_DESTINO = {previsaopaletes: ['reposicao-plan', 'Reposição', 'Reposi�
   categorias: ['painel-vendas', 'Vendas', 'Vendas'], bomdia: ['painel-vendas', 'Vendas', 'Vendas'], resumo: ['painel-vendas', 'Vendas', 'Vendas'],
   vendasugestiva: ['area:vendasugestiva', 'Venda Sugestiva', 'Venda Sugestiva'], lflarea: ['area:lflarea', 'Loja vs Área', 'Loja vs Área'],
   scorevalidades: ['area:validades', 'Gestão de Validades', 'Gestão de Validades'], vozcliente: ['dash:gestao:avaliacao-cliente', 'Avaliação do Cliente', 'Avaliação do Cliente'],
-  auditoria: ['area:relatorios', 'Relatórios das auditorias', 'Auditorias']};
+  auditoria: ['area:relatorios', 'Relatórios das auditorias', 'Auditorias'], audcontrolo: ['area:relatorios', 'Relatórios das auditorias', 'Auditorias']};
 function colarAbrir(abrir){ const c = document.getElementById('colar-caixa'); if(!c) return; const ver = abrir === false ? false : c.style.display === 'none'; c.style.display = ver ? 'block' : 'none'; if(ver){ const t = document.getElementById('colar-texto'); if(t) t.focus(); } }
 async function colarLer(){
   if(!soDona('carregar resultados')) return;
@@ -11122,7 +11124,102 @@ function audLerDM(texto){
   pontos.sort((a,b) => (a.secao.startsWith('Atenção') ? 1 : 0) - (b.secao.startsWith('Atenção') ? 1 : 0));
   return {data, tecnico: tecnico ? tecnico + ' (District Manager)' : null, resultado: res, anterior: null, ncs: pontos, resumo};
 }
+function audLerSHT(texto){
+  const t = String(texto || '').replace(/\r/g, ''), j = t.replace(/\s+/g, ' ');
+  let m, data = null, tecnico = null, resumo = null;
+  if((m = j.match(/Data da visita\s*(\d{4})-(\d{2})-(\d{2})/i))) data = `${m[1]}-${m[2]}-${m[3]}`;
+  if((m = j.match(/T[ée]cnico de Seguran[çc]a\s+(.+?)\s+Respons[áa]vel do Estab/i))) tecnico = m[1].trim();
+  const r1 = j.match(/NC corrigidas face [àa] [úu]ltima auditoria:\s*(\d+)\s*%/i), r2 = j.match(/NC Novas:\s*(\d+)/i);
+  resumo = [r1 ? `${r1[1]}% das NC da última auditoria corrigidas` : '', r2 ? `${r2[1]} NC novas` : ''].filter(Boolean).join(' · ') || null;
+  // secções do quadro (cabeçalhos em linha própria)
+  const SECS = ['Armazéns', 'Charcutaria/ Take-Away', 'Charcutaria/Take-Away', 'Talho', 'Peixaria', 'Padaria', 'Fruta', 'Frente de Loja', 'Áreas Técnicas', 'Áreas Sociais', 'Gestão SHT', 'Aspectos Gerais', 'Cais', 'Câmaras', 'Exterior', 'Escritório'];
+  const marcas = []; SECS.forEach(s => { let i = -1; const re = new RegExp('(?:^|\\s)' + s.replace(/[/.]/g, '\\$&') + '(?=\\s)', 'g'); let x; while((x = re.exec(j))) marcas.push([x.index, s.replace('/ ', '/')]); });
+  marcas.sort((a, b) => a[0] - b[0]);
+  const ncs = [], vistos = new Set();
+  const re = /Verificou-se\s+(.+?)\s*\(Foto\s*\d+\)\.?\s*(\d)\s+(\d)\s+(\d+)\s+(.+?)\s+((?:Dire[çc][ãa]o T[ée]cnica,)?(?:District Manager,)?Ger[êe]ncia de Loja)\s+(Imediato|\d+\s*Dias)\s*-\s*\d+\s*Dia\(s\)\s*(\d{4}-\d{2}-\d{2})?/g;
+  let x;
+  while((x = re.exec(j))){
+    const desc = x[1].replace(/^que\s+/i, '').replace(/\s+/g, ' ').replace(/([A-Za-zÀ-ÿ])- (?=[A-Za-zÀ-ÿ])/g, '$1-').trim(); if(vistos.has(desc)) continue; vistos.add(desc);
+    const sec = (marcas.filter(mk => mk[0] < x.index).pop() || [0, 'Geral'])[1];
+    const nr = Number(x[4]);
+    ncs.push({secao: sec, requisito: `NR ${nr}${nr >= 50 ? ' (risco elevado)' : ''}`, descricao: desc.charAt(0).toUpperCase() + desc.slice(1), correcao: x[5].trim(), tempo_correcao: x[7].replace(/\s+/g, ' '), responsavel: x[6], resolvida: !!x[8], fecho: x[8] || null});
+  }
+  return {data, tecnico, resultado: null, anterior: null, ncs, resumo};
+}
+
+// questionário de auditoria RH (PDF em imagem, lido por OCR): cada questão, a resposta marcada e o comentário
+function audLerRH(texto){
+  const t = String(texto || '').replace(/\r/g, '');
+  const L = t.split('\n').map(x => x.trim()).filter(x => x && !/^=+PAGE/.test(x));
+  let m, data = null;
+  if((m = t.match(/\b(20\d{2})-(\d{2})-(\d{2})\s+\d{2}:\d{2}/))) data = `${m[1]}-${m[2]}-${m[3]}`;
+  const qs = []; let q = null, modo = null;
+  const ACAO = /^(Garantir|Colocar|Assegurar|Planear|No planeamento|Identificar|Efectuar|Efetuar|Corrigir|Afixar|Manter)/i;
+  for(const l of L){
+    const h = l.replace(/^(\W{0,4}\S{0,2}?\s*)(\d)[.,](\d)[.,](\d)/, '$1$2.$3.$4 ').match(/^\W{0,4}\S{0,2}?\s*(\d\.\d\.\d)\s*(\S.+)$/);
+    if(h && !/respostas \//i.test(l)){ q = {n: h[1], t: h[2].replace(/\s*[€&@©®?]+\s*$/, '').trim(), r: null, com: [], acao: []}; qs.push(q); modo = 'tit'; continue; }
+    if(!q) continue;
+    if(/Em conformidade|^\S{0,4}\s*Conforme\s+N[ãa]o Conforme/i.test(l)){
+      const s = ' ' + l + ' ';
+      if(/Em conformidade\s+\S{1,4}\s+Parcialmente/i.test(s)) q.r = 'p';
+      else if(/Parcialmente Conforme\s+\S{1,4}\s+Inconformidade leve/i.test(s)) q.r = 'l';
+      else if(/Inconformidade leve\s+\S{1,4}\s+Inconformidade grave/i.test(s)) q.r = 'g';
+      else if(/Conforme\s+\S{1,4}\s+N[ãa]o Conforme/i.test(s) && !/Em conformidade/i.test(s)) q.r = 'g';
+      else q.r = 'c';
+      modo = 'resp'; continue; }
+    if(/^Coment[áa]rios:?/i.test(l)){ modo = 'com'; const r = l.replace(/^Coment[áa]rios:?\s*/i, ''); if(r) q.com.push(r); continue; }
+    if(/respostas \/\d+ quest/i.test(l) || /^\W?\s*\d\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ ]{6,}$/.test(l) || /^\d\.\d\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(l) || /Pingo Doce|^\d{4}-\d{2}-\d{2}/.test(l)) continue;
+    if(modo === 'tit' && !q.r && q.t.length < 200 && !/^Verificar|^Validar|^Processo|^[-.•]/i.test(l) && !/^[A-Z][a-z]/.test(l) === false && q.t.split(' ').length < 22 && !/^(Verificar|Validar)/i.test(l) && /[a-zà-ÿ]$/.test(q.t)) { /* continuação do título */ }
+    if(modo === 'com'){ if(l.length <= 2) continue; if(ACAO.test(l) || q.acao.length) q.acao.push(l); else q.com.push(l); }
+  }
+  const nome = {p: 'Parcialmente conforme', l: 'Inconformidade leve', g: 'Inconformidade grave'};
+  const conta = {c: 0, p: 0, l: 0, g: 0};
+  qs.forEach(x => { if(x.r && conta[x.r] != null) conta[x.r]++; });
+  const ncs = qs.filter(x => ['p', 'l', 'g'].includes(x.r)).map(x => ({secao: 'RH ' + x.n.slice(0, 3), requisito: nome[x.r], descricao: `${x.n} ${x.t}${x.com.length ? ' — ' + x.com.join(' ') : ''}`, correcao: x.acao.join(' ') || null, resolvida: false}));
+  const tot = conta.c + conta.p + conta.l + conta.g;
+  const resultado = tot ? Math.round((conta.c + conta.p * 0.5) / tot * 10000) / 100 : null;
+  return {data, tecnico: null, resultado, anterior: null, ncs, resumo: `${qs.length} questões lidas: ${conta.c} em conformidade, ${conta.p} parcialmente, ${conta.l} leves, ${conta.g} graves (nota estimada pela app)`, questoes: qs};
+}
+
+// avaliação de riscos / auditoria de controlo operacional (Excel): uma linha por aspeto, com pontuação obtida e máxima
+function audLerAvalRiscosLinhas(R){
+  const n = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const hi = R.findIndex(r => r.some(c => /^aspeto a observar$/.test(n(c))) && r.some(c => /^pontuacao obtida$/.test(n(c)))); if(hi < 0) return null;
+  const H = R[hi].map(n), ci = re => H.findIndex(h => re.test(h));
+  const c = {site: ci(/codigo e nome do site/), tipo: ci(/^tipo de auditoria$/), motivo: ci(/^motivo de auditoria$/), aud: ci(/^auditor$/), area: ci(/^area$/), asp: ci(/^aspeto a observar$/), nc: ci(/nao conformidade - descricao/), med: ci(/medidas preventivas/), ob: ci(/^pontuacao obtida$/), mx: ci(/^pontuacao maxima$/), resp: ci(/^resposta$/), quem: ci(/^responsavel$/)};
+  const num = v => { const x = Number(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? 0 : x; };
+  const L = R.slice(hi + 1).filter(r => r[c.asp] !== '' && r[c.asp] != null);
+  if(!L.length) return null;
+  let ob = 0, mx = 0; const ncs = [];
+  L.forEach(r => { const o = num(r[c.ob]), m = num(r[c.mx]); ob += o; mx += m;
+    const desc = String(r[c.nc] || '').trim();
+    if(desc || o < m) ncs.push({secao: String(r[c.area] || '').trim() || null, requisito: `${String(r[c.asp] || '').trim()} (${String(o).replace('.', ',')}/${String(m).replace('.', ',')})`, descricao: desc || String(r[c.med] || '').replace(/[•\t]+/g, ' ').replace(/\s+/g, ' ').trim(), correcao: String(r[c.resp] || '').trim() || null, responsavel: String(r[c.quem] || '').trim() || null, resolvida: false}); });
+  const r0 = L[0];
+  return {site: String(r0[c.site] || ''), motivo: String(r0[c.motivo] || ''), tecnico: String(r0[c.aud] || '') || null, resultado: mx ? Math.round(ob / mx * 10000) / 100 : null, pontos: `${String(Math.round(ob * 100) / 100).replace('.', ',')} de ${mx} pontos`, ncs};
+}
+
+
+function audLerAvalRiscos(wb){
+  for(const n of wb.SheetNames){ const R = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: '', raw: false}); const d = audLerAvalRiscosLinhas(R); if(d) return d; }
+  return null;
+}
+function audLerHACCPTabela(texto){
+  const j = String(texto || '').replace(/\s+/g, ' ');
+  const i0 = j.search(/N[ãa]o-Conformidades \/ Oportunidades de Melhoria/i); if(i0 < 0) return [];
+  const t = j.slice(i0);
+  const SEC = 'TALHO|PEIXARIA|CHARCUTARIA|MEAL ?SOLUTIONS|PADARIA ?& ?PASTELARIA|FRUTA ?& ?VEGETAIS|OPLS|ALIMENTAR|QUALIDADE ?OPERACIONAL|FRENTE DE LOJA|TAKE[- ]AWAY';
+  const re = new RegExp(`(${SEC})\\s*([A-ZÇÃÕÁÉÍÓÚÂÊ ,&]+?)\\s*Foram (?:observadas|verificadas) oportunidades de melhoria.*?nomeadamente:\\s*(.+?)\\s+((?:Retirar|Assegurar|Esclarecer|Formar|Ajustar|Garantir|Desencadear|Proceder|Efetuar|Efectuar)\\b.+?)\\s+(Imediato|Corrigido durante a\\s*auditoria|\\d+\\s*dias)\\s+(.+?)(?=\\s+(?:${SEC})\\s*[A-ZÇÃÕÁÉÍÓÚÂÊ ,&]{4,}?\\s*Foram|\\s+Sec[çc][ãa]o Requisito|\\s+Durante a auditoria|$)`, 'g');
+  const out = []; let x;
+  while((x = re.exec(t))){
+    const desc = x[3].replace(/\s*\(documento de quebra em anexo\)|\s*\(fotografia em anexo\)/gi, '').trim();
+    out.push({secao: x[1].replace(/\s*&\s*/, ' & ').replace(/\b(\w)(\w*)/g, (a, b, c) => b + c.toLowerCase()), requisito: x[2].replace(/\s+/g, ' ').trim().toLowerCase().replace(/limpezae/g, 'limpeza e').replace(/identifica[çc][ãa]oe/g, 'identificação e').replace(/eboaspr[áa]ticas/g, 'e boas práticas').replace(/higienepessoal/g, 'higiene pessoal').replace(/manuten[çc][ãa]oe/g, 'manutenção e').replace(/controlode/g, 'controlo de').replace(/gest[ãa]on[ãa]o/g, 'gestão de não').replace(/defrio/g, 'de frio').replace(/^./, c => c.toUpperCase()), descricao: desc, correcao: x[4].trim(), tempo_correcao: x[5].replace(/\s+/g, ' '), responsavel: x[6].replace(/\s+(?:\S+\s+){0,3}?(?:descongela|sistema de seguran)[\s\S]*$/i, '').trim().slice(0, 60), resolvida: /corrigido/i.test(x[5])});
+  }
+  return out;
+}
+
 function audLerRelatorio(texto){
+  if(/T[ée]cnico de Seguran[çc]a/i.test(String(texto||'')) && /Verificou-se/.test(String(texto||''))) return audLerSHT(texto);
+  if(/Pingo Doce \(RH\)|\bRH vers[ãa]o/i.test(String(texto||''))) return audLerRH(texto);
   if(/Gui[ãa]o de Visita do District Manager|District Manager/i.test(String(texto||''))) return audLerDM(texto);
   const t = String(texto||'').replace(/\r/g,'').replace(/[ \t]+/g,' ');
   const L = t.split('\n').map(x => x.trim());
@@ -11141,7 +11238,7 @@ function audLerRelatorio(texto){
   let anterior = null;
   if((m = t.match(/[ÚU]ltima Auditoria\s*:?\s*([\d]+[.,]?\d*)\s*%/i))) anterior = num(m[1]);
   // pontos / não conformidades destacados no resumo
-  const ncs = []; let sec = '';
+  let ncs = []; let sec = '';
   let ini = L.findIndex(l => /Destacam-se as seguintes n[ãa]o conformidades|Aprecia[çc][ãa]o Global|Principais (?:constata[çc][õo]es|n[ãa]o conformidades)/i.test(l));
   if(ini >= 0){
     for(let k = ini + 1; k < L.length; k++){
@@ -11153,49 +11250,72 @@ function audLerRelatorio(texto){
       if(ncs.length > 40) break;
     }
   }
+  // relatório HACCP: o quadro de não conformidades tem secção, requisito, correção, prazo e responsável
+  try{ const tab = audLerHACCPTabela(texto); if(tab.length && tab.length >= ncs.length) ncs = tab; }catch(e){}
   let resumo = null;
   if((m = t.match(/(A loja apresenta[^\n]+)/i))) resumo = m[1];
   else if((m = t.match(/Em rela[çc][ãa]o [àa] [úu]ltima[^\n]+/i))) resumo = m[0];
   return {data, tecnico, resultado: res, anterior, ncs, resumo};
 }
-async function audLigarRelatorio(nome, relId, texto){
-  const d = audLerRelatorio(texto);
+async function audLigarRelatorio(nome, relId, texto){ return audGravarDetalhe(nome, relId, audLerRelatorio(texto)); }
+// grava a auditoria lida (nota, técnico, resumo e pontos a melhorar); funciona também sem nota (ex.: SHT, que só tem não conformidades)
+async function audGravarDetalhe(nome, relId, d){
   const atualiza = {};
   if(d.resultado != null) atualiza.resultado_pct = d.resultado;
   if(d.tecnico) atualiza.tecnico = d.tecnico;
-  if(d.resumo) atualiza.resumo = d.resumo;
+  if(d.resumo) atualiza.resumo = String(d.resumo).slice(0, 2000);
   if(d.data) atualiza.data_auditoria = d.data;
-  if(!d.data || d.resultado == null){ if(Object.keys(atualiza).length) await sb(`loja_auditoria_relatorios?id=eq.${relId}`, {method:'PATCH', body: JSON.stringify(atualiza)}); return d; }
-  // auditoria desta data: cria ou atualiza
+  if(!d.data || (d.resultado == null && !d.ncs.length)){ if(relId && Object.keys(atualiza).length) await sb(`loja_auditoria_relatorios?id=eq.${relId}`, {method:'PATCH', body: JSON.stringify(atualiza)}); return d; }
+  const linhasNC = id => d.ncs.map(n => ({auditoria_id: id, secao: n.secao || null, requisito: n.requisito || null, descricao: String(n.descricao || '').slice(0, 1000), correcao: n.correcao ? String(n.correcao).slice(0, 1000) : null, tempo_correcao: n.tempo_correcao || null, responsavel: n.responsavel || null, resolvida: !!n.resolvida}));
   let det = (await sb(`loja_auditoria_detalhe?tipo=eq.${encodeURIComponent(nome)}&data_auditoria=eq.${d.data}&select=id,resultado_final`)) || [];
   let detId;
-  if(det.length){ detId = det[0].id; await sb(`loja_auditoria_detalhe?id=eq.${detId}`, {method:'PATCH', body: JSON.stringify({resultado_final: d.resultado, tecnico: d.tecnico || undefined, resumo: d.resumo || undefined})});
-    if(d.ncs.length){ try{ await sb(`loja_nao_conformidades?auditoria_id=eq.${detId}&resolvida=eq.false`, {method:'DELETE'}); }catch(e){}
-      await sb('loja_nao_conformidades', {method:'POST', body: JSON.stringify(d.ncs.map(n => ({auditoria_id: detId, secao: n.secao, descricao: n.descricao.slice(0, 1000), resolvida: false})))}); } }
+  if(det.length){ detId = det[0].id; const pt = {tecnico: d.tecnico || undefined, resumo: d.resumo || undefined}; if(d.resultado != null) pt.resultado_final = d.resultado;
+    await sb(`loja_auditoria_detalhe?id=eq.${detId}`, {method:'PATCH', body: JSON.stringify(pt)});
+    if(d.ncs.length){ try{ await sb(`loja_nao_conformidades?auditoria_id=eq.${detId}`, {method:'DELETE'}); }catch(e){}
+      await sb('loja_nao_conformidades', {method:'POST', body: JSON.stringify(linhasNC(detId))}); } }
   else {
     const novo = await sb('loja_auditoria_detalhe', {method:'POST', body: JSON.stringify({tipo: nome, data_auditoria: d.data, resultado_final: d.resultado, tecnico: d.tecnico, resumo: d.resumo})});
     detId = novo && novo[0] && novo[0].id;
-    if(detId && d.ncs.length) await sb('loja_nao_conformidades', {method:'POST', body: JSON.stringify(d.ncs.map(n => ({auditoria_id: detId, secao: n.secao, descricao: n.descricao.slice(0, 1000), resolvida: false})))});
+    if(detId && d.ncs.length) await sb('loja_nao_conformidades', {method:'POST', body: JSON.stringify(linhasNC(detId))});
   }
   atualiza.detalhe_id = detId || null;
-  await sb(`loja_auditoria_relatorios?id=eq.${relId}`, {method:'PATCH', body: JSON.stringify(atualiza)});
+  if(relId) await sb(`loja_auditoria_relatorios?id=eq.${relId}`, {method:'PATCH', body: JSON.stringify(atualiza)});
   // a nota da auditoria passa a ser a do relatório mais recente
-  const ult = await sb(`loja_auditoria_detalhe?tipo=eq.${encodeURIComponent(nome)}&resultado_final=not.is.null&select=data_auditoria,resultado_final&order=data_auditoria.desc&limit=1`);
-  if(ult && ult[0] && ult[0].data_auditoria === d.data) await sb(`loja_auditorias?nome=eq.${encodeURIComponent(nome)}`, {method:'PATCH', body: JSON.stringify({percentagem: Math.round(d.resultado*100)/100, atualizado_em: new Date().toISOString()})});
+  if(d.resultado != null){ const ult = await sb(`loja_auditoria_detalhe?tipo=eq.${encodeURIComponent(nome)}&resultado_final=not.is.null&select=data_auditoria,resultado_final&order=data_auditoria.desc&limit=1`);
+    if(ult && ult[0] && ult[0].data_auditoria === d.data) await sb(`loja_auditorias?nome=eq.${encodeURIComponent(nome)}`, {method:'PATCH', body: JSON.stringify({percentagem: Math.round(d.resultado*100)/100, atualizado_em: new Date().toISOString()})}); }
   return d;
+}
+// auditoria de controlo operacional / avaliação de riscos em Excel
+async function audImportarAvalRiscos(f, est){
+  const msg = t => { if(est) est.innerHTML = t; };
+  const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'}); const d = audLerAvalRiscos(wb); if(!d) throw new Error('não reconheci a avaliação de riscos');
+  const hoje = new Date(), def = String(hoje.getDate()).padStart(2, '0') + '/' + String(hoje.getMonth() + 1).padStart(2, '0') + '/' + hoje.getFullYear();
+  const v = prompt(`Auditoria de Controlo Operacional (${d.motivo || 'avaliação de riscos'}) — ${d.pontos}.\n\nO ficheiro não traz a data. Data da auditoria (dd/mm/aaaa):`, def);
+  if(v === null) return 'Cancelado — nada foi guardado.';
+  const m = String(v).match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); d.data = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : rplISO(hoje);
+  d.resumo = `${d.motivo ? d.motivo + ' · ' : ''}${d.pontos} (nota calculada pela app a partir das linhas do ficheiro)`; d.anterior = null;
+  const limpo = f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+  let caminho = `auditorias/Controlo/${Date.now()}_${limpo}`;
+  try{ const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${caminho}`, {method:'POST', headers:{...cabecalhosBase(), 'Content-Type': f.type || 'application/octet-stream', 'x-upsert':'false'}, body: f}); if(!res.ok) caminho = null; }catch(e){ caminho = null; }
+  const novo = await sb('loja_auditoria_relatorios', {method:'POST', body: JSON.stringify({auditoria: 'Controlo', titulo: f.name.replace(/\.[^.]+$/, ''), caminho, nome_ficheiro: f.name, tipo_ficheiro: f.type || null, tamanho: f.size, carregado_por: currentUser ? currentUser.name : null})});
+  await audGravarDetalhe('Controlo', novo && novo[0] && novo[0].id, d);
+  const r = `✓ Controlo Operacional · ${d.data.split('-').reverse().join('/')} · ${String(d.resultado).replace('.', ',')}% (${d.pontos}) · ${d.ncs.length} pontos a melhorar`;
+  msg(`<span style="color:var(--green);">${r}</span>`); return r;
 }
 // ===== Um só botão: carregar qualquer relatório de auditoria; a app descobre qual é e muda a nota =====
 const AUD_TIPOS = [
   ['HACCP', /\bHACCP\b|seguran[çc]a alimentar|higiene e seguran[çc]a alimentar/gi],
   ['Ambiental', /ambient/gi],
   ['SHT', /\bSHT\b|seguran[çc]a e sa[úu]de no trabalho|seguran[çc]a no trabalho/gi],
-  ['RH', /recursos humanos|auditoria (?:de )?RH\b/gi],
+  ['RH', /recursos humanos|auditoria (?:de )?RH\b|Pingo Doce \(RH\)|\bRH vers[ãa]o/gi],
   ['Controlo', /controlo operacional|auditoria operacional/gi],
   ['Marketing', /marketing|comunica[çc][ãa]o comercial/gi],
   ['Distrito', /distrito|melhoria cont[íi]nua/gi]
 ];
 const AUD_NOMES = {HACCP:'HACCP', Ambiental:'Ambiente', SHT:'SHT', RH:'RH', Controlo:'Controlo Operacional', Marketing:'Marketing', Distrito:'Distrito / Melhoria Contínua'};
 function audDetetarTipo(texto, nomeFicheiro){
+  if(/Pingo Doce \(RH\)|\bRH vers[ãa]o/i.test(String(texto||'').slice(0, 4000))) return 'RH';
+  if(/T[ée]cnico de Seguran[çc]a/i.test(String(texto||'').slice(0, 4000))) return 'SHT';
   if(/District Manager|Gui[ãa]o de Visita/i.test(String(texto||'').slice(0, 4000))) return 'Distrito';
   const nf = String(nomeFicheiro||'');
   for(const [n, re] of AUD_TIPOS){ re.lastIndex = 0; if(re.test(nf)) return n; }
@@ -11209,8 +11329,9 @@ async function audCarregarAuto(input){
   const est = estadoDe(input,'aud-auto-estado'); const msg = t => { if(est) est.innerHTML = t; };
   if(f.size > 20*1024*1024){ alert('O ficheiro é demasiado grande (máximo 20 MB).'); return; }
   try{
+    if(/\.(xlsx|xls|xlsm)$/i.test(f.name)){ await audImportarAvalRiscos(f, est); try{ if(typeof atualizarTudo === 'function') atualizarTudo(false); }catch(e){} return; }
     let texto = '';
-    if(/\.(pdf|docx|txt)$/i.test(f.name)){ msg('A ler o relatório…'); texto = await infoLerTexto(f); }
+    if(/\.(pdf|docx|txt)$/i.test(f.name)){ msg('A ler o relatório…'); window.__lerAviso = msg; try{ texto = await infoLerTexto(f); } finally { window.__lerAviso = null; } }
     let nome = audDetetarTipo(texto, f.name);
     const lista = Object.keys(AUD_NOMES);
     if(!nome || (!input.__auto && !confirm(`Este relatório é da auditoria ${AUD_NOMES[nome]}?\n\nOK = sim · Cancelar = escolher outra`))){
@@ -11235,6 +11356,7 @@ async function audCarregarAuto(input){
         if(relId) await sb(`loja_auditoria_relatorios?id=eq.${relId}`, {method:'PATCH', body: JSON.stringify({resultado_pct: n})});
         msg(`<span style="color:var(--green);">✓ ${AUD_NOMES[nome]}: nota atualizada para ${String(n).replace('.',',')}%.</span>`);
       } else msg(`<span style="color:var(--ink-soft);">Relatório de ${AUD_NOMES[nome]} guardado (nota não alterada).</span>`);
+      if(d && d.ncs && d.ncs.length) msg((est ? est.innerHTML : '') + `<div style="margin-top:8px;font-size:12.5px;">${d.data ? '📅 ' + d.data.split('-').reverse().join('/') + ' · ' : ''}${d.resumo ? rpEsc(d.resumo) : ''}<br><b>📌 ${d.ncs.length} pontos lidos (${d.ncs.filter(n => !n.resolvida).length} por resolver):</b>${d.ncs.map(n => `<div style="padding:4px 0;border-top:1px solid var(--line);">${n.resolvida ? '✔ ' : ''}${n.secao ? '<b>' + rpEsc(n.secao) + ':</b> ' : ''}${rpEsc(n.descricao)}</div>`).join('')}</div>`);
     } else {
       const nj = String(nome).replace(/'/g,"\\'");
       msg(`<span style="color:var(--green);">✓ ${AUD_NOMES[nome]} · ${d.data.split('-').reverse().join('/')} · <b>${String(d.resultado).replace('.',',')}%</b> — nota e média do ano atualizadas.</span>`
@@ -11247,7 +11369,7 @@ async function audCarregarAuto(input){
 }
 function audBotaoAuto(){
   if(!souDona()) return '';
-  return `<div class="card" style="margin-bottom:10px;"><input type="file" id="aud-auto-fich" class="hidden" accept=".pdf,.docx,image/*" onchange="audCarregarAuto(this)">
+  return `<div class="card" style="margin-bottom:10px;"><input type="file" id="aud-auto-fich" class="hidden" accept=".pdf,.docx,.xlsx,.xls,image/*" onchange="audCarregarAuto(this)">
     <button class="btn-primary" style="margin:0;background:#12506B;" onclick="((this.closest('.card')||this.parentElement).querySelector('#aud-auto-fich')||document.getElementById('aud-auto-fich')).click()">📎 Adicionar relatório de auditoria</button>
     <div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;">Escolha o PDF do relatório: a app descobre de que auditoria é, lê a data e a nota e atualiza a nota e a média do ano.</div>
     <div id="aud-auto-estado" style="font-size:12.5px;margin-top:6px;"></div></div>`;
@@ -11573,7 +11695,9 @@ function infoTexto(t){
   return `<div style="font-size:13px;color:var(--ink);white-space:pre-line;line-height:1.5;">${infoEsc(t.slice(0,900))}…</div><details style="margin-top:6px;"><summary style="cursor:pointer;font-size:12.5px;color:var(--navy);font-weight:700;">Ver tudo</summary><div style="font-size:13px;color:var(--ink);white-space:pre-line;line-height:1.5;margin-top:6px;">${infoEsc(t.slice(900))}</div></details>`;
 }
 function infoCarregarScript(src){ return new Promise((ok, falha) => { if(document.querySelector(`script[src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => falha(new Error('sem internet para ler o ficheiro')); document.head.appendChild(sc); }); }
-async function infoLerTexto(f){
+const _infoTextoCache = new WeakMap();
+async function infoLerTexto(f){ if(_infoTextoCache.has(f)) return _infoTextoCache.get(f); const t = await infoLerTextoBase(f); try{ _infoTextoCache.set(f, t); }catch(e){} return t; }
+async function infoLerTextoBase(f){
   const nome = f.name.toLowerCase();
   if(nome.endsWith('.txt')) return await f.text();
   if(nome.endsWith('.docx')){
@@ -11592,6 +11716,17 @@ async function infoLerTexto(f){
       c.items.forEach(it => { const y = Math.round(it.transform[5]); if(yAnt !== null && Math.abs(y - yAnt) > 3){ linhas.push(linha); linha = ''; } linha += (linha && !linha.endsWith(' ') && !it.str.startsWith(' ') ? ' ' : '') + it.str; yAnt = y; });
       if(linha) linhas.push(linha);
       out.push(linhas.join('\n'));
+    }
+    // PDF feito de imagens (ex.: questionário de auditoria RH): ler por OCR página a página
+    if(out.join('').replace(/\s+/g, '').length < 40 * pdf.numPages){
+      const av = t => { try{ if(window.__lerAviso) window.__lerAviso(t); }catch(e){} };
+      av('O PDF é feito de imagens — a ler por OCR… (pode demorar 1 a 3 minutos)');
+      await infoCarregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+      const wk = await window.Tesseract.createWorker('por'); out = [];
+      try{ for(let i = 1; i <= pdf.numPages; i++){ av(`A ler a página ${i} de ${pdf.numPages} por OCR…`);
+        const pg = await pdf.getPage(i), vp = pg.getViewport({scale: 2}), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+        await pg.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise; const r = await wk.recognize(cv); out.push((r && r.data && r.data.text) || ''); } }
+      finally{ try{ await wk.terminate(); }catch(e){} }
     }
     return out.join('\n\n');
   }
@@ -16272,6 +16407,10 @@ async function supBlocoQuestoes(){
       <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${secs.map(sec => { const r = supQResumo(D, sec), at = sec === supQSec, cor = r.pct == null ? 'var(--ink-soft)' : r.pct >= 90 ? '#12506B' : r.pct >= 70 ? '#C77F12' : '#B4231A';
       return `<button type="button" onclick="supQSec='${sec.replace(/'/g, "\\'")}';renderSupervisao()" style="text-align:left;border:2px solid ${at ? 'var(--navy)' : '#E4E9EE'};background:${at ? '#EEF4F7' : '#fff'};border-radius:12px;padding:8px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13px;font-weight:800;">${rpEsc(sec.replace(/ \(.*\)$/, ''))}</div><div style="font-size:11.5px;color:${cor};font-weight:700;">${r.pct == null ? r.feitas + '/' + r.total + ' respondidas' : r.pct + '% conforme · ' + r.feitas + '/' + r.total}</div></button>`; }).join('')}</div></div>`;
+  // pontos das auditorias carregadas (HACCP, SHT, RH, Controlo…) ainda por resolver
+  let NCs = []; try{ NCs = await sb('loja_nao_conformidades?resolvida=eq.false&select=id,secao,requisito,descricao,correcao,loja_auditoria_detalhe(tipo,data_auditoria)&order=id.asc') || []; }catch(e){}
+  if(NCs.length){ const g = {}; NCs.forEach(n => { const t = (n.loja_auditoria_detalhe && n.loja_auditoria_detalhe.tipo) || 'Outra'; (g[t] = g[t] || []).push(n); });
+    h += `<div class="section-title" style="margin-top:14px;">📌 Pontos das auditorias por resolver · ${NCs.length}</div><div class="card" style="padding:4px 12px;">` + Object.entries(g).map(([t, L]) => `<details style="border-top:1px solid var(--line);padding:8px 0;"><summary style="cursor:pointer;font-size:14px;font-weight:800;">${rpEsc(AUD_NOMES[t] || t)} · ${L.length}${L[0].loja_auditoria_detalhe && L[0].loja_auditoria_detalhe.data_auditoria ? ' <span style="font-weight:500;color:var(--ink-soft);font-size:12px;">(' + L[0].loja_auditoria_detalhe.data_auditoria.split('-').reverse().join('/') + ')</span>' : ''}</summary>${L.map(n => `<div style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px dashed var(--line);"><div style="flex:1;min-width:0;font-size:13px;">${n.secao ? '<b>' + rpEsc(n.secao) + '</b>' + (n.requisito ? ' · <span style="color:var(--ink-soft);">' + rpEsc(n.requisito) + '</span>' : '') + '<br>' : ''}${rpEsc(n.descricao || '')}${n.correcao ? `<div style="font-size:11.5px;color:#12506B;margin-top:2px;">➜ ${rpEsc(n.correcao).slice(0, 300)}</div>` : ''}</div><button type="button" class="econ-btn" style="margin:0;padding:5px 9px;font-size:12px;white-space:nowrap;" onclick="supNCResolver(${n.id})">✔ Resolvido</button></div>`).join('')}</details>`).join('') + `</div>`; }
   const L = SUP_QUESTOES[supQSec], r = supQResumo(D, supQSec);
   h += `<div class="section-title" style="margin-top:14px;">${rpEsc(supQSec)} · ${r.feitas}/${r.total}</div>`;
   h += `<div style="display:flex;justify-content:flex-end;margin:0 0 6px;"><button type="button" class="econ-btn" style="margin:0;font-size:12px;" onclick="supQTudoOk()">✅ Marcar o resto como conforme</button></div>`;
@@ -16289,6 +16428,8 @@ async function supQResponder(id, r){
   const row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
   if(r) row.dados[id] = {r, obs, ...supQuem()}; else delete row.dados[id];
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+async function supNCResolver(id){ if(!confirm('Marcar este ponto como resolvido?')) return;
+  try{ await sb(`loja_nao_conformidades?id=eq.${id}`, {method: 'PATCH', body: JSON.stringify({resolvida: true})}); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
 async function supQTudoOk(){
   const row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
   (SUP_QUESTOES[supQSec] || []).forEach(([id]) => { if(!row.dados[id]) row.dados[id] = {r: 'c', obs: '', ...supQuem()}; });
