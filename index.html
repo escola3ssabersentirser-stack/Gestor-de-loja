@@ -23027,24 +23027,33 @@ function rplPlanoTabela(iso, sec){
     Object.entries(ag).forEach(([t, hh]) => { li.push(`<b>${rplE(nomeT(t))}</b>: não acaba até às ${fimT} — ficam ${rplN(hh)} h por fazer.`); });
     Object.entries(ah).forEach(([t, hs]) => li.push(`<b>${rplE(nomeT(t))}</b> às ${hs.map(rplHM).join(', ')}: ninguém livre para a fazer.`));
     if(Object.keys(ag).length) falha.add(h1 - 1);
+    // falta gente: assinala as horas com menos pessoas a trabalhar (onde a falta se sente)
+    if(falta > 0.25){
+      const cnt = []; for(let hr = h0; hr < h1; hr++) cnt.push([hr, blocos.filter(bl => bl.some(b => b.h === hr && !b.pausa)).length]);
+      const mn = Math.min(...cnt.map(c => c[1])), poucas = cnt.filter(c => c[1] === mn).map(c => c[0]);
+      poucas.forEach(hr => falha.add(hr));
+      const gr = []; poucas.forEach(hr => { const g = gr[gr.length - 1]; if(g && g[1] === hr) g[1] = hr + 1; else gr.push([hr, hr + 1]); });
+      li[0] = li[0].replace(/\.$/, '') + ` — onde falta mais: ${gr.map(g => `das ${rplHM(g[0])} às ${rplHM(g[1])}`).join(', ')} (só ${mn} pessoa${mn === 1 ? '' : 's'} a trabalhar).`;
+    }
     if(li.length) alt = `<div class="card" style="border-left:4px solid var(--red,#B3261E);background:#FDECEA;margin-bottom:8px"><div style="font-weight:700;margin-bottom:4px">⚠️ Tarefas sem conclusão prevista</div>${li.map(x => `<div style="font-size:13px;margin:3px 0">• ${x}</div>`).join('')}</div>`;
   }
   const hs = sec === 'noite' ? RPL_NOITE_HS : [...new Set(blocos.flat().map(b => b.h))].sort((a, b) => a - b);
   const usados = new Set();
-  let h = alt + `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th${falha.has(hr) ? ' style="background:#FDECEA;color:#B3261E" title="falha nesta hora"' : ''}>${rplHoraTxt(hr).toUpperCase()}${falha.has(hr) ? ' ⚠️' : ''}</th>`).join('')}</tr>`;
+  let h = alt + `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th${falha.has(hr) ? ' style="background:#D32F2F;color:#fff" title="falta gente / falha nesta hora"' : ''}>${rplHoraTxt(hr).toUpperCase()}${falha.has(hr) ? ' ⚠️' : ''}</th>`).join('')}</tr>`;
   pes.forEach((x, i) => {
     const clk = hr => `onclick="rplTrocar('${iso}','${sec}',${i},${hr})" style="cursor:pointer;`;
     h += `<tr><th class="rpl-fix">${rplE(x.e.nome.split(' ')[0])}<small>${x.c}</small></th>` + hs.map(hr => { const b = blocos[i].find(z => z.h === hr);
-      if(!b) return '<td class="rpl-fora"></td>';
-      if(b.pausa) return `<td class="rpl-pausa" ${clk(hr)}${b.troca ? 'outline:2px dashed #E0A526;outline-offset:-3px;' : ''}">pausa</td>`;
+      const verm = falha.has(hr) ? 'box-shadow:inset 0 0 0 999px rgba(211,47,47,.30);' : '';
+      if(!b) return `<td class="rpl-fora"${verm ? ` style="background:#F6C9C5"` : ''}></td>`;
+      if(b.pausa) return `<td class="rpl-pausa" ${clk(hr)}${verm}${b.troca ? 'outline:2px dashed #E0A526;outline-offset:-3px;' : ''}">pausa</td>`;
       b.txt.replace(' (½ pausa)', '').split(' · ').forEach(t => { if(/^\d+$/.test(t)) usados.add(Number(t)); else if(RPL_EXTRA[t]) usados.add(t); });
       const n1 = b.txt.replace(' (½ pausa)', '').split(' · ')[0], cor = RPL_COR[n1] || '#F7F7F7';
-      return `<td ${clk(hr)}background:${cor};color:${rplCorTxt(cor)};${b.troca ? 'outline:2px dashed #E0A526;outline-offset:-3px;' : ''}">${rplE(b.txt.replace(' (½ pausa)', ' ½p'))}</td>`; }).join('') + '</tr>';
+      return `<td ${clk(hr)}background:${cor};color:${rplCorTxt(cor)};${verm}${b.troca ? 'outline:2px dashed #E0A526;outline-offset:-3px;' : ''}">${rplE(b.txt.replace(' (½ pausa)', ' ½p'))}</td>`; }).join('') + '</tr>';
   });
   h += '</table>';
   const banco = sec === 'fv' ? RPL_BANCO_FV : RPL_BANCO_LS;
   h += '<div class="rpl-leg">' + [...usados].sort(rplOrdTok).map(n => { const c = RPL_COR[n] || '#eee'; return `<span><b class="rpl-lb" style="background:${c};color:${rplCorTxt(c)}">${n}</b> ${rplE(banco[n] || RPL_EXTRA[n] || '')}</span>`; }).join('') + '</div>';
-  h += '<div class="rpl-nota">Cada coluna é 1 hora (ex.: 22H = 22h00–23h00). Noite: das 21h00 às 7h00. ½p = meia hora de pausa nesse bloco. Toque numa hora para trocar a tarefa (as trocadas ficam com contorno tracejado).</div></div>';
+  h += '<div class="rpl-nota">Cada coluna é 1 hora (ex.: 22H = 22h00–23h00). Noite: das 21h00 às 7h00. ½p = meia hora de pausa nesse bloco. Toque numa hora para trocar a tarefa (as trocadas ficam com contorno tracejado). As horas a vermelho são onde vai faltar gente ou alguma tarefa falha.</div></div>';
   return h;
 }
 // trocar a tarefa de uma hora do plano: caixas com o Banco de Tarefas
