@@ -22406,7 +22406,7 @@ function rplBlocosSlices(pes, sl, h0, h1){
 // inventário 15h, camião 18h (→ massiva OPLS), validades 19h (1 h), camião 20h30; o resto do tempo é reposição seletiva
 // do ficheiro: temperaturas 8,16 min, reunião (kaizen) 10 min/pessoa, lixo das seletivas 20 min/dia (repartido pelas 3 horas),
 // inventário OPLS + CG 60 min (não ao sábado); sem tempo no ficheiro: OSA, vidros, lista automática (estimados) e validades (1 h, regra da loja)
-const RPL_DIA_T = {temp: RPL_MIN(8.16), osa: 0.5, bomdia: RPL_MIN(10), vidros: 0.5, lista: 0.25, lixo: RPL_MIN(20) / 3, inv: RPL_MIN(60), valid: 1};
+const RPL_DIA_T = {temp: RPL_MIN(8.16), osa: 0.5, bomdia: RPL_MIN(10), vidros: 0.5, verhig: 0.25, lista: 0.25, lixo: RPL_MIN(20) / 3, inv: RPL_MIN(60), valid: 1};
 function rplDiaPlano(pes, p, cam, sobra, w){
   const T = RPL_T, D = RPL_DIA_T, cg = +p.cg||0, op = +p.dop||0, np = +p.dnp||0;
   const fila = [['28', (sobra['28'] || 0) + T.np*np, 0], ['29', sobra['29'] || 0, 0], ['12', Math.max(0.25, RPL_PRECO[w] || 0), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['1', D.bomdia * pes.length, 0], ['15', D.vidros, 0],
@@ -22415,7 +22415,7 @@ function rplDiaPlano(pes, p, cam, sobra, w){
   const ev = [];
   for(let h = 8; h < 22; h++) ev.push([h, D.lista, 'LA', false]);
   if(cam) ev.push([10, T.rec + T.desc*cg, '14', false], [18, T.rec + T.desc*op, '14', true], [20.5, 0.25, '14', true]);
-  ev.push([11, D.lixo, '9', false], [14, D.lixo, '9', false], [17, D.lixo, '9', true], [19, D.valid, '4', true]); if(w !== 5) ev.push([15, D.inv, '5', false]);
+  ev.push([11, D.lixo, '9', false], [14, D.lixo, '9', false], [17, D.lixo, '9', true], [19, D.valid, '4', true], [21.5, D.verhig, '6', true]); if(w !== 5) ev.push([15, D.inv, '5', false]);
   ev.forEach(e => { e[1] = Math.max(0.25, Math.ceil(e[1] * 4 - 1e-9) / 4); });
   const ocupado = pes.map(() => null), sl = pes.map(() => ({})), feito = new Set();
   const livre = (x, t) => { const [ini, fim, p1, p2] = x.k, f = x.t === 'Tarde-noite' ? Math.min(fim, 21) : fim;
@@ -22468,6 +22468,7 @@ function rplNecessidades(p, w, cam = true){
     ['14','Receção do camião dos frescos (18h) e dos não perecíveis (20h30)', cam ? T.rec*((dop>0)+(np>0)) + T.desc*dop + 0.25 : 0],
     ['29','Reposição massiva OPLS do dia', T.op*dop],
     ['9 · 4','Lixo (17h) e rotina de validades (19h)', D.lixo + D.valid],
+    ['6','Verificação da higienização ao fecho (21h30)', D.verhig],
     ['19 · 20 · 18','Reposição seletiva (o resto do tempo)', [2.259,2.259,2.259,2.259,2.259,6.458,6.458][w] / 2]
   ];
   const sel = [2.254,2.175,2.198,2.504,3.178,2.818,0][w];
