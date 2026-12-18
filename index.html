@@ -22285,7 +22285,7 @@ const RPL_HIST = {"1":{"np":[18,11,10,10,13,13,0],"op":[4,4,5,4,6,5,0],"cg":[2,2
 // tempos por palete (modelo de reposição C, ficheiro de necessidades)
 const RPL_T = {np:0.54933, op:0.90125, cg:0.38625, desp:0.1365, inteira:0.0171667, inteira3:1.0815, desc:0.0515, rec:0.103, res:0.02575, descFV:3.17/60};
 // Banco de Tarefas (PDF)
-const RPL_BANCO_LS = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Rotina de validades (Markdown)',5:'Inventário',6:'Verificação Higienização',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Igualização',17:'Reposição Paletes Inteiras / MPA',18:'Reposição Seletiva CONG',19:'Reposição Seletiva NP',20:'Reposição Seletiva OPLS',21:'Reposição Seletiva Mural / Ilhas',22:'OSA Promocional',23:'Picking Montagem Promoção',24:'Devoluções / Outlet',25:'Montagem planograma',27:'Reposição Massiva CONG',28:'Reposição Massiva NP',29:'Reposição Massiva OPLS',30:'Montagem Mural e Ilhas'};
+const RPL_BANCO_LS = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Rotina de validades (Markdown)',5:'Inventário',6:'Verificação Higienização',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Igualização',17:'Reposição Paletes Inteiras / MPA',18:'Reposição Seletiva CONG',19:'Reposição Seletiva NP',20:'Reposição Seletiva OPLS',21:'Reposição Seletiva Mural / Ilhas',22:'OSA Promocional',23:'Picking Montagem Promoção',24:'Devoluções / Outlet',25:'Montagem planograma',27:'Reposição Massiva CONG',28:'Reposição Massiva NP',29:'Reposição Massiva OPLS',30:'Montagem Mural e Ilhas',31:'Lista automática',32:'Lista visível'};
 const RPL_BANCO_FV = {1:'Reunião Bom Dia',2:'Reunião Melhoria Contínua',3:'Pedido',4:'Markdown',5:'Inventário',6:'Verificação Higienização',7:'Rastreabilidades',8:'Registo de temperaturas',9:'Tratamento de Resíduos (Lixo / Cartão e Plástico)',10:'Quebras + Donativos',11:'Vasilhame',12:'Precificação',13:'Arrumar câmara / armazém',14:'Receção de Camião + Fornecedores Diretos',15:'Higienização',16:'Reposição Seletiva + triagem F&V',17:'Reposição Seletiva + triagem flores',18:'Checklist da secção',19:'Triagem Profunda + Quebra',20:'Fruta partida / cortada',21:'Desinfeção laranjas de sumo',22:'Higienização máquina de sumos',23:'Montagem planograma'};
 // códigos de horário: entrada, saída, pausa (horas decimais)
 const RPL_COD = {
@@ -22376,12 +22376,12 @@ const RPL_CAMPANHA = {mural: 330 * 1.03 / 60, MK: 1};
 function rplPrecoDia(w){ return w === 0 ? 0.25 : w === 1 ? RPL_PRECO_3 : Math.max(0.25, RPL_PRECO[w] || 0); }
 const RPL_NOITE_FIM = {LA: 0.5, LV: 2};  // lista visível: 2 h, porque inclui repor os artigos
 // tarefas da noite sem número no Banco de Tarefas
-const RPL_EXTRA = {MK:'Retirar preços velhos e colocar marketing', P:'Trazer paletes para a loja', LA:'Lista automática', LV:'Lista visível', RV:'Rotina de validades'};
+const RPL_EXTRA = {MK:'Retirar preços velhos e colocar marketing', P:'Trazer paletes para a loja'};
 // plano da noite: 21h30 paletes (Teresa), 22h reunião MC, depois NP → lixo → arrumar → OPLS → lixo → arrumar → lista automática → lista visível → igualização
 // 2ª à noite (véspera da campanha promocional): uma pessoa começa pela precificação, as outras seguem a ordem normal
 function rplNoitePlano(pes, p, w, fx, opH){
   const T = RPL_T, np = +p.np||0, npi = +p.npi||0, op = +p.op||0, hOP = opH != null ? opH : T.op*op;
-  const fila = [['28', RPL_PAL.mista*np], ['9', T.res*(np+npi)], ['13', rplArrumar(np+npi)], ['29', hOP], ['9', hOP > 0 ? T.res*op : 0], ['13', rplArrumar(hOP > 0 ? op : 0)], ['LA', RPL_NOITE_FIM.LA], ['LV', RPL_NOITE_FIM.LV], ['16', Infinity]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1]}));
+  const fila = [['28', RPL_PAL.mista*np], ['9', T.res*(np+npi)], ['13', rplArrumar(np+npi)], ['29', hOP], ['9', hOP > 0 ? T.res*op : 0], ['13', rplArrumar(hOP > 0 ? op : 0)], ['31', RPL_NOITE_FIM.LA], ['32', RPL_NOITE_FIM.LV], ['16', Infinity]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1]}));
   const sl = pes.map(() => ({}));
   const pre = pes.map(() => 0);
   if(w === 0 && pes.length){ let ip = pes.findIndex(x => x.t === 'Noite' && x.k[0] >= 22 && x.k[0] < 23); if(ip < 0) ip = pes.findIndex(x => x.t === 'Noite'); if(ip < 0) ip = 0; pre[ip] = Math.ceil(RPL_PRECO[0] * 4) / 4; }
@@ -22452,7 +22452,7 @@ function rplDiaPlano(pes, p, cam, sobra, w, fx){
   const fila = L.filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1], desde: x[2], passa: !!x[3]}));
   // eventos de hora marcada: [início, duração, tarefa, dar a quem sai mais tarde]
   const ev = [];
-  for(let h = 8; h < 22; h++) ev.push([h, D.lista, 'LA', false]);
+  for(let h = 8; h < 22; h++) ev.push([h, D.lista, '31', false]);
   if(cam) ev.push([10, T.rec + T.desc*cg, '14', false], [18, T.rec + T.desc*op, '14', true], [20.5, 0.25, '14', true]);
   ev.push([11, D.lixo, '9', false], [14, D.lixo, '9', false], [17, D.lixo, '9', true], [19, D.valid, '4', true], [21.5, D.verhig, '6', true]); if(w !== 5) ev.push([15, D.inv, '5', false]);
   ev.forEach(e => { e[1] = Math.max(0.25, Math.ceil(e[1] * 4 - 1e-9) / 4); });
@@ -22507,8 +22507,8 @@ function rplNecessidades(p, w, cam = true){
     ['29','Reposição massiva OPLS (camião das 18h; o dia começa, a noite acaba)', T.op*op],
     ['9','Tratamento de resíduos (depois de cada massiva)', T.res*(np+op)],
     ['13','Arrumar mercadoria (depois de cada massiva)', rplArrumar(np) + rplArrumar(op)],
-    ['LA','Lista automática de abertura', RPL_NOITE_FIM.LA],
-    ['LV','Lista visível', RPL_NOITE_FIM.LV],
+    ['31','Lista automática de abertura', RPL_NOITE_FIM.LA],
+    ['32','Lista visível', RPL_NOITE_FIM.LV],
     ['16','Igualização NP + OPLS + CONG', RPL_IGUAL]
   ];
   const D = RPL_DIA_T;
@@ -22522,7 +22522,7 @@ function rplNecessidades(p, w, cam = true){
     ['19 · 20 · 18','Reposição seletiva (o resto do tempo)', [5.364,5.364,5.364,5.364,5.364,10.705,5.848][w] / 2]
   ];
   const fe = [
-    ['LA','Lista automática (de hora a hora até às 22h)', 14*D.lista],
+    ['31','Lista automática (de hora a hora até às 22h)', 14*D.lista],
     ['14','Receção do camião dos frescos (18h) e dos não perecíveis (20h30)', cam ? T.rec*((dop>0)+(np>0)) + T.desc*dop + 0.25 : 0],
     ['9 · 4','Lixo (17h) e rotina de validades (19h)', D.lixo + D.valid],
     ['MK · 30','2ª ao fecho: retirar preços velhos, colocar marketing e montar mural promocional', w === 0 ? RPL_CAMPANHA.MK + RPL_CAMPANHA.mural : 0],
@@ -22837,7 +22837,7 @@ function rplSelMes(id, val, onch, lista){
 
 // ---------- DASHBOARD ----------
 // cores por tipo de tarefa (Livre Serviço)
-const RPL_COR = {MK:'#B4A7D6', P:'#F8CBAD', LA:'#E2EFDA', LV:'#E2EFDA', RV:'#FFE699', 14:'#F4B183', 28:'#2F5597', 29:'#548235', 27:'#2E9CCA', 18:'#5BC0DE', 26:'#8FAADC', 17:'#8FAADC', 19:'#BDD7EE', 20:'#C5E0B4', 21:'#DDEBF7', 16:'#DDEBF7', 22:'#DDEBF7', 30:'#B4A7D6', 23:'#B4A7D6', 25:'#B4A7D6', 12:'#FFE699', 5:'#FFE699', 3:'#FFE699', 10:'#FFE699', 11:'#FFE699', 4:'#FFE699', 24:'#FFE699', 13:'#FFE699', 1:'#E7E6E6', 2:'#E7E6E6', 6:'#E7E6E6', 8:'#E7E6E6', 9:'#C9A27E', 15:'#C9A27E'};
+const RPL_COR = {MK:'#B4A7D6', P:'#F8CBAD', 31:'#E2EFDA', 32:'#C6E0B4', RV:'#FFE699', 14:'#F4B183', 28:'#2F5597', 29:'#548235', 27:'#2E9CCA', 18:'#5BC0DE', 26:'#8FAADC', 17:'#8FAADC', 19:'#BDD7EE', 20:'#C5E0B4', 21:'#DDEBF7', 16:'#DDEBF7', 22:'#DDEBF7', 30:'#B4A7D6', 23:'#B4A7D6', 25:'#B4A7D6', 12:'#FFE699', 5:'#FFE699', 3:'#FFE699', 10:'#FFE699', 11:'#FFE699', 4:'#FFE699', 24:'#FFE699', 13:'#FFE699', 1:'#E7E6E6', 2:'#E7E6E6', 6:'#E7E6E6', 8:'#E7E6E6', 9:'#C9A27E', 15:'#C9A27E'};
 const RPL_GRUPOS = [['Receção do camião', [14], '#F4B183'], ['Massiva NP', [28], '#2F5597'], ['Massiva OPLS', [29], '#548235'], ['Congelados', [27,18], '#2E9CCA'], ['Paletes inteiras / MPA', [17], '#8FAADC'], ['Seletiva NP / OPLS / mural / igualização', [19,20,21,16,22], '#BDD7EE'], ['Promoção, mural e planogramas', [30,23,25], '#B4A7D6'], ['Pedido, inventário, preços, quebras, armazém', [3,5,12,10,11,4,24,13], '#FFE699'], ['Reuniões, higiene e temperaturas', [1,2,6,8], '#E7E6E6'], ['Resíduos e higienização', [9,15], '#C9A27E']];
 function rplOrdTok(a, b){ const na = typeof a === 'number', nb = typeof b === 'number'; return na && nb ? a - b : na ? -1 : nb ? 1 : String(a).localeCompare(String(b)); }
 function rplCorTxt(c){ return ['#2F5597','#548235','#2E9CCA'].includes(c) ? '#fff' : '#1d2a33'; }
@@ -22982,7 +22982,8 @@ function rplPlanoPessoas(iso, sec, prof = 0){
   });
   let sobra = null, alertas = [];
   // trocas feitas à mão (por dia, turno, pessoa e hora): entram no cálculo e o resto reorganiza-se
-  const tr = rplDados && rplDados.trocas && rplDados.trocas[iso] && rplDados.trocas[iso][sec];
+  const tr0 = rplDados && rplDados.trocas && rplDados.trocas[iso] && rplDados.trocas[iso][sec];
+  const tr = tr0 && Object.fromEntries(Object.entries(tr0).map(([n, m]) => [n, Object.fromEntries(Object.entries(m).map(([h, v]) => [h, String(v).replace(/\bLA\b/g, '31').replace(/\bLV\b/g, '32')]))]));
   const fx = out.map(x => (tr && tr[x.e.nome]) || null);
   if(sec === 'noite'){
     // OPLS: são as mesmas paletes do camião do dia; a noite faz o que o dia não acabou
@@ -23108,7 +23109,7 @@ function rplPlano(){
 
 
 // ---------- FOLHA DE TAREFAS DIÁRIA (PDF, no formato do Banco de Tarefas) ----------
-const RPL_MOM_LS = {1:'ABERT',5:'ABERT',6:'ABERT',12:'ABERT',14:'ABERT',16:'ABERT / FUNC',17:'ABERT / FUNC',18:'ABERT / FUNC',19:'ABERT / FUNC',20:'ABERT / FUNC',21:'ABERT / FUNC',22:'ABERT / FUNC',2:'FUNC',3:'FUNC',4:'FUNC',8:'FUNC',10:'FUNC',11:'FUNC',23:'FUNC',24:'FUNC',13:'FUNC',9:'FUNC / FECH',15:'FUNC / FECH',25:'FECH',26:'FECH',27:'FECH',28:'FECH',29:'FECH',30:'FECH'};
+const RPL_MOM_LS = {1:'ABERT',5:'ABERT',12:'ABERT',14:'ABERT / FUNC / FECH',6:'FECH',16:'ABERT / FUNC',17:'ABERT / FUNC',18:'ABERT / FUNC',19:'ABERT / FUNC',20:'ABERT / FUNC',21:'ABERT / FUNC',22:'ABERT / FUNC',2:'FUNC',3:'FUNC',4:'FUNC',8:'FUNC',10:'FUNC',11:'FUNC',23:'FUNC',24:'FUNC',13:'FUNC',9:'FUNC / FECH',15:'FUNC / FECH',25:'FECH',27:'FECH',28:'FECH',29:'FECH',30:'FECH',31:'ABERT / FUNC / FECH',32:'FECH'};
 const RPL_MOM_FV = {1:'ABERT',5:'ABERT',6:'ABERT',12:'ABERT',14:'ABERT',16:'ABERT / FUNC',17:'ABERT / FUNC',2:'FUNC',3:'FUNC',4:'FUNC',7:'FUNC',8:'FUNC',10:'FUNC',11:'FUNC',13:'FUNC',15:'FUNC',18:'FUNC',19:'FUNC',20:'FUNC',21:'FUNC',9:'FUNC / FECH',22:'FUNC / FECH',23:'FECH'};
 function rplHM(h){ const x = ((h % 24) + 24) % 24, hh = Math.floor(x), mm = Math.round((x - hh) * 60); return String(hh).padStart(2,'0') + 'h' + (mm ? String(mm).padStart(2,'0') : ''); }
 // linhas da folha: uma por tarefa e pessoa, com o intervalo de horas
@@ -23382,9 +23383,20 @@ function rplExportar(ym){
 }
 
 // ---------- BANCO DE TAREFAS ----------
+// como cada tarefa entra no plano de trabalho
+const RPL_BANCO_QUANDO = {
+  1:'Dia: de manhã, 10 min por pessoa', 2:'Noite: 22h00, 10 min por pessoa', 4:'Dia: rotina de validades às 19h (1 h)', 5:'Dia: inventário OPLS + CONG às 15h (1 h; não ao sábado)',
+  6:'Dia: ao fecho, 21h30 (15 min)', 8:'Dia: de manhã (8 min)', 9:'Noite: depois de cada massiva · Dia: 11h, 14h e 17h', 12:'2ª à noite (campanha) · 3ª às 6h · dia: report de preços',
+  13:'Noite: arrumar mercadoria depois do NP e do OPLS', 14:'Dia: camião 10h (congelados), 18h (frescos/OPLS) e 20h30 (NP)', 15:'Dia: vidros dos congelados (30 min)',
+  16:'Noite: no fim, o tempo que sobrar', 17:'Paletes inteiras NP: 20 min por palete (na noite, uma só pessoa)', 19:'Dia: o resto do tempo', 22:'Dia: de manhã (30 min)',
+  27:'Dia: depois do camião das 10h', 28:'Noite: NP mistas, 1 h por palete · Dia: o que sobrar e o NP com a fruta', 29:'Dia: depois do camião das 18h; a noite acaba o resto',
+  30:'2ª ao fecho: mural promocional (330 min)', 31:'Dia: 30 min em cada hora até às 22h · Noite: 30 min no fim', 32:'Noite: 2 h no fim (inclui repor os artigos)'};
 function rplBancoHtml(){
-  const lista = (tit, b) => `<div class="section-title">${tit}</div><div class="card"><table class="rpl-t rpl-tl">${Object.entries(b).sort((a, c) => a[0] - c[0]).map(([k, t]) => `<tr><td class="rpl-num">${k}</td><td>${rplE(t)}</td></tr>`).join('')}</table></div>`;
-  return lista('🧺 Banco de Tarefas — Livre Serviço', RPL_BANCO_LS);
+  const ord = Object.keys(RPL_BANCO_LS).map(Number).sort((a, b) => a - b);
+  let h = `<div class="section-title">🧺 Banco de Tarefas — Livre Serviço</div><div class="card rpl-scroll"><table class="rpl-t rpl-tl"><tr><th>Nº</th><th>Tarefa</th><th>Momento</th><th>No plano</th></tr>` +
+    ord.map(k => { const c = RPL_COR[k] || '#eee'; return `<tr><td class="rpl-num"><b class="rpl-lb" style="background:${c};color:${rplCorTxt(c)}">${k}</b></td><td>${rplE(RPL_BANCO_LS[k])}</td><td style="white-space:nowrap">${rplE(RPL_MOM_LS[k] || '')}</td><td style="font-size:12px;color:var(--ink-soft)">${rplE(RPL_BANCO_QUANDO[k] || '')}</td></tr>`; }).join('') + '</table></div>';
+  h += `<div class="section-title">Sem número no Banco</div><div class="card"><table class="rpl-t rpl-tl">${Object.entries(RPL_EXTRA).map(([k, t]) => `<tr><td class="rpl-num">${k}</td><td>${rplE(t)}</td></tr>`).join('')}</table><div class="rpl-nota">A tarefa 26 (Des-Picking) já não existe na loja.</div></div>`;
+  return h;
 }
 
 </script>
