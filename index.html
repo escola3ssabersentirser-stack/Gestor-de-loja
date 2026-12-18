@@ -22367,7 +22367,7 @@ function rplArrumar(n){ return n > 0 ? RPL_MIN(30) / 2 : 0; }
 const RPL_IGUAL = 1.585 + 0.271 + 0.106;
 // precificação NP + OPLS + CONG (2ª, 4ª, 5ª)
 const RPL_PRECO = [2.62, 0, 0.511, 1.533, 0, 0, 0];
-const RPL_NOITE_FIM = {LA: 0.5, LV: 0.5};
+const RPL_NOITE_FIM = {LA: 0.5, LV: 2};  // lista visível: 2 h, porque inclui repor os artigos
 // tarefas da noite sem número no Banco de Tarefas
 const RPL_EXTRA = {P:'Trazer paletes para a loja', LA:'Lista automática', LV:'Lista visível', RV:'Rotina de validades'};
 // plano da noite: 21h30 paletes (Teresa), 22h reunião MC, depois NP → lixo → arrumar → OPLS → lixo → arrumar → lista automática → lista visível → igualização
@@ -22405,8 +22405,8 @@ function rplBlocosSlices(pes, sl, h0, h1){
 // reunião bom dia, vidros dos congelados; horas fixas: lista automática de hora a hora até às 22h, camião 10h (→ massiva CONG), lixo 11h/14h/17h,
 // inventário 15h, camião 18h (→ massiva OPLS), validades 19h (1 h), camião 20h30; o resto do tempo é reposição seletiva
 // do ficheiro: temperaturas 8,16 min, reunião (kaizen) 10 min/pessoa, lixo das seletivas 20 min/dia (repartido pelas 3 horas),
-// inventário OPLS + CG 60 min (não ao sábado); sem tempo no ficheiro: OSA, vidros, lista automática (estimados) e validades (1 h, regra da loja)
-const RPL_DIA_T = {temp: RPL_MIN(8.16), osa: 0.5, bomdia: RPL_MIN(10), vidros: 0.5, verhig: 0.25, lista: 0.25, lixo: RPL_MIN(20) / 3, inv: RPL_MIN(60), valid: 1};
+// inventário OPLS + CG 60 min (não ao sábado); sem tempo no ficheiro: OSA, vidros (estimados), lista automática 30 min por hora e validades (1 h, regra da loja)
+const RPL_DIA_T = {temp: RPL_MIN(8.16), osa: 0.5, bomdia: RPL_MIN(10), vidros: 0.5, verhig: 0.25, lista: 0.5, lixo: RPL_MIN(20) / 3, inv: RPL_MIN(60), valid: 1};
 function rplDiaPlano(pes, p, cam, sobra, w){
   const T = RPL_T, D = RPL_DIA_T, cg = +p.cg||0, op = +p.dop||0, np = +p.dnp||0;
   const fila = [['28', (sobra['28'] || 0) + T.np*np, 0], ['29', sobra['29'] || 0, 0], ['12', Math.max(0.25, RPL_PRECO[w] || 0), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['1', D.bomdia * pes.length, 0], ['15', D.vidros, 0],
