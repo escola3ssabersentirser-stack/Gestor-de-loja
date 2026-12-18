@@ -22445,9 +22445,9 @@ const RPL_NOITE_FIM = {LA: 0.5, LV: 2};  // lista visível: 2 h, porque inclui r
 const RPL_EXTRA = {MK:'Retirar preços velhos e colocar marketing', P:'Trazer paletes para a loja'};
 // plano da noite: 21h30 paletes (Teresa), 22h reunião MC, depois NP → lixo → arrumar → OPLS → lixo → arrumar → lista automática → lista visível → igualização
 // 2ª à noite (véspera da campanha promocional): uma pessoa começa pela precificação, as outras seguem a ordem normal
-function rplNoitePlano(pes, p, w, fx, opH){
+function rplNoitePlano(pes, p, w, fx, opH, lvExtra){
   const T = RPL_T, np = +p.np||0, npi = +p.npi||0, op = +p.op||0, hOP = opH != null ? opH : T.op*op;
-  const fila = [['5', rplNInv(p) * RPL_TEMPO_EXTRA.inv], ['28', RPL_PAL.mista*np], ['9', T.res*(np+npi)], ['13', rplArrumar(np+npi)], ['29', hOP], ['9', hOP > 0 ? T.res*op : 0], ['13', rplArrumar(hOP > 0 ? op : 0)], ['25', (+p.plan || 0) * RPL_TEMPO_EXTRA.plan], ['31', RPL_NOITE_FIM.LA], ['32', RPL_NOITE_FIM.LV], ['16', Infinity]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1]}));
+  const fila = [['5', rplNInv(p) * RPL_TEMPO_EXTRA.inv], ['28', RPL_PAL.mista*np], ['9', T.res*(np+npi)], ['13', rplArrumar(np+npi)], ['29', hOP], ['9', hOP > 0 ? T.res*op : 0], ['13', rplArrumar(hOP > 0 ? op : 0)], ['25', (+p.plan || 0) * RPL_TEMPO_EXTRA.plan], ['31', RPL_NOITE_FIM.LA], ['32', RPL_NOITE_FIM.LV + (lvExtra || 0)], ['16', Infinity]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1]}));
   const sl = pes.map(() => ({}));
   const pre = pes.map(() => 0);
   if(w === 0 && pes.length){ let ip = pes.findIndex(x => x.t === 'Noite' && x.k[0] >= 22 && x.k[0] < 23); if(ip < 0) ip = pes.findIndex(x => x.t === 'Noite'); if(ip < 0) ip = 0; pre[ip] = Math.ceil(RPL_PRECO[0] * 4) / 4; }
@@ -22474,6 +22474,12 @@ function rplNoitePlano(pes, p, w, fx, opH){
       if(preI[i] > 1e-9){ sl[i][t] = '17'; preI[i] -= 0.25; return; }
       const c = fila.find(c => c.rem > 1e-9); sl[i][t] = c.tok; c.rem -= 0.25;
     });
+  }
+  // a igualização fica só com o tempo do ficheiro; o tempo que sobra no fim da noite passa para a lista visível
+  if(lvExtra == null){
+    let h16 = 0; sl.forEach(o => Object.values(o).forEach(v => { if(v === '16') h16 += 0.25; }));
+    const extra = Math.floor((h16 - RPL_IGUAL) * 4 + 1e-9) / 4;
+    if(extra > 0) return rplNoitePlano(pes, p, w, fx, opH, extra);
   }
   const sobra = {}, alertas = [];
   fila.forEach(c => { if(c.rem > 1e-9 && c.rem !== Infinity){ if(['28','29','17','5'].includes(c.tok)) sobra[c.tok] = (sobra[c.tok] || 0) + c.rem; alertas.push({tok: c.tok, h: c.rem}); } });
