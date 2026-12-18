@@ -22347,8 +22347,8 @@ const RPL_COD = {
   E82:[4,13,9,10], F3:[5,9,0,0], G3:[6,10,0,0], G74:[6,15,9,10], G96:[6,16,11,13], H96:[7,17,12,14],
   I74:[8,17,12,13], I96:[8,18,13,15], J3:[9,13,0,0], J74:[9,18,13,14], J92:[9,19,13,15], J96:[9,19,14,16],
   K74:[10,19,13,14], L3:[11,15,0,0], L74:[11,20,14,15], L194:[11.5,21.5,14.5,16.5], M90:[12,22,15,17], M93:[12,22,16,18],
-  Q39:[16,25,21,22], Q179:[16.5,20.5,0,0], R65:[17,26,22,23], S104:[18,22,0,0], V185:[21.5,30.5,26.5,27.5], W80:[22,31,26.5,27.5]
-};
+  Q39:[16,25,21,22], Q179:[16.5,20.5,0,0], R65:[17,26,22,23], S104:[18,22,0,0], V185:[21.5,30.5,26,27], W80:[22,31,26,27]
+};  // noite: pausa fixa das 02h00 às 03h00
 const RPL_LIVRES = ['FO','F','A','LP','FE',''];
 function rplHoras(c){ const k = RPL_COD[c]; if(!k) return 0; return (k[1]-k[0]) - (k[3]-k[2]); }
 function rplTipo(c){
@@ -22388,6 +22388,12 @@ const RPL_TEMPO_EXTRA = {inv: 16, plan: 153.3 * 1.03 / 60, dev: 4 * 1.03 / 60};
 function rplNInv(p){ return p.inv != null && p.inv !== '' ? +p.inv || 0 : (rplDiaInventario(p.iso) ? 1 : 0); }
 // a equipa da noite só trabalha no 1.º e no 3.º domingo de cada mês (nos outros domingos não há noite)
 function rplDomingoSemNoite(iso){ const d = rplData(iso); return d.getDay() === 0 && ![0, 2].includes(Math.floor((d.getDate() - 1) / 7)); }
+// pessoas na noite: nos domingos em que há noite só 2; à segunda 3
+function rplNoitePessoasAlvo(iso){ const w = rplDiaSem(iso); return w === 6 ? 2 : w === 0 ? 3 : null; }
+// dia a seguir a uma noite sem equipa: Rita às 4h (E82), outra às 6h (G96) e uma ao fecho (M90)
+function rplDiaSemNoiteAntes(iso){ const d = rplData(iso); d.setDate(d.getDate() - 1); return rplDomingoSemNoite(rplISO(d)); }
+// a Elisabete Alves faz no máximo 3 fechos por mês
+const RPL_MAX_FECHOS = {'Elisabete Alves': 3};
 const RPL_FECHADO = ['2026-12-25','2027-01-01','2027-12-25','2028-01-01'];
 
 function rplISO(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -22738,10 +22744,17 @@ function rplGerar(inicioYM, meses, reais, fixos){
             esc.forEach((o, pi) => { if(o.work[d]){ n++; h += ps[pi].pt ? 4 : ps[pi].noite ? (ps[pi].noite[1] - ps[pi].noite[0] - 1) : 8; } });
             if(eq === 'noite'){
               if(nd.noite > 0 && n < 2) cost += 200;
+              const alvo = nd.noite > 0 ? rplNoitePessoasAlvo(dias[base+d]) : null;
+              if(alvo) cost += 400 * Math.abs(n - alvo);
               if(nd.r65){ const ni = ps.findIndex(p => p.nome === 'Nilo Neto'); if(n < 3 || !esc[ni].work[d]) cost += 150; }
               cost += 3 * Math.max(0, nd.noite - h) + 0.15 * Math.max(0, h - nd.noite - 6);
             } else if(eq === 'dia'){
               if(n === 0) cost += 500; else if(n < 2) cost += 120;
+              if(rplDiaSemNoiteAntes(dias[base+d])){
+                const ri = ps.findIndex(p => p.nome === 'Rita Ferreira');
+                if(ri >= 0 && !esc[ri].work[d]) cost += 150;
+                if(n < 3) cost += 120 * (3 - n);
+              }
               cost += 3 * Math.max(0, nd.ls - h) + 0.15 * Math.max(0, h - nd.ls - 6);
             } else {
               if(n === 0) cost += 500; else if(n < 2) cost += 200;
@@ -22765,7 +22778,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
     let est = [{k:'', c:0, prev:null, codes: ps.map(() => null), hist:[]}];
     const lista = [];
     for(let i = 0; i < N; i++){
-      const opPorPessoa = ps.map(p => trab[p.nome][i] ? opc(p) : ['FO']);
+      const opPorPessoa = ps.map(p => trab[p.nome][i] ? opc(p, i) : ['FO']);
       const combos = [[]];
       opPorPessoa.forEach(o => { const nv = []; combos.forEach(cb => o.forEach(x => nv.push(cb.concat(x)))); combos.length = 0; nv.forEach(x => combos.push(x)); });
       const mapa = new Map();
@@ -22793,16 +22806,29 @@ function rplGerar(inicioYM, meses, reais, fixos){
   const tarde = c => ['M90','M93','S104','R65','Q39'].includes(c);
   const cedo = c => ['H96','E82','G96','G3'].includes(c);
   const proib = (a, b) => tarde(a) && cedo(b);
-  dp(equipas.dia, p => p.nome === 'Rita Ferreira' ? ['H96','J92','M90','E82'] : ['H96','J92','M90'], (cb, i) => {  // de dia ninguém entra antes das 7h (6h à 3ª), exceto a Rita, que pode entrar às 4h (E82)
-    const w = cb.filter(x => x !== 'FO'), ab = w.filter(x => x === 'H96' || x === 'E82').length, fe = w.filter(x => x === 'M90').length;
+  // LS de dia: uma abre e outra fecha; os fechos são da Rita e da Elisabete Mariz (a Elisabete Alves só fecha se faltar, no máx. 3 por mês)
+  // a Rita só entra às 4h (E82) no dia a seguir a uma noite sem equipa; nesse dia entra outra às 6h (G96) e uma ao fecho
+  const semNoiteAntes = dias.map(iso => rplDiaSemNoiteAntes(iso));
+  dp(equipas.dia, (p, i) => {
+    const sn = semNoiteAntes[i];
+    if(p.nome === 'Rita Ferreira') return sn ? ['E82','H96','J92','M90'] : ['H96','J92','M90'];
+    if(RPL_MAX_FECHOS[p.nome] != null) return sn ? ['G96','H96','J92'] : ['H96','J92'];
+    return sn ? ['G96','H96','J92','M90'] : ['H96','J92','M90'];
+  }, (cb, i) => {
+    const w = cb.filter(x => x !== 'FO'), ab = w.filter(x => ['H96','E82','G96'].includes(x)).length, fe = w.filter(x => x === 'M90').length;
     let c = 0;
     if(!w.length) return 0;
     if(ab === 0) c += 100; if(fe === 0) c += 60;
     if(w.length === 2){ if(ab !== 1) c += 4; if(w.includes('J92')) c += 4; }
     if(w.length >= 3){ c += 2*Math.max(0, ab-1) + 2*Math.max(0, fe-1); }
-    const e = w.filter(x => x === 'E82').length;
-    if(e && w.length === 1) c += 8;
-    if(e){ const n = need[i], hn = cod['Teresa Bastos'] ? equipas.noite.filter(p => cod[p.nome][i] !== 'FO').reduce((a, p) => a + (p.noite ? p.noite[1] - p.noite[0] - 1 : 8), 0) : 0; c += 3 - 2*Math.min(3, Math.max(0, n.noite - hn)); }
+    if(semNoiteAntes[i]){
+      const ri = equipas.dia.findIndex(p => p.nome === 'Rita Ferreira');
+      if(ri >= 0 && cb[ri] !== 'E82') c += 100;
+      if(!w.includes('G96')) c += 60;
+      c -= 2*Math.max(0, ab-1);  // nesse dia há duas aberturas (4h e 6h) de propósito
+    }
+    // na véspera, a Rita não fecha (para poder entrar às 4h no dia seguinte)
+    if(i + 1 < N && semNoiteAntes[i+1]){ const ri = equipas.dia.findIndex(p => p.nome === 'Rita Ferreira'); if(ri >= 0 && tarde(cb[ri])) c += 80; }
     return c;
   }, proib, (pi, s) => [['H96','E82'],['M90'],['J92','H96','M90']][(s + pi) % 3]);
   if(equipas.fv.length) dp(equipas.fv, p => p.pt ? ['G3','S104'] : ['G96','J92','M90'], (cb) => {
@@ -22817,14 +22843,32 @@ function rplGerar(inicioYM, meses, reais, fixos){
     if(ft.length === 1 && w.length === 2 && ft[0] === 'J92') c += 3;
     return c;
   }, proib, (pi, s) => equipas.fv[pi].pt ? [['G3'],['S104']][(s + pi) % 2] : [['G96'],['M90']][(s + pi) % 2]);
-  // sem fecho no LS de dia: o Nilo passa a R65 nesse dia (se estiver de noite e ficarem 2 na noite)
+  // Nilo às 17h (R65) sempre que possível, para aliviar os fechos da Rita e da Elisabete Mariz:
+  // obrigatório quando falta o fecho de dia; nos outros dias só se a noite continuar com gente e horas que cheguem
+  const hNoiteP = p => p.noite ? p.noite[1] - p.noite[0] - 1 : 8;
+  const fechosAlves = {};
   for(let i = 0; i < N; i++){
     const fe = equipas.dia.some(p => cod[p.nome][i] === 'M90');
-    const ab = equipas.dia.some(p => ['H96','E82'].includes(cod[p.nome][i]));
     // R65 só se o Nilo não vier de uma noite (W80 acaba às 7h: precisa de 11 h até entrar às 17h)
-    if(!fe && cod['Nilo Neto'][i] === 'W80' && !(i > 0 && cod['Nilo Neto'][i-1] === 'W80')){
-      const noite = equipas.noite.filter(p => cod[p.nome][i] !== 'FO').length;
-      if(noite >= 3) cod['Nilo Neto'][i] = 'R65';
+    if(cod['Nilo Neto'] && cod['Nilo Neto'][i] === 'W80' && !(i > 0 && cod['Nilo Neto'][i-1] === 'W80')){
+      const naNoite = equipas.noite.filter(p => cod[p.nome][i] !== 'FO');
+      const alvo = need[i].noite > 0 ? rplNoitePessoasAlvo(dias[i]) : null;
+      const chegaGente = naNoite.length >= (alvo ? alvo + 1 : 3);
+      const hOutros = naNoite.filter(p => p.nome !== 'Nilo Neto').reduce((a, p) => a + hNoiteP(p), 0) + rplHorasNoite('R65');
+      if(chegaGente && (!fe || hOutros >= need[i].noite)) cod['Nilo Neto'][i] = 'R65';
+    }
+    // ainda sem fecho: a Elisabete Alves fecha, no máximo 3 vezes por mês (se houver outra pessoa a abrir)
+    const temFecho = equipas.dia.some(p => cod[p.nome][i] === 'M90') || (cod['Nilo Neto'] && cod['Nilo Neto'][i] === 'R65');
+    if(!temFecho && !need[i].fechado){
+      Object.keys(RPL_MAX_FECHOS).forEach(nm => {
+        if(!cod[nm] || equipas.dia.some(p => cod[p.nome][i] === 'M90')) return;
+        const c0 = cod[nm][i], ym = dias[i].slice(0,7), k = nm + ym;
+        if(!c0 || c0 === 'FO' || RPL_LIVRES.includes(c0) || (fechosAlves[k] || 0) >= RPL_MAX_FECHOS[nm]) return;
+        const outrosAbrem = equipas.dia.some(p => p.nome !== nm && ['H96','E82','G96'].includes(cod[p.nome][i]));
+        const seguinte = i + 1 < N ? cod[nm][i+1] : null;
+        if(!outrosAbrem || (seguinte && proib('M90', seguinte))) return;
+        cod[nm][i] = 'M90'; fechosAlves[k] = (fechosAlves[k] || 0) + 1;
+      });
     }
   }
   // LS de dia: a abertura entra às 7h00 (H96), exceto à terça, que entra às 6h00 (G96)
@@ -23127,7 +23171,6 @@ function rplPlanoTabela(iso, sec){
     const banco = RPL_BANCO_LS, nomeT = t => t + ' ' + (banco[t] || RPL_EXTRA[t] || '');
     const li = [];
     if(falta >= 4) li.push(`<b>Falta gente:</b> são precisas ${rplN(hn)} h e há ${rplN(pes.hEsc)} h escaladas (faltam ${rplN(falta)} h ≈ ${rplN(falta/8)} pessoa${falta/8 >= 1.5 ? 's' : ''}).`);
-    else if(falta > 0.25) li.push(`<b>Faltam ${rplN(falta)} h</b> no total do turno (são precisas ${rplN(hn)} h e há ${rplN(pes.hEsc)} h escaladas): não chega a meia pessoa, por isso não se marca nenhuma hora.`);
     const ag = {}, ah = {};
     (pes.alertas || []).forEach(a => { if(a.hora != null){ (ah[a.tok] = ah[a.tok] || []).push(a.hora); falha.add(Math.floor(a.hora)); } else ag[a.tok] = (ag[a.tok] || 0) + a.h; });
     // horas sem ninguém a trabalhar no turno
@@ -23155,7 +23198,12 @@ function rplPlanoTabela(iso, sec){
     const tarefasFalham = Object.keys(ag).length + Object.keys(ah).length + vazias.length;
     if(cv.length){
       const mn = Math.min(...cv.map(c => c[1])), mx = Math.max(...cv.map(c => c[1]));
-      if(falta > 0.25){
+      if(falta > 0.25 && falta < 4){
+        // falta menos de meia pessoa: aviso leve, sem marcar horas (só as que têm mesmo problema: tarefas que falham ou ninguém a trabalhar)
+        [...falha].filter(hr => hr >= h0 && hr < h1).forEach(hr => marcaH[hr] = 'f');
+        resumo = `<div class="card" style="border-left:5px solid #C77F12;margin-bottom:8px"><div style="font-weight:800;color:#C77F12;font-size:15px">⚠️ Quase chega</div>
+          <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas: faltam <b>${rplN(falta)} h</b>, menos de meia pessoa. Não é preciso reforçar.</div></div>`;
+      } else if(falta >= 4){
         // horas mais desajustadas: onde há tarefas que falham; senão, as horas com menos gente (só se não forem quase todas)
         let poucas = [...falha].filter(hr => hr >= h0 && hr < h1).sort((a, b) => a - b);
         if(!poucas.length){ const mins = cv.filter(c => c[1] === mn).map(c => c[0]); if(mins.length <= cv.length / 2) poucas = mins; }
@@ -23472,7 +23520,7 @@ function rplHor(){
     + RPL_EQUIPA.filter(e => e.eq === 'noite').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
     + lin('Pessoas de noite', x => x.pn) + lin('Horas necessárias', x => rplN(x.nn, 0)) + lin('Diferença (h)', x => rplDif(x.hn - x.nn))
-    + '</table><div class="rpl-nota">O Nilo passa a R65 (17h–02h) nos dias em que falta o fecho de dia. Toque num código para o alterar.</div></div>';
+    + '</table><div class="rpl-nota">Regras: noite com pausa das 02h às 03h, 2 pessoas nos domingos com noite e 3 à segunda; fechos da Rita e da Elisabete Mariz, com o Nilo em R65 (17h–02h) sempre que a noite o permite; a Elisabete Alves fecha no máximo 3 vezes por mês; depois de um domingo sem noite, a Rita entra às 4h, outra às 6h e uma fecha. Toque num código para o alterar.</div></div>';
   t += `<div class="section-title">☀️ Dia — abertura, meio e fecho</div><div class="card rpl-scroll"><table class="rpl-t rpl-hor">${cabH}`
     + RPL_EQUIPA.filter(e => e.eq === 'dia').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
