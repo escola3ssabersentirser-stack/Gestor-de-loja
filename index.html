@@ -24429,6 +24429,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados){
   const w1 = rplDiaSem(iso(1)), ini = 1 - w1, res = {}, alertas = [];
   pessoas.forEach(p => res[p.nome] = new Array(n).fill(null));
   const fds = {}; pessoas.forEach(p => fds[p.nome] = 0);
+  const cnt = {}; pessoas.forEach(p => cnt[p.nome] = {A:0, M:0, F:0, R:0});   // para equilibrar aberturas e fechos
   // dias seguidos e último código do mês anterior
   const corrida = {}, ultimo = {};
   pessoas.forEach(p => { const a = ant[p.nome] || []; let r = 0; for(let i = a.length - 1; i >= 0 && RPL_COD[a[i]]; i--) r++; corrida[p.nome] = r; ultimo[p.nome] = a.length ? a[a.length-1] : null; });
@@ -24513,16 +24514,17 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados){
         const ab = por.filter(x => x.t === 'A');
         if(!ab.length || !ab.every(x => hsMeia(x.p.h)) || !cod.R) return;
         const ok = cand.filter(x => !por.includes(x) && !hsMeia(x.p.h) && !x.p.cod && pode(x.p, cod.R));
+        ok.sort((a, b) => (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) || a.ip - b.ip);
         if(!ok.length){ if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: falta alguém às 8h (a abertura é part-time)`); return; }
-        ok[0].t = 'R'; por.push(ok[0]); res[ok[0].p.nome][d-1] = cod.R;
+        ok[0].t = 'R'; por.push(ok[0]); res[ok[0].p.nome][d-1] = cod.R; cnt[ok[0].p.nome].R++;
       };
       [['A', nec[w][0]], ['F', nec[w][2]], ['R', 0], ['M', nec[w][1]]].forEach(([t, q]) => {
         if(t === 'R') return reforco();
         for(let i = 0; i < q; i++){
           const ok = cand.filter(x => !por.includes(x) && pode(x.p, codDe(x.p, t)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h)));
-          ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
+          ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'A' ? (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) : cnt[a.p.nome][t] - cnt[b.p.nome][t]) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
           if(!ok.length){ if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: falta alguém para ${t === 'A' ? 'abrir' : t === 'M' ? 'o meio' : 'fechar'}`); break; }
-          ok[0].t = t; por.push(ok[0]); res[ok[0].p.nome][d-1] = codDe(ok[0].p, t);
+          ok[0].t = t; por.push(ok[0]); res[ok[0].p.nome][d-1] = codDe(ok[0].p, t); cnt[ok[0].p.nome][t]++;
         }
       });
       cand.filter(x => !por.includes(x)).forEach(x => {
