@@ -22307,6 +22307,8 @@ function rplTipo(c){
   if(liq <= 4.5 && fim <= 16) return 'Meio curto';
   return liq <= 4.5 ? 'Fecho curto' : 'Fecho';
 }
+// horas líquidas de uma pessoa com um código (a Patrícia, na noite, faz 23h00–6h00 = 6 h)
+function rplHorasPessoa(e, c){ const k = rplKPessoa(e, c); if(!k) return 0; return (k[1]-k[0]) - (k[3]-k[2]); }
 function rplHorasNoite(c){ const t = rplTipo(c); return t === 'Noite' ? rplHoras(c) : (c === 'E82' || c === 'R65') ? 3 : 0; }
 
 // equipa (nº de colaborador do horário)
@@ -22655,7 +22657,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
           for(let d = 0; d < 7; d++){
             const nd = need[base+d]; if(nd.fechado) continue;
             let n = 0, h = 0;
-            esc.forEach((o, pi) => { if(o.work[d]){ n++; h += ps[pi].pt ? 4 : 8; } });
+            esc.forEach((o, pi) => { if(o.work[d]){ n++; h += ps[pi].pt ? 4 : ps[pi].noite ? (ps[pi].noite[1] - ps[pi].noite[0] - 1) : 8; } });
             if(eq === 'noite'){
               if(nd.noite > 0 && n < 2) cost += 200;
               if(nd.r65){ const ni = ps.findIndex(p => p.nome === 'Nilo Neto'); if(n < 3 || !esc[ni].work[d]) cost += 150; }
@@ -22722,7 +22724,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
     if(w.length >= 3){ c += 2*Math.max(0, ab-1) + 2*Math.max(0, fe-1); }
     const e = w.filter(x => x === 'E82').length;
     if(e && w.length === 1) c += 8;
-    if(e){ const n = need[i], hn = cod['Teresa Bastos'] ? equipas.noite.filter(p => cod[p.nome][i] !== 'FO').length*8 : 0; c += 3 - 2*Math.min(3, Math.max(0, n.noite - hn)); }
+    if(e){ const n = need[i], hn = cod['Teresa Bastos'] ? equipas.noite.filter(p => cod[p.nome][i] !== 'FO').reduce((a, p) => a + (p.noite ? p.noite[1] - p.noite[0] - 1 : 8), 0) : 0; c += 3 - 2*Math.min(3, Math.max(0, n.noite - hn)); }
     return c;
   }, proib, (pi, s) => [['H96','E82'],['M90'],['J92','H96','M90']][(s + pi) % 3]);
   if(equipas.fv.length) dp(equipas.fv, p => p.pt ? ['G3','S104'] : ['G96','J92','M90'], (cb) => {
@@ -22773,7 +22775,7 @@ function rplVerificar(ym, hor, reais){
     RPL_EQUIPA.forEach(e => {
       const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c]) return;
       const t = rplTipo(c);
-      if(e.sec === 'LS'){ const x = rplHorasNoite(c); hn += x; if(t === 'Noite') pn++; else pd++; hl += rplHoras(c) - x; if(['Abertura','Madrugada'].includes(t)) ab++; if(t === 'Fecho' || c === 'R65') fe++; }
+      if(e.sec === 'LS'){ const x = rplTipo(c) === 'Noite' ? rplHorasPessoa(e, c) : rplHorasNoite(c); hn += x; if(t === 'Noite') pn++; else pd++; hl += rplHoras(c) - x; if(['Abertura','Madrugada'].includes(t)) ab++; if(t === 'Fecho' || c === 'R65') fe++; }
       else { hf += rplHoras(c); if(t.startsWith('Abertura')) fab++; if(t.startsWith('Fecho') || t === 'Tarde-noite') ffe++; }
     });
     out.push({iso, w, p, fechado, nn: semNoite ? 0 : r.hNoite, nl: fechado ? 0 : r.hLS, nf: fechado ? 0 : r.hFV, pn, pd, hn, hl, hf, ab, fe, fab, ffe});
