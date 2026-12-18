@@ -3018,7 +3018,7 @@ async function vcPdf(){if(aCorrer)return;aCorrer=true;document.body.classList.ad
   // largura de folha A4 (como no computador), para o PDF não sair com a largura do telemóvel
   const st0=alvo.getAttribute("style")||"";alvo.style.boxSizing="border-box";
   // escolher a largura da captura para o documento ficar com cerca de 2 páginas A4 (imagens e gráficos mais pequenos)
-  {const alvoPag=2.1,ratio=(297-24-16)/(210-20);let lx=780;for(const wx of [780,900,1020,1140,1260]){alvo.style.width=wx+"px";alvo.style.maxWidth=wx+"px";lx=wx;const pags=alvo.scrollHeight/(wx*ratio);if(pags<=alvoPag)break}document.body.style.setProperty("--pdfW",lx+"px")}escond.push([{style:{}},""]);
+  {const alvoPag=2.1,ratio=(297-24-16)/(210-20);let lx=1050;for(const wx of [1050,1200,1350]){alvo.style.width=wx+"px";alvo.style.maxWidth=wx+"px";lx=wx;const pags=alvo.scrollHeight/(wx*ratio);if(pags<=alvoPag)break}document.body.style.setProperty("--pdfW",lx+"px")}escond.push([{style:{}},""]);
   const repor=()=>{if(st0)alvo.setAttribute("style",st0);else alvo.removeAttribute("style")};
   await new Promise(r=>setTimeout(r,60));
   // pontos onde a página pode ser cortada sem partir blocos (gráficos, lances, linhas de tabela)
