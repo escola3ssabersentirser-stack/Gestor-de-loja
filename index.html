@@ -16338,6 +16338,14 @@ const SUP_QUESTOES = {
     ['s14', 'Estrutura de emergência, dossier SHT e placard SHT atualizados', 'Nomes atuais, simulacro realizado e registado.'],
     ['s15', 'Pavimentos sem risco de queda (antiderrapante, sem água no chão)', 'Corredor talho/peixaria, refrigerado e fruta.']
   ],
+  'Controlo operacional': [
+    ['co1', 'Fundo de maneio só com faturas válidas e despesas bem descritas', 'Sem economato (vai pelo Prodout), sem reparações (vão pelo PM), sem passes/km, sem documentos sem dados fiscais ou duplicados. Descrever o que se comprou (ex.: «balões», não «material de campanha»). (Auditoria: faturas não válidas para reembolso.)'],
+    ['co2', 'Livro de reclamações com dados corretos e completos, enviado e arquivado', 'Dados do Pingo Doce e do cliente completos; se faltar algo, explicar no relatório de ocorrência. (Auditoria: reclamações com dados incompletos.)'],
+    ['co3', 'Inventário de economato feito no dia definido', 'Inventário mensal obrigatório, com evidência guardada. (Auditoria: inventário em falta.)'],
+    ['co4', 'Consumo de economato registado todas as semanas com o motivo 500', '551 motivo 500, só esse motivo; sem regularizações com outros motivos. (Auditoria: motivos incorretos.)'],
+    ['co5', 'Conferência de stocks e artigos em rutura acompanhados', 'Lista de reposição semanal pela gerência e artigos de risco verificados.'],
+    ['co6', 'Sem produtos com validade expirada; FEFO e FIFO cumpridos', 'Ver por amostragem; etiqueta de markdown onde se aplica. (Auditoria: 10,5 em 15 pontos.)']
+  ],
   'HACCP': [
     ['h1', 'Recalls e alertas de segurança alimentar tratados dentro do prazo', 'Ver os recalls abertos. (Auditoria: SA2026-006 expirado.)'],
     ['h2', 'Não conformidades da última auditoria corrigidas', 'Rever a lista de não conformidades e confirmar cada correção.'],
@@ -16405,6 +16413,7 @@ async function supBlocoQuestoes(){
       <button class="econ-btn" style="margin:0;" onclick="supMudarDia(-1)">‹</button>
       <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b><div style="font-size:12px;color:var(--ink-soft);">Base de questões das auditorias (HACCP, SHT e RH)</div></div>
       <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;"><button type="button" class="btn-primary" style="margin:0;padding:11px;" onclick="supQPopup(null, 'falta')">▶ Responder o que falta</button><button type="button" class="econ-btn" style="margin:0;background:#FBE9E7;color:#B4231A;" onclick="supNCPopup()">📌 Rever pontos das auditorias</button></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${secs.map(sec => { const r = supQResumo(D, sec), at = sec === supQSec, cor = r.pct == null ? 'var(--ink-soft)' : r.pct >= 90 ? '#12506B' : r.pct >= 70 ? '#C77F12' : '#B4231A';
       return `<button type="button" onclick="supQSec='${sec.replace(/'/g, "\\'")}';renderSupervisao()" style="text-align:left;border:2px solid ${at ? 'var(--navy)' : '#E4E9EE'};background:${at ? '#EEF4F7' : '#fff'};border-radius:12px;padding:8px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13px;font-weight:800;">${rpEsc(sec.replace(/ \(.*\)$/, ''))}</div><div style="font-size:11.5px;color:${cor};font-weight:700;">${r.pct == null ? r.feitas + '/' + r.total + ' respondidas' : r.pct + '% conforme · ' + r.feitas + '/' + r.total}</div></button>`; }).join('')}</div></div>`;
   // pontos das auditorias carregadas (HACCP, SHT, RH, Controlo…) ainda por resolver
@@ -16413,13 +16422,13 @@ async function supBlocoQuestoes(){
     h += `<div class="section-title" style="margin-top:14px;">📌 Pontos das auditorias por resolver · ${NCs.length}</div><div class="card" style="padding:4px 12px;">` + Object.entries(g).map(([t, L]) => `<details style="border-top:1px solid var(--line);padding:8px 0;"><summary style="cursor:pointer;font-size:14px;font-weight:800;">${rpEsc(AUD_NOMES[t] || t)} · ${L.length}${L[0].loja_auditoria_detalhe && L[0].loja_auditoria_detalhe.data_auditoria ? ' <span style="font-weight:500;color:var(--ink-soft);font-size:12px;">(' + L[0].loja_auditoria_detalhe.data_auditoria.split('-').reverse().join('/') + ')</span>' : ''}</summary>${L.map(n => `<div style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px dashed var(--line);"><div style="flex:1;min-width:0;font-size:13px;">${n.secao ? '<b>' + rpEsc(n.secao) + '</b>' + (n.requisito ? ' · <span style="color:var(--ink-soft);">' + rpEsc(n.requisito) + '</span>' : '') + '<br>' : ''}${rpEsc(n.descricao || '')}${n.correcao ? `<div style="font-size:11.5px;color:#12506B;margin-top:2px;">➜ ${rpEsc(n.correcao).slice(0, 300)}</div>` : ''}</div><button type="button" class="econ-btn" style="margin:0;padding:5px 9px;font-size:12px;white-space:nowrap;" onclick="supNCResolver(${n.id})">✔ Resolvido</button></div>`).join('')}</details>`).join('') + `</div>`; }
   const L = SUP_QUESTOES[supQSec], r = supQResumo(D, supQSec);
   h += `<div class="section-title" style="margin-top:14px;">${rpEsc(supQSec)} · ${r.feitas}/${r.total}</div>`;
-  h += `<div style="display:flex;justify-content:flex-end;margin:0 0 6px;"><button type="button" class="econ-btn" style="margin:0;font-size:12px;" onclick="supQTudoOk()">✅ Marcar o resto como conforme</button></div>`;
+  h += `<div style="display:flex;justify-content:space-between;gap:6px;margin:0 0 6px;"><button type="button" class="btn-primary" style="margin:0;padding:8px 12px;font-size:13px;width:auto;" onclick="supQPopup(['${supQSec.replace(/'/g, "\\'")}'])">▶ Responder ${rpEsc(supQSec.replace(/ \(.*\)$/, ''))} em pop-up</button><button type="button" class="econ-btn" style="margin:0;font-size:12px;" onclick="supQTudoOk()">✅ Resto conforme</button></div>`;
   L.forEach(([id, t, como], i) => { const x = D[id] || {};
     h += `<div class="card" style="margin-top:8px;border-left:5px solid ${x.r === 'c' ? '#12506B' : ['p', 'l'].includes(x.r) ? '#C77F12' : x.r === 'g' ? '#B4231A' : '#E4E9EE'};">
       <div style="font-size:14px;font-weight:700;">${i + 1}. ${rpEsc(t)}</div>
       <div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">🔎 ${rpEsc(como)}</div>
       <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;">${SUP_RESP.map(([k, ic, nm, cor, fundo]) => `<button type="button" onclick="supQResponder('${id}', '${x.r === k ? '' : k}')" title="${nm}" style="border:2px solid ${x.r === k ? cor : '#E4E9EE'};background:${x.r === k ? fundo : '#fff'};color:${x.r === k ? cor : 'var(--ink-soft)'};border-radius:10px;padding:6px 0;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.1;">${ic}<br><span style="font-size:9.5px;font-weight:600;">${nm}</span></button>`).join('')}</div>
-      ${x.obs ? `<div style="font-size:12px;color:#8A5A00;margin-top:6px;">📝 ${rpEsc(x.obs)}</div>` : ''}${x.r ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:3px;">${rpEsc(x.nome || '')} · ${x.quando || ''}</div>` : ''}</div>`; });
+      ${x.obs ? `<div style="font-size:12px;color:#8A5A00;margin-top:6px;">📝 ${rpEsc(x.obs)}</div>` : ''}${x.foto ? `<img src="${x.foto}" onclick="supFotoVer(this.src)" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin-top:6px;cursor:pointer;">` : ''}${x.r ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:3px;">${rpEsc(x.nome || '')} · ${x.quando || ''}</div>` : ''}</div>`; });
   return h;
 }
 async function supQResponder(id, r){
@@ -16430,6 +16439,71 @@ async function supQResponder(id, r){
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
 async function supNCResolver(id){ if(!confirm('Marcar este ponto como resolvido?')) return;
   try{ await sb(`loja_nao_conformidades?id=eq.${id}`, {method: 'PATCH', body: JSON.stringify({resolvida: true})}); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+// ---------- perguntas em pop-up: uma de cada vez, com observação e foto ----------
+let supPop = null;
+async function supQPopup(secs, so){
+  const row = await supCarregar('questoes', supData, true), D = row.dados || {};
+  let lista = []; (secs || Object.keys(SUP_QUESTOES)).forEach(sec => (SUP_QUESTOES[sec] || []).forEach(([id, t, como]) => lista.push({sec, id, t, como})));
+  if(so === 'falta') lista = lista.filter(q => !D[q.id]);
+  if(!lista.length) return alert('Já estão todas respondidas neste dia. 👍');
+  supPop = {lista, i: 0}; supPopDesenhar();
+}
+async function supPopDesenhar(){
+  let ov = document.getElementById('sup-pop'); if(!ov){ ov = document.createElement('div'); ov.id = 'sup-pop'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(15,25,35,.5);display:flex;align-items:flex-end;justify-content:center;'; document.body.appendChild(ov); }
+  const P = supPop, q = P.lista[P.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id] || {};
+  const nc = ['p', 'l', 'g'].includes(x.r);
+  ov.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 20px;box-shadow:0 -6px 24px rgba(0,0,0,.18);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-size:12px;font-weight:800;color:#12506B;">${rpEsc(q.sec.replace(/ \(.*\)$/, ''))} · ${P.i + 1} de ${P.lista.length}</div><button type="button" onclick="supPopFechar()" style="border:0;background:#F1F3F5;border-radius:50%;width:32px;height:32px;font-size:15px;cursor:pointer;">✕</button></div>
+    <div style="height:5px;background:#EEF1EC;border-radius:3px;margin:8px 0 12px;"><div style="height:5px;width:${Math.round((P.i + 1) / P.lista.length * 100)}%;background:#12506B;border-radius:3px;"></div></div>
+    <div style="font-size:17px;font-weight:800;line-height:1.3;">${rpEsc(q.t)}</div>
+    <div style="font-size:13px;color:var(--ink-soft);margin-top:6px;">🔎 ${rpEsc(q.como)}</div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:14px;">${SUP_RESP.map(([k, ic, nm, cor, fundo]) => `<button type="button" onclick="supPopResp('${k}')" style="border:2px solid ${x.r === k ? cor : '#E4E9EE'};background:${x.r === k ? fundo : '#fff'};color:${x.r === k ? cor : 'var(--ink)'};border-radius:12px;padding:10px 0;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.15;">${ic}<br><span style="font-size:10px;font-weight:700;">${nm}</span></button>`).join('')}</div>
+    <div id="sup-pop-nc" style="display:${nc ? 'block' : 'none'};margin-top:12px;">
+      <textarea id="sup-pop-obs" rows="3" placeholder="O que está mal? (fica no relatório do dia)" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #C9D2DC;border-radius:12px;font-family:inherit;font-size:14px;">${rpEsc(x.obs || '')}</textarea>
+      <label class="econ-btn" style="margin:6px 0 0;cursor:pointer;display:inline-block;">📷 Juntar foto<input type="file" accept="image/*" class="hidden" onchange="supPopFoto(this)"></label> <span id="sup-pop-foto" style="font-size:12px;color:#12506B;">${x.foto ? '✔ foto junta' : ''}</span></div>
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button type="button" class="econ-btn" style="margin:0;flex:1;" ${P.i ? '' : 'disabled'} onclick="supPopIr(-1)">‹ Anterior</button>
+      <button type="button" class="btn-primary" style="margin:0;flex:2;padding:11px;" onclick="supPopIr(1)">${P.i + 1 < P.lista.length ? 'Seguinte ›' : '✔ Terminar'}</button></div>
+    <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;text-align:center;">Pode saltar uma pergunta e voltar a ela mais tarde.</div></div>`;
+}
+async function supPopGravar(mud){
+  const q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
+  const x = Object.assign({}, row.dados[q.id] || {}, mud, supQuem()); if(!['p', 'l', 'g'].includes(x.r)){ x.obs = ''; delete x.foto; }
+  row.dados[q.id] = x; try{ await supGravar(row); }catch(e){ alert('Não consegui guardar.'); }
+}
+async function supPopResp(k){
+  const obs = document.getElementById('sup-pop-obs');
+  await supPopGravar({r: k, obs: obs ? obs.value.trim() : ''});
+  if(['p', 'l', 'g'].includes(k)){ await supPopDesenhar(); const t = document.getElementById('sup-pop-obs'); if(t) t.focus(); }
+  else supPopIr(1);
+}
+async function supPopFoto(input){
+  const f = input.files && input.files[0]; input.value = ''; if(!f) return;
+  try{ const url = await supFotoReduzir(f, 1024); const obs = document.getElementById('sup-pop-obs'); await supPopGravar({foto: url, obs: obs ? obs.value.trim() : ''}); const e = document.getElementById('sup-pop-foto'); if(e) e.textContent = '✔ foto junta'; }catch(e){ alert('Não consegui juntar a foto.'); } }
+async function supPopIr(d){
+  const obs = document.getElementById('sup-pop-obs'), q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id];
+  if(obs && x && ['p', 'l', 'g'].includes(x.r) && obs.value.trim() !== (x.obs || '')) await supPopGravar({obs: obs.value.trim()});
+  const n = supPop.i + d; if(n >= supPop.lista.length) return supPopFechar(true); if(n < 0) return; supPop.i = n; supPopDesenhar(); }
+function supPopFechar(fim){ const ov = document.getElementById('sup-pop'); if(ov) ov.remove(); supPop = null; if(fim) showToast && showToast(); renderSupervisao(); }
+// pontos das auditorias por resolver, também em pop-up: «já está resolvido?»
+async function supNCPopup(){
+  let L = []; try{ L = await sb('loja_nao_conformidades?resolvida=eq.false&select=id,secao,requisito,descricao,correcao,loja_auditoria_detalhe(tipo,data_auditoria)&order=id.asc') || []; }catch(e){}
+  if(!L.length) return alert('Não há pontos das auditorias por resolver. 👍');
+  let i = 0; const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(15,25,35,.5);display:flex;align-items:flex-end;justify-content:center;'; document.body.appendChild(ov);
+  const fechar = () => { ov.remove(); renderSupervisao(); };
+  const des = () => { const n = L[i], t = n.loja_auditoria_detalhe ? (AUD_NOMES[n.loja_auditoria_detalhe.tipo] || n.loja_auditoria_detalhe.tipo) : 'Auditoria';
+    ov.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:12px;font-weight:800;color:#B4231A;">📌 ${rpEsc(t)} · ${i + 1} de ${L.length}</div><button type="button" data-a="x" style="border:0;background:#F1F3F5;border-radius:50%;width:32px;height:32px;cursor:pointer;">✕</button></div>
+      ${n.secao ? `<div style="font-size:13px;font-weight:800;margin-top:10px;">${rpEsc(n.secao)}${n.requisito ? ' · <span style="font-weight:500;color:var(--ink-soft);">' + rpEsc(n.requisito) + '</span>' : ''}</div>` : ''}
+      <div style="font-size:16px;font-weight:700;margin-top:6px;line-height:1.35;">${rpEsc(n.descricao || '')}</div>
+      ${n.correcao ? `<div style="font-size:12.5px;color:#12506B;margin-top:8px;">➜ ${rpEsc(n.correcao).slice(0, 400)}</div>` : ''}
+      <div style="font-size:14px;font-weight:800;margin-top:14px;">Já está resolvido?</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;"><button type="button" data-a="sim" style="padding:13px;border-radius:12px;border:2px solid #12506B;background:#E7F3EA;color:#12506B;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;">✅ Sim</button><button type="button" data-a="nao" style="padding:13px;border-radius:12px;border:2px solid #B4231A;background:#FBE9E7;color:#B4231A;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;">❌ Ainda não</button></div></div>`; };
+  ov.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if(!b) return; const a = b.getAttribute('data-a'); if(a === 'x') return fechar();
+    if(a === 'sim'){ try{ await sb(`loja_nao_conformidades?id=eq.${L[i].id}`, {method: 'PATCH', body: JSON.stringify({resolvida: true})}); }catch(er){ alert('Não consegui guardar.'); return; } }
+    i++; if(i >= L.length) return fechar(); des(); });
+  des();
+}
 async function supQTudoOk(){
   const row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
   (SUP_QUESTOES[supQSec] || []).forEach(([id]) => { if(!row.dados[id]) row.dados[id] = {r: 'c', obs: '', ...supQuem()}; });
