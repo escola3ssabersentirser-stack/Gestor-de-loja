@@ -23011,20 +23011,28 @@ function rplPlanoTabela(iso, sec){
   const w = rplDiaSem(iso), p = rplPaletesDia(iso, rplDados.paletes);
   const blocos = pes.map(x => x.bl);
   let alt = '';
+  const falha = new Set();
   if(sec === 'noite' || sec === 'dia'){
     const n = rplNecessidades(p, w, rplCam(iso)), hn = sec === 'noite' ? n.hNoite : n.hLS, falta = hn - pes.hEsc;
     const banco = RPL_BANCO_LS, nomeT = t => t + ' ' + (banco[t] || RPL_EXTRA[t] || '');
     const li = [];
     if(falta > 0.25) li.push(`<b>Falta gente:</b> são precisas ${rplN(hn)} h e há ${rplN(pes.hEsc)} h escaladas (faltam ${rplN(falta)} h ≈ ${rplN(falta/8)} pessoa${falta/8 >= 1.5 ? 's' : ''}).`);
     const ag = {}, ah = {};
-    (pes.alertas || []).forEach(a => { if(a.hora != null){ (ah[a.tok] = ah[a.tok] || []).push(a.hora); } else ag[a.tok] = (ag[a.tok] || 0) + a.h; });
-    Object.entries(ag).forEach(([t, hh]) => li.push(`<b>${rplE(nomeT(t))}</b>: ficam ${rplN(hh)} h por fazer.`));
-    Object.entries(ah).forEach(([t, hs]) => li.push(`<b>${rplE(nomeT(t))}</b> (${hs.map(rplHM).join(', ')}): ninguém livre para a fazer.`));
+    (pes.alertas || []).forEach(a => { if(a.hora != null){ (ah[a.tok] = ah[a.tok] || []).push(a.hora); falha.add(Math.floor(a.hora)); } else ag[a.tok] = (ag[a.tok] || 0) + a.h; });
+    // horas sem ninguém a trabalhar no turno
+    const h0 = sec === 'noite' ? 22 : (w === 1 ? 6 : 7), h1 = sec === 'noite' ? 31 : 22, vazias = [];
+    for(let hr = h0; hr < h1; hr++) if(!blocos.some(bl => bl.some(b => b.h === hr && !b.pausa))) { vazias.push(hr); falha.add(hr); }
+    if(vazias.length){ const grupos = []; vazias.forEach(hr => { const g = grupos[grupos.length - 1]; if(g && g[1] === hr) g[1] = hr + 1; else grupos.push([hr, hr + 1]); });
+      li.push(`<b>Sem ninguém a trabalhar:</b> ${grupos.map(g => `das ${rplHM(g[0])} às ${rplHM(g[1])}`).join(', ')}.`); }
+    const fimT = rplHM(h1);
+    Object.entries(ag).forEach(([t, hh]) => { li.push(`<b>${rplE(nomeT(t))}</b>: não acaba até às ${fimT} — ficam ${rplN(hh)} h por fazer.`); });
+    Object.entries(ah).forEach(([t, hs]) => li.push(`<b>${rplE(nomeT(t))}</b> às ${hs.map(rplHM).join(', ')}: ninguém livre para a fazer.`));
+    if(Object.keys(ag).length) falha.add(h1 - 1);
     if(li.length) alt = `<div class="card" style="border-left:4px solid var(--red,#B3261E);background:#FDECEA;margin-bottom:8px"><div style="font-weight:700;margin-bottom:4px">⚠️ Tarefas sem conclusão prevista</div>${li.map(x => `<div style="font-size:13px;margin:3px 0">• ${x}</div>`).join('')}</div>`;
   }
   const hs = sec === 'noite' ? RPL_NOITE_HS : [...new Set(blocos.flat().map(b => b.h))].sort((a, b) => a - b);
   const usados = new Set();
-  let h = alt + `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th>${rplHoraTxt(hr).toUpperCase()}</th>`).join('')}</tr>`;
+  let h = alt + `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th${falha.has(hr) ? ' style="background:#FDECEA;color:#B3261E" title="falha nesta hora"' : ''}>${rplHoraTxt(hr).toUpperCase()}${falha.has(hr) ? ' ⚠️' : ''}</th>`).join('')}</tr>`;
   pes.forEach((x, i) => {
     const clk = hr => `onclick="rplTrocar('${iso}','${sec}',${i},${hr})" style="cursor:pointer;`;
     h += `<tr><th class="rpl-fix">${rplE(x.e.nome.split(' ')[0])}<small>${x.c}</small></th>` + hs.map(hr => { const b = blocos[i].find(z => z.h === hr);
