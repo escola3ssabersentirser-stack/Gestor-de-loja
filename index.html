@@ -22457,8 +22457,8 @@ function rplDiaPlano(pes, p, cam, sobra, w, fx){
   const T = RPL_T, D = RPL_DIA_T, cg = +p.cg||0, op = +p.op||0, np = +p.dnp||0;
   // 3ª (dia de campanha promocional): quem entra às 6h começa por precificação, OSA, temperaturas, vidros e massiva OPLS que vem com a fruta
   const L = w === 1
-    ? [['5', sobra['5'] || 0, 0], ['28', sobra['28'] || 0, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', RPL_PRECO_3, 0], ['22', D.osa, 0], ['8', D.temp, 0], ['15', D.vidros, 0], ['29', T.op*op, 0, 1], ['28', RPL_PAL.mista*np, 0], ['1', D.bomdia * pes.length, 0], ['27', T.cg*cg, 10.25]]
-    : [['5', sobra['5'] || 0, 0], ['28', (sobra['28'] || 0) + RPL_PAL.mista*np, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', rplPrecoDia(w), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['1', D.bomdia * pes.length, 0], ['15', D.vidros, 0], ['27', T.cg*cg, 10.25], ['24', (+p.dev || 0) * RPL_TEMPO_EXTRA.dev, 14], ['29', T.op*op, 18.25, 1]];
+    ? [['5', sobra['5'] || 0, 0], ['28', sobra['28'] || 0, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', RPL_PRECO_3, 0], ['22', D.osa, 0], ['8', D.temp, 0], ['15', D.vidros, 0], ['29', T.op*op, 0, 1], ['28', RPL_PAL.mista*np, 0], ['27', T.cg*cg, 10.25]]
+    : [['5', sobra['5'] || 0, 0], ['28', (sobra['28'] || 0) + RPL_PAL.mista*np, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', rplPrecoDia(w), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['15', D.vidros, 0], ['27', T.cg*cg, 10.25], ['24', (+p.dev || 0) * RPL_TEMPO_EXTRA.dev, 14], ['29', T.op*op, 18.25, 1]];
   const fila = L.filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1], desde: x[2], passa: !!x[3]}));
   // eventos de hora marcada: [início, duração, tarefa, dar a quem sai mais tarde]
   const ev = [];
@@ -22487,12 +22487,14 @@ function rplDiaPlano(pes, p, cam, sobra, w, fx){
     ev.forEach((e, j) => {
       if(feito.has(j) || t < e[0] - 1e-9) return;
       const ord = pes.map((x, i) => i); if(e[3]) ord.reverse();
+      if(Math.abs(t - 7.75) < 1e-9) return;
       const i = ord.find(i => livre(pes[i], t) === 1 && !res[i][t] && !rplFixo(fx && fx[i], t) && !(ocupado[i] && ocupado[i].ate > t + 1e-9));
       if(i === undefined) return;
       ocupado[i] = {tok: e[2], ate: t + e[1]}; feito.add(j);
     });
     pes.forEach((x, i) => {
       if(livre(x, t) !== 1 || sl[i][t]) return;
+      if(Math.abs(t - 7.75) < 1e-9){ sl[i][t] = '1'; return; }  // reunião bom dia às 7h45, com quem estiver
       if(res[i][t]){ sl[i][t] = res[i][t]; return; }
       if(ocupado[i] && ocupado[i].ate > t + 1e-9){ sl[i][t] = ocupado[i].tok; return; }
       const c = fila.find(c => c.rem > 1e-9 && t >= c.desde - 1e-9);
@@ -22527,7 +22529,7 @@ function rplNecessidades(p, w, cam = true){
   const ab = [
     ['28','Massiva NP mistas que vêm com a fruta (1 h cada)', RPL_PAL.mista*dnp],
     ['12 · 8 · 22','Report de preços (precificação), temperaturas e OSA', rplPrecoDia(w) + D.temp + D.osa],
-    ['1 · 15','Reunião bom dia e vidros dos congelados', D.bomdia*2 + D.vidros],
+    ['1 · 15','Reunião bom dia (7h45) e vidros dos congelados', D.bomdia*2 + D.vidros],
     ['14','Receção do camião dos congelados (10h)', cam && cg > 0 ? T.rec + T.desc*cg : 0],
     ['27','Reposição massiva de congelados', T.cg*cg],
     ['9 · 5','Lixo (11h e 14h) e inventários de dia (15h, 1 h cada)', 2*D.lixo + D.inv * (p.invd != null && p.invd !== '' ? +p.invd || 0 : (w === 5 ? 0 : 1))],
@@ -23405,7 +23407,7 @@ function rplExportar(ym){
 // ---------- BANCO DE TAREFAS ----------
 // como cada tarefa entra no plano de trabalho
 const RPL_BANCO_QUANDO = {
-  1:'Dia: de manhã, 10 min por pessoa', 2:'Noite: 22h00, 10 min por pessoa', 4:'Dia: rotina de validades às 19h (1 h)', 5:'Dia: inventários às 15h (1 h cada) · Mensais: de noite ou a partir das 4h/5h, até dia 10 (16 h cada)',
+  1:'Dia: às 7h45, com toda a gente que estiver', 2:'Noite: 22h00, 10 min por pessoa', 4:'Dia: rotina de validades às 19h (1 h)', 5:'Dia: inventários às 15h (1 h cada) · Mensais: de noite ou a partir das 4h/5h, até dia 10 (16 h cada)',
   6:'Dia: ao fecho, 21h30 (15 min)', 8:'Dia: de manhã (8 min)', 9:'Noite: depois de cada massiva · Dia: 11h, 14h e 17h', 12:'2ª à noite (campanha) · 3ª às 6h · dia: report de preços',
   13:'Noite: arrumar mercadoria depois do NP e do OPLS', 14:'Dia: camião 10h (congelados), 18h (frescos/OPLS) e 20h30 (NP)', 15:'Dia: vidros dos congelados (30 min)',
   16:'Noite: no fim, o tempo que sobrar', 17:'Paletes inteiras NP: 20 min por palete (na noite, uma só pessoa)', 19:'Dia: o resto do tempo', 22:'Dia: de manhã (30 min)',
