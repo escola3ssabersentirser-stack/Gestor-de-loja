@@ -773,7 +773,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
   .rpl-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-soft);min-width:0;}
   .rpl-form input,.rpl-form select{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;color:var(--ink);background:#fff;}
-  .rpl-form.mini{grid-template-columns:repeat(3,1fr);gap:6px 8px;}
+  .rpl-form.mini{grid-template-columns:repeat(3,1fr);gap:6px 8px;align-items:end;}
+  .rpl-form.mini label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .rpl-form.mini label{font-size:11px;gap:2px;line-height:1.2;justify-content:flex-end;}
   .rpl-form.mini input{padding:5px 8px;font-size:14px;border-radius:8px;}
   .rpl-botoes{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
@@ -23770,19 +23771,19 @@ function rplPal(){
     <label>Dia<input type="date" id="rpl-d" value="${iso}" onchange="rplDia=this.value;rplDesenhar()"></label>
   </div>
   <div class="rpl-nota" style="margin:8px 2px 4px"><b>☀️ Dia</b></div><div class="rpl-form mini">
-    <label>NP mistas (com a fruta)<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-dnp" value="${r.dnp ?? ''}" placeholder="média ${rplN(p.dnp || 0)}"></label>
-    <label>Congelados (10h)<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-cg" value="${r.cg ?? ''}" placeholder="média ${rplN(p.cg)}"></label>
-    <label>OPLS (18h)<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-op" value="${r.op ?? ''}" placeholder="média ${rplN(p.op)}"></label>
+    <label>NP c/ fruta<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-dnp" value="${r.dnp ?? ''}" placeholder="média ${rplN(p.dnp || 0)}"></label>
+    <label>Congelados ${rplHM((r.horas && r.horas.cg) || 10)}<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-cg" value="${r.cg ?? ''}" placeholder="média ${rplN(p.cg)}"></label>
+    <label>OPLS ${rplHM((r.horas && r.horas.op) || 18)}<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-op" value="${r.op ?? ''}" placeholder="média ${rplN(p.op)}"></label>
   </div>
   <div class="rpl-nota" style="margin:8px 2px 4px"><b>🌙 Noite</b></div><div class="rpl-form mini">
     <label>NP mistas<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-np" value="${r.np ?? ''}" placeholder="média ${rplN(p.np)}"></label>
     <label>NP inteiras<input type="number" inputmode="decimal" min="0" step="0.5" id="rpl-npi" value="${r.npi ?? ''}" placeholder="média ${rplN(p.npi || 0)}"></label>
   </div>
   <div class="rpl-nota" style="margin:8px 2px 4px"><b>📋 Outras tarefas</b></div><div class="rpl-form mini">
-    <label>Inventários de dia (15h)<input type="number" inputmode="numeric" min="0" step="1" id="rpl-invd" value="${r.invd ?? ''}" placeholder="${w === 5 ? '0' : '1'}"></label>
-    <label>Invent. mensais (noite/4h)<input type="number" inputmode="numeric" min="0" step="1" id="rpl-inv" value="${r.inv ?? ''}" placeholder="${rplDiaInventario(iso) ? '1' : '0'}"></label>
-    <label>Planogramas (noite)<input type="number" inputmode="numeric" min="0" step="1" id="rpl-plan" value="${r.plan ?? ''}" placeholder="0"></label>
-    <label>Devoluções (artigos)<input type="number" inputmode="numeric" min="0" step="1" id="rpl-dev" value="${r.dev ?? ''}" placeholder="0"></label>
+    <label>Invent. dia 15h<input type="number" inputmode="numeric" min="0" step="1" id="rpl-invd" value="${r.invd ?? ''}" placeholder="1"></label>
+    <label>Invent. mensal<input type="number" inputmode="numeric" min="0" step="1" id="rpl-inv" value="${r.inv ?? ''}" placeholder="${rplDiaInventario(iso) ? '1' : '0'}"></label>
+    <label>Planogramas<input type="number" inputmode="numeric" min="0" step="1" id="rpl-plan" value="${r.plan ?? ''}" placeholder="0"></label>
+    <label>Devoluções<input type="number" inputmode="numeric" min="0" step="1" id="rpl-dev" value="${r.dev ?? ''}" placeholder="0"></label>
   </div>
   <div class="rpl-botoes"><button class="rpl-btn" onclick="rplGuardarPaletes()">💾 Guardar paletes</button>${rplDados.paletes[iso] ? `<button class="rpl-btn sec" onclick="rplApagarPaletes()">Apagar</button>` : ''}</div>
   <div class="rpl-nota">${rplDados.paletes[iso] && rplDados.paletes[iso].prev ? '📈 Paletes previstas pelo mapa de estimativa — ao guardar, passam a reais.' : rplDados.paletes[iso] ? '✅ Paletes reais deste dia.' : 'Sem registo: a análise usa a média (' + rplE(p.fonte) + '), que aparece a cinzento em cada caixa. Ao guardar, as caixas vazias contam como 0.'}</div></div>`;
