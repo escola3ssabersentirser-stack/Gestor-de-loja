@@ -15864,10 +15864,11 @@ async function renderSupervisao(){
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#12506B', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';renderSupervisao()">${t}</button>`;
-  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('gerdia', '✅ Checklist diário')}${tab('volta', '🚶 Volta à loja')}${tab('hist', '📊 Resultados')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}</div>`;
+  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('gerdia', '✅ Checklist diário')}${tab('volta', '🚶 Volta à loja')}${tab('hist', '📊 Resultados')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}${tab('relatorio', '📝 Relatório do dia')}</div>`;
   if(supVista === 'gerdia'){ h += await gerBlocoChecklist(); content.innerHTML = h; return; }
   if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
   if(supVista === 'hist'){ h += await supBlocoHistorico(); content.innerHTML = h; return; }
+  if(supVista === 'relatorio'){ h += await supBlocoRelatorio(); content.innerHTML = h; return; }
   if(supVista === 'volta'){
     const row = await supCarregar('volta', supData), D = row.dados || {};
     const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
@@ -15996,6 +15997,85 @@ function supEnviarPendentes(){ const row = supRow['volta' + supData]; if(!row) r
   const porSec = {}; P.forEach(p => (porSec[p.sec] = porSec[p.sec] || []).push(p));
   const dia = new Date(supData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'});
   lemWhats('', `*Volta à loja — ${dia}*\nPontos a corrigir:\n` + Object.entries(porSec).map(([s, L]) => `\n*${s}*\n` + L.map(p => `• ${p.t}${p.obs ? ' — ' + p.obs : ''}`).join('\n')).join('\n') + `\n\nPeço que corrija e me avise quando estiver resolvido. Obrigada!`); }
+// ---------- RELATÓRIO DO DIA: volta à loja + acontecimentos (exporta em PDF, WhatsApp e Excel do mês) ----------
+const SUP_CAT_ACONT = ['Clientes', 'Equipa', 'Segurança', 'Manutenção', 'Entregas / fornecedores', 'Quebras / validades', 'Higiene e limpeza', 'Outro'];
+function supAcontLista(row){ return ((row && row.dados && row.dados.acont) || []).slice().sort((a, b) => String(a.hora).localeCompare(String(b.hora))); }
+function supVoltaResumo(D){
+  const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => ({k: s + '|' + i, sec: s, t})));
+  const voltas = SUP_HORAS.map(hh => { let ok = 0, mal = 0; todos.forEach(x => { const c = D[x.k] && D[x.k][hh]; if(c){ c.ok ? ok++ : mal++; } }); return {hh, ok, mal, falta: todos.length - ok - mal}; }).filter(v => v.ok + v.mal);
+  const nc = []; todos.forEach(x => { const r = D[x.k]; if(!r) return; SUP_HORAS.forEach(hh => { const c = r[hh]; if(c && c.ok === false) nc.push({...x, hora: hh, obs: c.obs || '', nome: c.nome || '', resolvido: !!(r.res && SUP_HORAS.indexOf(r.res.hora) >= SUP_HORAS.indexOf(hh)) || SUP_HORAS.slice(SUP_HORAS.indexOf(hh) + 1).some(h2 => r[h2] && r[h2].ok), res: r.res}); }); });
+  return {voltas, nc, total: todos.length};
+}
+async function supBlocoRelatorio(){
+  const rowV = await supCarregar('volta', supData, true), rowA = await supCarregar('dia', supData, true);
+  const D = rowV.dados || {}, R = supVoltaResumo(D), A = supAcontLista(rowA), dt = new Date(supData + 'T12:00:00');
+  const agora = new Date().toTimeString().slice(0, 5);
+  let h = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <button class="econ-btn" style="margin:0;" onclick="supMudarDia(-1)">‹</button>
+      <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'})}</b><div style="font-size:12px;color:var(--ink-soft);">Relatório do dia · ${R.voltas.length} volta${R.voltas.length === 1 ? '' : 's'} · ${A.length} acontecimento${A.length === 1 ? '' : 's'}</div></div>
+      <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px;">
+      <button type="button" class="econ-btn" style="margin:0;background:#12506B;color:#fff;" onclick="supRelPDF()">📄 PDF</button>
+      <button type="button" class="econ-btn" style="margin:0;" onclick="supRelWhats()">💬 WhatsApp</button>
+      <button type="button" class="econ-btn" style="margin:0;" onclick="supRelExcelMes()">📊 Excel do mês</button></div></div>`;
+  // acontecimentos
+  h += `<div class="section-title" style="margin-top:14px;">📌 Acontecimentos</div><div class="card">
+    <div style="display:grid;grid-template-columns:90px 1fr;gap:6px;">
+      <input type="time" id="sup-ac-hora" value="${supData === supHoje() ? agora : ''}" style="padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;">
+      <select id="sup-ac-cat" style="padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;background:#fff;">${SUP_CAT_ACONT.map(c => `<option>${c}</option>`).join('')}</select></div>
+    <textarea id="sup-ac-txt" rows="3" placeholder="O que aconteceu? (ex.: cliente reclamou da fila, avaria na câmara 2, entrega atrasada…)" style="width:100%;box-sizing:border-box;margin-top:6px;padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;"></textarea>
+    <button class="btn-primary" style="margin:6px 0 0;padding:9px;" onclick="supAcontAdd()">＋ Registar acontecimento</button>
+    ${A.length ? A.map(x => `<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);margin-top:8px;">
+      <div style="font-weight:800;color:#12506B;min-width:44px;">${rpEsc(x.hora || '—')}</div>
+      <div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;">${rpEsc(x.cat || '')}</div><div style="font-size:13.5px;white-space:pre-wrap;">${rpEsc(x.texto)}</div><div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.nome || '')}</div></div>
+      <button type="button" class="econ-btn" style="margin:0;padding:4px 9px;" onclick="supAcontApagar('${rpEsc(x.id)}')" aria-label="Apagar">✕</button></div>`).join('') : '<div class="rpl-nota" style="margin-top:8px;font-size:12px;color:var(--ink-soft);">Ainda sem acontecimentos neste dia.</div>'}</div>`;
+  // volta à loja
+  h += `<div class="section-title" style="margin-top:14px;">🚶 Volta à loja</div><div class="card">`;
+  if(!R.voltas.length) h += `<div style="font-size:12.5px;color:var(--ink-soft);">Ainda não há voltas registadas neste dia (separador «🚶 Volta à loja»).</div>`;
+  else {
+    h += `<table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="color:var(--ink-soft);font-size:11.5px;"><th style="text-align:left;padding:4px 0;">Volta</th><th>✅</th><th>❌</th><th>por ver</th></tr>${R.voltas.map(v => `<tr style="border-top:1px solid var(--line);"><td style="padding:6px 0;font-weight:700;">${v.hh}</td><td style="text-align:center;color:#12506B;font-weight:700;">${v.ok}</td><td style="text-align:center;color:#B4231A;font-weight:700;">${v.mal}</td><td style="text-align:center;color:var(--ink-soft);">${v.falta}</td></tr>`).join('')}</table>`;
+    h += R.nc.length ? `<div style="font-size:12.5px;font-weight:800;margin:12px 0 4px;">Não conformidades (${R.nc.length})</div>` + R.nc.map(x => `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><b>${x.hora}</b> · ${SUP_IC[x.sec] || ''} ${rpEsc(x.sec)} — ${rpEsc(x.t)}${x.obs ? `<div style="font-size:12px;color:#8A5A00;">📝 ${rpEsc(x.obs)}</div>` : ''}<div style="font-size:11px;color:${x.resolvido ? '#12506B' : '#B4231A'};font-weight:700;">${x.resolvido ? '✔ Resolvido' + (x.res && x.res.nome ? ' por ' + rpEsc(x.res.nome) : '') : '● Por resolver'}</div></div>`).join('')
+      : `<div style="font-size:12.5px;color:#12506B;margin-top:10px;font-weight:700;">✔ Sem não conformidades.</div>`;
+  }
+  return h + `</div>`;
+}
+async function supAcontAdd(){
+  const txt = (document.getElementById('sup-ac-txt').value || '').trim(); if(!txt) return alert('Escreva o que aconteceu.');
+  const row = await supCarregar('dia', supData, true); row.dados = row.dados || {}; row.dados.acont = row.dados.acont || [];
+  row.dados.acont.push({id: Date.now().toString(36), hora: document.getElementById('sup-ac-hora').value || '', cat: document.getElementById('sup-ac-cat').value, texto: txt, nome: currentUser ? currentUser.name : ''});
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+async function supAcontApagar(id){
+  if(!confirm('Apagar este acontecimento?')) return;
+  const row = await supCarregar('dia', supData, true); row.dados = row.dados || {}; row.dados.acont = (row.dados.acont || []).filter(x => x.id !== id);
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+async function supRelDados(){
+  const rowV = await supCarregar('volta', supData, true), rowA = await supCarregar('dia', supData, true);
+  const R = supVoltaResumo(rowV.dados || {}), A = supAcontLista(rowA);
+  const dia = new Date(supData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'});
+  const tAc = A.length ? A.map(x => `${x.hora || '--:--'} · ${x.cat} — ${x.texto}${x.nome ? ' (' + x.nome + ')' : ''}`).join('\n') : 'Sem acontecimentos.';
+  const tVo = R.voltas.length ? R.voltas.map(v => `${v.hh}: ${v.ok} conformes, ${v.mal} não conformes, ${v.falta} por ver`).join('\n') : 'Sem voltas registadas.';
+  const tNc = R.nc.length ? R.nc.map(x => `${x.hora} · ${x.sec} — ${x.t}${x.obs ? ': ' + x.obs : ''} [${x.resolvido ? 'resolvido' : 'por resolver'}]`).join('\n') : 'Sem não conformidades.';
+  return {dia, R, A, tAc, tVo, tNc, resp: rowV.responsavel || ''};
+}
+async function supRelPDF(){
+  try{ const x = await supRelDados();
+    await pdfTexto(`Relatório do dia - ${x.dia}`, [{label: 'Acontecimentos', valor: x.tAc}, {label: 'Volta à loja', valor: x.tVo}, {label: 'Não conformidades da volta à loja', valor: x.tNc}], x.resp || (currentUser ? currentUser.name : ''), `Relatorio_do_dia_${supData}`);
+  }catch(e){ alert('Não consegui criar o PDF: ' + (e && e.message || e)); } }
+async function supRelWhats(){
+  const x = await supRelDados();
+  lemWhats('', `*Relatório do dia — ${x.dia}*\n\n*📌 Acontecimentos*\n${x.tAc}\n\n*🚶 Volta à loja*\n${x.tVo}\n\n*❌ Não conformidades*\n${x.tNc}`); }
+async function supRelExcelMes(){
+  if(typeof XLSX === 'undefined') return alert('Sem ligação à internet para criar o Excel.');
+  const ym = supData.slice(0, 7);
+  let rows = []; try{ rows = await sb(`loja_supervisao?tipo=in.(volta,dia)&chave=like.${ym}*&select=tipo,chave,dados,responsavel&order=chave.asc`) || []; }catch(e){ return alert('Não consegui ler os dados do mês.'); }
+  const L = [];
+  rows.forEach(r => { const d = r.chave.split('-').reverse().join('/');
+    if(r.tipo === 'dia') supAcontLista(r).forEach(a => L.push({Data: d, Hora: a.hora || '', Tipo: 'Acontecimento', 'Área / categoria': a.cat || '', Descrição: a.texto, Observação: '', 'Registado por': a.nome || '', Estado: ''}));
+    else supVoltaResumo(r.dados || {}).nc.forEach(n => L.push({Data: d, Hora: n.hora, Tipo: 'Não conformidade (volta à loja)', 'Área / categoria': n.sec, Descrição: n.t, Observação: n.obs, 'Registado por': n.nome, Estado: n.resolvido ? 'Resolvido' : 'Por resolver'})); });
+  if(!L.length) return alert('Não há acontecimentos nem não conformidades neste mês.');
+  L.sort((a, b) => (a.Data.split('/').reverse().join('') + a.Hora).localeCompare(b.Data.split('/').reverse().join('') + b.Hora));
+  const ws = XLSX.utils.json_to_sheet(L); ws['!cols'] = [{wch: 11}, {wch: 7}, {wch: 28}, {wch: 22}, {wch: 50}, {wch: 40}, {wch: 24}, {wch: 13}]; ws['!autofilter'] = {ref: ws['!ref']};
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Relatórios do dia'); XLSX.writeFile(wb, `Relatorios_do_dia_${ym}.xlsx`); }
 async function supBlocoHistorico(){
   const VERDE = '#12506B', LAR = '#C77F12', VERM = '#B4231A';
   const desde = impISO(new Date(Date.now() - 13 * 86400000));
