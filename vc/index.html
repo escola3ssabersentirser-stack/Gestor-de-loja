@@ -3022,7 +3022,7 @@ async function vcPdf(){if(aCorrer)return;aCorrer=true;document.body.classList.ad
   const repor=()=>{if(st0)alvo.setAttribute("style",st0);else alvo.removeAttribute("style")};
   await new Promise(r=>setTimeout(r,60));
   // pontos onde a página pode ser cortada sem partir blocos (gráficos, lances, linhas de tabela)
-  const top0=alvo.getBoundingClientRect().top,hAlvo=Math.max(1,alvo.getBoundingClientRect().height,alvo.scrollHeight);const cortes=[...alvo.querySelectorAll(".sec,.lanI,.kpis>*,.k,tr,h3,h4,label,textarea,select,.reunGraf,[style*='background:#123f73'],[style*='border-left:5px'],[style*='border-left:4px'],p,li")].map(el=>{const b=el.getBoundingClientRect();return [b.top-top0,b.bottom-top0]}).filter(([a,b])=>b>a);
+  const top0=alvo.getBoundingClientRect().top,hAlvo=Math.max(1,alvo.getBoundingClientRect().height,alvo.scrollHeight);const cortes=[...alvo.querySelectorAll(".reunCols,.discDup,.jdGraf,.reunGraf,.sec,.lanI,.kpis>*,.k,tr,h3,h4,label,textarea,select,.reunGraf,[style*='background:#123f73'],[style*='border-left:5px'],[style*='border-left:4px'],p,li")].map(el=>{const b=el.getBoundingClientRect();return [b.top-top0,b.bottom-top0]}).filter(([a,b])=>b>a);
   let cv;const area=(alvo.scrollWidth||780)*(alvo.scrollHeight||1000),esc0=Math.max(.6,Math.min(2,Math.sqrt(11e6/area)));try{cv=await html2canvas(alvo,{scale:esc0,backgroundColor:"#ffffff",useCORS:true})}finally{repor()}
   const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"mm",format:"a4"});const W=210,H=297,m=10,mt=24,mb=16,lw=W-2*m,ph=H-mt-mb;const pxmm=cv.width/lw,fatia=Math.floor(ph*pxmm);const esc2=cv.height/hAlvo;
   const ini=cortes.map(([a])=>a*esc2),fim=cortes.map(([,b])=>b*esc2);
