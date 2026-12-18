@@ -20564,7 +20564,7 @@ async function mcReposicaoHtml(){
 async function renderMelhoriaContinua(){
   // se a Reposição está aberta no separador «Equipa», é lá que se volta a desenhar
   const rs = document.getElementById('reposicao-plan-screen');
-  if(rs && !rs.classList.contains('hidden') && typeof rplSep !== 'undefined' && rplSep === 'equipa'){ await rplEquipaDesenhar(); return; }
+  if(rs && !rs.classList.contains('hidden') && typeof rplSep !== 'undefined' && rplSep === 'equipa') return;  // o «Quem repôs» tem o seu próprio ecrã
   const content = document.getElementById('melhoria-content');
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
   const editavel = currentUser && souDona();
@@ -22961,8 +22961,8 @@ function rplDomingoSemNoite(iso){ const d = rplData(iso); return d.getDay() === 
 function rplNoitePessoasAlvo(iso){ const w = rplDiaSem(iso); return w === 6 ? 2 : w === 0 ? 3 : null; }
 // dia a seguir a uma noite sem equipa: Rita às 4h (E82), outra às 6h (G96) e uma ao fecho (M90)
 function rplDiaSemNoiteAntes(iso){ const d = rplData(iso); d.setDate(d.getDate() - 1); return rplDomingoSemNoite(rplISO(d)); }
-// a Elisabete Alves faz no máximo 3 fechos por mês
-const RPL_MAX_FECHOS = {'Elisabete Alves': 3};
+// a Elisabete Alves faz no máximo 5 fechos por mês, nunca em dias seguidos
+const RPL_MAX_FECHOS = {'Elisabete Alves': 5};
 const RPL_FECHADO = ['2026-12-25','2027-01-01','2027-12-25','2028-01-01'];
 
 function rplISO(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -23275,7 +23275,22 @@ function rplGerar(inicioYM, meses, reais, fixos){
   // fase 1: dias de trabalho / folga (2 folgas por semana, seguidas sempre que possível, máx. 5 dias seguidos)
   const trab = {};
   [['dia', equipas.dia], ['noite', equipas.noite], ['fv', equipas.fv]].filter(x => x[1].length).forEach(([eq, ps]) => {
-    let beam = [{cost:0, run: ps.map(() => 0), wk: ps.map(() => 0), last: ps.map(() => -1), sched: ps.map(() => [])}];
+    let beam = [{cost:0, run: ps.map(() => 0), wk: ps.map(() => 0), fm: ps.map(() => 0), last: ps.map(() => -1), sched: ps.map(() => [])}];
+    // pelo menos 2 fins de semana (sábado e domingo) de folga por mês e por pessoa; o mês do fim de semana é o do sábado
+    const ymSab = s => dias[s*7 + 5].slice(0, 7), fimMes = s => s + 1 >= N/7 || ymSab(s + 1) !== ymSab(s), dentro = s => dias[s*7 + 5] >= inicioYM + '-01' && dias[s*7 + 5].slice(0, 7) <= ymFim;
+    const fdsRestam = s => { let k = 0; for(let t = s; t < N/7 && ymSab(t) === ymSab(s); t++) k++; return k; };
+    // plano dos fins de semana de folga: por rotação, cada pessoa 2 por mês, sem deixar o sábado/domingo com menos de 2 pessoas
+    const planoFds = ps.map(() => new Set());
+    { const porMes = {}; for(let t = 0; t < N/7; t++){ if(dentro(t)) (porMes[ymSab(t)] = porMes[ymSab(t)] || []).push(t); }
+      const total = ps.map(() => 0);
+      Object.values(porMes).forEach(semanas => { const noMes = ps.map(() => 0);
+        const livreFds = (pi, t) => [5, 6].every(d => { const f = fixo(ps[pi].nome, t*7 + d); return !f || f === 'FO'; });
+        const cap = {}; semanas.forEach(t => { const disp = ps.filter((p, pi) => livreFds(pi, t)).length; cap[t] = Math.max(0, disp - 2); });
+        for(let volta = 0; volta < 2; volta++) semanas.slice().sort((a, b) => cap[b] - cap[a]).forEach(t => {
+          const cand = ps.map((p, pi) => pi).filter(pi => noMes[pi] < 2 && !planoFds[pi].has(t) && livreFds(pi, t) && !planoFds[pi].has(t - 1))
+            .sort((a, b) => noMes[a] - noMes[b] || total[a] - total[b]);
+          for(const pi of cand){ if(cap[t] <= 0) break; if(noMes[pi] > volta) continue; planoFds[pi].add(t); noMes[pi]++; total[pi]++; cap[t]--; } });
+      }); }
     for(let s = 0; s < N/7; s++){
       const base = s*7;
       const opcoes = ps.map(p => {
@@ -23294,7 +23309,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
         return ops.map(o0 => {
           const o = o0.concat(fo0).sort((a, b) => a - b);
           const work = []; for(let d = 0; d < 7; d++) work.push(!o.includes(d) && !indis.includes(d));
-          return {fo:o, work, seg: o.length < 2 || o[1] - o[0] === 1, fds: o.includes(5) && o.includes(6)};
+          return {fo:o, work, seg: o.length < 2 || o[1] - o[0] === 1, fds: [5, 6].every(d => o.includes(d) || indis.includes(d))};
         });
       });
       const novos = [];
@@ -23307,7 +23322,11 @@ function rplGerar(inicioYM, meses, reais, fixos){
             const o = esc[pi];
             for(let d = 0; d < 7; d++){ run[pi] = o.work[d] ? run[pi] + 1 : 0; if(run[pi] > 5){ ok = false; break; } }
             if(!o.seg) cost += 4;
-            if(o.fds) cost += 1.5 * st.wk[pi];
+            if(o.fds) cost += st.fm[pi] < 2 ? -25 : 1.5 * st.wk[pi];
+            if(planoFds[pi].has(s) && !o.fds) cost += eq === 'dia' ? 180 : 300;  // fim de semana de folga planeado
+            if(planoFds[pi].has(s + 1) && o.work[6]) cost += eq === 'dia' ? 120 : 200;  // para folgar sábado e domingo na semana seguinte (2 folgas por semana, máx. 5 dias seguidos) o domingo desta semana tem de ser folga
+            // se já não há fins de semana suficientes até ao fim do mês para chegar aos 2, penaliza logo (de dia, com 3 pessoas, nem sempre dá: pesa menos que ter gente para abrir e fechar)
+            if(dentro(s)) cost += (eq === 'dia' ? 100 : 600) * Math.max(0, 2 - st.fm[pi] - (o.fds ? 1 : 0) - (fdsRestam(s) - 1));
             if(o.fo.length && o.fo[0] === st.last[pi]) cost += 1;
             if(o.fo.length && o.fo[0] === st.last[pi] - 1) cost -= 0.5;
           }
@@ -23319,7 +23338,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
             if(eq === 'noite'){
               if(nd.noite > 0 && n < 2) cost += 200;
               const alvo = nd.noite > 0 ? rplNoitePessoasAlvo(dias[base+d]) : null;
-              if(alvo) cost += 400 * Math.abs(n - alvo);
+              if(alvo) cost += 1000 * Math.abs(n - alvo);  // reforçado: 3 à segunda e só 2 ao domingo
               if(nd.r65){ const ni = ps.findIndex(p => p.nome === 'Nilo Neto'); if(n < 3 || !esc[ni].work[d]) cost += 150; }
               cost += 3 * Math.max(0, nd.noite - h) + 0.15 * Math.max(0, h - nd.noite - 6);
             } else if(eq === 'dia'){
@@ -23335,7 +23354,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
               cost += 3 * Math.max(0, nd.fv - h) + 0.1 * Math.max(0, h - nd.fv - 6);
             }
           }
-          novos.push({cost, run, wk: st.wk.map((v, pi) => v + (esc[pi].fds ? 1 : 0)), last: esc.map((o, pi) => o.fo.length ? o.fo[0] : st.last[pi]), sched: st.sched.map((sc, pi) => sc.concat(esc[pi].work))});
+          novos.push({cost, run, wk: st.wk.map((v, pi) => v + (esc[pi].fds ? 1 : 0)), fm: st.fm.map((v, pi) => fimMes(s) ? 0 : v + (esc[pi].fds ? 1 : 0)), last: esc.map((o, pi) => o.fo.length ? o.fo[0] : st.last[pi]), sched: st.sched.map((sc, pi) => sc.concat(esc[pi].work))});
         }
       });
       novos.sort((a, b) => a.cost - b.cost);
@@ -23380,7 +23399,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
   const tarde = c => ['M90','M93','S104','R65','Q39'].includes(c);
   const cedo = c => ['H96','E82','G96','G3'].includes(c);
   const proib = (a, b) => tarde(a) && cedo(b);
-  // LS de dia: uma abre e outra fecha; os fechos são da Rita e da Elisabete Mariz (a Elisabete Alves só fecha se faltar, no máx. 3 por mês)
+  // LS de dia: uma abre e outra fecha; os fechos são da Rita e da Elisabete Mariz (a Elisabete Alves só fecha se faltar, no máx. 5 por mês e nunca seguidos)
   // a Rita só entra às 4h (E82) no dia a seguir a uma noite sem equipa; nesse dia entra outra às 6h (G96) e uma ao fecho
   const semNoiteAntes = dias.map(iso => rplDiaSemNoiteAntes(iso));
   dp(equipas.dia, (p, i) => {
@@ -23431,7 +23450,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
       const hOutros = naNoite.filter(p => p.nome !== 'Nilo Neto').reduce((a, p) => a + hNoiteP(p), 0) + rplHorasNoite('R65');
       if(chegaGente && (!fe || hOutros >= need[i].noite)) cod['Nilo Neto'][i] = 'R65';
     }
-    // ainda sem fecho: a Elisabete Alves fecha, no máximo 3 vezes por mês (se houver outra pessoa a abrir)
+    // ainda sem fecho: a Elisabete Alves fecha, no máximo 5 vezes por mês e nunca dois dias seguidos (se houver outra pessoa a abrir)
     const temFecho = equipas.dia.some(p => cod[p.nome][i] === 'M90') || (cod['Nilo Neto'] && cod['Nilo Neto'][i] === 'R65');
     if(!temFecho && !need[i].fechado){
       Object.keys(RPL_MAX_FECHOS).forEach(nm => {
@@ -23441,6 +23460,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
         const outrosAbrem = equipas.dia.some(p => p.nome !== nm && ['H96','E82','G96'].includes(cod[p.nome][i]));
         const seguinte = i + 1 < N ? cod[nm][i+1] : null;
         if(!outrosAbrem || (seguinte && proib('M90', seguinte))) return;
+        if((i > 0 && cod[nm][i-1] === 'M90') || seguinte === 'M90') return;  // não fecha dois dias seguidos
         cod[nm][i] = 'M90'; fechosAlves[k] = (fechosAlves[k] || 0) + 1;
       });
     }
@@ -23531,7 +23551,7 @@ function rplDesenhar(){
     else if(rplSep === 'pal') h += rplPal();
     else if(rplSep === 'plano') h += rplPlano();
     else if(rplSep === 'hor') h += rplHor();
-    else if(rplSep === 'equipa') h += '<div id="rpl-equipa"><div class="card rpl-nota">A carregar as paletes e as automáticas de cada colaborador…</div></div>';
+    else if(rplSep === 'equipa') h += '<div id="rpl-equipa"><div class="card rpl-nota">A ler as listas…</div></div>';
     else h += rplBancoHtml();
   }catch(e){ console.error(e); h += `<div class="card">Erro: ${rplE(e.message)}</div>`; }
   el.innerHTML = h;
@@ -23583,23 +23603,79 @@ async function rplTempoPaletesHtml(){
     <div class="rpl-scroll"><table class="rpl-t">${cab('Operador').replace('<th>Turno</th>', '<th>Turnos</th>')}${R.porOp.map(o => linha(rplE(nome(o.k)), new Set(l.filter(x => String(x.numero).replace(/^0+/, '') === o.k).map(x => x.data)).size + ' dias', o)).join('')}</table></div>
     <div class="rpl-scroll" style="margin-top:10px"><table class="rpl-t">${cab('Dia')}${R.porDia.map(o => { const [dia, t] = o.k.split('|'); return linha(rplDataTxt(dia), t === 'N' ? '🌙 noite' : '☀️ dia', o); }).join('')}</table></div></div>`;
 }
+// ---------- QUEM REPÔS: visão dia / semana / mês e por colaborador (lê as listas: massiva, automática, visível, sem stock) ----------
+let rplEqVista = 'dia', rplEqData = null, rplEqCol = '', rplEqTok = 0;
+function rplEqDiaTrab(data, hora){ if(String(hora || '') < '07'){ const d = rplData(data); d.setDate(d.getDate() - 1); return rplISO(d); } return data; }
+function rplEqIntervalo(){
+  const d = rplData(rplEqData);
+  if(rplEqVista === 'semana'){ const a = new Date(d); a.setDate(a.getDate() - (a.getDay() + 6) % 7); const b = new Date(a); b.setDate(b.getDate() + 6); return [rplISO(a), rplISO(b), `semana de ${rplDataTxt(rplISO(a))} a ${rplDataTxt(rplISO(b))}`]; }
+  if(rplEqVista === 'mes'){ const a = new Date(d.getFullYear(), d.getMonth(), 1), b = new Date(d.getFullYear(), d.getMonth() + 1, 0); return [rplISO(a), rplISO(b), RPL_MESES[d.getMonth()] + ' ' + d.getFullYear()]; }
+  return [rplEqData, rplEqData, rplDataTxt(rplEqData)];
+}
+function rplEqMudar(campo, v){
+  if(campo === 'vista') rplEqVista = v; else if(campo === 'col') rplEqCol = v; else if(campo === 'data') rplEqData = v || rplEqData;
+  else if(campo === 'passo'){ const d = rplData(rplEqData); if(rplEqVista === 'mes') d.setMonth(d.getMonth() + v); else d.setDate(d.getDate() + v * (rplEqVista === 'semana' ? 7 : 1)); rplEqData = rplISO(d); }
+  rplEquipaDesenhar(); }
 async function rplEquipaDesenhar(){
   const el = document.getElementById('rpl-equipa'); if(!el) return;
-  // primeiro o tempo por palete (leve, lê só a massiva das listas); depois o resto, que é mais pesado
-  el.innerHTML = '<div id="rpl-eq-tempo"><div class="card rpl-nota">A ler as listas (massiva) para o tempo por palete…</div></div><div id="rpl-eq-resto"><div class="card rpl-nota">A carregar as paletes e as automáticas de cada colaborador…</div></div>';
-  const elT = document.getElementById('rpl-eq-tempo'), elR = document.getElementById('rpl-eq-resto');
-  try{ const tempo = await rplTempoPaletesHtml(); elT.innerHTML = tempo || '<div class="card rpl-nota">Ainda não há listas com paletes (massiva) nos últimos 45 dias.</div>'; }
-  catch(e){ elT.innerHTML = `<div class="card rpl-nota">Não consegui ler as listas: ${rplE(e.message || e)}</div>`; }
-  try{
-    const html = await Promise.race([mcReposicaoHtml(), new Promise((_, falha) => setTimeout(() => falha(new Error('demorou demasiado')), 45000))]);
-    if(!document.body.contains(elR)) return;
-    elR.innerHTML = '<div class="rpl-nota" style="margin:8px 2px">Paletes que cada colaborador repôs e reposições automáticas, a partir do ficheiro de reposições (carregado em «📥 Carregar relatórios» ou na Melhoria Contínua).</div>' + (html || '<div class="card rpl-nota">Ainda sem ficheiro de reposições carregado.</div>'); if(typeof mcOrganizarSeparadores === 'function') mcOrganizarSeparadores(elR);
-    const ficam = ['auto', 'massiva', 'visivel'];
-    elR.querySelectorAll('.mc-sep-painel').forEach(d => { if(!ficam.includes(d.dataset.sep)) d.remove(); });
-    elR.querySelectorAll('.mc-sep-barra button').forEach(b => { if(!ficam.includes(b.dataset.sep)) b.remove(); });
-    const prim = elR.querySelector('.mc-sep-barra button'); if(prim && typeof mcMudarSep === 'function') mcMudarSep(prim.dataset.sep, true);
-    elR.insertAdjacentHTML('beforeend', '<div class="rpl-nota" style="margin:8px 2px">As ruturas, o score e o resto ficam na Melhoria Contínua.</div>'); }
-  catch(e){ if(document.body.contains(elR)) elR.innerHTML = `<div class="card rpl-nota">O resto (automáticas e visível por colaborador) ${/demorou/.test(e.message) ? 'está a demorar demasiado' : 'deu erro: ' + rplE(e.message || e)}. Veja na Melhoria Contínua.</div>`; }
+  const tok = ++rplEqTok;
+  if(!rplEqData){ const h = new Date(); if(h.getHours() < 7) h.setDate(h.getDate() - 1); rplEqData = rplISO(h); }
+  const [ini, fim, titulo] = rplEqIntervalo(), fim1 = (() => { const d = rplData(fim); d.setDate(d.getDate() + 1); return rplISO(d); })();
+  const tab = (k, t) => `<button type="button" onclick="rplEqMudar('vista','${k}')" style="flex:1;padding:9px 0;border:0;border-radius:10px;font-family:inherit;font-weight:800;font-size:13.5px;cursor:pointer;background:${rplEqVista === k ? 'var(--navy)' : 'transparent'};color:${rplEqVista === k ? '#fff' : 'var(--ink)'};">${t}</button>`;
+  const topo = cols => `<div class="card" style="padding:10px;">
+    <div style="display:flex;gap:4px;background:#EEF1EC;border-radius:12px;padding:3px;">${tab('dia', 'Dia')}${tab('semana', 'Semana')}${tab('mes', 'Mês')}</div>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:8px;">
+      <button type="button" class="econ-btn" style="margin:0;" onclick="rplEqMudar('passo',-1)">‹</button>
+      <input type="date" value="${rplEqData}" onchange="rplEqMudar('data', this.value)" style="flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;">
+      <button type="button" class="econ-btn" style="margin:0;" onclick="rplEqMudar('passo',1)">›</button></div>
+    <select onchange="rplEqMudar('col', this.value)" style="width:100%;margin-top:8px;padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;background:#fff;">
+      <option value="">👥 Todos os colaboradores</option>${cols.map(([n, nm]) => `<option value="${n}" ${n === rplEqCol ? 'selected' : ''}>${rplE(nm)}</option>`).join('')}</select>
+    <div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;text-align:center;">${rplE(titulo)} · a noite conta para o dia em que começa</div></div>`;
+  el.innerHTML = topo([]) + '<div class="card rpl-nota">A ler as listas…</div>';
+  let l = [], nomes = {};
+  try{ [l] = await Promise.all([
+      impTodos(`loja_reposicao_linhas?data=gte.${ini}&data=lte.${fim1}&select=data,hora,numero,palete,tipo`),
+      sb('loja_colaboradores?select=nome,numero_pessoal').then(r => (r || []).forEach(c => { nomes[String(c.numero_pessoal || '').replace(/^0+/, '')] = c.nome; })).catch(() => {}) ]);
+  }catch(e){ if(tok === rplEqTok) el.innerHTML = topo([]) + `<div class="card rpl-nota">Não consegui ler as listas: ${rplE(e.message || e)}</div>`; return; }
+  if(tok !== rplEqTok) return;
+  const curto = n => { const x = nomes[n]; if(!x) return 'Nº ' + n; const p = x.trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1] : p[0]; };
+  l = (l || []).map(x => ({...x, num: String(x.numero || '').replace(/^0+/, ''), dt: rplEqDiaTrab(x.data, x.hora), noite: String(x.hora || '') >= '21' || String(x.hora || '') < '07'})).filter(x => x.num && x.dt >= ini && x.dt <= fim);
+  const cols = [...new Set(l.map(x => x.num))].map(n => [n, curto(n)]).sort((a, b) => a[1].localeCompare(b[1]));
+  if(rplEqCol && !cols.some(c => c[0] === rplEqCol)) cols.push([rplEqCol, curto(rplEqCol)]);
+  const L = rplEqCol ? l.filter(x => x.num === rplEqCol) : l;
+  // tempo por palete (massiva), com o mesmo método do resto da app
+  const T = rplTempoPaletes(L.filter(x => x.tipo === 'Massiva'));
+  const somar = A => { const o = {pal: new Set(), mas: 0, aut: 0, vis: 0, sem: 0}; A.forEach(x => { if(x.tipo === 'Massiva'){ o.mas++; if(x.palete) o.pal.add(x.num + '|' + x.palete); } else if(x.tipo === 'Automática') o.aut++; else if(x.tipo === 'Visível') o.vis++; else if(x.tipo === 'Sem Stock') o.sem++; }); o.pal = o.pal.size; return o; };
+  const minOp = {}; (T.porOp || []).forEach(o => minOp[o.k] = o.min / o.n);
+  const minDia = {}; (T.porDia || []).forEach(o => { const [d] = o.k.split('|'); const m = minDia[d] = minDia[d] || {n: 0, min: 0}; m.n += o.n; m.min += o.min; });
+  const tot = somar(L), mm = v => v == null || isNaN(v) ? '—' : Math.round(v) + ' min';
+  let h = topo(cols);
+  h += `<div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
+    ${[['📦', tot.pal, 'paletes'], ['🧱', tot.mas, 'linhas massiva'], ['⏱️', T.total ? mm(T.minTot / T.total) : '—', 'por palete'], ['🤖', tot.aut, 'automática'], ['👁️', tot.vis, 'visível'], ['🚫', tot.sem, 'sem stock']].map(([ic, v, t]) => `<div style="background:#F4F7F9;border-radius:12px;padding:8px 4px;"><div style="font-size:18px;font-weight:800;color:var(--navy);">${v}</div><div style="font-size:11px;color:var(--ink-soft);">${ic} ${t}</div></div>`).join('')}</div>
+    ${!L.length ? '<div class="rpl-nota" style="margin-top:8px;">Sem listas carregadas para este período.</div>' : ''}</div>`;
+  const cab = p => `<tr style="color:var(--ink-soft);font-size:11px;"><th style="text-align:left;padding:4px 2px;">${p}</th><th>Paletes</th><th>Massiva</th><th>Autom.</th><th>Visível</th><th>Min/pal.</th></tr>`;
+  const lin = (nome, o, min, click) => `<tr style="border-top:1px solid var(--line);${click ? 'cursor:pointer;' : ''}" ${click ? `onclick="${click}"` : ''}><td style="padding:7px 2px;font-weight:700;">${nome}</td><td style="text-align:center;">${o.pal}</td><td style="text-align:center;">${o.mas}</td><td style="text-align:center;">${o.aut}</td><td style="text-align:center;">${o.vis}</td><td style="text-align:center;font-weight:800;color:var(--navy);">${mm(min)}</td></tr>`;
+  const tabela = (t, rows) => `<div class="section-title">${t}</div><div class="card" style="padding:6px 10px;overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">${rows}</table></div>`;
+  if(L.length && !rplEqCol){
+    const g = {}; L.forEach(x => (g[x.num] = g[x.num] || []).push(x));
+    h += tabela('👥 Por colaborador <span style="font-size:11.5px;font-weight:500;color:var(--ink-soft);">(toque para ver só essa pessoa)</span>', cab('Colaborador') + Object.entries(g).map(([n, A]) => [n, A, somar(A)]).sort((a, b) => b[2].pal - a[2].pal || b[1].length - a[1].length).map(([n, A, o]) => lin(rplE(curto(n)), o, minOp[n], `rplEqMudar('col','${n}')`)).join(''));
+  }
+  if(L.length && (rplEqVista !== 'dia')){
+    const g = {}; L.forEach(x => { const k = x.dt + '|' + (x.noite ? 'N' : 'D'); (g[k] = g[k] || []).push(x); });
+    h += tabela('📅 Por dia', cab('Dia') + Object.keys(g).sort().map(k => { const [d, t] = k.split('|'); const o = somar(g[k]); const m = t === 'N' ? (T.porDia || []).find(x => x.k === d + '|N') : (T.porDia || []).find(x => x.k === d + '|D');
+      return lin(`${rplDataTxt(d)} ${t === 'N' ? '🌙' : '☀️'}`, o, m ? m.min / m.n : null, rplEqVista !== 'dia' ? `rplEqVista='dia';rplEqData='${d}';rplEquipaDesenhar()` : ''); }).join(''));
+  }
+  if(L.length && rplEqVista === 'dia'){
+    // paletes do dia, por hora de picagem
+    const P = {}; L.filter(x => x.tipo === 'Massiva' && x.palete).forEach(x => { const k = x.num + '|' + x.palete; const o = P[k] = P[k] || {num: x.num, hora: x.hora, data: x.data, n: 0}; o.n++; if(x.data + x.hora < o.data + o.hora){ o.hora = x.hora; o.data = x.data; } });
+    const ps = Object.values(P).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+    if(ps.length) h += `<div class="section-title">📦 Paletes picadas (${ps.length})</div><div class="card" style="padding:6px 10px;">${ps.map(p => `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><b style="min-width:46px;color:var(--navy);">${String(p.hora).slice(0, 5)}</b><span style="flex:1;">${rplE(curto(p.num))}</span><span style="color:var(--ink-soft);">${p.n} linhas</span></div>`).join('')}</div>`;
+    const AH = {}; L.filter(x => x.tipo !== 'Massiva').forEach(x => { const hh = String(x.hora || '').slice(0, 2) + 'h'; const o = AH[hh] = AH[hh] || {aut: 0, vis: 0, sem: 0}; if(x.tipo === 'Automática') o.aut++; else if(x.tipo === 'Visível') o.vis++; else o.sem++; });
+    const hs = Object.keys(AH).sort((a, b) => ((a < '07' ? '3' : '1') + a).localeCompare((b < '07' ? '3' : '1') + b));
+    if(hs.length) h += `<div class="section-title">🕐 Listas por hora</div><div class="card" style="padding:6px 10px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="color:var(--ink-soft);font-size:11px;"><th style="text-align:left;">Hora</th><th>Automática</th><th>Visível</th><th>Sem stock</th></tr>${hs.map(k => `<tr style="border-top:1px solid var(--line);"><td style="padding:6px 2px;font-weight:700;">${k}</td><td style="text-align:center;">${AH[k].aut}</td><td style="text-align:center;">${AH[k].vis}</td><td style="text-align:center;">${AH[k].sem}</td></tr>`).join('')}</table></div>`;
+  }
+  h += `<div class="rpl-nota" style="margin:8px 2px;">Tempo por palete = da picagem de uma palete até à seguinte da mesma pessoa no mesmo turno (sem a pausa da noite; paletes picadas de seguida dividem o tempo; mais de 2 h fica de fora).</div>`;
+  if(tok === rplEqTok) el.innerHTML = h;
 }
 function rplSelMes(id, val, onch, lista){
   const meses = lista || (() => { const a = []; for(let i = -2; i <= 6; i++) a.push(rplSomaMes(rplHoje().slice(0,7), i)); return a; })();
@@ -24146,7 +24222,7 @@ function rplHor(){
     + RPL_EQUIPA.filter(e => e.eq === 'noite').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
     + lin('Pessoas de noite', x => x.pn) + lin('Horas necessárias', x => rplN(x.nn, 0)) + lin('Diferença (h)', x => rplDif(x.hn - x.nn))
-    + '</table><div class="rpl-nota">Regras: noite com pausa das 02h às 03h, 2 pessoas nos domingos com noite e 3 à segunda; fechos da Rita e da Elisabete Mariz, com o Nilo em R65 (17h–02h) sempre que a noite o permite; a Elisabete Alves fecha no máximo 3 vezes por mês; depois de um domingo sem noite, a Rita entra às 4h, outra às 6h e uma fecha. Toque num código para o alterar.</div></div>';
+    + '</table><div class="rpl-nota">Regras: cada pessoa com 2 fins de semana de folga por mês (na noite cumpre-se sempre que há gente; de dia, com 3 pessoas, só cabe uma de folga em cada fim de semana); noite com pausa das 02h às 03h, só 2 pessoas nos domingos com noite e 3 à segunda; fechos da Rita e da Elisabete Mariz, com o Nilo em R65 (17h–02h) sempre que a noite o permite; a Elisabete Alves fecha no máximo 5 vezes por mês, nunca em dias seguidos; depois de um domingo sem noite, a Rita entra às 4h, outra às 6h e uma fecha. Toque num código para o alterar.</div></div>';
   t += `<div class="section-title">☀️ Dia — abertura, meio e fecho</div><div class="card rpl-scroll"><table class="rpl-t rpl-hor">${cabH}`
     + RPL_EQUIPA.filter(e => e.eq === 'dia').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
