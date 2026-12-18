@@ -21217,6 +21217,24 @@ async function blocoRuturasReposicao(D){
     ${paraEmail.length ? `<button type="button" class="btn-primary" style="margin:0 0 6px;background:#12506B;" onclick="rutEnviarEmail('chegaram')">✉️ Enviar por email: ${paraEmail.length} em rutura com stock na loja</button>` : ''}
     ${semVisivel.length ? `<button type="button" class="btn-primary" style="margin:0 0 10px;background:#C77F12;" onclick="rutEnviarEmail('semvisivel')">✉️ Enviar por email: ${semVisivel.length} em rutura não picados na visível</button>` : ''}
     ${Object.entries(GR).map(([k, g]) => `<div onclick="const d=document.getElementById('rutl-${k}');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'});}" style="cursor:pointer;display:grid;grid-template-columns:14px minmax(0,1fr) 34px;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:12.5px;"><span style="width:12px;height:12px;border-radius:3px;background:${g[2]};"></span><span>${g[3]}<div style="font-size:10.5px;color:var(--ink-soft);">${g[1]}</div></span><b style="text-align:right;font-size:15px;color:${g[2]};">${n(k)}</b></div>`).join('')}</div>`;
+  // em rutura há mais de 3 dias seguidos (KPIs carregados) e picados 3 ou mais vezes na visível nos últimos 5 dias
+  try{
+    const cods = rut.map(r => String(r.artigo_cod));
+    const dRIni = (() => { const x = new Date(dK + 'T12:00:00'); x.setDate(x.getDate() - 40); return impISO(x); })();
+    const hist = await impTodos(`loja_ruturas?data=gte.${dRIni}&data=lte.${dK}&select=data,artigo_cod&order=data.desc`) || [];
+    const datasK = [...new Set(hist.map(x => x.data))].sort().reverse();   // dias com KPI carregado, do mais recente
+    const emRut = {}; hist.forEach(x => { const k = String(x.artigo_cod).replace(/^0+/, ''); (emRut[k] = emRut[k] || new Set()).add(x.data); });
+    const dias = cod => { const s = emRut[String(cod).replace(/^0+/, '')] || new Set(); let n = 0; for(const d of datasK){ if(s.has(d)) n++; else break; } return n; };
+    const desde = cod => { const s = emRut[String(cod).replace(/^0+/, '')] || new Set(); let u = dK; for(const d of datasK){ if(s.has(d)) u = d; else break; } return u; };
+    const vFim = ultLista && ultLista < dK ? ultLista : dK, vIni = (() => { const x = new Date(vFim + 'T12:00:00'); x.setDate(x.getDate() - 4); return impISO(x); })();
+    const vl = await impTodos(`loja_reposicao_linhas?data=gte.${vIni}&data=lte.${vFim}&tipo=ilike.*vis*vel*&select=data,hora,material,numero&order=data.asc,hora.asc`) || [];
+    const pv = {}; vl.forEach(x => { const k = String(x.material).replace(/^0+/, ''); (pv[k] = pv[k] || []).push(x); });
+    const crit = itens.map(x => { const k = String(x.artigo_cod).replace(/^0+/, ''); return {...x, dRut: dias(x.artigo_cod), dDesde: desde(x.artigo_cod), pic: pv[k] || []}; })
+      .filter(x => x.dRut > 3 && x.pic.length >= 3).sort((a, b) => b.dRut - a.dRut || b.pic.length - a.pic.length);
+    h += `<details class="card" open><summary style="cursor:pointer;font-weight:800;color:#B4231A;font-size:13px;">🔥 Em rutura há mais de 3 dias e picados 3+ vezes na visível (${crit.length})</summary>
+      <div style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 6px;">Dias seguidos em rutura nos KPIs carregados até ${dm(dK)} · picagens na visível de ${dm(vIni)} a ${dm(vFim)}. A prateleira foi vista vazia várias vezes e o sistema continua a dizer rutura: contar, dar entrada ou corrigir o stock teórico.</div>
+      ${crit.length ? crit.map(x => { const u = ultimo(x.pic); return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:12px;"><span><b>${rpEsc(x.artigo || x.artigo_cod)}</b><div style="font-size:10px;color:var(--ink-soft);">${rpEsc(x.artigo_cod)} · ${rpEsc(x.area || '')}${u ? ` · último picado a ${dm(u.data)}${u.numero ? ' por ' + rpEsc(nome(u.numero)) : ''}` : ''}</div></span><span style="text-align:right;white-space:nowrap;"><b style="color:#B4231A;">${x.dRut} dias</b><div style="font-size:10px;color:var(--ink-soft);">desde ${dm(x.dDesde)} · 👀 ${x.pic.length}×</div></span></div>`; }).join('') : '<div style="font-size:12px;color:var(--ink-soft);">Nenhum artigo nestas condições.</div>'}</details>`;
+  }catch(e){ console.warn('ruturas >3 dias', e); }
   // por divisão
   const divs = {}; itens.forEach(x => { const k = x.area || '—'; (divs[k] = divs[k] || {k, t: 0, c: {}}); divs[k].t++; divs[k].c[x.cat] = (divs[k].c[x.cat] || 0) + 1; });
   const ld = Object.values(divs).sort((a, b) => b.t - a.t), mxd = ld[0].t;
