@@ -3561,12 +3561,61 @@ async function impResumo(wb, nomeFicheiro){
 }
 
 const IMP_NOMES = {vqano:'Venda & Quebra do ano (YTD) → Vendas', controloanalitico:'Controlo analítico do ano (análises não satisfatórias) → Auditoria HACCP', newsletter:'Newsletter semanal Melhoria Contínua → Melhoria Contínua', convocatorias:'Convocatórias da Escola de Formação JM → Formação', economato:'Consumo de economato da semana → Custos', rutcausas:'Detalhes das ruturas (causas) → Ruturas', descanso11:'Incumprimento de 11 horas de descanso → Recursos Humanos (alertas)', compliance:'Formação Compliance (colaboradores a formar) → Recursos Humanos (alertas)', trocas:'Trocas de horário do mês → Recursos Humanos (alertas)', picagens:'Mapa de controlo de picagens → Recursos Humanos', automaticas:'Reposição do mês (automática, massiva, visível) → Melhoria Contínua', ruturas:'Ruturas de stock teórico → Ruturas', vozcliente:'Resultado do atendimento (email) → Voz do Cliente', lflarea:'Vendas LFL e Quebra (todas as lojas) → Loja vs Área', mapasproducao:'Mapa de produção → Quebras', resumo:'Resumo da loja',bomdia:'Bom Dia', markdown:'Markdown', categorias:'Vendas e Quebras (categorias)', notascredito:'Notas de crédito', vendasugestiva:'Venda sugestiva', validades:'Gestão de Validades',
-  indrh:'Indicadores RH → Recursos Humanos', gozo:'Mapa de absentismo (gozo do banco de horas) → Recursos Humanos', horarios:'Assinaturas pendentes do Hello → Recursos Humanos', reposicao:'Reposição por colaborador → Melhoria Contínua',
+  indrh:'Indicadores RH → Recursos Humanos', gozo:'Mapa de absentismo (gozo do banco de horas) → Recursos Humanos', horarios:'Assinaturas pendentes do Hello → Recursos Humanos', reposicao:'Reposição por colaborador → Melhoria Contínua', previsaopaletes:'Estimativa de paletes (loja 747) → Reposição',
   aqui:'Observações AQUI para o Cliente → Melhoria Contínua', fundacao:'Inscrições Fundação Jerónimo Martins → Recursos Humanos', bancohoras:'Banco de horas → Recursos Humanos', formacoes:'Formações → Recursos Humanos',
   contactos:'Contactos da equipa → Recursos Humanos', dadospessoais:'Dados dos colaboradores (telefone, aniversário, email) → Recursos Humanos', auditoria:'Relatório de auditoria → Auditorias', scorevalidades:'Score mensal de validades → Quebras', infoneg:'Informação de Negócio → Comunicação'};
+// ---------- mapa «Estimativa Paletes Lojas»: paletes previstas para a loja 747 ----------
+const RPL_LOJA = 747;
+function rplLerPrevisao(wb){
+  const nome = wb.SheetNames.find(n => /resumo/i.test(n)) || wb.SheetNames[0];
+  const R = XLSX.utils.sheet_to_json(wb.Sheets[nome], {header: 1, defval: '', raw: true});
+  const iCat = R.findIndex(r => r.some(c => /congelados/i.test(String(c))) && r.some(c => /n\/?\s*per/i.test(String(c))));
+  const iSub = R.findIndex(r => r.some(c => /estimativa paletes/i.test(String(c))));
+  if(iCat < 0 || iSub < 0) return null;
+  const rd = R.find(r => r.some(c => /^dia:?$/i.test(String(c).trim()))); if(!rd) return null;
+  let dv = rd[rd.findIndex(c => /^dia:?$/i.test(String(c).trim())) + 1];
+  let iso = null;
+  if(typeof dv === 'number'){ const d = new Date(Math.round((dv - 25569) * 86400000)); iso = d.toISOString().slice(0, 10); }
+  else { const m = String(dv).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/); if(m) iso = `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; else { const m2 = String(dv).match(/(\d{4})-(\d{2})-(\d{2})/); if(m2) iso = m2[0]; } }
+  if(!iso) return null;
+  const L = R.find(r => Number(r[0]) === RPL_LOJA); if(!L) return {iso, semLoja: true};
+  const cats = [];
+  R[iCat].forEach((c, j) => { const t = String(c).trim(); if(t) cats.push({t, j}); });
+  const out = {iso, loja: String(L[2] || '').trim()};
+  cats.forEach((c, k) => {
+    const fim = k + 1 < cats.length ? cats[k + 1].j : R[iSub].length;
+    let est = -1, hor = -1; for(let j = c.j; j < fim; j++){ const h = String(R[iSub][j]); if(/estimativa/i.test(h) && est < 0) est = j; if(/hor[áa]rio/i.test(h) && hor < 0) hor = j; }
+    if(est < 0) return;
+    const chave = /fruta/i.test(c.t) ? 'fv' : /peixe/i.test(c.t) ? 'peixe' : /fresc/i.test(c.t) ? 'op' : /congel/i.test(c.t) ? 'cg' : /per/i.test(c.t) ? 'np' : /total/i.test(c.t) ? 'total' : null;
+    if(!chave) return;
+    const hh = hor >= 0 ? String(L[hor] || '').match(/(\d{1,2}):(\d{2})/) : null;
+    out[chave] = {n: Number(String(L[est]).replace(',', '.')) || 0, h: hh ? Number(hh[1]) + Number(hh[2]) / 60 : null};
+  });
+  return out.np || out.op || out.cg ? out : null;
+}
+async function rplImportarPrevisao(wb){
+  const x = rplLerPrevisao(wb); if(!x) throw new Error('não reconheci o mapa de estimativa de paletes');
+  if(x.semLoja) throw new Error('o mapa não tem a loja ' + RPL_LOJA);
+  if(!rplDados) await rplCarregar();
+  const ant = rplDados.paletes[x.iso];
+  const horas = {}; ['cg','op','np','fv'].forEach(k => { if(x[k] && x[k].h != null) horas[k] = x[k].h; });
+  if(ant && !ant.prev){ ant.horas = Object.assign({}, ant.horas || {}, horas); await rplGuardar(); return `${rplDataTxt(x.iso)}: já tinha paletes reais — atualizei só as horas dos camiões`; }
+  rplDados.paletes[x.iso] = Object.assign({}, ant || {}, {prev: true, np: x.np ? x.np.n : 0, op: x.op ? x.op.n : 0, cg: x.cg ? x.cg.n : 0, fv: x.fv ? x.fv.n : 0, horas});
+  await rplGuardar();
+  const hm = h => h == null ? '' : ' às ' + rplHM(h);
+  return `${rplDataTxt(x.iso)} (loja ${RPL_LOJA}): NP ${x.np ? x.np.n : 0}${hm(x.np && x.np.h)} · OPLS ${x.op ? x.op.n : 0}${hm(x.op && x.op.h)} · Congelados ${x.cg ? x.cg.n : 0}${hm(x.cg && x.cg.h)}`;
+}
+async function rplCarregarPrevisao(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  const el = document.getElementById('rpl-prev-estado');
+  try{ const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'}); const m = await rplImportarPrevisao(wb); const x = rplLerPrevisao(wb); if(x && x.iso) rplDia = x.iso; rplDesenhar(); const e2 = document.getElementById('rpl-prev-estado'); if(e2) e2.textContent = '✅ ' + m; }
+  catch(e){ if(el) el.textContent = '✕ ' + (e.message || e); }
+  inp.value = '';
+}
 // ---------- outros relatórios: a app descobre o tipo e envia para o cartão certo ----------
 function impTipoExtra(wb, nome){
   const t = (fn) => { try{ return fn(); }catch(e){ return null; } };
+  { const pv = t(() => rplLerPrevisao(wb)); if(pv && !pv.semLoja) return 'previsaopaletes'; }
   if(t(() => indLerExcel(wb))) return 'indrh';
   if((t(() => rhLerGozoBH(wb)) || []).length) return 'gozo';
   if((t(() => horLerExcel(wb)) || []).length) return 'horarios';
@@ -3621,6 +3670,7 @@ async function impExtraCorrer(tipo, f){
     formacoes: ['rh-estado-form', async () => { await rhCarregar(falso, 'form'); if(rhLidos && rhLidos.tipo === 'form') await rhGuardar(); }],
     horarios: ['hor-estado', async () => { horLidos = []; await horCarregar(falso); if(horLidos && horLidos.length) await horGuardarLidos(); }],
     reposicao: ['rep-estado', () => repCarregar(falso)],
+    previsaopaletes: ['rpl-prev-auto', async () => { const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'}); document.getElementById('rpl-prev-auto').textContent = await rplImportarPrevisao(wb); }],
     aqui: ['aqui-estado', () => aquiCarregar(falso)],
     fundacao: ['fund-estado', async () => { fundLidos = []; await fundCarregar(falso); if(fundLidos && fundLidos.length) await fundGuardar(); }],
     contactos: ['ct-estado', async () => { ctLidos = []; await ctCarregar(falso); if(ctLidos && ctLidos.length) await ctGuardar(); }],
@@ -3643,7 +3693,7 @@ async function impExtraCorrer(tipo, f){
 let impResHTML = '';
 // depois de carregar, cada ficheiro tem um botão para abrir a área onde ficou (e enviar as mensagens dessa área)
 const _RH = ['formacoes', 'Banco de Horas, Horários e Formação', 'Recursos Humanos'];
-const IMP_DESTINO = {vqano: ['painel-vendas', 'Vendas', 'Vendas'], controloanalitico: ['auditoria:HACCP', 'Auditoria HACCP', 'Auditoria HACCP'], newsletter: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], convocatorias: _RH, economato: ['painel-custos', 'Custos', 'Custos'], rutcausas: ['markdown', 'Ruturas', 'Ruturas'], descanso11: _RH, compliance: _RH, trocas: _RH, picagens: _RH, indrh: _RH, gozo: _RH, horarios: _RH, bancohoras: _RH, formacoes: _RH, dadospessoais: _RH, contactos: _RH,
+const IMP_DESTINO = {previsaopaletes: ['reposicao-plan', 'Reposição', 'Reposição'], vqano: ['painel-vendas', 'Vendas', 'Vendas'], controloanalitico: ['auditoria:HACCP', 'Auditoria HACCP', 'Auditoria HACCP'], newsletter: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], convocatorias: _RH, economato: ['painel-custos', 'Custos', 'Custos'], rutcausas: ['markdown', 'Ruturas', 'Ruturas'], descanso11: _RH, compliance: _RH, trocas: _RH, picagens: _RH, indrh: _RH, gozo: _RH, horarios: _RH, bancohoras: _RH, formacoes: _RH, dadospessoais: _RH, contactos: _RH,
   automaticas: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], reposicao: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], ruturas: ['markdown', 'Ruturas', 'Ruturas'],
   mapasproducao: ['controlo-quebra', 'Controlo de Quebra', 'Quebras'], validades: ['controlo-quebra', 'Controlo de Quebra', 'Quebras'],
   categorias: ['painel-vendas', 'Vendas', 'Vendas'], bomdia: ['painel-vendas', 'Vendas', 'Vendas'], resumo: ['painel-vendas', 'Vendas', 'Vendas'],
@@ -22363,7 +22413,7 @@ function rplMedia(ym, w, reais){
   return {np:h.np[w], op:h.op[w], cg:h.cg[w], fv:h.fv[w], dnp:0, dop:0, npi:0, dnpi:0, fonte:'histórico', n:0};
 }
 function rplPaletesDia(iso, reais){
-  if(reais && reais[iso]) return Object.assign({fonte:'real', iso}, reais[iso]);
+  if(reais && reais[iso]) return Object.assign({fonte: reais[iso].prev ? 'previsão' : 'real', iso}, reais[iso]);
   return Object.assign(rplMedia(iso.slice(0,7), rplDiaSem(iso), reais), {iso});
 }
 
@@ -22458,12 +22508,13 @@ function rplDiaPlano(pes, p, cam, sobra, w, fx){
   // 3ª (dia de campanha promocional): quem entra às 6h começa por precificação, OSA, temperaturas, vidros e massiva OPLS que vem com a fruta
   const L = w === 1
     ? [['5', sobra['5'] || 0, 0], ['28', sobra['28'] || 0, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', RPL_PRECO_3, 0], ['22', D.osa, 0], ['8', D.temp, 0], ['15', D.vidros, 0], ['29', T.op*op, 0, 1], ['28', RPL_PAL.mista*np, 0], ['27', T.cg*cg, 10.25]]
-    : [['5', sobra['5'] || 0, 0], ['28', (sobra['28'] || 0) + RPL_PAL.mista*np, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', rplPrecoDia(w), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['15', D.vidros, 0], ['27', T.cg*cg, 10.25], ['24', (+p.dev || 0) * RPL_TEMPO_EXTRA.dev, 14], ['29', T.op*op, 18.25, 1]];
+    : [['5', sobra['5'] || 0, 0], ['28', (sobra['28'] || 0) + RPL_PAL.mista*np, 0], ['17', sobra['17'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', rplPrecoDia(w), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['15', D.vidros, 0], ['27', T.cg*cg, ((p.horas && p.horas.cg) || 10) + 0.25], ['24', (+p.dev || 0) * RPL_TEMPO_EXTRA.dev, 14], ['29', T.op*op, ((p.horas && p.horas.op) || 18) + 0.25, 1]];
   const fila = L.filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1], desde: x[2], passa: !!x[3]}));
   // eventos de hora marcada: [início, duração, tarefa, dar a quem sai mais tarde]
   const ev = [];
   for(let h = 8; h < 22; h++) ev.push([h, D.lista, '31', false]);
-  if(cam) ev.push([10, T.rec + T.desc*cg, '14', false], [18, T.rec + T.desc*op, '14', true], [20.5, 0.25, '14', true]);
+  const HC = Object.assign({cg: 10, op: 18, np: 20.5}, p.horas || {});
+  if(cam) ev.push([HC.cg, T.rec + T.desc*cg, '14', false], [HC.op, T.rec + T.desc*op, '14', HC.op >= 15], [HC.np, 0.25, '14', HC.np >= 15]);
   ev.push([11, D.lixo, '9', false], [14, D.lixo, '9', false], [17, D.lixo, '9', true], [19, D.valid, '4', true], [21.5, D.verhig, '6', true]); const nInvD = p.invd != null && p.invd !== '' ? +p.invd || 0 : (w === 5 ? 0 : 1); if(nInvD > 0) ev.push([15, D.inv * nInvD, '5', false]);
   ev.forEach(e => { e[1] = Math.max(0.25, Math.ceil(e[1] * 4 - 1e-9) / 4); });
   const ocupado = pes.map(() => null), sl = pes.map(() => ({})), feito = new Set();
@@ -22915,7 +22966,9 @@ function rplDash(){
 function rplPal(){
   const iso = rplDia, r = rplDados.paletes[iso] || {}, w = rplDiaSem(iso);
   const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, w);
-  let h = `<div class="card"><div class="rpl-form">
+  let h = `<div class="card" style="margin-bottom:8px"><label class="rpl-btn sec" style="display:inline-block;cursor:pointer">📥 Carregar mapa de estimativa de paletes<input type="file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="rplCarregarPrevisao(this)"></label>
+    <div class="rpl-nota" id="rpl-prev-estado" style="margin-top:6px">Lê a loja ${RPL_LOJA} e mete as paletes previstas e as horas dos camiões no dia do mapa.</div></div>
+  <div class="card"><div class="rpl-form">
     <label>Dia<input type="date" id="rpl-d" value="${iso}" onchange="rplDia=this.value;rplDesenhar()"></label>
   </div>
   <div class="rpl-nota" style="margin:8px 2px 4px"><b>☀️ Dia</b></div><div class="rpl-form">
@@ -22934,7 +22987,7 @@ function rplPal(){
     <label>Devoluções (artigos)<input type="number" inputmode="numeric" min="0" step="1" id="rpl-dev" value="${r.dev ?? ''}" placeholder="0"></label>
   </div>
   <div class="rpl-botoes"><button class="rpl-btn" onclick="rplGuardarPaletes()">💾 Guardar paletes</button>${rplDados.paletes[iso] ? `<button class="rpl-btn sec" onclick="rplApagarPaletes()">Apagar</button>` : ''}</div>
-  <div class="rpl-nota">${rplDados.paletes[iso] ? '✅ Paletes reais deste dia.' : 'Sem registo: a análise usa a média (' + rplE(p.fonte) + '), que aparece a cinzento em cada caixa. Ao guardar, as caixas vazias contam como 0.'}</div></div>`;
+  <div class="rpl-nota">${rplDados.paletes[iso] && rplDados.paletes[iso].prev ? '📈 Paletes previstas pelo mapa de estimativa — ao guardar, passam a reais.' : rplDados.paletes[iso] ? '✅ Paletes reais deste dia.' : 'Sem registo: a análise usa a média (' + rplE(p.fonte) + '), que aparece a cinzento em cada caixa. Ao guardar, as caixas vazias contam como 0.'}</div></div>`;
   const hor = rplHorario(iso.slice(0,7)), d = Number(iso.slice(8));
   const v = hor ? rplVerificar(iso.slice(0,7), hor, rplDados.paletes)[d-1] : null;
   const bloco = (tit, lista, esc, nome) => {
@@ -22965,7 +23018,8 @@ function rplPal(){
 async function rplGuardarPaletes(){
   const g = id => { const v = document.getElementById(id).value; return v === '' ? 0 : Number(String(v).replace(',', '.')); };
   rplDia = document.getElementById('rpl-d').value || rplDia;
-  rplDados.paletes[rplDia] = {np: g('rpl-np'), op: g('rpl-op'), cg: g('rpl-cg'), dnp: g('rpl-dnp'), npi: g('rpl-npi'), inv: document.getElementById('rpl-inv').value === '' ? null : g('rpl-inv'), invd: document.getElementById('rpl-invd').value === '' ? null : g('rpl-invd'), plan: g('rpl-plan'), dev: g('rpl-dev')};
+  const horasAnt = (rplDados.paletes[rplDia] || {}).horas;
+  rplDados.paletes[rplDia] = {horas: horasAnt, np: g('rpl-np'), op: g('rpl-op'), cg: g('rpl-cg'), dnp: g('rpl-dnp'), npi: g('rpl-npi'), inv: document.getElementById('rpl-inv').value === '' ? null : g('rpl-inv'), invd: document.getElementById('rpl-invd').value === '' ? null : g('rpl-invd'), plan: g('rpl-plan'), dev: g('rpl-dev')};
   const ok = await rplGuardar();
   if(typeof showToast === 'function') showToast();
   if(!ok) alert('Guardado neste aparelho. Não foi possível guardar na base de dados da loja.');
@@ -23123,7 +23177,7 @@ function rplPlano(){
   const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, rplDiaSem(iso), rplCam(iso));
   const hn = {noite: n.hNoite, dia: n.hLS}[rplSecPlano];
   h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : 'Livre Serviço de dia'}</div>
-    <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : '(média)'}: ${rplSecPlano === 'noite' ? `NP mistas ${rplN(p.np,0)} · NP inteiras ${rplN(p.npi||0,0)} · OPLS do dia que sobrar` : `NP mistas ${rplN(p.dnp||0,0)} · CG ${rplN(p.cg,0)} · OPLS ${rplN(p.op,0)}`} → ${rplN(hn)} h necessárias (${rplN(hn/8)} pessoas)</div>`;
+    <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : p.fonte === 'previsão' ? '(previsão do mapa)' : '(média)'}: ${rplSecPlano === 'noite' ? `NP mistas ${rplN(p.np,0)} · NP inteiras ${rplN(p.npi||0,0)} · OPLS do dia que sobrar` : `NP mistas ${rplN(p.dnp||0,0)} · CG ${rplN(p.cg,0)} · OPLS ${rplN(p.op,0)}`} → ${rplN(hn)} h necessárias (${rplN(hn/8)} pessoas)</div>`;
   h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplMapaPDF(rplDia, rplSecPlano)">🗺️ Plano de trabalho ${rplSecPlano === 'noite' ? 'noturno' : 'diurno'} (PDF)</button><button class="rpl-btn sec" onclick="rplMapaPDF(rplSemana(rplDia), rplSecPlano)">🗺️ 7 dias</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplDia, rplSecPlano)">📄 Folha de tarefas</button>${rplSecPlano === 'dia' ? `<button class="rpl-btn ${rplCam(iso) ? '' : 'sec'}" onclick="rplCamToggle(rplDia)">🚚 Receber camião: ${rplCam(iso) ? 'sim' : 'não'}</button>` : ''}</div>`;
   if(rplSecPlano === 'dia') h += `<div class="rpl-nota" style="margin:0 2px 8px">${rplCam(iso) ? 'Receção de camião (14) de dia: congelados 10h, frescos 18h, não perecíveis 20h30.' : 'Sem receção de camião neste dia.'}</div>`;
   h += rplPlanoTabela(iso, rplSecPlano);
