@@ -682,6 +682,12 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch;}
   .rpl-tab{flex:none;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;}
   .rpl-tab.on{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .rpl-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 0 10px;}
+  .rpl-cardbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:78px;padding:10px 6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:14px;font-size:12.5px;font-weight:600;line-height:1.2;text-align:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .rpl-cardbtn:active{background:var(--navy);color:#fff;}
+  .rpl-cardbtn .ic{font-size:22px;}
+  .rpl-topo{display:flex;align-items:center;gap:10px;padding:2px 2px 10px;font-size:15px;}
+  .rpl-voltar{flex:none;border:1px solid var(--line);background:var(--paper);color:var(--navy);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;}
   .rpl-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 2px 10px;}
   .rpl-sel{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;background:var(--paper);color:var(--ink);}
   .rpl-fonte{font-size:11.5px;color:var(--ink-soft);}
@@ -22864,7 +22870,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = {rplGerar, 
 
 /* ===================== REPOSIÇÃO: ecrã ===================== */
 const RPL_ID = 20;   // linha em loja_resumo_painel
-let rplDados = null, rplSep = 'dash', rplMes = null, rplDia = null, rplSecPlano = 'noite';
+let rplDados = null, rplSep = 'menu', rplMes = null, rplDia = null, rplSecPlano = 'noite';
 function rplHoje(){ return rplISO(new Date()); }
 async function rplCarregar(){
   let d = null;
@@ -22893,13 +22899,20 @@ async function renderReposicaoPlan(){
   await rplCarregar();
   if(!rplMes) rplMes = rplHoje().slice(0,7);
   if(!rplDia) rplDia = rplHoje();
+  rplSep = 'menu';
   rplDesenhar();
 }
 function rplIr(sep){ rplSep = sep; rplDesenhar(); window.scrollTo(0,0); }
 function rplDesenhar(){
   const el = document.getElementById('rpl-content');
-  const tabs = [['dash','📊 Dashboard'], ['pal','📦 Paletes do dia'], ['plano','🕐 Plano de trabalho'], ['equipa','👥 Quem repôs'], ['hor','🗓️ Horários'], ['banco','🔢 Tarefas']];
-  let h = '<div class="rpl-tabs">' + tabs.map(([k, t]) => `<button class="rpl-tab${rplSep === k ? ' on' : ''}" onclick="rplIr('${k}')">${t}</button>`).join('') + '</div>';
+  // cartões pequenos: ao tocar abre a página; dentro, «Voltar» regressa aos cartões
+  const tabs = [['dash','📊','Dashboard'], ['pal','📦','Paletes do dia'], ['plano','🕐','Plano de trabalho'], ['equipa','👥','Quem repôs'], ['hor','🗓️','Horários'], ['banco','🔢','Tarefas']];
+  if(rplSep === 'menu'){
+    el.innerHTML = '<div class="rpl-cards">' + tabs.map(([k, ic, t]) => `<button class="rpl-cardbtn" onclick="rplIr('${k}')"><span class="ic">${ic}</span><span>${t}</span></button>`).join('') + '</div>';
+    return;
+  }
+  const at = tabs.find(x => x[0] === rplSep) || tabs[0];
+  let h = `<div class="rpl-topo"><button class="rpl-voltar" onclick="rplIr('menu')">‹ Voltar</button><b>${at[1]} ${at[2]}</b></div>`;
   try{
     if(rplSep === 'dash') h += rplDash();
     else if(rplSep === 'pal') h += rplPal();
