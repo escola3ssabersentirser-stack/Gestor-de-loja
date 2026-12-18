@@ -22401,8 +22401,9 @@ function rplNoitePlano(pes, p, w, fx, opH){
       const f = rplFixo(fx && fx[i], t);
       if(f){ sl[i][t] = f; if(f === '17'){ const j = preI.findIndex(v => v > 1e-9); if(j >= 0) preI[j] -= 0.25; } else if(f === '12' && preFeito < preTot){ preFeito += 0.25; const j = pre.findIndex(v => v > 1e-9); if(j >= 0) pre[j] -= 0.25; } else if(f !== 'pausa') rplGasta(fila, f); return; }
       if(p2 > p1 && t >= p1 - 1e-9 && t < p2 - 1e-9){ sl[i][t] = 'pausa'; return; }
-      if(t < 22 - 1e-9){ sl[i][t] = 'P'; return; }
-      if(t < 22.25 - 1e-9){ sl[i][t] = '2'; return; }
+      // só a Teresa (V185, entra às 21h30) traz as paletes para a loja, das 21h30 às 22h00; os outros começam já a reposição
+      if(t < 22 - 1e-9 && x.c === 'V185'){ sl[i][t] = 'P'; return; }
+      if(t >= 22 - 1e-9 && t < 22.25 - 1e-9){ sl[i][t] = '2'; return; }
       if(pre[i] > 1e-9){ sl[i][t] = '12'; pre[i] -= 0.25; preFeito += 0.25; return; }
       if(preI[i] > 1e-9){ sl[i][t] = '17'; preI[i] -= 0.25; return; }
       const c = fila.find(c => c.rem > 1e-9); sl[i][t] = c.tok; c.rem -= 0.25;
