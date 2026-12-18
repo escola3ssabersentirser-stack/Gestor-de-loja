@@ -22369,10 +22369,12 @@ const RPL_IGUAL = 1.585 + 0.271 + 0.106;
 const RPL_PRECO = [2.62, 0, 0.511, 1.533, 0, 0, 0];
 // a precificação de 2ª passa para a noite de 2ª; de dia fica só o report de preços (mín. 15 min); à 3ª de manhã, 30 min
 const RPL_PRECO_3 = 0.5;
+// 2ª ao fecho: mural promocional (330 min no ficheiro) e retirar preços velhos + colocar marketing (estimado 1 h)
+const RPL_CAMPANHA = {mural: 330 * 1.03 / 60, MK: 1};
 function rplPrecoDia(w){ return w === 0 ? 0.25 : w === 1 ? RPL_PRECO_3 : Math.max(0.25, RPL_PRECO[w] || 0); }
 const RPL_NOITE_FIM = {LA: 0.5, LV: 2};  // lista visível: 2 h, porque inclui repor os artigos
 // tarefas da noite sem número no Banco de Tarefas
-const RPL_EXTRA = {P:'Trazer paletes para a loja', LA:'Lista automática', LV:'Lista visível', RV:'Rotina de validades'};
+const RPL_EXTRA = {MK:'Retirar preços velhos e colocar marketing', P:'Trazer paletes para a loja', LA:'Lista automática', LV:'Lista visível', RV:'Rotina de validades'};
 // plano da noite: 21h30 paletes (Teresa), 22h reunião MC, depois NP → lixo → arrumar → OPLS → lixo → arrumar → lista automática → lista visível → igualização
 // 2ª à noite (véspera da campanha promocional): uma pessoa começa pela precificação, as outras seguem a ordem normal
 function rplNoitePlano(pes, p, w){
@@ -22430,18 +22432,29 @@ function rplDiaPlano(pes, p, cam, sobra, w){
   const ocupado = pes.map(() => null), sl = pes.map(() => ({})), feito = new Set();
   const livre = (x, t) => { const [ini, fim, p1, p2] = x.k, f = x.t === 'Tarde-noite' ? Math.min(fim, 21) : fim;
     if(t < ini - 1e-9 || t >= f - 1e-9) return 0; if(p2 > p1 && t >= p1 - 1e-9 && t < p2 - 1e-9) return 'pausa'; return 1; };
+  // 2ª (campanha promocional): quem fecha retira os preços velhos e coloca o marketing, e monta o mural promocional até ao fecho
+  const res = pes.map(() => ({}));
+  if(w === 0 && pes.length){
+    let ifc = -1; pes.forEach((x, i) => { if(x.t !== 'Tarde-noite' && (ifc < 0 || x.k[1] > pes[ifc].k[1])) ifc = i; });
+    if(ifc >= 0){
+      const ts = []; for(let t = 4; t < 22 - 1e-9; t += 0.25) if(livre(pes[ifc], t) === 1) ts.push(t);
+      const nMK = Math.ceil(RPL_CAMPANHA.MK * 4 - 1e-9), n30 = Math.ceil(RPL_CAMPANHA.mural * 4 - 1e-9);
+      const usa = ts.slice(-(nMK + n30)); usa.forEach((t, k) => res[ifc][t] = k < usa.length - n30 ? 'MK' : '30');
+    }
+  }
   for(let t = 4; t < 22 - 1e-9; t += 0.25){
     pes.forEach((x, i) => { const l = livre(x, t); if(l === 'pausa') sl[i][t] = 'pausa'; });
     // eventos que começam agora (ou ainda à espera de alguém livre)
     ev.forEach((e, j) => {
       if(feito.has(j) || t < e[0] - 1e-9) return;
       const ord = pes.map((x, i) => i); if(e[3]) ord.reverse();
-      const i = ord.find(i => livre(pes[i], t) === 1 && !(ocupado[i] && ocupado[i].ate > t + 1e-9));
+      const i = ord.find(i => livre(pes[i], t) === 1 && !res[i][t] && !(ocupado[i] && ocupado[i].ate > t + 1e-9));
       if(i === undefined) return;
       ocupado[i] = {tok: e[2], ate: t + e[1]}; feito.add(j);
     });
     pes.forEach((x, i) => {
       if(livre(x, t) !== 1) return;
+      if(res[i][t]){ sl[i][t] = res[i][t]; return; }
       if(ocupado[i] && ocupado[i].ate > t + 1e-9){ sl[i][t] = ocupado[i].tok; return; }
       const c = fila.find(c => c.rem > 1e-9 && t >= c.desde - 1e-9);
       if(c){ sl[i][t] = c.tok; c.rem -= 0.25; } else sl[i][t] = '19';
@@ -22479,6 +22492,7 @@ function rplNecessidades(p, w, cam = true){
     ['14','Receção do camião dos frescos (18h) e dos não perecíveis (20h30)', cam ? T.rec*((dop>0)+(np>0)) + T.desc*dop + 0.25 : 0],
     ['29','Reposição massiva OPLS do dia', T.op*dop],
     ['9 · 4','Lixo (17h) e rotina de validades (19h)', D.lixo + D.valid],
+    ['MK · 30','2ª ao fecho: retirar preços velhos, colocar marketing e montar mural promocional', w === 0 ? RPL_CAMPANHA.MK + RPL_CAMPANHA.mural : 0],
     ['6','Verificação da higienização ao fecho (21h30)', D.verhig],
     ['19 · 20 · 18','Reposição seletiva (o resto do tempo)', [2.259,2.259,2.259,2.259,2.259,6.458,6.458][w] / 2]
   ];
@@ -22789,7 +22803,7 @@ function rplSelMes(id, val, onch, lista){
 
 // ---------- DASHBOARD ----------
 // cores por tipo de tarefa (Livre Serviço)
-const RPL_COR = {P:'#F8CBAD', LA:'#E2EFDA', LV:'#E2EFDA', RV:'#FFE699', 14:'#F4B183', 28:'#2F5597', 29:'#548235', 27:'#2E9CCA', 18:'#5BC0DE', 26:'#8FAADC', 17:'#8FAADC', 19:'#BDD7EE', 20:'#C5E0B4', 21:'#DDEBF7', 16:'#DDEBF7', 22:'#DDEBF7', 30:'#B4A7D6', 23:'#B4A7D6', 25:'#B4A7D6', 12:'#FFE699', 5:'#FFE699', 3:'#FFE699', 10:'#FFE699', 11:'#FFE699', 4:'#FFE699', 24:'#FFE699', 13:'#FFE699', 1:'#E7E6E6', 2:'#E7E6E6', 6:'#E7E6E6', 8:'#E7E6E6', 9:'#C9A27E', 15:'#C9A27E'};
+const RPL_COR = {MK:'#B4A7D6', P:'#F8CBAD', LA:'#E2EFDA', LV:'#E2EFDA', RV:'#FFE699', 14:'#F4B183', 28:'#2F5597', 29:'#548235', 27:'#2E9CCA', 18:'#5BC0DE', 26:'#8FAADC', 17:'#8FAADC', 19:'#BDD7EE', 20:'#C5E0B4', 21:'#DDEBF7', 16:'#DDEBF7', 22:'#DDEBF7', 30:'#B4A7D6', 23:'#B4A7D6', 25:'#B4A7D6', 12:'#FFE699', 5:'#FFE699', 3:'#FFE699', 10:'#FFE699', 11:'#FFE699', 4:'#FFE699', 24:'#FFE699', 13:'#FFE699', 1:'#E7E6E6', 2:'#E7E6E6', 6:'#E7E6E6', 8:'#E7E6E6', 9:'#C9A27E', 15:'#C9A27E'};
 const RPL_GRUPOS = [['Receção do camião', [14], '#F4B183'], ['Massiva NP', [28], '#2F5597'], ['Massiva OPLS', [29], '#548235'], ['Congelados', [27,18], '#2E9CCA'], ['Paletes inteiras / MPA', [17], '#8FAADC'], ['Seletiva NP / OPLS / mural / igualização', [19,20,21,16,22], '#BDD7EE'], ['Promoção, mural e planogramas', [30,23,25], '#B4A7D6'], ['Pedido, inventário, preços, quebras, armazém', [3,5,12,10,11,4,24,13], '#FFE699'], ['Reuniões, higiene e temperaturas', [1,2,6,8], '#E7E6E6'], ['Resíduos e higienização', [9,15], '#C9A27E']];
 function rplOrdTok(a, b){ const na = typeof a === 'number', nb = typeof b === 'number'; return na && nb ? a - b : na ? -1 : nb ? 1 : String(a).localeCompare(String(b)); }
 function rplCorTxt(c){ return ['#2F5597','#548235','#2E9CCA'].includes(c) ? '#fff' : '#1d2a33'; }
