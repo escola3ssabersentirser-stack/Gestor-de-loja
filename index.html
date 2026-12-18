@@ -23072,13 +23072,21 @@ async function rplTempoPaletesHtml(){
 }
 async function rplEquipaDesenhar(){
   const el = document.getElementById('rpl-equipa'); if(!el) return;
-  try{ const html = await mcReposicaoHtml(); const tempo = await rplTempoPaletesHtml().catch(() => ''); el.innerHTML = tempo + '<div class="rpl-nota" style="margin:0 2px 8px">Paletes que cada colaborador repôs e reposições automáticas, a partir do ficheiro de reposições (carregado em «📥 Carregar relatórios» ou na Melhoria Contínua).</div>' + (html || '<div class="card rpl-nota">Ainda sem ficheiro de reposições carregado.</div>'); if(typeof mcOrganizarSeparadores === 'function') mcOrganizarSeparadores(el);
+  // primeiro o tempo por palete (leve, lê só a massiva das listas); depois o resto, que é mais pesado
+  el.innerHTML = '<div id="rpl-eq-tempo"><div class="card rpl-nota">A ler as listas (massiva) para o tempo por palete…</div></div><div id="rpl-eq-resto"><div class="card rpl-nota">A carregar as paletes e as automáticas de cada colaborador…</div></div>';
+  const elT = document.getElementById('rpl-eq-tempo'), elR = document.getElementById('rpl-eq-resto');
+  try{ const tempo = await rplTempoPaletesHtml(); elT.innerHTML = tempo || '<div class="card rpl-nota">Ainda não há listas com paletes (massiva) nos últimos 45 dias.</div>'; }
+  catch(e){ elT.innerHTML = `<div class="card rpl-nota">Não consegui ler as listas: ${rplE(e.message || e)}</div>`; }
+  try{
+    const html = await Promise.race([mcReposicaoHtml(), new Promise((_, falha) => setTimeout(() => falha(new Error('demorou demasiado')), 45000))]);
+    if(!document.body.contains(elR)) return;
+    elR.innerHTML = '<div class="rpl-nota" style="margin:8px 2px">Paletes que cada colaborador repôs e reposições automáticas, a partir do ficheiro de reposições (carregado em «📥 Carregar relatórios» ou na Melhoria Contínua).</div>' + (html || '<div class="card rpl-nota">Ainda sem ficheiro de reposições carregado.</div>'); if(typeof mcOrganizarSeparadores === 'function') mcOrganizarSeparadores(elR);
     const ficam = ['auto', 'massiva', 'visivel'];
-    el.querySelectorAll('.mc-sep-painel').forEach(d => { if(!ficam.includes(d.dataset.sep)) d.remove(); });
-    el.querySelectorAll('.mc-sep-barra button').forEach(b => { if(!ficam.includes(b.dataset.sep)) b.remove(); });
-    const prim = el.querySelector('.mc-sep-barra button'); if(prim && typeof mcMudarSep === 'function') mcMudarSep(prim.dataset.sep, true);
-    el.insertAdjacentHTML('beforeend', '<div class="rpl-nota" style="margin:8px 2px">As ruturas, o score e o resto ficam na Melhoria Contínua.</div>'); }
-  catch(e){ el.innerHTML = `<div class="card">Erro: ${rplE(e.message || e)}</div>`; }
+    elR.querySelectorAll('.mc-sep-painel').forEach(d => { if(!ficam.includes(d.dataset.sep)) d.remove(); });
+    elR.querySelectorAll('.mc-sep-barra button').forEach(b => { if(!ficam.includes(b.dataset.sep)) b.remove(); });
+    const prim = elR.querySelector('.mc-sep-barra button'); if(prim && typeof mcMudarSep === 'function') mcMudarSep(prim.dataset.sep, true);
+    elR.insertAdjacentHTML('beforeend', '<div class="rpl-nota" style="margin:8px 2px">As ruturas, o score e o resto ficam na Melhoria Contínua.</div>'); }
+  catch(e){ if(document.body.contains(elR)) elR.innerHTML = `<div class="card rpl-nota">O resto (automáticas e visível por colaborador) ${/demorou/.test(e.message) ? 'está a demorar demasiado' : 'deu erro: ' + rplE(e.message || e)}. Veja na Melhoria Contínua.</div>`; }
 }
 function rplSelMes(id, val, onch, lista){
   const meses = lista || (() => { const a = []; for(let i = -2; i <= 6; i++) a.push(rplSomaMes(rplHoje().slice(0,7), i)); return a; })();
