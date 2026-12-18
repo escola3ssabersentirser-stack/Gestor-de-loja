@@ -15998,7 +15998,10 @@ function supEnviarPendentes(){ const row = supRow['volta' + supData]; if(!row) r
   const dia = new Date(supData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'});
   lemWhats('', `*Volta à loja — ${dia}*\nPontos a corrigir:\n` + Object.entries(porSec).map(([s, L]) => `\n*${s}*\n` + L.map(p => `• ${p.t}${p.obs ? ' — ' + p.obs : ''}`).join('\n')).join('\n') + `\n\nPeço que corrija e me avise quando estiver resolvido. Obrigada!`); }
 // ---------- RELATÓRIO DO DIA: volta à loja + acontecimentos (exporta em PDF, WhatsApp e Excel do mês) ----------
-const SUP_CAT_ACONT = ['Clientes', 'Equipa', 'Segurança', 'Manutenção', 'Entregas / fornecedores', 'Quebras / validades', 'Higiene e limpeza', 'Outro'];
+const SUP_CAT_ACONT = ['Talho', 'Peixaria', 'Fruta', 'Pronto a comer', 'Livre Serviço', 'Frente de loja', 'Auditorias', 'Manutenções', 'Outros problemas', 'SHT (Segurança e Higiene no Trabalho)', 'HACCP', 'Controlo operacional', 'RH', 'Melhoria contínua'];
+// acontecimentos agrupados pela ordem das secções (as categorias antigas que não estejam na lista ficam no fim)
+function supAcontPorSec(A){ const g = {}; A.forEach(x => (g[x.cat || 'Outros problemas'] = g[x.cat || 'Outros problemas'] || []).push(x));
+  return Object.keys(g).sort((a, b) => { const ia = SUP_CAT_ACONT.indexOf(a), ib = SUP_CAT_ACONT.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }).map(k => [k, g[k]]); }
 function supAcontLista(row){ return ((row && row.dados && row.dados.acont) || []).slice().sort((a, b) => String(a.hora).localeCompare(String(b.hora))); }
 function supVoltaResumo(D){
   const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => ({k: s + '|' + i, sec: s, t})));
@@ -16023,12 +16026,12 @@ async function supBlocoRelatorio(){
     <div style="display:grid;grid-template-columns:90px 1fr;gap:6px;">
       <input type="time" id="sup-ac-hora" value="${supData === supHoje() ? agora : ''}" style="padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;">
       <select id="sup-ac-cat" style="padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;background:#fff;">${SUP_CAT_ACONT.map(c => `<option>${c}</option>`).join('')}</select></div>
-    <textarea id="sup-ac-txt" rows="3" placeholder="O que aconteceu? (ex.: cliente reclamou da fila, avaria na câmara 2, entrega atrasada…)" style="width:100%;box-sizing:border-box;margin-top:6px;padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;"></textarea>
+    <textarea id="sup-ac-txt" rows="3" placeholder="O que aconteceu? (ex.: avaria na câmara do talho, auditoria HACCP sem falhas, falta de pessoal na frente de loja…)" style="width:100%;box-sizing:border-box;margin-top:6px;padding:9px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;"></textarea>
     <button class="btn-primary" style="margin:6px 0 0;padding:9px;" onclick="supAcontAdd()">＋ Registar acontecimento</button>
-    ${A.length ? A.map(x => `<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);margin-top:8px;">
+    ${A.length ? supAcontPorSec(A).map(([sec, L]) => `<div style="margin-top:12px;font-size:12.5px;font-weight:800;color:#12506B;">${rpEsc(sec)} · ${L.length}</div>` + L.map(x => `<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);">
       <div style="font-weight:800;color:#12506B;min-width:44px;">${rpEsc(x.hora || '—')}</div>
-      <div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;">${rpEsc(x.cat || '')}</div><div style="font-size:13.5px;white-space:pre-wrap;">${rpEsc(x.texto)}</div><div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.nome || '')}</div></div>
-      <button type="button" class="econ-btn" style="margin:0;padding:4px 9px;" onclick="supAcontApagar('${rpEsc(x.id)}')" aria-label="Apagar">✕</button></div>`).join('') : '<div class="rpl-nota" style="margin-top:8px;font-size:12px;color:var(--ink-soft);">Ainda sem acontecimentos neste dia.</div>'}</div>`;
+      <div style="flex:1;min-width:0;"><div style="font-size:13.5px;white-space:pre-wrap;">${rpEsc(x.texto)}</div><div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.nome || '')}</div></div>
+      <button type="button" class="econ-btn" style="margin:0;padding:4px 9px;" onclick="supAcontApagar('${rpEsc(x.id)}')" aria-label="Apagar">✕</button></div>`).join('')).join('') : '<div class="rpl-nota" style="margin-top:8px;font-size:12px;color:var(--ink-soft);">Ainda sem acontecimentos neste dia.</div>'}</div>`;
   // volta à loja
   h += `<div class="section-title" style="margin-top:14px;">🚶 Volta à loja</div><div class="card">`;
   if(!R.voltas.length) h += `<div style="font-size:12.5px;color:var(--ink-soft);">Ainda não há voltas registadas neste dia (separador «🚶 Volta à loja»).</div>`;
@@ -16052,7 +16055,7 @@ async function supRelDados(){
   const rowV = await supCarregar('volta', supData, true), rowA = await supCarregar('dia', supData, true);
   const R = supVoltaResumo(rowV.dados || {}), A = supAcontLista(rowA);
   const dia = new Date(supData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'});
-  const tAc = A.length ? A.map(x => `${x.hora || '--:--'} · ${x.cat} — ${x.texto}${x.nome ? ' (' + x.nome + ')' : ''}`).join('\n') : 'Sem acontecimentos.';
+  const tAc = A.length ? supAcontPorSec(A).map(([sec, L]) => `${sec.toUpperCase()}\n` + L.map(x => `  ${x.hora || '--:--'} — ${x.texto}${x.nome ? ' (' + x.nome + ')' : ''}`).join('\n')).join('\n\n') : 'Sem acontecimentos.';
   const tVo = R.voltas.length ? R.voltas.map(v => `${v.hh}: ${v.ok} conformes, ${v.mal} não conformes, ${v.falta} por ver`).join('\n') : 'Sem voltas registadas.';
   const tNc = R.nc.length ? R.nc.map(x => `${x.hora} · ${x.sec} — ${x.t}${x.obs ? ': ' + x.obs : ''} [${x.resolvido ? 'resolvido' : 'por resolver'}]`).join('\n') : 'Sem não conformidades.';
   return {dia, R, A, tAc, tVo, tNc, resp: rowV.responsavel || ''};
