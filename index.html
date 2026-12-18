@@ -22623,7 +22623,9 @@ function rplNecessidades(p, w, cam = true){
     ['23','Montagem planograma F&V', w === 0 ? 1.52 : 0]
   ];
   const s = a => a.reduce((x, t) => x + t[2], 0);
-  return {noite, ab, fe, fva, fvf, hNoite:s(noite), hLS:s(ab)+s(fe), hFV:s(fva)+s(fvf)};
+  // horas de tarefas do dia sem a reposição seletiva (que é «o resto do tempo», não uma tarefa que falte fazer)
+  const semSel = a => s(a.filter(x => !/resto do tempo/.test(x[1])));
+  return {noite, ab, fe, fva, fvf, hNoite:s(noite), hLS:s(ab)+s(fe), hLSTar: semSel(ab)+semSel(fe), hFV:s(fva)+s(fvf)};
 }
 
 // ---------- plano de trabalho em blocos de 60 minutos ----------
@@ -23121,7 +23123,7 @@ function rplPlanoTabela(iso, sec){
   let alt = '', resumo = '', cntH = {}, marcaH = {};
   const falha = new Set();
   if(sec === 'noite' || sec === 'dia'){
-    const n = rplNecessidades(p, w, rplCam(iso)), hn = sec === 'noite' ? n.hNoite : n.hLS, falta = hn - pes.hEsc;
+    const n = rplNecessidades(p, w, rplCam(iso)), hn = sec === 'noite' ? n.hNoite : n.hLSTar, falta = hn - pes.hEsc;
     const banco = RPL_BANCO_LS, nomeT = t => t + ' ' + (banco[t] || RPL_EXTRA[t] || '');
     const li = [];
     if(falta >= 4) li.push(`<b>Falta gente:</b> são precisas ${rplN(hn)} h e há ${rplN(pes.hEsc)} h escaladas (faltam ${rplN(falta)} h ≈ ${rplN(falta/8)} pessoa${falta/8 >= 1.5 ? 's' : ''}).`);
@@ -23154,15 +23156,18 @@ function rplPlanoTabela(iso, sec){
     if(cv.length){
       const mn = Math.min(...cv.map(c => c[1])), mx = Math.max(...cv.map(c => c[1]));
       if(falta > 0.25){
-        const poucas = cv.filter(c => c[1] === mn).map(c => c[0]); poucas.forEach(hr => marcaH[hr] = 'f');
+        // horas mais desajustadas: onde há tarefas que falham; senão, as horas com menos gente (só se não forem quase todas)
+        let poucas = [...falha].filter(hr => hr >= h0 && hr < h1).sort((a, b) => a - b);
+        if(!poucas.length){ const mins = cv.filter(c => c[1] === mn).map(c => c[0]); if(mins.length <= cv.length / 2) poucas = mins; }
+        poucas.forEach(hr => marcaH[hr] = 'f');
         resumo = `<div class="card" style="border-left:5px solid #B4231A;margin-bottom:8px"><div style="font-weight:800;color:#B4231A;font-size:15px">❌ Não chega gente</div>
           <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas: faltam <b>${rplN(falta)} h</b> (≈ ${ppl(falta/8)}).</div>
-          <div style="font-size:13px;margin-top:4px">Mais desajustado: <b>${grTxt(poucas)}</b>, só ${mn} pessoa${mn === 1 ? '' : 's'} a trabalhar. Se puder reforçar, é aí.</div></div>`;
+          <div style="font-size:13px;margin-top:4px">${poucas.length ? `Mais desajustado: <b>${grTxt(poucas)}</b> (${[...new Set(poucas.map(hr => cntH[hr]))].sort().join(' ou ')} pessoa${poucas.every(hr => cntH[hr] === 1) ? '' : 's'} a trabalhar). Se puder reforçar, é aí.` : `A falta está espalhada pelo turno (${mn === mx ? mn + ' pessoa' + (mn === 1 ? '' : 's') + ' em quase todas as horas' : 'nenhuma hora se destaca'}).`}</div></div>`;
       } else {
         const sobra = -falta, muitas = sobra >= 4 && mx > mn ? cv.filter(c => c[1] === mx).map(c => c[0]) : [];
         muitas.forEach(hr => marcaH[hr] = 's');
         resumo = `<div class="card" style="border-left:5px solid #2E7D32;margin-bottom:8px"><div style="font-weight:800;color:#2E7D32;font-size:15px">✅ Chega gente</div>
-          <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas${sobra > 0.25 ? `: sobram <b>${rplN(sobra)} h</b> (≈ ${ppl(sobra/8)}), que vão para as listas no fim da noite` : ''}.</div>
+          <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas${sobra > 0.25 ? `: sobram <b>${rplN(sobra)} h</b> (≈ ${ppl(sobra/8)}), ${sec === 'noite' ? ', que vão para as listas no fim da noite' : ', que vão para a reposição seletiva'}` : ''}.</div>
           ${muitas.length ? `<div style="font-size:13px;margin-top:4px">Mais folga: <b>${grTxt(muitas)}</b> (${mx} pessoas a trabalhar).</div>` : ''}
           ${tarefasFalham ? `<div style="font-size:13px;margin-top:4px;color:#B4231A">⚠️ Mesmo assim há horas com problema: ver o aviso abaixo e as horas a vermelho.</div>` : ''}</div>`;
       }
@@ -23231,9 +23236,9 @@ function rplPlano(){
   let h = `<div class="rpl-barra"><input type="date" class="rpl-sel" value="${iso}" onchange="rplDia=this.value;rplDesenhar()">
     <div class="rpl-seg">${secs.map(([k, t]) => `<button class="${rplSecPlano === k ? 'on' : ''}" onclick="rplSecPlano='${k}';rplDesenhar()">${t}</button>`).join('')}</div></div>`;
   const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, rplDiaSem(iso), rplCam(iso));
-  const hn = {noite: n.hNoite, dia: n.hLS}[rplSecPlano];
+  const hn = {noite: n.hNoite, dia: n.hLSTar}[rplSecPlano];
   h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : 'Livre Serviço de dia'}</div>
-    <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : p.fonte === 'previsão' ? '(previsão do mapa)' : '(média)'}: ${rplSecPlano === 'noite' ? `NP mistas ${rplN(p.np,0)} · NP inteiras ${rplN(p.npi||0,0)} · OPLS do dia que sobrar` : `NP mistas ${rplN(p.dnp||0,0)} · CG ${rplN(p.cg,0)} · OPLS ${rplN(p.op,0)}`} → ${rplN(hn)} h necessárias (${rplN(hn/8)} pessoas)</div>`;
+    <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : p.fonte === 'previsão' ? '(previsão do mapa)' : '(média)'}: ${rplSecPlano === 'noite' ? `NP mistas ${rplN(p.np,0)} · NP inteiras ${rplN(p.npi||0,0)} · OPLS do dia que sobrar` : `NP mistas ${rplN(p.dnp||0,0)} · CG ${rplN(p.cg,0)} · OPLS ${rplN(p.op,0)}`} → ${rplN(hn)} h de tarefas (${rplN(hn/8)} pessoas)${rplSecPlano === 'dia' ? ' + reposição seletiva no resto do tempo' : ''}</div>`;
   h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplMapaPDF(rplDia, rplSecPlano)">🗺️ Plano de trabalho ${rplSecPlano === 'noite' ? 'noturno' : 'diurno'} (PDF)</button><button class="rpl-btn sec" onclick="rplMapaPDF(rplSemana(rplDia), rplSecPlano)">🗺️ 7 dias</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplDia, rplSecPlano)">📄 Folha de tarefas</button>${rplSecPlano === 'dia' ? `<button class="rpl-btn ${rplCam(iso) ? '' : 'sec'}" onclick="rplCamToggle(rplDia)">🚚 Receber camião: ${rplCam(iso) ? 'sim' : 'não'}</button>` : ''}</div>`;
   if(rplSecPlano === 'dia') h += `<div class="rpl-nota" style="margin:0 2px 8px">${rplCam(iso) ? 'Receção de camião (14) de dia: congelados 10h, frescos 18h, não perecíveis 20h30.' : 'Sem receção de camião neste dia.'}</div>`;
   h += rplPlanoTabela(iso, rplSecPlano);
