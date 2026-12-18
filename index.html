@@ -23118,7 +23118,7 @@ function rplPlanoTabela(iso, sec){
   if(!pes.length) return `<div class="card rpl-nota">Ninguém escalado neste turno.</div>`;
   const w = rplDiaSem(iso), p = rplPaletesDia(iso, rplDados.paletes);
   const blocos = pes.map(x => x.bl);
-  let alt = '';
+  let alt = '', resumo = '', cntH = {}, marcaH = {};
   const falha = new Set();
   if(sec === 'noite' || sec === 'dia'){
     const n = rplNecessidades(p, w, rplCam(iso)), hn = sec === 'noite' ? n.hNoite : n.hLS, falta = hn - pes.hEsc;
@@ -23145,11 +23145,33 @@ function rplPlanoTabela(iso, sec){
       const gr = []; poucas.forEach(hr => { const g = gr[gr.length - 1]; if(g && g[1] === hr) g[1] = hr + 1; else gr.push([hr, hr + 1]); });
       li[0] = li[0].replace(/\.$/, '') + ` — onde falta mais: ${gr.map(g => `das ${rplHM(g[0])} às ${rplHM(g[1])}`).join(', ')} (só ${mn} pessoa${mn === 1 ? '' : 's'} a trabalhar).`;
     }
+    // resumo sempre visível: chega gente ou não, e em que horas está mais desajustado
+    for(let hr = h0; hr < h1; hr++) cntH[hr] = blocos.filter(bl => bl.some(b => b.h === hr && !b.pausa)).length;
+    const cv = Object.entries(cntH).map(([k, v]) => [Number(k), v]);
+    const grTxt = hrs => { const gr = []; hrs.forEach(hr => { const g = gr[gr.length - 1]; if(g && g[1] === hr) g[1] = hr + 1; else gr.push([hr, hr + 1]); }); return gr.map(g => `das ${rplHM(g[0])} às ${rplHM(g[1])}`).join(', '); };
+    const ppl = x => `${rplN(x)} pessoa${x >= 1.5 ? 's' : ''}`;
+    const tarefasFalham = Object.keys(ag).length + Object.keys(ah).length + vazias.length;
+    if(cv.length){
+      const mn = Math.min(...cv.map(c => c[1])), mx = Math.max(...cv.map(c => c[1]));
+      if(falta > 0.25){
+        const poucas = cv.filter(c => c[1] === mn).map(c => c[0]); poucas.forEach(hr => marcaH[hr] = 'f');
+        resumo = `<div class="card" style="border-left:5px solid #B4231A;margin-bottom:8px"><div style="font-weight:800;color:#B4231A;font-size:15px">❌ Não chega gente</div>
+          <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas: faltam <b>${rplN(falta)} h</b> (≈ ${ppl(falta/8)}).</div>
+          <div style="font-size:13px;margin-top:4px">Mais desajustado: <b>${grTxt(poucas)}</b>, só ${mn} pessoa${mn === 1 ? '' : 's'} a trabalhar. Se puder reforçar, é aí.</div></div>`;
+      } else {
+        const sobra = -falta, muitas = sobra >= 4 && mx > mn ? cv.filter(c => c[1] === mx).map(c => c[0]) : [];
+        muitas.forEach(hr => marcaH[hr] = 's');
+        resumo = `<div class="card" style="border-left:5px solid #2E7D32;margin-bottom:8px"><div style="font-weight:800;color:#2E7D32;font-size:15px">✅ Chega gente</div>
+          <div style="font-size:13px;margin-top:4px">Precisa de <b>${rplN(hn)} h</b> e tem <b>${rplN(pes.hEsc)} h</b> escaladas${sobra > 0.25 ? `: sobram <b>${rplN(sobra)} h</b> (≈ ${ppl(sobra/8)}), que vão para as listas no fim da noite` : ''}.</div>
+          ${muitas.length ? `<div style="font-size:13px;margin-top:4px">Mais folga: <b>${grTxt(muitas)}</b> (${mx} pessoas a trabalhar).</div>` : ''}
+          ${tarefasFalham ? `<div style="font-size:13px;margin-top:4px;color:#B4231A">⚠️ Mesmo assim há horas com problema: ver o aviso abaixo e as horas a vermelho.</div>` : ''}</div>`;
+      }
+    }
     if(li.length) alt = `<div class="card" style="border-left:4px solid var(--red,#B3261E);background:#FDECEA;margin-bottom:8px"><div style="font-weight:700;margin-bottom:4px">⚠️ Tarefas sem conclusão prevista</div>${li.map(x => `<div style="font-size:13px;margin:3px 0">• ${x}</div>`).join('')}</div>`;
   }
   const hs = sec === 'noite' ? RPL_NOITE_HS : [...new Set(blocos.flat().map(b => b.h))].sort((a, b) => a - b);
   const usados = new Set();
-  let h = alt + `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th${falha.has(hr) ? ' style="background:#D32F2F;color:#fff" title="falta gente / falha nesta hora"' : ''}>${rplHoraTxt(hr).toUpperCase()}${falha.has(hr) ? ' ⚠️' : ''}</th>`).join('')}</tr>`;
+  let h = resumo + alt + `<div class="card rpl-scroll"><table class="rpl-t rpl-plano rpl-mapa"><tr><th class="rpl-fix">Nome</th>${hs.map(hr => `<th${falha.has(hr) ? ' style="background:#D32F2F;color:#fff" title="falta gente / falha nesta hora"' : ''}>${rplHoraTxt(hr).toUpperCase()}${falha.has(hr) ? ' ⚠️' : ''}</th>`).join('')}</tr>`;
   pes.forEach((x, i) => {
     const clk = hr => `onclick="rplTrocar('${iso}','${sec}',${i},${hr})" style="cursor:pointer;`;
     h += `<tr><th class="rpl-fix">${rplE(x.e.nome.split(' ')[0])}<small>${x.c}</small></th>` + hs.map(hr => { const b = blocos[i].find(z => z.h === hr);
@@ -23160,6 +23182,9 @@ function rplPlanoTabela(iso, sec){
       const n1 = b.txt.replace(' (½ pausa)', '').split(' · ')[0], cor = RPL_COR[n1] || '#F7F7F7';
       return `<td ${clk(hr)}background:${cor};color:${rplCorTxt(cor)};${verm}${b.troca ? 'outline:2px dashed #E0A526;outline-offset:-3px;' : ''}">${rplE(b.txt.replace(' (½ pausa)', ' ½p'))}</td>`; }).join('') + '</tr>';
   });
+  // linha com o número de pessoas a trabalhar em cada hora (vermelho = mais desajustado; verde = mais folga)
+  h += `<tr><th class="rpl-fix">Pessoas</th>${hs.map(hr => { const c = blocos.filter(bl => bl.some(b => b.h === hr && !b.pausa)).length, m = marcaH[hr];
+    return `<td style="text-align:center;font-weight:800;${m === 'f' ? 'background:#D32F2F;color:#fff;' : m === 's' ? 'background:#C8E6C9;color:#1B5E20;' : 'color:var(--ink-soft);'}">${c}</td>`; }).join('')}</tr>`;
   h += '</table>';
   const banco = sec === 'fv' ? RPL_BANCO_FV : RPL_BANCO_LS;
   h += '<div class="rpl-leg">' + [...usados].sort(rplOrdTok).map(n => { const c = RPL_COR[n] || '#eee'; return `<span><b class="rpl-lb" style="background:${c};color:${rplCorTxt(c)}">${n}</b> ${rplE(banco[n] || RPL_EXTRA[n] || '')}</span>`; }).join('') + '</div>';
