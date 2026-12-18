@@ -22367,14 +22367,20 @@ function rplArrumar(n){ return n > 0 ? RPL_MIN(30) / 2 : 0; }
 const RPL_IGUAL = 1.585 + 0.271 + 0.106;
 // precificação NP + OPLS + CONG (2ª, 4ª, 5ª)
 const RPL_PRECO = [2.62, 0, 0.511, 1.533, 0, 0, 0];
+// a precificação de 2ª passa para a noite de 2ª; de dia fica só o report de preços (mín. 15 min); à 3ª de manhã, 30 min
+const RPL_PRECO_3 = 0.5;
+function rplPrecoDia(w){ return w === 0 ? 0.25 : w === 1 ? RPL_PRECO_3 : Math.max(0.25, RPL_PRECO[w] || 0); }
 const RPL_NOITE_FIM = {LA: 0.5, LV: 2};  // lista visível: 2 h, porque inclui repor os artigos
 // tarefas da noite sem número no Banco de Tarefas
 const RPL_EXTRA = {P:'Trazer paletes para a loja', LA:'Lista automática', LV:'Lista visível', RV:'Rotina de validades'};
 // plano da noite: 21h30 paletes (Teresa), 22h reunião MC, depois NP → lixo → arrumar → OPLS → lixo → arrumar → lista automática → lista visível → igualização
-function rplNoitePlano(pes, p){
+// 2ª à noite (véspera da campanha promocional): uma pessoa começa pela precificação, as outras seguem a ordem normal
+function rplNoitePlano(pes, p, w){
   const T = RPL_T, np = +p.np||0, op = +p.op||0;
   const fila = [['28', T.np*np], ['9', T.res*np], ['13', rplArrumar(np)], ['29', T.op*op], ['9', T.res*op], ['13', rplArrumar(op)], ['LA', RPL_NOITE_FIM.LA], ['LV', RPL_NOITE_FIM.LV], ['16', Infinity]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1]}));
   const sl = pes.map(() => ({}));
+  const pre = pes.map(() => 0);
+  if(w === 0 && pes.length){ let ip = pes.findIndex(x => x.t === 'Noite' && x.k[0] >= 22 && x.k[0] < 23); if(ip < 0) ip = pes.findIndex(x => x.t === 'Noite'); if(ip < 0) ip = 0; pre[ip] = Math.ceil(RPL_PRECO[0] * 4) / 4; }
   for(let t = 21; t < 31 - 1e-9; t += 0.25){
     pes.forEach((x, i) => {
       const [ini, fim, p1, p2] = x.k;
@@ -22382,6 +22388,7 @@ function rplNoitePlano(pes, p){
       if(p2 > p1 && t >= p1 - 1e-9 && t < p2 - 1e-9){ sl[i][t] = 'pausa'; return; }
       if(t < 22 - 1e-9){ sl[i][t] = 'P'; return; }
       if(t < 22.25 - 1e-9){ sl[i][t] = '2'; return; }
+      if(pre[i] > 1e-9){ sl[i][t] = '12'; pre[i] -= 0.25; return; }
       const c = fila[0]; sl[i][t] = c.tok; c.rem -= 0.25; if(c.rem <= 1e-9 && fila.length > 1) fila.shift();
     });
   }
@@ -22409,8 +22416,11 @@ function rplBlocosSlices(pes, sl, h0, h1){
 const RPL_DIA_T = {temp: RPL_MIN(8.16), osa: 0.5, bomdia: RPL_MIN(10), vidros: 0.5, verhig: 0.25, lista: 0.5, lixo: RPL_MIN(20) / 3, inv: RPL_MIN(60), valid: 1};
 function rplDiaPlano(pes, p, cam, sobra, w){
   const T = RPL_T, D = RPL_DIA_T, cg = +p.cg||0, op = +p.dop||0, np = +p.dnp||0;
-  const fila = [['28', (sobra['28'] || 0) + T.np*np, 0], ['29', sobra['29'] || 0, 0], ['12', Math.max(0.25, RPL_PRECO[w] || 0), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['1', D.bomdia * pes.length, 0], ['15', D.vidros, 0],
-    ['27', T.cg*cg, 10.25], ['29', T.op*op, 18.25]].filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1], desde: x[2]}));
+  // 3ª (dia de campanha promocional): quem entra às 6h começa por precificação, OSA, temperaturas, vidros e massiva OPLS que vem com a fruta
+  const L = w === 1
+    ? [['28', sobra['28'] || 0, 0], ['29', sobra['29'] || 0, 0], ['12', RPL_PRECO_3, 0], ['22', D.osa, 0], ['8', D.temp, 0], ['15', D.vidros, 0], ['29', T.op*op, 0], ['28', T.np*np, 0], ['1', D.bomdia * pes.length, 0], ['27', T.cg*cg, 10.25]]
+    : [['28', (sobra['28'] || 0) + T.np*np, 0], ['29', sobra['29'] || 0, 0], ['12', rplPrecoDia(w), 0], ['8', D.temp, 0], ['22', D.osa, 0], ['1', D.bomdia * pes.length, 0], ['15', D.vidros, 0], ['27', T.cg*cg, 10.25], ['29', T.op*op, 18.25]];
+  const fila = L.filter(x => x[1] > 0).map(x => ({tok: x[0], rem: x[1], desde: x[2]}));
   // eventos de hora marcada: [início, duração, tarefa, dar a quem sai mais tarde]
   const ev = [];
   for(let h = 8; h < 22; h++) ev.push([h, D.lista, 'LA', false]);
@@ -22445,6 +22455,7 @@ function rplNecessidades(p, w, cam = true){
   const noite = [
     ['P','Trazer paletes para a loja (21h30)', 0.5],
     ['2','Reunião Melhoria Contínua (22h00, 10 min/pessoa)', RPL_MIN(10)*2],
+    ['12','Precificação (2ª à noite, campanha promocional)', w === 0 ? RPL_PRECO[0] : 0],
     ['28','Reposição massiva NP', hNP],
     ['29','Reposição massiva OPLS (Frescos)', T.op*op],
     ['9','Tratamento de resíduos (depois de cada massiva)', T.res*(np+op)],
@@ -22456,7 +22467,7 @@ function rplNecessidades(p, w, cam = true){
   const D = RPL_DIA_T;
   const ab = [
     ['28','Massiva NP que vem com a fruta (+ o que sobrar da noite)', T.np*dnp],
-    ['12 · 8 · 22','Report de preços (precificação), temperaturas e OSA', Math.max(0.25, RPL_PRECO[w]) + D.temp + D.osa],
+    ['12 · 8 · 22','Report de preços (precificação), temperaturas e OSA', rplPrecoDia(w) + D.temp + D.osa],
     ['1 · 15','Reunião bom dia e vidros dos congelados', D.bomdia*2 + D.vidros],
     ['14','Receção do camião dos congelados (10h)', cam && cg > 0 ? T.rec + T.desc*cg : 0],
     ['27','Reposição massiva de congelados', T.cg*cg],
@@ -22922,7 +22933,7 @@ function rplPlanoPessoas(iso, sec){
     x.fim = Math.min(x.k[1], x.bl.length ? x.bl[x.bl.length-1].h + 1 : x.k[1]);
   });
   let sobra = null;
-  if(sec === 'noite'){ const nb = rplNoitePlano(out, p); sobra = nb.sobra; out.forEach((x, i) => { x.bl = nb[i]; if(x.bl.length){ x.ini = Math.max(x.k[0], 21); } }); }
+  if(sec === 'noite'){ const nb = rplNoitePlano(out, p, w); sobra = nb.sobra; out.forEach((x, i) => { x.bl = nb[i]; if(x.bl.length){ x.ini = Math.max(x.k[0], 21); } }); }
   if(sec === 'dia'){
     const ant = rplData(iso); ant.setDate(ant.getDate() - 1);
     let sb = {}; try{ const pn = rplPlanoPessoas(rplISO(ant), 'noite'); sb = (pn && pn.sobra) || {}; }catch(e){}
