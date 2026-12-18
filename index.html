@@ -868,7 +868,6 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn" onclick="selectMenu('painel-custos','Custos da Loja')"><span class="rp-nav-ic">💡</span><span><b>Custos da loja</b><small>luz, água, pessoal, economato</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('controlo-quebra','Controlo de Quebra')"><span class="rp-nav-ic">📉</span><span><b>Quebras</b><small>artigos, secções e motivos</small></span></button>
           <button class="rp-nav-btn hidden" onclick="selectMenu('inventario','Resultados de Inventário')"><span class="rp-nav-ic">📋</span><span><b>Inventário</b><small>registar resultados por secção e categoria</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('markdown','Ruturas')"><span class="rp-nav-ic">📭</span><span><b>Ruturas</b><small>stock teórico · artigos do sortido</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('area:vendasugestiva','Venda Sugestiva')"><span class="rp-nav-ic">🛍️</span><span><b>Venda Sugestiva</b><small>campanha da semana e operadoras</small></span></button>
           <button class="rp-nav-btn" onclick="rpAbrirAuditorias()" aria-expanded="false" id="rp-btn-aud"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>HACCP, SHT, RH, Ambiente, Controlo</small></span></button>
           <div id="rp-aud-lista" class="rp-pills" style="display:none;grid-column:1 / -1;flex-wrap:wrap;gap:8px;padding:10px;border:2px solid #12506B;border-radius:14px;background:#F2F7EC;">
@@ -959,10 +958,6 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
             <button class="h3s-tile" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')">
               <span class="h3s-ic">👥</span><span class="h3s-tile-tit">Recursos Humanos</span>
               <span class="h3s-tile-num" id="h3s-t-rh">—</span><span class="h3s-tile-sub">absentismo</span>
-            </button>
-            <button class="h3s-tile" onclick="selectMenu('markdown','Ruturas')">
-              <span class="h3s-ic">📭</span><span class="h3s-tile-tit">Ruturas</span>
-              <span class="h3s-tile-num" id="kpi-home-markdown">—</span><span class="h3s-tile-sub">artigos em rutura · stock teórico</span>
             </button>
             <button class="h3s-tile" onclick="abrirDetalheHome('validades')">
               <span class="h3s-ic">📋</span><span class="h3s-tile-tit">Gestão de Validades</span>
@@ -1984,7 +1979,6 @@ const MENU_GRUPOS = [
 
   {tipo:'grupo', label:'📉 Quebras', icon:'📉', itens:[
     {id:'controlo-quebra', icon:'📉', label:'Controlo de Quebra'},
-    {id:'markdown', icon:'📭', label:'Ruturas'},
   ]},
 
   {tipo:'grupo', label:'💰 Custos de Loja', icon:'💰', itens:[
@@ -3694,7 +3688,7 @@ let impResHTML = '';
 // depois de carregar, cada ficheiro tem um botão para abrir a área onde ficou (e enviar as mensagens dessa área)
 const _RH = ['formacoes', 'Banco de Horas, Horários e Formação', 'Recursos Humanos'];
 const IMP_DESTINO = {previsaopaletes: ['reposicao-plan', 'Reposição', 'Reposição'], vqano: ['painel-vendas', 'Vendas', 'Vendas'], controloanalitico: ['auditoria:HACCP', 'Auditoria HACCP', 'Auditoria HACCP'], newsletter: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], convocatorias: _RH, economato: ['painel-custos', 'Custos', 'Custos'], rutcausas: ['markdown', 'Ruturas', 'Ruturas'], descanso11: _RH, compliance: _RH, trocas: _RH, picagens: _RH, indrh: _RH, gozo: _RH, horarios: _RH, bancohoras: _RH, formacoes: _RH, dadospessoais: _RH, contactos: _RH,
-  automaticas: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], reposicao: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], ruturas: ['markdown', 'Ruturas', 'Ruturas'],
+  automaticas: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], reposicao: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'], ruturas: ['melhoria', 'Melhoria Contínua', 'Melhoria Contínua'],
   mapasproducao: ['controlo-quebra', 'Controlo de Quebra', 'Quebras'], validades: ['controlo-quebra', 'Controlo de Quebra', 'Quebras'],
   categorias: ['painel-vendas', 'Vendas', 'Vendas'], bomdia: ['painel-vendas', 'Vendas', 'Vendas'], resumo: ['painel-vendas', 'Vendas', 'Vendas'],
   vendasugestiva: ['area:vendasugestiva', 'Venda Sugestiva', 'Venda Sugestiva'], lflarea: ['area:lflarea', 'Loja vs Área', 'Loja vs Área'],
@@ -20000,6 +19994,7 @@ async function renderMelhoriaContinua(){
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
   const editavel = currentUser && souDona();
   let html = await mcReposicaoHtml();
+  try{ html += `<div class="section-title">📭 Ruturas de stock teórico</div>` + await rutHtml(); }catch(e){ console.error('ruturas', e); }
 
   try{ html += `<div class="section-title">🏅 Score da rotina de validades</div>` + await blocoScoreMC(); }catch(e){ console.error('score', e); }
   try{ html += `<div class="section-title">📰 Newsletter semanal</div>` + await blocoNewsletter(); }catch(e){ console.error('newsletter', e); }
@@ -21628,6 +21623,10 @@ async function segRedesenhar(){ const el = document.getElementById('seg-ruturas'
 async function renderRuturasScreen(){
   const content = document.getElementById('markdown-content');
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
+  content.innerHTML = await rutHtml();
+}
+// conteúdo das ruturas de stock teórico (agora dentro da Melhoria Contínua, separador «Ruturas»)
+async function rutHtml(){
   const dona = currentUser && souDona();
   let h = dona ? `<div class="card" style="margin-bottom:12px;"><input type="file" id="rut-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.eml" onchange="rutCarregar(this)"><button class="btn-primary" style="margin:0;background:#12506B;" onclick="document.getElementById('rut-fich').click()">📥 Carregar o KPI de Ruturas (stock teórico)</button><div id="rut-estado" style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;"></div></div>` : '';
   try{ const b = await blocoRuturas(), dU = (rutUltimaData || ''), hj = impISO(new Date());
@@ -21636,13 +21635,13 @@ async function renderRuturasScreen(){
     else h += b; }catch(e){ console.error('ruturas', e); h += `<div class="card">Não consegui ler as ruturas.</div>`; }
   try{ h += await blocoRuturasNoite(); }catch(e){ console.error('ruturas desta noite', e); }
   try{ h += `<div id="seg-ruturas">${await blocoSeguimentoRuturas()}</div>`; }catch(e){ console.error('seguimento ruturas', e); }
-  content.innerHTML = h;
+  return h;
 }
 async function rutCarregar(input){
   const f = input.files && input.files[0]; input.value = ''; if(!f || !soDona('carregar ficheiros')) return;
   const est = document.getElementById('rut-estado'); if(est) est.textContent = 'A ler…';
   try{ let fx = f; if(/\.eml$/i.test(f.name)){ const an = (await emlAnexos(f)).filter(a => /\.(xlsx|xlsm|xls)$/i.test(a.name)); if(!an.length) throw new Error('este email não traz o Excel das ruturas em anexo'); fx = an[0]; }
-    const msg = await impRuturas(XLSX.read(await fx.arrayBuffer(), {type:'array'}), fx.name); if(est) est.textContent = '✓ ' + msg; setTimeout(renderRuturasScreen, 900); }
+    const msg = await impRuturas(XLSX.read(await fx.arrayBuffer(), {type:'array'}), fx.name); if(est) est.textContent = '✓ ' + msg; setTimeout(() => { const ms = document.getElementById('markdown-screen'); if(ms && !ms.classList.contains('hidden')) renderRuturasScreen(); else renderMelhoriaContinua(); }, 900); }
   catch(e){ if(est) est.textContent = '✕ ' + (e && e.message || e); }
 }
 let rutUltimaData = '';
@@ -22909,7 +22908,12 @@ function rplDesenhar(){
 // paletes repostas por cada colaborador e automáticas (os mesmos dados da Melhoria Contínua)
 async function rplEquipaDesenhar(){
   const el = document.getElementById('rpl-equipa'); if(!el) return;
-  try{ const html = await mcReposicaoHtml(); el.innerHTML = '<div class="rpl-nota" style="margin:0 2px 8px">Paletes que cada colaborador repôs e reposições automáticas, a partir do ficheiro de reposições (carregado em «📥 Carregar relatórios» ou na Melhoria Contínua).</div>' + (html || '<div class="card rpl-nota">Ainda sem ficheiro de reposições carregado.</div>'); if(typeof mcOrganizarSeparadores === 'function') mcOrganizarSeparadores(el); }
+  try{ const html = await mcReposicaoHtml(); el.innerHTML = '<div class="rpl-nota" style="margin:0 2px 8px">Paletes que cada colaborador repôs e reposições automáticas, a partir do ficheiro de reposições (carregado em «📥 Carregar relatórios» ou na Melhoria Contínua).</div>' + (html || '<div class="card rpl-nota">Ainda sem ficheiro de reposições carregado.</div>'); if(typeof mcOrganizarSeparadores === 'function') mcOrganizarSeparadores(el);
+    const ficam = ['auto', 'massiva', 'visivel'];
+    el.querySelectorAll('.mc-sep-painel').forEach(d => { if(!ficam.includes(d.dataset.sep)) d.remove(); });
+    el.querySelectorAll('.mc-sep-barra button').forEach(b => { if(!ficam.includes(b.dataset.sep)) b.remove(); });
+    const prim = el.querySelector('.mc-sep-barra button'); if(prim && typeof mcMudarSep === 'function') mcMudarSep(prim.dataset.sep, true);
+    el.insertAdjacentHTML('beforeend', '<div class="rpl-nota" style="margin:8px 2px">As ruturas, o score e o resto ficam na Melhoria Contínua.</div>'); }
   catch(e){ el.innerHTML = `<div class="card">Erro: ${rplE(e.message || e)}</div>`; }
 }
 function rplSelMes(id, val, onch, lista){
