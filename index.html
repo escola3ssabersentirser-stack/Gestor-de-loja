@@ -16401,7 +16401,7 @@ const SUP_QUESTOES = {
   ]
 };
 
-const SUP_RESP = [['c', '✅', 'Conforme', '#12506B', '#E7F3EA'], ['p', '◐', 'Parcial', '#C77F12', '#FDF0D8'], ['l', '⚠️', 'Leve', '#C77F12', '#FDF0D8'], ['g', '❌', 'Grave', '#B4231A', '#FBE9E7'], ['na', 'N/A', 'Não aplicável', '#5B6570', '#F1F3F5']];
+const SUP_RESP = [['c', '✅', 'Conforme', '#12506B', '#E7F3EA'], ['p', '🟠', 'Parcial', '#C77F12', '#FDF0D8'], ['l', '⚠️', 'Leve', '#C77F12', '#FDF0D8'], ['g', '❌', 'Grave', '#B4231A', '#FBE9E7'], ['na', 'N/A', 'Não aplicável', '#5B6570', '#F1F3F5']];
 let supQSec = null;
 function supQResumo(D, sec){ const L = SUP_QUESTOES[sec] || []; let c = 0, nc = 0, na = 0; L.forEach(([id]) => { const r = D[id] && D[id].r; if(r === 'c') c++; else if(r === 'na') na++; else if(r) nc++; });
   return {c, nc, na, feitas: c + nc + na, total: L.length, pct: c + nc ? Math.round(c / (c + nc) * 100) : null}; }
