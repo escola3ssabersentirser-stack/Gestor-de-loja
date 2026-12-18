@@ -20000,7 +20000,7 @@ async function renderMelhoriaContinua(){
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
   const editavel = currentUser && souDona();
   let html = await mcReposicaoHtml();
-  try{ html += `<div class="section-title">📭 Ruturas de stock teórico</div>` + await rutHtml(); }catch(e){ console.error('ruturas', e); }
+  try{ html += await rutHtml(); }catch(e){ console.error('ruturas', e); }
 
   try{ html += `<div class="section-title">🏅 Score da rotina de validades</div>` + await blocoScoreMC(); }catch(e){ console.error('score', e); }
   try{ html += `<div class="section-title">📰 Newsletter semanal</div>` + await blocoNewsletter(); }catch(e){ console.error('newsletter', e); }
@@ -21235,19 +21235,6 @@ async function blocoRuturasReposicao(D){
       <div style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 6px;">Dias seguidos em rutura nos KPIs carregados até ${dm(dK)} · picagens na visível de ${dm(vIni)} a ${dm(vFim)}. A prateleira foi vista vazia várias vezes e o sistema continua a dizer rutura: contar, dar entrada ou corrigir o stock teórico.</div>
       ${crit.length ? crit.map(x => { const u = ultimo(x.pic); return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:12px;"><span><b>${rpEsc(x.artigo || x.artigo_cod)}</b><div style="font-size:10px;color:var(--ink-soft);">${rpEsc(x.artigo_cod)} · ${rpEsc(x.area || '')}${u ? ` · último picado a ${dm(u.data)}${u.numero ? ' por ' + rpEsc(nome(u.numero)) : ''}` : ''}</div></span><span style="text-align:right;white-space:nowrap;"><b style="color:#B4231A;">${x.dRut} dias</b><div style="font-size:10px;color:var(--ink-soft);">desde ${dm(x.dDesde)} · 👀 ${x.pic.length}×</div></span></div>`; }).join('') : '<div style="font-size:12px;color:var(--ink-soft);">Nenhum artigo nestas condições.</div>'}</details>`;
   }catch(e){ console.warn('ruturas >3 dias', e); }
-  // em rutura e não picados na visível
-  if(semVisivel.length){ const pv = {}; semVisivel.forEach(x => { const k = x.area || '—'; (pv[k] = pv[k] || []).push(x); });
-    h += `<details class="card"><summary style="cursor:pointer;font-weight:800;color:#C77F12;font-size:13px;">🙈 Em rutura e não picados na visível (${semVisivel.length} de ${tot})</summary><div style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 2px;">Ninguém passou a visível nestes artigos nos dias antes do KPI. Por divisão:</div>` +
-      Object.entries(pv).sort((a, b) => b[1].length - a[1].length).map(([d, a]) => `<div style="font-weight:800;font-size:12px;color:var(--navy);margin:8px 0 2px;">${rpEsc(d)} (${a.length})</div>` + a.map(x => `<div style="padding:4px 0 4px 8px;border-top:1px dashed var(--line);font-size:12px;"><b>${rpEsc(x.artigo || x.artigo_cod)}</b> <span style="font-size:10.5px;color:var(--ink-soft);">${x.artigo_cod}${x.pa ? ' · ' + rpEsc(x.pa) : ''}</span><div style="font-size:10.5px;color:var(--ink-soft);">${x.ma.length ? '🚚 palete ' + [...new Set(x.ma.map(y => y.data))].map(dm).join(', ') + ' · ' : ''}${x.au.length ? '🔁 ' + x.au.length + '× na lista automática' : '🔁 não saiu na automática'}</div></div>`).join('')).join('') + `</details>`; }
-  // o que as listas do mês mostram (todas as ruturas e faltas de stock, não só as do KPI)
-  const ssMes = l.filter(x => (/autom/i.test(x.tipo || '') && !(Number(x.reposicao) > 0)) || /sem stock/i.test(x.tipo || ''));
-  const viRut = l.filter(x => /vis[ií]vel/i.test(x.tipo || '') && x.rutura);
-  const kpi = new Set(rut.map(r => String(r.artigo_cod).replace(/^0+/, '')));
-  const top = {}; [...ssMes, ...viRut].forEach(x => { const k = String(x.material).replace(/^0+/, ''); (top[k] = top[k] || {k, a: x.artigo, ss: 0, vr: 0, d: ''}); if(viRut.includes(x)) top[k].vr++; else top[k].ss++; if(x.data > top[k].d) top[k].d = x.data; });
-  const lt = Object.values(top).sort((a, b) => (b.ss + b.vr) - (a.ss + a.vr)).slice(0, 15);
-  h += `<details class="card"><summary style="cursor:pointer;font-weight:800;color:var(--navy);font-size:13px;">📋 Artigos que mais falham nas listas destes dias (${Object.keys(top).length})</summary>
-    <div style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 6px;">${ssMes.length} vezes sem stock nas listas · ${viRut.length} prateleiras vazias na visível. Os 15 com mais falhas:</div>
-    ${lt.map((x, i) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:12px;"><span><b>${i + 1}.</b> ${rpEsc(x.a || x.k)}${kpi.has(x.k) ? ' <span style="font-size:10px;font-weight:800;color:#fff;background:#B4231A;border-radius:6px;padding:1px 5px;">em rutura</span>' : ''}<div style="font-size:10.5px;color:var(--ink-soft);">último a ${dm(x.d)}</div></span><span style="text-align:right;font-size:11.5px;white-space:nowrap;">${x.ss ? `📦 ${x.ss}×` : ''} ${x.vr ? `👀 ${x.vr}×` : ''}</span></div>`).join('')}</details>`;
   return h;
 }
 
@@ -21641,7 +21628,7 @@ async function renderRuturasScreen(){
 // conteúdo das ruturas de stock teórico (agora dentro da Melhoria Contínua, separador «Ruturas»)
 async function rutHtml(){
   const dona = currentUser && souDona();
-  let h = dona ? `<div class="card" style="margin-bottom:12px;"><input type="file" id="rut-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.eml" onchange="rutCarregar(this)"><button class="btn-primary" style="margin:0;background:#12506B;" onclick="document.getElementById('rut-fich').click()">📥 Carregar o KPI de Ruturas (stock teórico)</button><div id="rut-estado" style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;"></div></div>` : '';
+  let h = '';
   try{ const b = await blocoRuturas(), dU = (rutUltimaData || ''), hj = impISO(new Date());
     if(dU && dU !== hj) h += `<div class="card" style="border-left:5px solid #B4231A;background:#FDF3F2;"><b style="color:#B4231A;font-size:14px;">⚠ Ainda não há ruturas de hoje (${impDDMM(hj)})</b><div style="font-size:12.5px;margin-top:4px;">O último relatório carregado é de <b>${new Date(dU + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b>. Carregue o KPI Rupturas de hoje${dona ? ' no botão acima ou nos ficheiros do dia' : ''}.</div></div>
       <details class="card" style="padding:6px 12px;"><summary style="cursor:pointer;padding:6px 0;font-size:13px;font-weight:700;color:var(--ink-soft);">Ver o último relatório (${impDDMM(dU)})</summary>${b}</details>`;
@@ -21707,7 +21694,6 @@ async function blocoRuturas(){
     return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 34px 44px;gap:8px;align-items:center;margin:6px 0;font-size:12.5px;"><div><div>${rpEsc(a)}</div><div style="height:8px;border-radius:5px;background:var(--line);margin-top:3px;overflow:hidden;"><div style="height:100%;width:${(c / max * 100).toFixed(1)}%;background:var(--red);"></div></div></div><b style="text-align:right;">${c}</b><span style="font-size:11px;text-align:right;color:${d > 0 ? 'var(--red)' : d < 0 ? 'var(--green)' : 'var(--ink-soft)'};">${d == null ? '' : (d > 0 ? '▲' + d : d < 0 ? '▼' + (-d) : '=')}</span></div>`; }).join('') + `</div>`;
   // por PA
   const pas = conta(D.hoje, 'pa').sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  h += `<div class="card"><h3 style="margin-bottom:6px;">Por PA</h3><div style="display:flex;flex-wrap:wrap;gap:6px;">${pas.map(([p, c]) => `<span style="background:${p === 'P1' ? '#FBE3DE' : 'var(--bg-soft,#F6F4EF)'};border-radius:8px;padding:5px 10px;font-size:12.5px;"><b>${rpEsc(p)}</b> · ${c}</span>`).join('')}</div></div>`;
   // evolução
   if(D.datas.length > 1){
     const ds = D.datas.slice(0, 20).reverse(), tot = ds.map(d => D.rows.filter(r => r.data === d).length), mx = Math.max(...tot, 1);
