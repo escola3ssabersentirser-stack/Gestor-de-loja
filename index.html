@@ -23039,7 +23039,8 @@ function rplPlanoTabela(iso, sec){
     const n = rplNecessidades(p, w, rplCam(iso)), hn = sec === 'noite' ? n.hNoite : n.hLS, falta = hn - pes.hEsc;
     const banco = RPL_BANCO_LS, nomeT = t => t + ' ' + (banco[t] || RPL_EXTRA[t] || '');
     const li = [];
-    if(falta > 0.25) li.push(`<b>Falta gente:</b> são precisas ${rplN(hn)} h e há ${rplN(pes.hEsc)} h escaladas (faltam ${rplN(falta)} h ≈ ${rplN(falta/8)} pessoa${falta/8 >= 1.5 ? 's' : ''}).`);
+    if(falta >= 4) li.push(`<b>Falta gente:</b> são precisas ${rplN(hn)} h e há ${rplN(pes.hEsc)} h escaladas (faltam ${rplN(falta)} h ≈ ${rplN(falta/8)} pessoa${falta/8 >= 1.5 ? 's' : ''}).`);
+    else if(falta > 0.25) li.push(`<b>Faltam ${rplN(falta)} h</b> no total do turno (são precisas ${rplN(hn)} h e há ${rplN(pes.hEsc)} h escaladas): não chega a meia pessoa, por isso não se marca nenhuma hora.`);
     const ag = {}, ah = {};
     (pes.alertas || []).forEach(a => { if(a.hora != null){ (ah[a.tok] = ah[a.tok] || []).push(a.hora); falha.add(Math.floor(a.hora)); } else ag[a.tok] = (ag[a.tok] || 0) + a.h; });
     // horas sem ninguém a trabalhar no turno
@@ -23051,8 +23052,8 @@ function rplPlanoTabela(iso, sec){
     Object.entries(ag).forEach(([t, hh]) => { li.push(`<b>${rplE(nomeT(t))}</b>: não acaba até às ${fimT} — ficam ${rplN(hh)} h por fazer.${t === '5' ? ' O inventário mensal tem de estar feito até dia 10: o que sobrar passa para a manhã seguinte (a partir das 4h com a Rita em E82, ou às 5h) ou marque-o noutra noite.' : ''}`); });
     Object.entries(ah).forEach(([t, hs]) => li.push(`<b>${rplE(nomeT(t))}</b> às ${hs.map(rplHM).join(', ')}: ninguém livre para a fazer.`));
     if(Object.keys(ag).length) falha.add(h1 - 1);
-    // falta gente: assinala as horas com menos pessoas a trabalhar (onde a falta se sente)
-    if(falta > 0.25){
+    // falta gente: só assinala horas quando falta pelo menos meia pessoa (4 h); com menos, o aviso fica só no texto
+    if(falta >= 4){
       const cnt = []; for(let hr = h0; hr < h1; hr++) cnt.push([hr, blocos.filter(bl => bl.some(b => b.h === hr && !b.pausa)).length]);
       const mn = Math.min(...cnt.map(c => c[1])), poucas = cnt.filter(c => c[1] === mn).map(c => c[0]);
       poucas.forEach(hr => falha.add(hr));
