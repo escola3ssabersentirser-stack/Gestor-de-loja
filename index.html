@@ -1956,7 +1956,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='2026-12-15-secoes-bacalhau-takeaway';
+const APP_V='202612191244';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15969,6 +15969,131 @@ function horInfo(code, C){
   if(!x) return {t: c === 'FO' ? 'Folga' : /^FE|^FER/.test(c) ? 'Férias' : c === 'F' ? 'Feriado/Falta' : c === 'A' ? 'Ausente' : c, folga: true, cod: c};
   return {t: `${x.entrada}–${x.saida}`, ent: x.entrada, sai: x.saida, pausa: x.pausa_ini ? `${x.pausa_ini}–${x.pausa_fim}` : '', ab: x.entrada <= '07:00', fe: x.saida >= '20:00', cod: c};
 }
+
+// ===== Pedidos para refazer horários (só o gestor de loja pede e envia) =====
+let horPedCache = null;
+async function horPedidosBloco(mes){
+  let P = [];
+  try{ P = await sb('loja_pedidos_horario?select=*&order=criado_em.desc&limit=40'); }catch(e){ P = []; }
+  horPedCache = P;
+  const pend = P.filter(x => x.estado !== 'Refeito'), feitos = P.filter(x => x.estado === 'Refeito').slice(0, 5);
+  const nomeMes = m => { try{ return new Date(m + '-15T12:00:00').toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'}); }catch(e){ return m; } };
+  const dt = d => d ? new Date(d).toLocaleDateString('pt-PT', {day: '2-digit', month: '2-digit'}) : '';
+  const linha = x => `<div style="padding:8px 0;border-top:1px solid var(--line);">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><div style="font-size:13.5px;"><b>${rpEsc(x.secao)}</b> · ${rpEsc(nomeMes(x.mes))}<br><small style="color:var(--ink-soft);">Para ${rpEsc(x.para_nome || '—')} · pedido a ${dt(x.criado_em)}${x.prazo ? ' · prazo ' + dt(x.prazo + 'T12:00:00') : ''}</small></div>
+    <span style="white-space:nowrap;font-size:11.5px;font-weight:800;border-radius:8px;padding:2px 8px;${x.estado === 'Refeito' ? 'background:#E3F2E8;color:#1F7A4D;' : 'background:#FDECEA;color:#B4231A;'}">${x.estado === 'Refeito' ? '✓ Refeito ' + dt(x.refeito_em) : '⏳ Por refazer'}</span></div>
+    ${(x.motivos || []).length ? `<ul style="margin:4px 0 0 18px;padding:0;font-size:12.5px;">${x.motivos.map(m => `<li>${rpEsc(m)}</li>`).join('')}</ul>` : ''}${x.texto ? `<div style="font-size:12.5px;margin-top:3px;font-style:italic;">${rpEsc(x.texto)}</div>` : ''}
+    ${souDona() && x.estado !== 'Refeito' ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;"><button class="econ-btn" style="margin:0;" onclick="horPedEstado(${x.id},'Refeito')">✅ Já está refeito</button><button class="econ-btn" style="margin:0;" onclick="horPedEnviar(${x.id})">📲 Reenviar</button><button class="econ-btn" style="margin:0;" onclick="horPedApagar(${x.id})">🗑️ Apagar</button></div>` : ''}</div>`;
+  return `<div class="section-title">🔁 Pedidos para refazer horários</div><div class="card" style="padding:8px 12px;">
+    ${souDona() ? `<button class="econ-btn" style="margin:0 0 4px;width:100%;font-weight:800;" onclick="horPedNovo('${mes}')">🔁 Pedir para refazer um horário</button>` : ''}
+    ${pend.length ? pend.map(linha).join('') : `<div style="font-size:12.5px;color:var(--ink-soft);padding:6px 0;">Não há horários por refazer.</div>`}
+    ${feitos.length ? `<details style="margin-top:4px;"><summary style="cursor:pointer;font-size:12.5px;color:var(--ink-soft);">Últimos refeitos (${feitos.length})</summary>${feitos.map(linha).join('')}</details>` : ''}</div>`;
+}
+// problemas encontrados no horário da secção (abertura, fecho, fins de semana, domingos)
+async function horPedProblemas(mes, secao){
+  const [L, CC] = await Promise.all([sb(`loja_horario_mes?mes=eq.${mes}&secao=eq.${encodeURIComponent(secao)}&select=numero,nome,secao,dias`).catch(() => []), sb('loja_horario_codigos?select=*').catch(() => [])]);
+  const C = {}; (CC || []).forEach(c => C[c.codigo] = c);
+  if(!(L || []).length) return [];
+  const [a, m] = mes.split('-').map(Number), nd = new Date(a, m, 0).getDate();
+  const limAb = /take|pronto|restaura/i.test(secao) ? '09:00' : '07:00';
+  const semAb = [], semFe = [];
+  for(let d = 1; d <= nd; d++){
+    const I = L.map(x => horInfo((x.dias || {})[d], C)).filter(i => !i.folga);
+    if(!I.length) continue;
+    if(!I.some(i => i.ent && i.ent <= limAb)) semAb.push(d);
+    if(!I.some(i => i.fe || (i.sai && i.ent && i.sai < i.ent))) semFe.push(d);
+  }
+  const out = [];
+  if(semAb.length) out.push(`Dias sem ninguém na abertura: ${semAb.join(', ')}`);
+  if(semFe.length) out.push(`Dias sem ninguém no fecho: ${semFe.join(', ')}`);
+  const semFds = [], semDom = [];
+  L.forEach(x => { let fds = 0, dom = 0;
+    for(let d = 1; d <= nd; d++){ const w = new Date(a, m - 1, d).getDay();
+      if(w === 0){ if(horInfo((x.dias || {})[d], C).folga) dom++; }
+      if(w === 6 && d < nd && horInfo((x.dias || {})[d], C).folga && horInfo((x.dias || {})[d + 1], C).folga) fds++; }
+    if(!fds) semFds.push(x.nome); if(!dom) semDom.push(x.nome); });
+  if(semFds.length) out.push(`Sem nenhum fim de semana de folga: ${semFds.join(', ')}`);
+  if(semDom.length) out.push(`Sem nenhum domingo de folga: ${semDom.join(', ')}`);
+  return out;
+}
+const HOR_PED_MOTIVOS = ['Folgas ou férias não batem com o mapa de férias', 'Formação marcada em turno da noite', 'Horas a mais ou a menos face ao contrato', 'Trocas de horário aprovadas não estão no horário', 'Falta cobertura nas horas de mais clientes'];
+async function horPedNovo(mes){
+  if(!soDona('pedir para refazer horários')) return;
+  const meses = []; for(let i = -1; i <= 3; i++) meses.push(rplSomaMes(mes, i));
+  let secs = [];
+  try{ secs = [...new Set((await sb(`loja_horario_mes?mes=eq.${mes}&select=secao`)).map(x => x.secao).filter(Boolean))].sort(); }catch(e){}
+  if(!secs.length) secs = ['Livre Serviço', 'Frente de Loja', 'Talho', 'Peixaria', 'Frutas/Vegetais', 'Padaria', 'Take-Away', 'Charcutaria'];
+  let cols = [];
+  try{ cols = await sb('loja_colaboradores?select=nome,numero_pessoal,secao,cargo,telefone&order=nome'); }catch(e){}
+  const resp = cols.filter(c => /respons|chefe|gerent|adjunt/i.test(c.cargo || ''));
+  const ov = document.createElement('div'); ov.id = 'horPedOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,20,40,.55);display:flex;align-items:center;justify-content:center;padding:10px;';
+  const nm = m => new Date(m + '-15T12:00:00').toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'});
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:min(560px,100%);max-height:94vh;overflow:auto;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3);">
+    <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:17px;">🔁 Pedir para refazer horário</b><button class="econ-btn" style="margin:0;" onclick="document.getElementById('horPedOv').remove()">✕</button></div>
+    <label style="display:block;margin-top:10px;font-size:13px;font-weight:700;">Mês<select id="hpMes" style="width:100%;margin-top:3px;">${meses.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${nm(m)}</option>`).join('')}</select></label>
+    <label style="display:block;margin-top:8px;font-size:13px;font-weight:700;">Secção<select id="hpSec" style="width:100%;margin-top:3px;">${secs.map(x => `<option>${rpEsc(x)}</option>`).join('')}</select></label>
+    <label style="display:block;margin-top:8px;font-size:13px;font-weight:700;">Para quem<select id="hpPara" style="width:100%;margin-top:3px;"></select></label>
+    <div style="margin-top:10px;font-size:13px;font-weight:700;">O que está mal</div>
+    <div id="hpAuto" style="font-size:12.5px;color:var(--ink-soft);margin-top:3px;">A verificar o horário…</div>
+    <div id="hpFixos">${HOR_PED_MOTIVOS.map((t, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:5px;font-weight:400;"><input type="checkbox" class="hpM" value="${rpEsc(t)}" style="width:20px;height:20px;flex:none;margin:0;">${rpEsc(t)}</label>`).join('')}</div>
+    <label style="display:block;margin-top:8px;font-size:13px;font-weight:700;">Mais alguma coisa<textarea id="hpTxt" rows="3" style="width:100%;margin-top:3px;" placeholder="Ex.: a Andreia está de férias de 4 a 8"></textarea></label>
+    <label style="display:block;margin-top:8px;font-size:13px;font-weight:700;">Prazo para refazer<input id="hpPrazo" type="date" style="width:100%;margin-top:3px;"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;"><button class="econ-btn" style="margin:0;" onclick="horPedGuardar(false)">💾 Só guardar</button><button class="econ-btn" style="margin:0;background:#1F7A4D;border-color:#1F7A4D;color:#fff;font-weight:800;" onclick="horPedGuardar(true)">📲 Guardar e enviar</button></div></div>`;
+  document.body.appendChild(ov);
+  const d = new Date(); d.setDate(d.getDate() + 3); ov.querySelector('#hpPrazo').value = impISO(d);
+  const encher = async () => {
+    const sec = ov.querySelector('#hpSec').value, m = ov.querySelector('#hpMes').value;
+    const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const daSec = resp.filter(c => norm(c.secao).slice(0, 5) === norm(sec).slice(0, 5) || norm(c.cargo).includes(norm(sec).split(/[\s\/-]/)[0]));
+    const lista = [...daSec, ...resp.filter(c => !daSec.includes(c))];
+    ov.querySelector('#hpPara').innerHTML = lista.map(c => `<option value="${rpEsc(c.numero_pessoal)}">${rpEsc(c.nome)} – ${rpEsc(c.cargo || '')}</option>`).join('') || '<option value="">(sem responsáveis)</option>';
+    const box = ov.querySelector('#hpAuto'); box.textContent = 'A verificar o horário…';
+    const P = await horPedProblemas(m, sec);
+    box.innerHTML = P.length ? P.map(t => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:5px;color:#B4231A;font-weight:700;"><input type="checkbox" class="hpM" value="${rpEsc(t)}" checked style="width:20px;height:20px;flex:none;margin:0;">${rpEsc(t)}</label>`).join('') + '<div style="font-size:11.5px;margin-top:3px;">Encontrado pela app no horário carregado. Desmarque o que não interessa.</div>' : (/A verificar/.test(box.textContent) ? '<div>✓ A app não encontrou falhas de abertura, fecho ou folgas neste horário. Marque em baixo o que está mal.</div>' : '');
+  };
+  ov.querySelector('#hpSec').onchange = encher; ov.querySelector('#hpMes').onchange = encher;
+  window._hpCols = cols; encher();
+}
+function horPedMsg(x){
+  const nm = new Date(x.mes + '-15T12:00:00').toLocaleDateString('pt-PT', {month: 'long', year: 'numeric'});
+  const pn = String(x.para_nome || '').split(' ')[0];
+  return `Olá ${pn}, o horário de ${x.secao} de ${nm} precisa de ser refeito:\n${(x.motivos || []).map(m => '• ' + m).join('\n')}${x.texto ? '\n• ' + x.texto : ''}${x.prazo ? `\n\nPrazo: ${new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-PT', {day: '2-digit', month: '2-digit'})}.` : ''}\n\nQuando estiver refeito, carregue o horário novo e avise-me. Obrigada.\nConceição`;
+}
+function horPedWhats(x){
+  const c = (window._hpCols || []).find(c => String(c.numero_pessoal) === String(x.para_numero));
+  let t = String((c && c.telefone) || '').replace(/\D/g, ''); if(t.length === 9) t = '351' + t;
+  const msg = horPedMsg(x);
+  if(t) window.open('https://wa.me/' + t + '?text=' + encodeURIComponent(msg), '_blank');
+  else { try{ navigator.clipboard.writeText(msg); }catch(e){} alert('Esta pessoa não tem telemóvel na ficha. A mensagem foi copiada: cole-a onde quiser.'); }
+}
+async function horPedGuardar(enviar){
+  if(!soDona('pedir para refazer horários')) return;
+  const ov = document.getElementById('horPedOv'); if(!ov) return;
+  const sel = ov.querySelector('#hpPara'), op = sel.options[sel.selectedIndex];
+  const x = {mes: ov.querySelector('#hpMes').value, secao: ov.querySelector('#hpSec').value, para_numero: sel.value || null, para_nome: op ? op.textContent.split(' – ')[0] : '', motivos: [...ov.querySelectorAll('.hpM:checked')].map(i => i.value), texto: ov.querySelector('#hpTxt').value.trim() || null, prazo: ov.querySelector('#hpPrazo').value || null, estado: 'Pendente'};
+  if(!x.motivos.length && !x.texto){ alert('Marque ou escreva o que está mal no horário.'); return; }
+  try{ await sb('loja_pedidos_horario', {method: 'POST', body: JSON.stringify(x), prefer: 'return=minimal'}); }catch(e){ alert('Não foi possível guardar: ' + e.message); return; }
+  if(enviar) horPedWhats(x);
+  ov.remove(); renderSupervisao();
+}
+async function horPedEnviar(id){
+  if(!soDona('enviar mensagens')) return;
+  const x = (horPedCache || []).find(p => p.id === id); if(!x) return;
+  if(!window._hpCols){ try{ window._hpCols = await sb('loja_colaboradores?select=nome,numero_pessoal,telefone'); }catch(e){ window._hpCols = []; } }
+  horPedWhats(x);
+}
+async function horPedEstado(id, est){
+  if(!soDona('marcar o horário como refeito')) return;
+  try{ await sb('loja_pedidos_horario?id=eq.' + id, {method: 'PATCH', body: JSON.stringify({estado: est, refeito_em: est === 'Refeito' ? new Date().toISOString() : null}), prefer: 'return=minimal'}); }catch(e){ alert('Não foi possível guardar.'); return; }
+  renderSupervisao();
+}
+async function horPedApagar(id){
+  if(!soDona('apagar pedidos')) return;
+  if(!confirm('Apagar este pedido?')) return;
+  try{ await sb('loja_pedidos_horario?id=eq.' + id, {method: 'DELETE', prefer: 'return=minimal'}); }catch(e){ alert('Não foi possível apagar.'); return; }
+  renderSupervisao();
+}
 async function horBlocoEquipa(){
   const hoje = impISO(new Date()); if(!horDiaVer) horDiaVer = hoje;
   const mes = horDiaVer.slice(0, 7), dia = Number(horDiaVer.slice(8));
@@ -15980,6 +16105,7 @@ async function horBlocoEquipa(){
       <button class="econ-btn" style="margin:0;" onclick="horDiaVer='${mudar(-1)}';renderSupervisao()">‹</button>
       <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b>${horDiaVer === hoje ? '<div style="font-size:11.5px;color:#12506B;font-weight:700;">hoje</div>' : `<div><a href="#" onclick="event.preventDefault();horDiaVer=null;renderSupervisao()" style="font-size:11.5px;">voltar a hoje</a></div>`}</div>
       <button class="econ-btn" style="margin:0;" onclick="horDiaVer='${mudar(1)}';renderSupervisao()">›</button></div></div>`;
+  h += await horPedidosBloco(mes);
   if(!(L || []).length) return h + `<div class="card" style="font-size:13px;color:var(--ink-soft);">Ainda não há horário carregado para este mês. Carregue o Excel do horário (folhas «Plano» e «Horário») nos ficheiros do dia, no início da app.</div>`;
   const ger = L.filter(x => /direc|ger[êe]n/i.test(x.secao || '')), resto = L.filter(x => !ger.includes(x));
   const linhaP = x => { const i = horInfo((x.dias || {})[dia], C);
