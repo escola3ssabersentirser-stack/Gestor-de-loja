@@ -735,6 +735,25 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .rp-kpi .rp-chip{font-size:11px;padding:2px 7px;}
 .rp-kpi-sub{font-size:10.5px;color:var(--ink-soft);font-weight:600;}
 @media (min-width:700px){ .rp-mes2-num{font-size:48px;} .rp-kpi-num{font-size:24px;} }
+.rp-topo{gap:10px !important;}
+.rp-topo .rp-datas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px;}
+.rp-topo .rp-data{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:10px;font-size:11px;text-align:center;position:relative;}
+.rp-topo .rp-data i{display:none;}
+.rp-topo .rp-data b{font-size:12px;}
+.rp-topo .rp-data small{font-size:11px;font-weight:600;opacity:.9;}
+.rp-grelha{flex-shrink:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid #EEF1EC;padding-top:12px;}
+.rp-tile{min-height:108px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1.5px solid #D5DEE5;background:#F6F8FA;color:#12506B;border-radius:16px;font-family:inherit;cursor:pointer;padding:6px 4px;text-align:center;min-width:0;}
+.rp-tile-ic{font-size:28px;line-height:1.1;}
+.rp-tile b{font-size:13.5px;line-height:1.15;}
+.rp-tile small{font-size:11px;color:var(--ink-soft);font-weight:600;line-height:1.2;}
+.rp-tile-volta{background:#12506B;border-color:#12506B;color:#fff;}
+.rp-tile-volta small{color:#D6E4EE;}
+.rp-tile-lem.tem{background:#FDF0D8;border-color:#F0D49A;color:#5A3A00;}
+.rp-tile-lem.tem small{color:#7A4A00;font-weight:800;}
+.rp-extra #colar-caixa{margin-top:4px;}
+.rp-extra .rp-estado{text-align:left;font-size:12px;font-weight:500;color:var(--ink-soft);min-height:0;}
+.rp-extra .rp-estado:empty{display:none;}
+@media (min-width:700px){ .rp-grelha{grid-template-columns:repeat(6,minmax(0,1fr));} }
 .rp-acoes .rp-estado{text-align:left;font-size:12px;font-weight:500;color:var(--ink-soft);min-height:0;}
 .rp-areas{display:none;position:fixed;inset:0;z-index:900;background:rgba(10,20,14,.5);align-items:flex-end;justify-content:center;}
 .rp-areas.aberto{display:flex;}
@@ -2670,9 +2689,9 @@ async function renderDatasDados(){
   const ontem = impMenosUmDia(impISO(new Date()));
   const itens = [['resumo','Resumo'],['bomdia','Bom Dia'],['ruturas','Ruturas'],['categorias','Categorias']];
   box.innerHTML = itens.map(([k,nome]) => {
-    if(!d[k]) return `<span class="rp-data falta">${nome}: sem dados</span>`;
+    if(!d[k]) return `<span class="rp-data falta"><i></i><b>${nome}</b><small>sem dados</small></span>`;
     const atrasado = d[k] < ontem;
-    return `<span class="rp-data ${atrasado ? 'atrasado' : 'ok'}">${atrasado ? '⚠' : '✓'} ${nome}: até ${impDDMM(d[k])}${atrasado ? ' (desatualizado)' : ''}</span>`;
+    return `<span class="rp-data ${atrasado ? 'atrasado' : 'ok'}" title="${atrasado ? 'desatualizado' : 'em dia'}"><i></i><b>${nome}</b><small>${atrasado ? '⚠ ' : ''}até ${impDDMM(d[k])}</small></span>`;
   }).join('');
 }
 // o mês em curso (Bom Dia, mais recente) também atualiza a linha desse mês no quadro mês a mês
@@ -2746,19 +2765,21 @@ function renderPainelResumo(){
       <div class="rp-sub">Loja 747 · Viana do Castelo – Portuzelo${rpDadosAte(r) ? ' · dados até ' + rpEsc(rpDadosAte(r)) : ''}</div>
       <div id="rp-datas" class="rp-datas"></div>
     </div>
-    <div class="rp-acoes">
-      <button class="rp-volta" onclick="abrirVoltaHoje()"><span class="rp-volta-ic">🚶</span><span class="rp-volta-txt"><b>Volta à loja</b><small id="rp-volta-estado">volta de hoje</small></span><span class="rp-volta-seta">›</span></button>
-      <button class="rp-atalho" onclick="selectMenu('horarios-sec','Horários')"><span>🗓️</span>Horários</button>
-      <button class="rp-atalho" onclick="selectMenu('manuais','Manuais')"><span>📚</span>Manuais</button>
-      ${souDona() ? `<details class="rp-dados"><summary>📥 Atualizar dados <small>carregar relatórios · colar texto</small></summary><div class="rp-dados-in">
-      <button class="h3s-pill" onclick="escolherFicheirosDia()">📥 Carregar relatórios</button>
-      <button class="h3s-pill claro" onclick="colarAbrir()">📋 Colar texto</button>
+    <div class="rp-grelha">
+      <button class="rp-tile rp-tile-volta" onclick="abrirVoltaHoje()"><span class="rp-tile-ic">🚶</span><b>Volta à loja</b><small id="rp-volta-estado">hoje</small></button>
+      <button class="rp-tile" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-tile-ic">🗓️</span><b>Horários</b><small>equipas</small></button>
+      <button class="rp-tile" onclick="selectMenu('manuais','Manuais')"><span class="rp-tile-ic">📚</span><b>Manuais</b><small>instruções</small></button>
+      ${currentUser && ['gestora','area','responsavel'].includes(currentUser.role) ? `<button class="rp-tile rp-tile-lem" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-tile-ic">🔔</span><b>Lembretes</b><small id="rp-lem-n">…</small></button>` : ''}
+      ${souDona() ? `<button class="rp-tile" onclick="escolherFicheirosDia()"><span class="rp-tile-ic">📥</span><b>Relatórios</b><small>carregar</small></button>
+      <button class="rp-tile" onclick="colarAbrir()"><span class="rp-tile-ic">📋</span><b>Colar texto</b><small>email</small></button>` : ''}
+    </div>
+    ${souDona() ? `<div class="rp-extra">
       <div id="colar-caixa" style="display:none;width:100%;margin-top:8px;"><textarea id="colar-texto" rows="6" style="width:100%;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid #D5DDD2;font-size:13px;" placeholder="Copie o texto do email (ex.: resultado do atendimento — Voz do Cliente) e cole aqui"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px;"><button class="btn-primary" style="margin:0;flex:1;background:#12506B;" onclick="colarLer()">Ler e guardar</button><button class="econ-btn" style="margin:0;" onclick="colarAbrir(false)">Fechar</button></div>
         <div id="colar-estado" style="font-size:12.5px;margin-top:6px;"></div></div>
       <input type="file" id="rp-input-ficheiro" accept=".xlsx,.xlsm,.xls,.csv,.pdf,.docx,.txt,.eml,image/*" multiple class="hidden" onchange="importarFicheirosDia(this)">
-      <div id="rp-estado" class="rp-estado">Pode escolher vários ficheiros de uma vez (Excel, PDF ou Word): a app põe cada um no sítio certo.</div></div></details>` : ''}
-    </div>
+      <div id="rp-estado" class="rp-estado"></div>
+    </div>` : ''}
   </div>
   <div id="rp-avisos-curtos"></div>
   <div id="rp-lembretes"></div>
@@ -5477,6 +5498,7 @@ async function renderFaixaLembretes(){
     const d = await carregarLembretes(); const n = lemContagem(d);
     const segunda = new Date().getDay() === 1;
     const anosHoje = d.anos.filter(a => a.faltam === 0);
+    const tl = document.getElementById('rp-lem-n'); if(tl){ tl.textContent = n ? n + ' por ver' : 'nada pendente'; tl.parentElement.classList.toggle('tem', !!n); box.innerHTML = ''; return; }
     box.innerHTML = n ? `<button class="rp-lem" onclick="selectMenu('lembretes','Lembretes')">🔔 <b>${n} lembrete${n>1?'s':''}</b> <span>${[
       (d.pedidos||[]).length ? '🔑 ' + d.pedidos.length + ' pedido(s) de acesso de convidado' : '',
       [1,4].includes(new Date().getDay()) ? '🗓️ hoje há reunião semanal (ata já preenchida)' : '',
@@ -16104,7 +16126,7 @@ async function voltaHomeEstado(){
   const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
   let ok = 0, mal = 0; todos.forEach(k => { const c = D[k] && D[k][hh]; if(c){ if(c.ok) ok++; else mal++; } });
   const feitos = ok + mal, f = todos.length - feitos;
-  el.textContent = `Volta das ${hh} · ` + (!feitos ? `${todos.length} pontos por ver` : f ? `${feitos} de ${todos.length} vistos${mal ? ' · ' + mal + ' mal' : ''}` : `✓ feita${mal ? ' · ' + mal + ' mal' : ''}`);
+  el.textContent = `${hh} · ` + (!feitos ? 'por fazer' : f ? `${Math.round(feitos / todos.length * 100)}% feita` : '✓ feita');
 }
 async function renderSupervisao(){
   const content = document.getElementById('supervisao-content'); if(!content) return;
