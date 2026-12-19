@@ -24841,12 +24841,12 @@ const HS_SIM = {
   'Frutas/Vegetais': {A: [[0.6,0.6,0.6,0.6,0.7,0.7,0.6],[0.6,0.7,0.7,0.7,0.8,0.8,0.8]], F: [[0.9,0.7,0.7,0.7,0.8,0.8,0.7],[1,0.8,0.8,0.9,0.9,1,0.9]]}
 };
 const HS_FORA = ['Direcção de Loja', 'Custos Comuns'];   // a equipa do LS está na Reposição
-const HS_COD_DEF = {A:'H96', M:'J96', F:'M90', A4:'G3', M4:'L3', F4:'S104'};
+const HS_COD_DEF = {A:'H96', M:'J96', F:'M90', A4:'G3', M4:'L3', F4:'S104', M2:'K89', M24:'L3'};
 // regras de cada secção: Talho — um abre, um às 10h (K89, sai às 20h) e um ao meio-dia (M90, sai às 22h);
 // se a abertura for part-time (Catarina em G108), entra outro às 8h
 // à segunda abrem 2 no Talho (a Catarina, part-time, e mais um) e nunca há 2 pessoas no mesmo horário no mesmo dia
 // regras por pessoa (pelo primeiro nome): Cláudia faz 6 h por dia (amamentação); Catarina é part-time e folga sempre ao sábado
-const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'K89', F:'M90', A4:'G108', R:'I96'},
+const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'K89', F:'M90', A4:'G108', R:'I96', M2:'J96'},
   pessoas: {claudia: {menos: 2, nota: '6 h por dia (amamentação): sai sempre 2 h antes do fim do turno, nunca fecha'}, catarina: {fixa: [5], abre: [0], nota: 'part-time, folga ao sábado; à segunda abre sempre (com mais um)'}},
     abrir: {0: 2}, semRepetir: true, alt: ['J96', 'L90', 'M93']},
   // Peixaria — um abre em G201, um entra às 9h (J94) e um fecha (M90; o part-time fecha em S104, 4 h)
@@ -24881,7 +24881,9 @@ function hsNecDim(sec, w, ym, cod, minimo, cap){
   return best;
 }
 function hsChave(nm){ return String(nm || '').split(' ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-const HS_TURNOS = [['A','Abre'], ['M','Meio'], ['F','Fecha']];
+const HS_TURNOS = [['A','Abre'], ['M','Meio'], ['F','Fecha'], ['M2','Meio 2']];
+// necessidades sempre com 4 valores: abre, meio, fecha, meio 2 (os guardados antes só tinham 3)
+function hsNec4(nec){ return (nec || []).map(x => [0,1,2,3].map(i => +(x && x[i]) || 0)); }
 let hsSec = null, hsMes = null, hsCols = null;
 function hsVerao(ym){ return /-0[78]$/.test(ym) ? 1 : 0; }
 function hsFtePessoas(f){ return f > 0 ? Math.max(1, Math.round(f)) : 0; }
@@ -24906,14 +24908,14 @@ function hsHorasCod(c){ const k = RPL_COD[c]; return k ? (k[1]-k[0]) - (k[3]-k[2
 // gera o horário de um mês: folgas por semana (2 para 5 dias), máx. 5 dias seguidos, 11 h de descanso,
 // alguém a abrir e a fechar todos os dias, semanas alternadas de abertura e de fecho, 2 fins de semana de folga por mês
 function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
-  opt = opt || {};
-  if(opt.abrir) nec = nec.map((x, w) => opt.abrir[w] ? [Math.max(x[0], opt.abrir[w]), x[1], x[2]] : x);
+  opt = opt || {}; nec = hsNec4(nec);
+  if(opt.abrir) nec = nec.map((x, w) => opt.abrir[w] ? [Math.max(x[0], opt.abrir[w]), x[1], x[2], x[3]] : x);
   fixos = fixos || {}; ant = ant || {}; fechados = fechados || [];
   const n = rplDiasMes(ym), iso = d => ym + '-' + String(d).padStart(2,'0');
   const w1 = rplDiaSem(iso(1)), ini = 1 - w1, res = {}, alertas = [];
   pessoas.forEach(p => res[p.nome] = new Array(n).fill(null));
   const fds = {}; pessoas.forEach(p => fds[p.nome] = 0);
-  const cnt = {}; pessoas.forEach(p => cnt[p.nome] = {A:0, M:0, F:0, R:0});   // para equilibrar aberturas e fechos
+  const cnt = {}; pessoas.forEach(p => cnt[p.nome] = {A:0, M:0, F:0, R:0, M2:0});   // para equilibrar aberturas e fechos
   // dias seguidos e último código do mês anterior
   const corrida = {}, ultimo = {};
   pessoas.forEach(p => { const a = ant[p.nome] || []; let r = 0; for(let i = a.length - 1; i >= 0 && RPL_COD[a[i]]; i--) r++; corrida[p.nome] = r; ultimo[p.nome] = a.length ? a[a.length-1] : null; });
@@ -24921,7 +24923,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
   const plano = {}; pessoas.forEach(p => plano[p.nome] = new Set());
   const fdsL = []; for(let d = 1; d < n; d++) if(rplDiaSem(iso(d)) === 5 && !fechados.includes(iso(d)) && !fechados.includes(iso(d+1)) && d - 5 >= 1) fdsL.push({d, s: Math.floor((d - ini) / 7)});
   const vago = p => f => !(fixos[p.nome] && (fixos[p.nome][f.d-1] || fixos[p.nome][f.d]));
-  const cap = fdsL.map(f => pessoas.filter(p => vago(p)(f)).length - Math.max(...[5,6].map(w => nec[w][0] + nec[w][1] + nec[w][2])));
+  const cap = fdsL.map(f => pessoas.filter(p => vago(p)(f)).length - Math.max(...[5,6].map(w => nec[w][0] + nec[w][1] + nec[w][2] + nec[w][3])));
   // cada fim de semana de folga gasta também o domingo da semana anterior (para não passar de 5 dias seguidos)
   const capDom = cap.slice(), ant1 = i => i > 0 && fdsL[i-1].s === fdsL[i].s - 1 ? i - 1 : -1;
   // dois fins de semana seguidos (assim só se gasta um domingo antes); se não couber, um só
@@ -24949,7 +24951,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
     const fx = (p, d) => dentro(d) ? (fixos[p.nome] && fixos[p.nome][d-1]) || null : null;
     const fechado = d => dentro(d) && fechados.includes(iso(d));
     const trab = {}; pessoas.forEach(p => trab[p.nome] = dias.map(d => dentro(d) && !fechado(d) && !fx(p, d)));
-    const precisa = k => { const x = nec[k]; return x[0] + x[1] + x[2]; };
+    const precisa = k => { const x = nec[k]; return x[0] + x[1] + x[2] + x[3]; };
     const conta = k => pessoas.filter(p => trab[p.nome][k]).length;
     // quem tem menos fins de semana de folga escolhe primeiro
     const ord = pessoas.slice().sort((a, b) => plano[b.nome].has(s) - plano[a.nome].has(s) || fds[a.nome] - fds[b.nome] || (a.nome < b.nome ? -1 : 1));
@@ -25004,15 +25006,15 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
         if(!ok.length){ if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: falta alguém às 8h (a abertura é part-time)`); return; }
         ok[0].t = 'R'; por.push(ok[0]); res[ok[0].p.nome][d-1] = cod.R; cnt[ok[0].p.nome].R++;
       };
-      [['A', nec[w][0]], ['F', nec[w][2]], ['R', 0], ['M', nec[w][1]]].forEach(([t, q]) => {
+      [['A', nec[w][0]], ['F', nec[w][2]], ['R', 0], ['M', nec[w][1]], ['M2', nec[w][3]]].forEach(([t, q]) => {
         if(t === 'R') return reforco();
         for(let i = 0; i < q; i++){
           const ok = cand.filter(x => !por.includes(x) && pode(x.p, codDe(x.p, t)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h)) && !(t === 'F' && x.p.menos));
-          ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'A' ? (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) : cnt[a.p.nome][t] - cnt[b.p.nome][t]) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
+          ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' || t === 'M2' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'A' ? (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) : cnt[a.p.nome][t] - cnt[b.p.nome][t]) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
           if(t === 'A') ok.sort((a, b) => ((b.p.abre || []).includes(w)) - ((a.p.abre || []).includes(w)));   // quem tem de abrir neste dia vai primeiro
           const usados = new Set(por.map(x => res[x.p.nome][d-1]));
           if(opt.semRepetir){ const nr = ok.filter(x => !usados.has(codDe(x.p, t))); if(nr.length) ok.splice(0, ok.length, ...nr); }
-          if(!ok.length){ if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: falta alguém para ${t === 'A' ? 'abrir' : t === 'M' ? 'o meio' : 'fechar'}`); break; }
+          if(!ok.length){ if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: falta alguém para ${t === 'A' ? 'abrir' : t === 'M' ? 'o meio' : t === 'M2' ? 'o meio 2' : 'fechar'}`); break; }
           let cc = codDe(ok[0].p, t); if(opt.semRepetir && usados.has(cc) && cod.R && !usados.has(cod.R) && pode(ok[0].p, cod.R)) cc = cod.R;
           ok[0].t = t; por.push(ok[0]); res[ok[0].p.nome][d-1] = cc; cnt[ok[0].p.nome][t]++;
         }
@@ -25024,7 +25026,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
         const t = tt.find(t => pode(x.p, codDe(x.p, t))) || 'M';
         res[x.p.nome][d-1] = codDe(x.p, t);
       });
-      if(!fechado(d) && conta(j) < nec[w][1] + nec[w][0] + nec[w][2]) alertas.push(`${rplDataTxt(iso(d))}: só ${conta(j)} pessoa(s) para ${nec[w][0] + nec[w][1] + nec[w][2]} necessárias`);
+      { const tot = nec[w][0] + nec[w][1] + nec[w][2] + nec[w][3]; if(!fechado(d) && conta(j) < tot) alertas.push(`${rplDataTxt(iso(d))}: só ${conta(j)} pessoa(s) para ${tot} necessárias`); }
     });
     pessoas.forEach(p => { dias.forEach(d => { if(!dentro(d)) return; corrida[p.nome] = RPL_COD[res[p.nome][d-1]] ? corrida[p.nome] + 1 : 0; }); });
   }
@@ -25280,7 +25282,7 @@ function hsCodAprender(sec){
 function hsCodSec(sec){ const c = (hsDados().cfg[sec] || {}).cod || {}; return Object.assign({}, HS_COD_DEF, hsCodAprender(sec), (HS_SEC_DEF[sec] || {}).cod || {}, c, (HS_SEC_DEF[sec] || {}).meia ? {meia: HS_SEC_DEF[sec].meia} : {}); }
 function hsCfg(sec, ym){
   const D = hsDados(), c = D.cfg[sec] || {};
-  return {nec: c.nec || hsNecDef(sec, hsPessoas(sec), ym), cod: hsCodSec(sec), manual: !!c.nec};
+  return {nec: hsNec4(c.nec || hsNecDef(sec, hsPessoas(sec), ym)), cod: hsCodSec(sec), manual: !!c.nec};
 }
 function hsHor(sec, ym){
   const h = hsDados().hor[sec] && hsDados().hor[sec][ym];
@@ -25327,7 +25329,7 @@ function hsDesenhar(){
   // necessidades
   h += `<div class="card"><b>${HS_SIM[hsSec] ? '📐 Necessidades do simulador' : '👥 Necessidades'} (pessoas por turno)</b>${cfg.manual ? ' <small>(alteradas à mão)</small>' : ''}<div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
     + HS_TURNOS.map(([t, l], ti) => `<tr><th class="rpl-fix">${l}</th>${cfg.nec.map((x, w) => `<td><input type="number" min="0" max="9" value="${x[ti]}" style="width:42px;text-align:center;" onchange="hsNec(${w},${ti},this.value)"></td>`).join('')}</tr>`).join('')
-    + `</table></div><div class="rpl-form mini" style="margin-top:8px;">${[['A','Abre'],['M','Meio'],['F','Fecha'],['A4','Abre (part-time)'],['M4','Meio (part-time)'],['F4','Fecha (part-time)'],['R','Às 8h se abre part-time']].map(([k, l]) => `<label>${l}<select onchange="hsCod('${k}',this.value)">${Object.keys(RPL_COD).map(c => `<option${c === cfg.cod[k] ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`).join('')}</div>
+    + `</table></div><div class="rpl-form mini" style="margin-top:8px;">${[['A','Abre'],['M','Meio'],['F','Fecha'],['A4','Abre (part-time)'],['M4','Meio (part-time)'],['F4','Fecha (part-time)'],['M2','Meio 2'],['M24','Meio 2 (part-time)'],['R','Às 8h se abre part-time']].map(([k, l]) => `<label>${l}<select onchange="hsCod('${k}',this.value)">${Object.keys(RPL_COD).map(c => `<option${c === cfg.cod[k] ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`).join('')}</div>
     ${cfg.manual ? `<div class="rpl-botoes"><button class="rpl-btn sec" onclick="hsNecRepor()">↺ Repor ${HS_SIM[hsSec] ? 'simulador' : 'valores por defeito'}</button></div>` : ''}</div>`;
   if(!hor){ el.innerHTML = h + '<div class="card rpl-nota">Sem horário para este mês. Toque em «Gerar horário».</div>' + hsSimHtml(hsSec); return; }
   const n = rplDiasMes(hsMes), dias = []; for(let d = 1; d <= n; d++){ const iso = hsMes + '-' + String(d).padStart(2,'0'); dias.push({iso, w: rplDiaSem(iso)}); }
@@ -25343,7 +25345,8 @@ function hsDesenhar(){
   t += `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n+2}"></td></tr>`;
   const al = [];
   HS_TURNOS.forEach(([k, l], ti) => {
-    t += `<tr class="rpl-chk"><th class="rpl-fix" style="color:var(--ink);">${l}</th>${dias.map((x, i) => { const q = nomes.filter(nm => turno((hor[nm] || [])[i]) === k).length, nd = cfg.nec[x.w][ti]; const fe = nomes.some(nm => (hor[nm] || [])[i] === 'FE'); if(!fe && q < nd && k !== 'M') al.push(`${rplDataTxt(x.iso)}: ${l.toLowerCase()} ${q} de ${nd}`); return `<td>${fe ? '—' : `<span class="${q < nd ? 'rpl-neg' : ''}">${q}/${nd}</span>`}</td>`; }).join('')}<td></td><td></td></tr>`;
+    if(k === 'M2') return;   // o meio 2 conta na linha do meio
+    t += `<tr class="rpl-chk"><th class="rpl-fix" style="color:var(--ink);">${l}</th>${dias.map((x, i) => { const q = nomes.filter(nm => turno((hor[nm] || [])[i]) === k).length, nd = cfg.nec[x.w][ti] + (k === 'M' ? cfg.nec[x.w][3] : 0); const fe = nomes.some(nm => (hor[nm] || [])[i] === 'FE'); if(!fe && q < nd && k !== 'M') al.push(`${rplDataTxt(x.iso)}: ${l.toLowerCase()} ${q} de ${nd}`); return `<td>${fe ? '—' : `<span class="${q < nd ? 'rpl-neg' : ''}">${q}/${nd}</span>`}</td>`; }).join('')}<td></td><td></td></tr>`;
   });
   t += '</table><div class="rpl-nota">Linhas de verificação: pessoas no turno / necessárias. Toque num código para o alterar. Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
   nomes.forEach(nm => { const a = hor[nm] || []; let r = 0; a.forEach((c, i) => { r = RPL_COD[c] ? r + 1 : 0; if(r === 6) al.push(`${nm}: mais de 5 dias seguidos (até ${i+1})`); if(i && RPL_COD[a[i-1]] && RPL_COD[c] && RPL_COD[c][0] + 24 - RPL_COD[a[i-1]][1] < 11 - 0.01) al.push(`${nm}: menos de 11 h de descanso entre ${i} e ${i+1}`); }); });
