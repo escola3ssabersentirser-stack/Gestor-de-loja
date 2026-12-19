@@ -839,6 +839,11 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-form.mini label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .rpl-form.mini label{font-size:11px;gap:2px;line-height:1.2;justify-content:flex-end;}
   .rpl-form.mini input{padding:5px 8px;font-size:14px;border-radius:8px;}
+  .hs-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;}
+  .hs-col{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0;}
+  .hs-col-t{font-weight:700;font-size:13px;color:var(--ink);text-align:center;padding-bottom:4px;border-bottom:1px solid var(--line);}
+  .hs-col label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--ink-soft);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .hs-col select{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:6px 6px;font-size:14px;color:var(--ink);background:#fff;}
   .rpl-botoes{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
   .rpl-btn{border:0;background:var(--navy);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer;}
   .rpl-btn.sec{background:var(--paper);color:var(--navy);border:1px solid var(--navy);}
@@ -25358,7 +25363,12 @@ function hsDesenhar(){
   // necessidades
   h += `<div class="card"><b>${HS_SIM[hsSec] ? '📐 Necessidades do simulador' : '👥 Necessidades'} (pessoas por turno)</b>${cfg.manual ? ' <small>(alteradas à mão)</small>' : ''}<div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
     + HS_TURNOS.map(([t, l], ti) => `<tr><th class="rpl-fix">${l}</th>${cfg.nec.map((x, w) => `<td><input type="number" min="0" max="9" value="${x[ti]}" style="width:42px;text-align:center;" onchange="hsNec(${w},${ti},this.value)"></td>`).join('')}</tr>`).join('')
-    + `</table></div><div class="rpl-form mini" style="margin-top:8px;">${[['A','Abre'],['M','Meio'],['F','Fecha'],['A4','Abre (part-time)'],['M4','Meio (part-time)'],['F4','Fecha (part-time)'],['M2','Meio 2'],['M24','Meio 2 (part-time)'],['R','Às 8h se abre part-time']].concat(HS_TURNOS.flatMap(([t, l], ti) => { const mx = Math.max(0, ...cfg.nec.map(x => +x[ti] || 0)), o = []; for(let i = 2; i <= mx; i++) o.push([t + '_' + i, `${l} — ${i}.ª pessoa`]); return o; })).map(([k, l]) => `<label>${l}<select onchange="hsCod('${k}',this.value)">${(/_\d$/.test(k) && !cfg.cod[k] ? `<option value="" selected>Igual à 1.ª</option>` : /_\d$/.test(k) ? `<option value="">Igual à 1.ª</option>` : '') + Object.keys(RPL_COD).map(c => `<option${c === cfg.cod[k] ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`).join('')}</div>
+    + `</table></div>${(() => { const extra = t => { const ti = HS_TURNOS.findIndex(x => x[0] === t), l = HS_TURNOS[ti][1], mx = Math.max(0, ...cfg.nec.map(x => +x[ti] || 0)), o = []; for(let i = 2; i <= mx; i++) o.push([t + '_' + i, `${l} — ${i}.ª pessoa`]); return o; };
+      const cols = [['🌅 Abertura', [['A','Abre'],['A4','Abre (part-time)'],['R','Às 8h se abre part-time']].concat(extra('A'))],
+                    ['☀️ Meio', [['M','Meio'],['M4','Meio (part-time)'],['M2','Meio 2'],['M24','Meio 2 (part-time)']].concat(extra('M'), extra('M2'))],
+                    ['🌙 Fecho', [['F','Fecha'],['F4','Fecha (part-time)']].concat(extra('F'))]];
+      const campo = ([k, l]) => `<label>${l}<select onchange="hsCod('${k}',this.value)">${(/_\d$/.test(k) && !cfg.cod[k] ? `<option value="" selected>Igual à 1.ª</option>` : /_\d$/.test(k) ? `<option value="">Igual à 1.ª</option>` : '') + Object.keys(RPL_COD).map(c => `<option${c === cfg.cod[k] ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`;
+      return `<div class="hs-cols">${cols.map(([t, fs]) => `<div class="hs-col"><div class="hs-col-t">${t}</div>${fs.map(campo).join('')}</div>`).join('')}</div>`; })()}
     ${cfg.manual ? `<div class="rpl-botoes"><button class="rpl-btn sec" onclick="hsNecRepor()">↺ Repor ${HS_SIM[hsSec] ? 'simulador' : 'valores por defeito'}</button></div>` : ''}</div>`;
   if(!hor){ el.innerHTML = h + '<div class="card rpl-nota">Sem horário para este mês. Toque em «Gerar horário».</div>' + hsSimHtml(hsSec); return; }
   const n = rplDiasMes(hsMes), dias = []; for(let d = 1; d <= n; d++){ const iso = hsMes + '-' + String(d).padStart(2,'0'); dias.push({iso, w: rplDiaSem(iso)}); }
