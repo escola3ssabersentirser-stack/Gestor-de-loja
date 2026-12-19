@@ -15872,7 +15872,7 @@ const SUP_Q_DA_VOLTA = {'Mercearia': ['Livre Serviço'], 'Frutas e Legumes': ['F
 const SUP_IC = {'Gerência': '🧭', 'Mercearia': '🥫', 'Frutas e Legumes': '🍎', 'Talho': '🥩', 'Peixaria': '🐟', 'Padaria e Pastelaria': '🥖', 'Marketing': '🏷️', 'Frente de Loja': '🛒', 'Equipa': '👥', 'Áreas Sociais': '🛋️', 'Segurança': '🛡️', 'Limpeza': '🧽', 'Pronto a Comer': '🍗', 'Charcutaria e Laticínios': '🧀', 'Higiene e Segurança (SST)': '🧴'};
 // ponto da volta com origem: [MC] = auditoria Melhoria Contínua, [Manual …] = instrução de trabalho / anexo da companhia
 function supTxtPonto(t){ const m = String(t).match(/^\[([^\]]+)\]\s*(.*)$/); if(!m) return rpEsc(t); const mc = m[1] === 'MC'; return `<span style="display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;margin-right:4px;background:${mc ? '#E6F0F4' : '#FFF4D6'};color:${mc ? '#12506B' : '#8A5A00'};">${mc ? '🔁 MC' : '📘 ' + rpEsc(m[1])}</span>${rpEsc(m[2])}`; }
-let supVista = 'volta', supData = null, supHora = null, supDiaSem = null, supRow = {}, supAbertas = new Set();
+let supVista = 'volta', supData = null, supHora = null, supDiaSem = null, supRow = {}, supAbertas = new Set(), supSecSel = '';
 const supHoje = () => impISO(new Date());
 function supHoraAtual(){ const m = new Date().getHours() * 60 + new Date().getMinutes(); let h = SUP_HORAS[0]; SUP_HORAS.forEach(x => { const [a, b] = x.split(':').map(Number); if(m >= a * 60 + b - 20) h = x; }); return h; }
 async function supCarregar(tipo, chave, forcar){ if(!forcar && supRow[tipo + chave]) return supRow[tipo + chave]; const r = await sb(`loja_supervisao?tipo=eq.${tipo}&chave=eq.${encodeURIComponent(chave)}&select=*`).catch(() => []); supRow[tipo + chave] = (r && r[0]) || {tipo, chave, dados: {}}; return supRow[tipo + chave]; }
@@ -16305,7 +16305,16 @@ async function renderSupervisao(){
     const usadas = new Set(SUP_VOLTA.flatMap(([sec]) => qGrupos(sec)));
     const extra = []; Object.keys(SUP_QUESTOES).filter(k => k.endsWith(' · Melhoria Contínua') && !usadas.has(k)).forEach(k => { const b = baseQ(k); if(!extra.includes(b)) extra.push(b); });
     const SECS = SUP_VOLTA.concat(extra.map(k => [k, []]));
+    { // escolher a secção: só aparece a secção escolhida (ou todas)
+      const LS = SECS.map(([sec]) => sec).filter(sec => qLista(sec).length);
+      if(supSecSel && !LS.includes(supSecSel)) supSecSel = '';
+      const chip = (sec, txt, ativo) => `<button type="button" onclick="supEscolherSec('${q(sec)}')" style="border:2px solid ${ativo ? 'var(--navy)' : '#E4E9EE'};background:${ativo ? 'var(--navy)' : '#fff'};color:${ativo ? '#fff' : 'var(--ink)'};border-radius:12px;padding:8px 4px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-align:center;line-height:1.2;">${txt}</button>`;
+      h += `<div class="card" style="margin-top:8px;"><b style="font-size:14px;">📍 Escolha a secção</b>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;">${chip('', '📋 Todas', !supSecSel)}${LS.map(sec => { const r = qRes(sec), ativo = supSecSel === sec, cor = r.m ? VERM : r.f === r.t ? VERDE : r.f ? LAR : 'var(--ink-soft)';
+          return `<button type="button" onclick="supEscolherSec('${q(sec)}')" style="border:2px solid ${ativo ? 'var(--navy)' : r.m ? VERM : r.f === r.t ? VERDE : '#E4E9EE'};background:${ativo ? 'var(--navy)' : '#fff'};color:${ativo ? '#fff' : 'var(--ink)'};border-radius:12px;padding:8px 4px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-align:center;line-height:1.2;">${SUP_IC[sec] || '🔁'} ${rpEsc(sec)}<div style="font-size:11px;font-weight:700;margin-top:2px;color:${ativo ? '#fff' : cor};">${r.f}/${r.t}${r.f === r.t ? ' ✓' : ''}</div></button>`; }).join('')}</div></div>`;
+    }
     SECS.forEach(([sec, itens]) => { itens = [];
+      if(supSecSel && sec !== supSecSel) return;
       if(!qLista(sec).length) return;
       if(!itens.length){ const r = qRes(sec), ab = supAbertas.has(sec), cor = r.m ? VERM : r.f === r.t ? VERDE : r.f ? LAR : 'var(--ink-soft)';
         h += `<div class="card" style="padding:4px 12px;margin-top:8px;border-left:5px solid ${r.m ? VERM : r.f === r.t ? VERDE : '#E4E9EE'};"><div onclick="supToggle('${q(sec)}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:14px;">${SUP_IC[sec] || '🔁'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${cor};">🔁 ${r.f}/${r.t} ${ab ? '▴' : '▾'}</span></div>${ab ? qBloco(sec) : ''}</div>`;
@@ -16385,6 +16394,7 @@ async function supGuardarPlano(sec, k){
   row.dados.plano[sec] = {...(row.dados.plano[sec] || {}), t: el.value.trim(), nome: currentUser.name, dia: new Date().toLocaleDateString('pt-PT') + ' ' + new Date().toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit'})};
   supPlanoAberto = sec;
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+function supEscolherSec(s){ supSecSel = s; supAbertas = new Set(s ? [s] : []); renderSupervisao(); }
 function supToggle(s){ supAbertas.has(s) ? supAbertas.delete(s) : supAbertas.add(s); renderSupervisao(); }
 function supMudarDia(n){ const d = new Date(supData + 'T12:00:00'); d.setDate(d.getDate() + n); const iso = impISO(d); if(iso > supHoje()) return; supData = iso; delete supRow['volta' + iso]; delete supRow['gerdia' + iso]; renderSupervisao(); }
 function supQuem(){ return {nome: currentUser ? currentUser.name : '', quando: new Date().toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit'})}; }
