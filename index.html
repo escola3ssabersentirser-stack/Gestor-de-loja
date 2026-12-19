@@ -24423,7 +24423,7 @@ const MAN_SECOES = ['Geral','Livre Serviço','Frutas/Vegetais','Talho','Peixaria
 let manLista = [], manSec = null, manBusca = '';
 async function renderManuais(){
   const el = document.getElementById('man-content'); el.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
-  try{ manLista = await sb('loja_manuais?select=id,secao,titulo,caminho,nome_ficheiro,tipo_ficheiro,carregado_por,criado_em&order=secao,titulo') || []; }catch(e){ manLista = []; }
+  try{ manLista = await sb('loja_manuais?select=id,secao,titulo,caminho,nome_ficheiro,tipo_ficheiro,carregado_por,criado_em,resumo&order=secao,titulo') || []; }catch(e){ manLista = []; }
   manDesenhar();
 }
 function manDesenhar(){
@@ -24436,7 +24436,7 @@ function manDesenhar(){
   h += '<div class="rpl-cards">' + secs.map(s => { const n = manLista.filter(m => m.secao === s).length; return `<button class="rpl-cardbtn" style="${s === manSec ? 'border-color:#12506B;background:#E6F0F4;' : ''}" onclick="manSec=${s === manSec ? 'null' : `'${e(s)}'`};manDesenhar()"><span class="ic">📘</span><span>${e(s)}<small style="display:block;font-size:11px;opacity:.7;">${n} documento${n === 1 ? '' : 's'}</small></span></button>`; }).join('') + '</div>';
   if(manSec){
     const L = manLista.filter(m => m.secao === manSec);
-    h += `<div class="section-title">${e(manSec)}</div><div class="card">` + (L.length ? L.map(m => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #EEE;"><div style="flex:1;"><b>${e(m.titulo)}</b><br><small>${e(m.nome_ficheiro || '')}${m.criado_em ? ' · ' + e(String(m.criado_em).slice(0,10)) : ''}</small></div><button class="rpl-btn sec" style="margin:0;" onclick="manAbrir(${m.id})">Abrir</button>${souDona() ? `<button class="rpl-btn sec" style="margin:0;" onclick="manApagar(${m.id})">✕</button>` : ''}</div>`).join('') : '<div class="rpl-nota">Ainda sem documentos nesta secção.</div>') + '</div>';
+    h += `<div class="section-title">${e(manSec)}</div><div class="card">` + (L.length ? L.map(m => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #EEE;"><div style="flex:1;"><b>${e(m.titulo)}</b><br><small>${e(m.nome_ficheiro || '')}${m.criado_em ? ' · ' + e(String(m.criado_em).slice(0,10)) : ''}</small>${m.resumo ? `<details style="margin-top:4px;"><summary style="font-size:13px;color:#12506B;">📌 Regras e procedimento</summary><div style="font-size:13px;white-space:pre-line;margin-top:4px;">${e(m.resumo)}</div></details>` : ''}</div><button class="rpl-btn sec" style="margin:0;" onclick="manAbrir(${m.id})">Abrir</button>${souDona() ? `<button class="rpl-btn sec" style="margin:0;" onclick="manApagar(${m.id})">✕</button>` : ''}</div>`).join('') : '<div class="rpl-nota">Ainda sem documentos nesta secção.</div>') + '</div>';
   }
   el.innerHTML = h;
 }
@@ -24460,7 +24460,9 @@ async function manGuardar(){
 }
 async function manAbrir(id){
   const janela = window.open('', '_blank');
-  try{ const x = manLista.find(r => r.id === id); const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${x.caminho}`, {headers:{...cabecalhosBase()}}); if(!res.ok) throw 0; const url = URL.createObjectURL(await res.blob()); if(janela) janela.location.href = url; else window.location.href = url; }
+  try{ const x = manLista.find(r => r.id === id);
+    if(String(x.caminho).startsWith('repo:')){ const u = x.caminho.slice(5); if(janela) janela.location.href = u; else window.location.href = u; return; }   // documento guardado com a app
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${x.caminho}`, {headers:{...cabecalhosBase()}}); if(!res.ok) throw 0; const url = URL.createObjectURL(await res.blob()); if(janela) janela.location.href = url; else window.location.href = url; }
   catch(e){ if(janela) janela.close(); alert('Não consegui abrir o documento.'); }
 }
 async function manApagar(id){
