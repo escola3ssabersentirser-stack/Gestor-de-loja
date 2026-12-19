@@ -1956,7 +1956,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612191244';
+const APP_V='202612191253';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -16801,7 +16801,8 @@ async function supPopDesenhar(){
     <div style="display:flex;gap:8px;margin-top:16px;">
       <button type="button" class="econ-btn" style="margin:0;flex:1;" ${P.i ? '' : 'disabled'} onclick="supPopIr(-1)">‹ Anterior</button>
       <button type="button" class="btn-primary" style="margin:0;flex:2;padding:11px;" onclick="supPopIr(1)">${P.i + 1 < P.lista.length ? 'Seguinte ›' : '✔ Terminar'}</button></div>
-    <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;text-align:center;">Pode saltar uma pergunta e voltar a ela mais tarde.</div></div>`;
+    ${P.i + 1 < P.lista.length ? `<button type="button" class="econ-btn" style="margin:8px 0 0;width:100%;padding:11px;font-weight:800;" onclick="supPopTerminar()">⏹ Terminar e guardar</button>` : ''}
+    <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;text-align:center;">Pode saltar uma pergunta e voltar a ela mais tarde. O que já respondeu fica guardado.</div></div>`;
 }
 async function supPopGravar(mud){
   const q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
@@ -16821,6 +16822,11 @@ async function supPopIr(d){
   const obs = document.getElementById('sup-pop-obs'), q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id];
   if(obs && x && ['p', 'l', 'g'].includes(x.r) && obs.value.trim() !== (x.obs || '')) await supPopGravar({obs: obs.value.trim()});
   const n = supPop.i + d; if(n >= supPop.lista.length) return supPopFechar(true); if(n < 0) return; supPop.i = n; supPopDesenhar(); }
+// terminar a meio: guarda a observação da pergunta atual e fecha
+async function supPopTerminar(){
+  try{ const obs = document.getElementById('sup-pop-obs'), q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id];
+    if(obs && x && ['p', 'l', 'g'].includes(x.r) && obs.value.trim() !== (x.obs || '')) await supPopGravar({obs: obs.value.trim()}); }catch(e){}
+  supPopFechar(true); }
 function supPopFechar(fim){ const ov = document.getElementById('sup-pop'); if(ov) ov.remove(); supPop = null; if(fim) showToast && showToast(); renderSupervisao(); }
 // pontos das auditorias por resolver, também em pop-up: «já está resolvido?»
 async function supNCPopup(){
