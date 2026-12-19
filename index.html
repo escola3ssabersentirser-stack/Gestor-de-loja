@@ -692,6 +692,12 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .rp-acoes .h3s-pill{width:100%;margin:0;padding:10px 8px;font-size:14px;min-height:42px;border-radius:12px;box-shadow:none;}
 .rp-acoes .h3s-pill + .h3s-pill{background:#fff;color:#12506B;border:1.5px solid #12506B;}
 .rp-acoes #colar-caixa,.rp-acoes .rp-estado{grid-column:1 / -1;}
+.rp-volta{grid-column:1 / -1;display:flex;align-items:center;gap:12px;width:100%;border:0;cursor:pointer;background:#12506B;color:#fff;border-radius:14px;padding:12px 14px;font-family:inherit;text-align:left;}
+.rp-volta-ic{font-size:26px;line-height:1;}
+.rp-volta-txt{flex:1;display:flex;flex-direction:column;gap:2px;}
+.rp-volta-txt b{font-size:17px;}
+.rp-volta-txt small{font-size:12.5px;opacity:.9;font-weight:500;}
+.rp-volta-seta{font-size:26px;opacity:.8;}
 .rp-acoes .rp-estado{text-align:left;font-size:12px;font-weight:500;color:var(--ink-soft);min-height:0;}
 .rp-areas{display:none;position:fixed;inset:0;z-index:900;background:rgba(10,20,14,.5);align-items:flex-end;justify-content:center;}
 .rp-areas.aberto{display:flex;}
@@ -2698,6 +2704,7 @@ function renderPainelResumo(){
       <div id="rp-datas" class="rp-datas"></div>
     </div>
     <div class="rp-acoes">
+      <button class="rp-volta" onclick="abrirVoltaHoje()"><span class="rp-volta-ic">🚶</span><span class="rp-volta-txt"><b>Volta à loja</b><small id="rp-volta-estado">volta de hoje</small></span><span class="rp-volta-seta">›</span></button>
       <button class="h3s-pill" onclick="selectMenu('horarios-sec','Horários')">🗓️ Horários</button>
       <button class="h3s-pill" onclick="selectMenu('manuais','Manuais')">📚 Manuais</button>
       ${souDona() ? `<button class="h3s-pill" onclick="escolherFicheirosDia()">📥 Carregar relatórios</button>
@@ -2783,6 +2790,7 @@ function renderPainelResumo(){
   box.innerHTML = h;
   secAAPreencher(0, true).catch(e => console.warn('secções vs ano anterior', e));
   renderDatasDados().catch(()=>{});
+  voltaHomeEstado().catch(()=>{});
   renderFaixaLembretes().catch(()=>{});
 }
 
@@ -7348,7 +7356,7 @@ async function atualizarTudo(redesenharEcra){
   try{ storeData = await loadStoreData(); }catch(e){}
   resumoReuniaoCache = null;
   if(!currentUser) return;
-  if(currentScreen === 'dashboard'){ try{ renderHome3S(); renderDatasDados && renderDatasDados(); renderFaixaLembretes && renderFaixaLembretes(); }catch(e){} }
+  if(currentScreen === 'dashboard'){ try{ renderHome3S(); renderDatasDados && renderDatasDados(); voltaHomeEstado().catch(()=>{}); renderFaixaLembretes && renderFaixaLembretes(); }catch(e){} }
   else if(redesenharEcra){ const y = window.scrollY; try{ selectMenu(currentScreen, currentLabel); setTimeout(()=>window.scrollTo(0,y), 400); }catch(e){} }
 }
 // Vigia: se a app ficar aberta e mudar o dia (ou a semana, ou o mês), volta a desenhar tudo com as datas novas
@@ -16042,6 +16050,16 @@ async function gerBlocoChecklist(){
         <div style="padding:10px 12px;"><textarea id="ger-obs" rows="4" placeholder="Ocorrências, o que ficou por fazer, recados para o turno seguinte…" style="width:100%;box-sizing:border-box;border:0;font-family:inherit;font-size:14px;background:repeating-linear-gradient(transparent,transparent 27px,${GER_LINHA} 28px);line-height:28px;resize:vertical;">${rpEsc(D._obs || '')}</textarea>
         <button id="ger-obs-ok" class="econ-btn" style="margin:8px 0 0;" onclick="gerObs()">💾 Guardar observações</button></div></div>
       <div style="text-align:center;font-family:Georgia,serif;font-style:italic;color:#163B1F;font-size:15px;margin-top:16px;">Disciplina · Trabalho em equipa · Excelência</div></div>`;
+}
+// atalho do início: abre a volta à loja de hoje, na volta da hora atual
+function abrirVoltaHoje(){ supVista = 'volta'; supData = supHoje(); supHora = supHoraAtual(); supAbertas = new Set(); selectMenu('supervisao', 'Supervisão e planeamento'); }
+async function voltaHomeEstado(){
+  const el = document.getElementById('rp-volta-estado'); if(!el) return;
+  const hh = supHoraAtual(), row = await supCarregar('volta', supHoje(), true), D = row.dados || {};
+  const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
+  let ok = 0, mal = 0; todos.forEach(k => { const c = D[k] && D[k][hh]; if(c){ if(c.ok) ok++; else mal++; } });
+  const feitos = ok + mal, f = todos.length - feitos;
+  el.textContent = `Volta das ${hh} · ` + (!feitos ? `${todos.length} pontos por ver` : f ? `${feitos} de ${todos.length} vistos${mal ? ' · ' + mal + ' mal' : ''}` : `✓ feita${mal ? ' · ' + mal + ' mal' : ''}`);
 }
 async function renderSupervisao(){
   const content = document.getElementById('supervisao-content'); if(!content) return;
