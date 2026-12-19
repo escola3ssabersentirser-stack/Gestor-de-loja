@@ -16299,19 +16299,10 @@ async function renderSupervisao(){
     }
     h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">2. Ande pela loja e, em cada ponto, toque em ✅ se está bem ou ❌ se não está (escreva o que está mal).</div>`;
     const DQ = (await supCarregar('questoes', supData)).dados || {};
-    const MCs = ' · Melhoria Contínua', baseQ = k => k.endsWith(MCs) ? k.slice(0, -MCs.length) : k;
-    const qGrupos = sec => (SUP_Q_DA_VOLTA[sec] || [sec]).flatMap(b => [b, b + MCs]).filter(k => (SUP_QUESTOES[k] || []).length);
+    const qGrupos = supQGruposVolta, baseQ = k => k.replace(/ · Melhoria Contínua$/, '');
     const qRes = sec => { const L = qGrupos(sec).flatMap(k => SUP_QUESTOES[k]), f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length; return {f, m, t: L.length}; };
-    const qGrupo = k => { const L = SUP_QUESTOES[k], f = L.filter(([id]) => DQ[id] && DQ[id].r).length, mc = k.endsWith(MCs);
-      const corpo = L.map(([id, t, como], i) => { const x = DQ[id] || {};
-          return `<div style="padding:8px 0;border-top:1px solid var(--line);"><div style="font-size:13.5px;font-weight:700;">${i + 1}. ${rpEsc(t)}</div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">🔎 ${rpEsc(como)}</div>
-            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px;">${SUP_RESP.map(([kk, ic, nm, cor, fundo]) => `<button type="button" onclick="supQResponder('${id}', '${x.r === kk ? '' : kk}')" title="${nm}" style="border:2px solid ${x.r === kk ? cor : '#E4E9EE'};background:${x.r === kk ? fundo : '#fff'};color:${x.r === kk ? cor : 'var(--ink-soft)'};border-radius:10px;padding:5px 0;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.1;">${ic}<br><span style="font-size:9.5px;font-weight:600;">${nm}</span></button>`).join('')}</div>
-            ${x.obs ? `<div style="font-size:12px;color:#8A5A00;margin-top:5px;">📝 ${rpEsc(x.obs)}</div>` : ''}${x.r ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:3px;">${rpEsc(x.nome || '')} · ${x.quando || ''}</div>` : ''}</div>`; }).join('');
-      const tit = `${mc ? '🔁 Melhoria Contínua' : '❓ Questões da auditoria'} · ${f}/${L.length}`;
-      const bt = `<button type="button" class="econ-btn" style="margin:0;font-size:11.5px;" onclick="event.preventDefault();event.stopPropagation();supQSec='${q(k)}';supQTudoOk()">✅ Resto conforme</button>`;
-      return `<details style="margin:0 -12px;padding:8px 12px;background:#F4F7FA;border-top:1px solid var(--line);" ${supAbertas.has('q:' + k) ? 'open' : ''} ontoggle="this.open ? supAbertas.add('q:${q(k)}') : supAbertas.delete('q:${q(k)}')"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:6px;list-style:none;"><b style="font-size:13px;color:var(--navy);">${tit}${(SUP_Q_DA_VOLTA_NOME(k))} ▾</b>${bt}</summary><div style="font-size:11px;color:var(--ink-soft);margin-top:2px;">Respondem-se uma vez por dia (não por volta).</div>${corpo}</details>`; };
-    const SUP_Q_DA_VOLTA_NOME = k => { const b = baseQ(k); return Object.values(SUP_Q_DA_VOLTA).some(L => L.length > 1 && L.includes(b)) ? ` <span style="font-weight:600;color:var(--ink-soft);">(${rpEsc(b)})</span>` : ''; };
-    const qBloco = sec => qGrupos(sec).map(qGrupo).join('');
+    const qBloco = sec => { const r = qRes(sec); if(!r.t) return '';
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 -12px;padding:10px 12px;background:#F4F7FA;border-top:1px solid var(--line);"><div style="font-size:13px;"><b style="color:var(--navy);">❓ Questões desta secção</b><div style="font-size:11.5px;color:${r.m ? VERM : r.f === r.t ? VERDE : 'var(--ink-soft)'};font-weight:700;">${r.f}/${r.t} respondidas${r.m ? ' · ' + r.m + ' não conforme' : ''}</div></div><button type="button" class="btn-primary" style="margin:0;padding:9px 12px;font-size:13px;width:auto;" onclick="supQPopupVolta('${q(sec)}')">▶ ${r.f === r.t ? 'Rever' : 'Responder'}</button></div>`; };
     const usadas = new Set(SUP_VOLTA.flatMap(([sec]) => qGrupos(sec)));
     const extra = []; Object.keys(SUP_QUESTOES).filter(k => !usadas.has(k)).forEach(k => { const b = baseQ(k); if(!extra.includes(b)) extra.push(b); });
     const SECS = SUP_VOLTA.concat(extra.map(k => [k, []]));
@@ -16401,7 +16392,7 @@ async function supMarcar(k, v){
   const sec = k.split('|')[0], S = SUP_VOLTA.find(x => x[0] === sec), D = row.dados;
   if(S && S[1].every((_, i) => D[sec + '|' + i] && D[sec + '|' + i][supHora])){ supAbertas.delete(sec);
     const prox = SUP_VOLTA.find(([s2, l]) => l.some((_, i) => !(D[s2 + '|' + i] && D[s2 + '|' + i][supHora]))); if(prox) supAbertas.add(prox[0]); }
-  renderSupervisao(); }
+  await renderSupervisao(); if(v != null) supQDepoisDaSecao(sec, D); }
 // pontos marcados ❌ hoje que ainda não foram resolvidos (a última marcação do dia é ❌ e não há «resolvido» depois)
 function supPorResolver(D){ const out = [];
   SUP_VOLTA.forEach(([sec, itens]) => itens.forEach((t, i) => { const k = sec + '|' + i, x = D[k]; if(!x) return;
@@ -16411,13 +16402,26 @@ function supPorResolver(D){ const out = [];
 async function supResolver(k){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; const x = row.dados[k]; if(!x) return;
   const marc = SUP_HORAS.filter(hh => x[hh]); x.res = {...supQuem(), hora: marc[marc.length - 1]};
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+function supQGruposVolta(sec){ const MCs = ' · Melhoria Contínua'; return (SUP_Q_DA_VOLTA[sec] || [sec]).flatMap(b => [b, b + MCs]).filter(k => (SUP_QUESTOES[k] || []).length); }
+async function supQPopupVolta(sec){ const g = supQGruposVolta(sec); if(!g.length) return;
+  const D = (await supCarregar('questoes', supData, true)).dados || {}, falta = g.some(k => SUP_QUESTOES[k].some(([id]) => !D[id]));
+  supQPopup(g, falta ? 'falta' : null); }
+const supQAuto = new Set();
+// quando acaba os pontos de uma secção na volta, abre logo as questões dessa secção em pop-up (uma vez por dia)
+async function supQDepoisDaSecao(sec, D){
+  const S = SUP_VOLTA.find(x => x[0] === sec); if(!S || supQAuto.has(supData + '|' + sec)) return;
+  if(!S[1].every((_, i) => D[sec + '|' + i] && D[sec + '|' + i][supHora])) return;
+  const g = supQGruposVolta(sec); if(!g.length) return;
+  const DQ = (await supCarregar('questoes', supData, true)).dados || {};
+  if(!g.some(k => SUP_QUESTOES[k].some(([id]) => !DQ[id]))) return;
+  supQAuto.add(supData + '|' + sec); supQPopup(g, 'falta'); }
 async function supTudoOk(sec){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {};
   const S = SUP_VOLTA.find(x => x[0] === sec); if(!S) return;
   S[1].forEach((_, i) => { const k = sec + '|' + i; row.dados[k] = row.dados[k] || {}; if(!row.dados[k][supHora]) row.dados[k][supHora] = {ok: true, ...supQuem()}; });
   if(!row.responsavel && currentUser) row.responsavel = currentUser.name;
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
   supAbertas.delete(sec); const D = row.dados, prox = SUP_VOLTA.find(([s2, l]) => l.some((_, i) => !(D[s2 + '|' + i] && D[s2 + '|' + i][supHora]))); if(prox) supAbertas.add(prox[0]);
-  renderSupervisao(); }
+  await renderSupervisao(); supQDepoisDaSecao(sec, D); }
 function supEnviarPendentes(){ const row = supRow['volta' + supData]; if(!row) return; const P = supPorResolver(row.dados || {}); if(!P.length) return;
   const porSec = {}; P.forEach(p => (porSec[p.sec] = porSec[p.sec] || []).push(p));
   const dia = new Date(supData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'});
