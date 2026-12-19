@@ -16270,8 +16270,7 @@ async function renderSupervisao(){
   if(supVista === 'relatorio'){ h += await supBlocoRelatorio(); content.innerHTML = h; return; }
   if(supVista === 'volta'){
     const sw = (k, t) => `<button type="button" onclick="supQModo='${k}';renderSupervisao()" style="flex:1;padding:9px 4px;border:0;border-radius:10px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer;background:${supQModo === k ? 'var(--navy)' : 'transparent'};color:${supQModo === k ? '#fff' : 'var(--ink)'};">${t}</button>`;
-    h += `<div style="display:flex;gap:4px;background:#EEF1EC;border-radius:12px;padding:3px;margin:8px 0;">${sw('volta', '🚶 Volta')}${sw('base', '❓ Base de questões')}${sw('mc', '🔁 Melhoria Contínua')}</div>`;
-    if(supQModo !== 'volta'){ h += supQModo === 'mc' ? await supBlocoMC() : await supBlocoQuestoes(); content.innerHTML = h; return; }
+    supQModo = 'volta'; // a barra Volta / Base de questões / Melhoria Contínua foi retirada: está tudo dentro da volta
   }
   if(supVista === 'volta'){
     const row = await supCarregar('volta', supData), D = row.dados || {};
@@ -16304,15 +16303,18 @@ async function renderSupervisao(){
     h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">2. Ande pela loja e, em cada ponto, toque em ✅ se está bem ou ❌ se não está (escreva o que está mal).</div>`;
     const DQ = (await supCarregar('questoes', supData)).dados || {};
     const qGrupos = supQGruposVolta, baseQ = k => k.replace(/ · Melhoria Contínua$/, '');
-    const qRes = sec => { const L = qGrupos(sec).flatMap(k => SUP_QUESTOES[k]), f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length; return {f, m, t: L.length}; };
-    const qBloco = sec => { const G = qGrupos(sec); if(!G.length) return ''; const r = qRes(sec);
-      let b = `<div style="margin:0 -12px;padding:8px 12px 2px;background:#F4F7FA;border-top:1px solid var(--line);"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><b style="font-size:13.5px;color:var(--navy);">🔁 Melhoria Contínua · ${r.f}/${r.t}</b>${G.map(k => `<button type="button" class="econ-btn" style="margin:0;font-size:11.5px;" onclick="supQSec='${q(k)}';supQTudoOk()">✅ Resto conforme</button>`).join('')}</div><div style="font-size:11px;color:var(--ink-soft);">Uma vez por dia (não por volta).</div>`;
-      let grupoAnt = '';
-      G.forEach(k => SUP_QUESTOES[k].forEach(([id, t, como]) => { const x = DQ[id] || {}, e = !x.r ? null : x.r === 'c' || x.r === 'na' ? 'ok' : 'mal', g = String(como || '').split(' · ')[0].replace(/^🗓️ /, '');
-        if(g && g !== grupoAnt){ b += `<div style="font-size:11.5px;font-weight:800;color:var(--ink-soft);margin-top:8px;text-transform:uppercase;letter-spacing:.3px;">${rpEsc(g)}</div>`; grupoAnt = g; }
-        b += `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);"><div style="flex:1;min-width:0;"><div style="font-size:13.5px;">${rpEsc(t)}</div>${e === 'mal' && x.obs ? `<div style="font-size:12px;color:#8A5A00;">📝 ${rpEsc(x.obs)}</div>` : ''}${x.r ? `<div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.nome || '')} · ${x.quando || ''}</div>` : ''}</div>
-          <button type="button" onclick="supQMarcarMC('${id}', ${e === 'ok' ? 'null' : 'true'})" style="${BOT(VERDE, '#E7F3EA', e === 'ok')}">✅</button>
-          <button type="button" onclick="supQMarcarMC('${id}', ${e === 'mal' ? 'null' : 'false'})" style="${BOT(VERM, '#FBE9E7', e === 'mal')}">❌</button></div>`; }));
+    const qLista = sec => supQListaVolta(sec);
+    const qRes = sec => { const L = qLista(sec).map(x => x.q), f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length; return {f, m, t: L.length}; };
+    const qBloco = sec => { const LQ = qLista(sec); if(!LQ.length) return ''; const r = qRes(sec);
+      let b = `<div style="margin:0 -12px;padding:8px 12px 4px;background:#F4F7FA;border-top:1px solid var(--line);"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><b style="font-size:13.5px;color:var(--navy);">🔁 Melhoria Contínua · ${r.f}/${r.t}</b><button type="button" class="econ-btn" style="margin:0;font-size:11.5px;" onclick="supQTudoOkVolta('${q(sec)}')">✅ Resto conforme</button></div><div style="font-size:11px;color:var(--ink-soft);">Uma vez por dia (não por volta).</div>`;
+      let grupoAnt = '', n = 0;
+      LQ.forEach(({g, q: [id, t, como]}) => { const x = DQ[id] || {}; n++;
+        if(g !== grupoAnt){ b += `<div style="font-size:11.5px;font-weight:800;color:var(--ink-soft);margin-top:10px;text-transform:uppercase;letter-spacing:.3px;">${rpEsc(g)}</div>`; grupoAnt = g; }
+        b += `<div class="card" style="margin-top:8px;border-left:5px solid ${x.r === 'c' ? '#12506B' : ['p', 'l'].includes(x.r) ? '#C77F12' : x.r === 'g' ? '#B4231A' : x.r === 'na' ? '#9AA5B1' : '#E4E9EE'};">
+          <div style="font-size:14px;font-weight:700;">${n}. ${rpEsc(t)}</div>
+          ${como ? `<div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">🔎 ${rpEsc(como)}</div>` : ''}
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;">${SUP_RESP.map(([k, ic, nm, cor, fundo]) => `<button type="button" onclick="supQResponder('${id}', '${x.r === k ? '' : k}')" title="${nm}" style="border:2px solid ${x.r === k ? cor : '#E4E9EE'};background:${x.r === k ? fundo : '#fff'};color:${x.r === k ? cor : 'var(--ink-soft)'};border-radius:10px;padding:6px 0;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.1;">${ic}<br><span style="font-size:10.5px;">${nm}</span></button>`).join('')}</div>
+          ${x.obs ? `<div style="font-size:12px;color:#8A5A00;margin-top:6px;">📝 ${rpEsc(x.obs)}</div>` : ''}${x.foto ? `<img src="${x.foto}" onclick="supFotoVer(this.src)" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin-top:6px;cursor:pointer;">` : ''}${x.r ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:3px;">${rpEsc(x.nome || '')} · ${x.quando || ''}</div>` : ''}</div>`; });
       return b + `</div>`; };
     const usadas = new Set(SUP_VOLTA.flatMap(([sec]) => qGrupos(sec)));
     const extra = []; Object.keys(SUP_QUESTOES).filter(k => k.endsWith(' · Melhoria Contínua') && !usadas.has(k)).forEach(k => { const b = baseQ(k); if(!extra.includes(b)) extra.push(b); });
@@ -16412,6 +16414,15 @@ function supPorResolver(D){ const out = [];
   return out; }
 async function supResolver(k){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; const x = row.dados[k]; if(!x) return;
   const marc = SUP_HORAS.filter(hh => x[hh]); x.res = {...supQuem(), hora: marc[marc.length - 1]};
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
+// perguntas da secção na volta: primeiro as do manual, depois as da auditoria de Melhoria Contínua (com respostas Conforme/Parcial/Leve/Grave/N/A)
+function supQListaVolta(sec){ const out = [];
+  (SUP_Q_DA_VOLTA[sec] || [sec]).concat(sec === 'Pronto a comer' ? ['Charcutaria e Laticínios'] : []).forEach(b => (SUP_QUESTOES[b] || []).filter(([id]) => String(id).startsWith('vm_')).forEach(q => out.push({g: '📘 Manual', q})));
+  supQGruposVolta(sec).forEach(k => SUP_QUESTOES[k].forEach(q => out.push({g: String(q[2] || '').split(' · ')[0].replace(/^🗓️ /, '') || 'Melhoria Contínua', q})));
+  return out; }
+async function supQTudoOkVolta(sec){
+  const row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
+  supQListaVolta(sec).forEach(({q: [id]}) => { if(!row.dados[id]) row.dados[id] = {r: 'c', obs: '', ...supQuem()}; });
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
 function supQGruposVolta(sec){ const MCs = ' · Melhoria Contínua'; return (SUP_Q_DA_VOLTA[sec] || [sec]).map(b => b + MCs).filter(k => (SUP_QUESTOES[k] || []).length); }
 // checklist da Melhoria Contínua dentro da volta: ✅ conforme / ❌ não conforme (fica como «leve» no relatório do dia)
