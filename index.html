@@ -25034,13 +25034,14 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
       [['A', nec[w][0] + (dd && dd.A2 ? 1 : 0)], ['F', nec[w][2]], ['R', 0], ['M', nec[w][1]], ['M2', nec[w][3]]].forEach(([t, q]) => {
         if(t === 'R') return reforco();
         for(let i = 0; i < q; i++){
-          const ok = cand.filter(x => !por.includes(x) && pode(x.p, codDe(x.p, t)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h)) && !(t === 'F' && x.p.menos));
+          const codI = pp => t === 'A' && i > 0 && dd && dd.A2 ? dd.A2 : i > 0 && cod[t + '_' + (i + 1)] && !hsMeia(pp.h) && !(pp.cod && pp.cod[t]) ? cod[t + '_' + (i + 1)] : codDe(pp, t);
+          const ok = cand.filter(x => !por.includes(x) && pode(x.p, codI(x.p)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h)) && !(t === 'F' && x.p.menos));
           ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' || t === 'M2' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'A' ? (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) : cnt[a.p.nome][t] - cnt[b.p.nome][t]) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
           if(t === 'A') ok.sort((a, b) => ((b.p.abre || []).includes(w)) - ((a.p.abre || []).includes(w)));   // quem tem de abrir neste dia vai primeiro
           const usados = new Set(por.map(x => res[x.p.nome][d-1]));
           if(opt.semRepetir){ const nr = ok.filter(x => !usados.has(codDe(x.p, t))); if(nr.length) ok.splice(0, ok.length, ...nr); }
           if(!ok.length){ if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: falta alguém para ${t === 'A' ? 'abrir' : t === 'M' ? 'o meio' : t === 'M2' ? 'o meio 2' : 'fechar'}`); break; }
-          let cc = t === 'A' && i > 0 && dd && dd.A2 ? dd.A2 : codDe(ok[0].p, t); if(opt.semRepetir && usados.has(cc) && cod.R && !usados.has(cod.R) && pode(ok[0].p, cod.R)) cc = cod.R;
+          let cc = codI(ok[0].p); if(opt.semRepetir && usados.has(cc) && cod.R && !usados.has(cod.R) && pode(ok[0].p, cod.R)) cc = cod.R;
           ok[0].t = t; por.push(ok[0]); res[ok[0].p.nome][d-1] = cc; cnt[ok[0].p.nome][t]++;
         }
       });
@@ -25357,7 +25358,7 @@ function hsDesenhar(){
   // necessidades
   h += `<div class="card"><b>${HS_SIM[hsSec] ? '📐 Necessidades do simulador' : '👥 Necessidades'} (pessoas por turno)</b>${cfg.manual ? ' <small>(alteradas à mão)</small>' : ''}<div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
     + HS_TURNOS.map(([t, l], ti) => `<tr><th class="rpl-fix">${l}</th>${cfg.nec.map((x, w) => `<td><input type="number" min="0" max="9" value="${x[ti]}" style="width:42px;text-align:center;" onchange="hsNec(${w},${ti},this.value)"></td>`).join('')}</tr>`).join('')
-    + `</table></div><div class="rpl-form mini" style="margin-top:8px;">${[['A','Abre'],['M','Meio'],['F','Fecha'],['A4','Abre (part-time)'],['M4','Meio (part-time)'],['F4','Fecha (part-time)'],['M2','Meio 2'],['M24','Meio 2 (part-time)'],['R','Às 8h se abre part-time']].map(([k, l]) => `<label>${l}<select onchange="hsCod('${k}',this.value)">${Object.keys(RPL_COD).map(c => `<option${c === cfg.cod[k] ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`).join('')}</div>
+    + `</table></div><div class="rpl-form mini" style="margin-top:8px;">${[['A','Abre'],['M','Meio'],['F','Fecha'],['A4','Abre (part-time)'],['M4','Meio (part-time)'],['F4','Fecha (part-time)'],['M2','Meio 2'],['M24','Meio 2 (part-time)'],['R','Às 8h se abre part-time']].concat(HS_TURNOS.flatMap(([t, l], ti) => { const mx = Math.max(0, ...cfg.nec.map(x => +x[ti] || 0)), o = []; for(let i = 2; i <= mx; i++) o.push([t + '_' + i, `${l} — ${i}.ª pessoa`]); return o; })).map(([k, l]) => `<label>${l}<select onchange="hsCod('${k}',this.value)">${(/_\d$/.test(k) && !cfg.cod[k] ? `<option value="" selected>Igual à 1.ª</option>` : /_\d$/.test(k) ? `<option value="">Igual à 1.ª</option>` : '') + Object.keys(RPL_COD).map(c => `<option${c === cfg.cod[k] ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`).join('')}</div>
     ${cfg.manual ? `<div class="rpl-botoes"><button class="rpl-btn sec" onclick="hsNecRepor()">↺ Repor ${HS_SIM[hsSec] ? 'simulador' : 'valores por defeito'}</button></div>` : ''}</div>`;
   if(!hor){ el.innerHTML = h + '<div class="card rpl-nota">Sem horário para este mês. Toque em «Gerar horário».</div>' + hsSimHtml(hsSec); return; }
   const n = rplDiasMes(hsMes), dias = []; for(let d = 1; d <= n; d++){ const iso = hsMes + '-' + String(d).padStart(2,'0'); dias.push({iso, w: rplDiaSem(iso)}); }
