@@ -25179,7 +25179,25 @@ function hsDados(){ rplDados.hsec = rplDados.hsec || {cfg:{}, hor:{}}; return rp
 function hsPessoas(sec){
   const R = (HS_SEC_DEF[sec] || {}).pessoas || {}, E = (hsDados().equipa || {})[sec];
   const base = E && E.length ? E.map(x => ({nome: x.nome, num: x.num || '', h: x.h || 40})) : (hsCols || []).filter(c => c.secao === sec).map(c => ({nome: c.nome, num: c.numero_pessoal || '', h: +c.horas_semana || 40}));
+  // a equipa adapta-se ao horário mensal carregado: quem está lá e falta aqui passa a contar
+  const M = hsHMSec(sec), ym = hsHMMes(sec);
+  if(ym) Object.values(M[ym]).forEach(x => { if(base.some(b => (b.num && x.num && b.num === x.num) || b.nome === x.nome)) return; base.push({nome: x.nome, num: x.num, h: x.h}); });
   return base.map(x => Object.assign(x, R[hsChave(x.nome)] || {}));
+}
+// horário mensal (loja_horario_mes) por secção do gerador: {ym: {nome: {nome, num, h, cod: [dia 1…]}}}
+let hsHM = null;
+function hsHMSec(sec){ return (hsHM || {})[sec] || {}; }
+function hsHMMes(sec){ const ks = Object.keys(hsHMSec(sec)).sort(), m = hsMes || ''; return ks.includes(m) ? m : (ks.filter(k => k <= m).pop() || ks.pop() || null); }
+async function hsHMCarregar(){
+  let L = []; try{ L = await impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e){ try{ L = await sb('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e2){ L = []; } }
+  const o = {};
+  (L || []).forEach(x => { const n = rplDiasMes(x.mes), cod = Array.from({length: n}, (_, i) => String((x.dias || {})[i + 1] || '').toUpperCase());
+    const sd = x.secao_dias || {}, secs = new Set([x.secao, ...Object.values(sd)].filter(Boolean));
+    secs.forEach(s0 => { const sec = HS_SEC_NOME[s0] || s0; if(HS_FORA.includes(sec) || /direc/i.test(sec)) return;
+      const c = cod.map((v, i) => (sd[i + 1] || x.secao) === s0 ? v : (v ? 'FO' : ''));
+      const hs = c.map(v => hsHorasCod(v)).filter(h => h > 0), med = hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : 8;
+      ((o[sec] = o[sec] || {})[x.mes] = o[sec][x.mes] || {})[x.nome] = {nome: x.nome, num: x.numero || '', h: med <= 5 ? 20 : med <= 6.5 ? 30 : 40, cod: c}; }); });
+  hsHM = o;
 }
 // códigos mais usados na secção (nos horários carregados): abre (entra até às 8h), fecha (sai às 21h ou depois), meio
 function hsCodAprender(sec){
@@ -25206,6 +25224,7 @@ async function renderHorariosSec(){
   await rplCarregar();
   try{ hsCols = await impTodos('loja_colaboradores?select=nome,numero_pessoal,secao,horas_semana&order=nome'); }catch(e){ try{ hsCols = await sb('loja_colaboradores?select=nome,numero_pessoal,secao,horas_semana&order=nome'); }catch(e2){ hsCols = []; } }
   if(!hsMes) hsMes = rplSomaMes(rplHoje().slice(0,7), 1);
+  await hsHMCarregar();
   hsDesenhar();
 }
 function hsSecoes(){
@@ -25270,6 +25289,9 @@ function hsGerarMes(sec, ym){
   if(!ps.length) return null;
   const n = rplDiasMes(ym), fixos = {};
   if(atual) Object.entries(atual).forEach(([nm, a]) => { fixos[nm] = a.map(c => ['F','A','LP'].includes(c) ? c : null); });
+  { const HM = hsHMSec(sec)[ym] || {}; ps.forEach(p => { const x = HM[p.nome] || Object.values(HM).find(y => p.num && y.num === p.num); if(!x) return;
+      const f = x.cod.slice(0, n).map(c => ['F', 'A', 'LP'].includes(c) ? c : null); if(!f.some(Boolean)) return;
+      const a = fixos[p.nome] || new Array(n).fill(null); fixos[p.nome] = a.map((c, i) => c || f[i] || null); }); }
   const seg = hsHor(sec, rplSomaMes(ym, 1)) || {};
   ps.forEach(p => { if(fixos[p.nome] && fixos[p.nome].some(Boolean)) return; const a = ant[p.nome], b = seg[p.nome]; if((a && a.length && a.every(c => c === 'A')) || (!a && b && b.length && b.every(c => c === 'A'))) fixos[p.nome] = new Array(n).fill('A'); });
   const r = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO);
