@@ -16324,6 +16324,13 @@ async function renderSupervisao(){
       }
       h += `</div>`;
     });
+    { const btn = ([k, nm, ic]) => { const L = SUP_QUESTOES[k] || [], f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length, cor = m ? VERM : f === L.length && L.length ? VERDE : 'var(--ink-soft)';
+        return `<button type="button" onclick="supQPopupAud('${q(k)}')" style="text-align:left;border:2px solid ${m ? VERM : f === L.length && L.length ? VERDE : '#E4E9EE'};background:#fff;border-radius:12px;padding:9px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13.5px;font-weight:800;">${ic} ${rpEsc(nm)}</div><div style="font-size:11.5px;font-weight:700;color:${cor};">${f}/${L.length}${m ? ' · ' + m + ' ❌' : f === L.length && L.length ? ' ✓' : ''}</div></button>`; };
+      h += `<div class="card" style="margin-top:14px;"><b style="font-size:15px;">✅ Auditorias para picar</b><div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Toque numa auditoria: as perguntas abrem uma de cada vez.</div>
+        <div style="font-size:12px;font-weight:800;color:var(--navy);margin-top:10px;">🧪 HACCP por secção (instruções de trabalho e relatório HACCP)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">${SUP_CHECK_HACCP.map(btn).join('')}</div>
+        <div style="font-size:12px;font-weight:800;color:var(--navy);margin-top:12px;">📄 Pelos relatórios das auditorias</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">${SUP_CHECK_AUD.map(btn).join('')}</div></div>`; }
   } else {
     const semana = semanaAtualLabel(), row = await supCarregar('semana', semana), D = row.dados || {};
     // planeamento da semana: só planear (as tarefas do dia estão na volta à loja → Gerência); cada ponto tem «quem faz» e o plano escrito
@@ -16419,7 +16426,8 @@ async function supQMarcarMC(id, v){ let obs = ''; if(v === false){ const o = pro
 async function supQPopupVolta(sec){ const g = supQGruposVolta(sec); if(!g.length) return;
   const D = (await supCarregar('questoes', supData, true)).dados || {}, falta = g.some(k => SUP_QUESTOES[k].some(([id]) => !D[id]));
   supQPopup(g, falta ? 'falta' : null); }
-const SUP_CHECK_AUD = [['RH', 'RH', '👥'], ['SHT (Segurança e Higiene no Trabalho)', 'SHT', '🦺'], ['Controlo operacional', 'Controlo operacional', '🧾'], ['HACCP', 'HACCP', '🧪']];
+const SUP_CHECK_AUD = [['SHT (Segurança e Higiene no Trabalho)', 'SHT', '🦺'], ['Controlo operacional', 'Controlo operacional', '🧾'], ['RH', 'RH', '👥'], ['Ambiente', 'Ambiente', '🌱'], ['Marketing', 'Marketing', '📣']];
+const SUP_CHECK_HACCP = [['HACCP · Talho', 'Talho', '🥩'], ['HACCP · Peixaria', 'Peixaria', '🐟'], ['HACCP · Padaria e Pastelaria', 'Padaria', '🥖'], ['HACCP · Charcutaria e Laticínios', 'Charcutaria', '🧀'], ['HACCP · Pronto a Comer', 'Pronto a Comer', '🍲'], ['HACCP · Livre Serviço', 'Livre Serviço', '🥫'], ['HACCP · Frutas e Vegetais', 'Frutas e Vegetais', '🍎'], ['HACCP', 'Geral', '🧪']];
 async function supQPopupAud(k){ const D = (await supCarregar('questoes', supData, true)).dados || {}; supQPopup([k], (SUP_QUESTOES[k] || []).some(([id]) => !D[id]) ? 'falta' : null); }
 const supQAuto = new Set();
 // quando acaba os pontos de uma secção na volta, abre logo as questões dessa secção em pop-up (uma vez por dia)
@@ -16769,6 +16777,72 @@ const SUP_QMC = {"All About Food 2026":[["Pronto a Comer",[["aaf4","A preparaç�
   ord.forEach(k => { novo[k] = SUP_QUESTOES[k]; const m = mcDe(k); if(m){ novo[k + ' · Melhoria Contínua'] = m; feitos.add(k); } });
   MC.forEach(([k]) => { if(!feitos.has(k)){ const m = mcDe(k); if(m) novo[k + ' · Melhoria Contínua'] = m; } });
   Object.keys(SUP_QUESTOES).forEach(k => delete SUP_QUESTOES[k]); Object.assign(SUP_QUESTOES, novo);
+})();
+
+// ---------- AUDITORIAS PARA PICAR (na volta à loja): HACCP por secção (ITs + relatório HACCP) e checklists tiradas dos relatórios ----------
+(function(){
+  const IT_T = 'IT Validades secundárias Talho', IT_P = 'IT Validades secundárias Padaria', IT_C = 'IT Validades secundárias Charcutaria & Laticínios', REL = 'Relatório HACCP', BP = 'Boas práticas HACCP (sem IT carregada)';
+  Object.assign(SUP_QUESTOES, {
+    'HACCP · Talho': [
+      ['ht1', 'Carne picada e preparados com carne picada só do dia', IT_T],
+      ['ht2', 'Preparados com aves feitos no próprio dia (nunca na véspera)', IT_T],
+      ['ht3', 'Espetadas, marinados, rotis e recheados: produto do dia (preparo na véspera só ao fim do dia)', IT_T],
+      ['ht4', 'Carnes descongeladas, tripa enfarinhada e sangue cozido: produto do dia', IT_T],
+      ['ht5', 'Panados e salsichas: dia de preparação + 1 dia, etiquetados', IT_T],
+      ['ht6', 'Marinadas abertas com data de abertura e dentro da validade do rótulo', IT_T],
+      ['ht7', 'Câmara e utensílios higienizados conforme o plano', REL + ': boletim da câmara não conforme (enterobactérias) — falha de higienização'],
+      ['ht8', 'Manipuladores com mãos lavadas e desinfetadas, farda limpa e sem adornos', REL + ': boletim do manipulador não conforme'],
+      ['ht9', 'Temperaturas da câmara e do balcão registadas e dentro dos limites', 'Ver o registo de temperaturas do dia']],
+    'HACCP · Peixaria': [
+      ['hp1', 'Gelo suficiente sobre o peixe e temperatura do balcão registada', BP],
+      ['hp2', 'Descongelados identificados com a data de descongelação', BP],
+      ['hp3', 'Validades e lotes corretamente introduzidos e etiquetados', BP],
+      ['hp4', 'Balcão, arcas, bancadas e utensílios higienizados conforme o plano', BP],
+      ['hp5', 'Sem produtos expirados à venda (bacalhau, congelados, livre serviço)', BP]],
+    'HACCP · Padaria e Pastelaria': [
+      ['hpa1', 'Pão e pastelaria do livre serviço e do balcão: produto do dia', IT_P],
+      ['hpa2', 'Ovo pasteurizado aberto: dia de abertura + 1 dia, no frio', IT_P],
+      ['hpa3', 'Brilho aberto no frio, no máximo 3 meses, com data de abertura', IT_P],
+      ['hpa4', 'Chocolate granulado aberto no máximo 1 mês, com data de abertura', IT_P],
+      ['hpa5', 'Encetados nunca para lá da validade do fornecedor e conservados como diz o rótulo', IT_P]],
+    'HACCP · Charcutaria e Laticínios': [
+      ['hc1', 'Fatiados e cubos de charcutaria e fatias de queijo fresco LS: produto do dia', IT_C],
+      ['hc2', 'Queijo fresco meio gordo e requeijão Santiago: 24 horas', IT_C],
+      ['hc3', 'Fiambre fumado PD e presunto fatiado PD: abertura + 1 dia', IT_C],
+      ['hc4', 'Queijo curado fatiado ou em cubos: dia de corte + 1 dia', IT_C],
+      ['hc5', 'Peças de aves, requeijão, queijo fresco e Limiano fatias: abertura + 2 dias', IT_C],
+      ['hc6', 'Fiambres e mortadelas de suíno: abertura + 4 dias', IT_C],
+      ['hc7', 'Fumados, enchidos e queijos curados em peça: abertura + 5 dias', IT_C],
+      ['hc8', 'Todas as peças abertas etiquetadas com data de abertura ou corte', IT_C]],
+    'HACCP · Pronto a Comer': [
+      ['hpc1', 'Sem refeições (Meal Solutions) com validade expirada à venda', REL + ': bacalhau à brás expirado retirado de venda'],
+      ['hpc2', 'Produção de acordo com o plano de produção do dia', BP],
+      ['hpc3', 'Temperaturas de confeção e de exposição (quente e frio) registadas', BP],
+      ['hpc4', 'Produtos etiquetados com data de produção e validade', BP]],
+    'HACCP · Livre Serviço': [
+      ['hls1', 'Sem produtos com validade expirada nos lineares (OPLS)', REL + ': 9 unidades de 4 referências expiradas retiradas'],
+      ['hls2', 'FEFO cumprido na reposição e markdown feito no horário', BP],
+      ['hls3', 'Murais de frio e arcas com temperaturas registadas e dentro dos limites', BP]],
+    'HACCP · Frutas e Vegetais': [
+      ['hfv1', 'Triagem feita e produto não conforme retirado', BP],
+      ['hfv2', 'Produtos cortados ou embalados na loja com data e validade', BP],
+      ['hfv3', 'Câmara arrumada, limpa e com temperatura registada', BP]],
+    'Ambiente': [
+      ['am1', 'Registos de água e energia na base de dados de Ambiente entre os dias 1 e 5 de cada mês', 'Relatório de Ambiente'],
+      ['am2', 'Pilhão pedido na Prodout (13057286) e pilhas encaminhadas para o armazém', 'Relatório de Ambiente'],
+      ['am3', 'Painel «Todos pelo Ambiente» com a sinalética (pedir à Comunicação Interna)', 'Relatório de Ambiente'],
+      ['am4', 'Resíduos separados nos contentores certos (cartão, plástico, orgânicos, óleos)', 'Ver a zona de resíduos'],
+      ['am5', 'Zona do compactador, ecopontos e contentores limpos', 'Ver a zona de resíduos e o parque'],
+      ['am6', 'Portas das câmaras e murais de frio fechados; luzes e equipamentos desligados quando não são precisos', 'Ver na volta'],
+      ['am7', 'Leitura da água feita e registada', 'Ver o registo da água']],
+    'Marketing': [
+      ['mk1', 'Tiras de cross de 3 em 3 módulos, abastecidas e com preço', 'Auditoria do Distrito'],
+      ['mk2', '3 stoppers «Aproveite» por módulo com promoção', 'Auditoria do Distrito'],
+      ['mk3', 'Cartazes só em artigos em promoção, trocados à 3.ª feira', 'Auditoria do Distrito'],
+      ['mk4', 'Todos os artigos com etiqueta ou cartaz de preço (checkouts, bancada dos frutos secos)', 'Auditoria do Distrito'],
+      ['mk5', '1 cartaz por ilha promocional, conforme o folheto em vigor', 'Ver as ilhas e o folheto'],
+      ['mk6', 'Artigos em promoção destacados no linear', 'Ver os corredores']]
+  });
 })();
 
 // ---------- AUDITORIA DE MELHORIA CONTÍNUA (All About Food e F&V + LS): perguntas com respostas pontuadas, em pop-up ----------
