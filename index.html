@@ -16297,22 +16297,33 @@ async function renderSupervisao(){
       h += `<div class="card" style="border-left:5px solid ${VERM};margin-top:8px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:14px;">🔴 Por resolver hoje · ${pend.length}</b><button type="button" class="econ-btn" style="margin:0;background:#12506B;color:#fff;" onclick="supEnviarPendentes()">WhatsApp</button></div>
         ${Object.entries(porSec).map(([sec, L]) => `<div style="margin-top:8px;"><div style="font-size:12px;font-weight:800;color:var(--navy);">${SUP_IC[sec] || '•'} ${rpEsc(sec)}</div>${L.map(p => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);"><div style="flex:1;min-width:0;font-size:13px;"><b>${rpEsc(p.t)}</b>${p.obs ? `<div style="color:#8A5A00;font-size:12px;">${rpEsc(p.obs)}</div>` : ''}<div style="font-size:10.5px;color:var(--ink-soft);">visto às ${p.hora}${p.nome ? ' · ' + rpEsc(p.nome) : ''}</div></div><button type="button" onclick="supResolver('${q(p.k)}')" style="${BOT(VERDE, '#E7F3EA', true)}width:auto;padding:7px 10px;font-size:12px;">Resolvido</button></div>`).join('')}</div>`).join('')}</div>`;
     }
+    { const DQc = (await supCarregar('questoes', supData)).dados || {};
+      h += `<div class="card" style="margin-top:8px;"><b style="font-size:14px;">📋 Checklists de auditoria</b><div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Faça quando quiser — as perguntas abrem em pop-up, uma de cada vez.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">${SUP_CHECK_AUD.map(([k, nm, ic]) => { const L = SUP_QUESTOES[k] || [], f = L.filter(([id]) => DQc[id] && DQc[id].r).length, m = L.filter(([id]) => DQc[id] && ['p', 'l', 'g'].includes(DQc[id].r)).length;
+          return `<button type="button" onclick="supQPopupAud('${q(k)}')" style="text-align:left;border:2px solid ${m ? VERM : f === L.length && L.length ? VERDE : '#E4E9EE'};background:#fff;border-radius:12px;padding:9px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13.5px;font-weight:800;">${ic} ${rpEsc(nm)}</div><div style="font-size:11.5px;font-weight:700;color:${m ? VERM : f === L.length && L.length ? VERDE : 'var(--ink-soft)'};">${f}/${L.length}${m ? ' · ' + m + ' ❌' : f === L.length && L.length ? ' ✓' : ''}</div></button>`; }).join('')}</div></div>`; }
     h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">2. Ande pela loja e, em cada ponto, toque em ✅ se está bem ou ❌ se não está (escreva o que está mal).</div>`;
     const DQ = (await supCarregar('questoes', supData)).dados || {};
     const qGrupos = supQGruposVolta, baseQ = k => k.replace(/ · Melhoria Contínua$/, '');
     const qRes = sec => { const L = qGrupos(sec).flatMap(k => SUP_QUESTOES[k]), f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length; return {f, m, t: L.length}; };
-    const qBloco = sec => { const r = qRes(sec); if(!r.t) return '';
-      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 -12px;padding:10px 12px;background:#F4F7FA;border-top:1px solid var(--line);"><div style="font-size:13px;"><b style="color:var(--navy);">❓ Questões desta secção</b><div style="font-size:11.5px;color:${r.m ? VERM : r.f === r.t ? VERDE : 'var(--ink-soft)'};font-weight:700;">${r.f}/${r.t} respondidas${r.m ? ' · ' + r.m + ' não conforme' : ''}</div></div><button type="button" class="btn-primary" style="margin:0;padding:9px 12px;font-size:13px;width:auto;" onclick="supQPopupVolta('${q(sec)}')">▶ ${r.f === r.t ? 'Rever' : 'Responder'}</button></div>`; };
+    const qBloco = sec => { const G = qGrupos(sec); if(!G.length) return ''; const r = qRes(sec);
+      let b = `<div style="margin:0 -12px;padding:8px 12px 2px;background:#F4F7FA;border-top:1px solid var(--line);"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><b style="font-size:13.5px;color:var(--navy);">🔁 Melhoria Contínua · ${r.f}/${r.t}</b>${G.map(k => `<button type="button" class="econ-btn" style="margin:0;font-size:11.5px;" onclick="supQSec='${q(k)}';supQTudoOk()">✅ Resto conforme</button>`).join('')}</div><div style="font-size:11px;color:var(--ink-soft);">Uma vez por dia (não por volta).</div>`;
+      let grupoAnt = '';
+      G.forEach(k => SUP_QUESTOES[k].forEach(([id, t, como]) => { const x = DQ[id] || {}, e = !x.r ? null : x.r === 'c' || x.r === 'na' ? 'ok' : 'mal', g = String(como || '').split(' · ')[0].replace(/^🗓️ /, '');
+        if(g && g !== grupoAnt){ b += `<div style="font-size:11.5px;font-weight:800;color:var(--ink-soft);margin-top:8px;text-transform:uppercase;letter-spacing:.3px;">${rpEsc(g)}</div>`; grupoAnt = g; }
+        b += `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);"><div style="flex:1;min-width:0;"><div style="font-size:13.5px;">${rpEsc(t)}</div>${e === 'mal' && x.obs ? `<div style="font-size:12px;color:#8A5A00;">📝 ${rpEsc(x.obs)}</div>` : ''}${x.r ? `<div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.nome || '')} · ${x.quando || ''}</div>` : ''}</div>
+          <button type="button" onclick="supQMarcarMC('${id}', ${e === 'ok' ? 'null' : 'true'})" style="${BOT(VERDE, '#E7F3EA', e === 'ok')}">✅</button>
+          <button type="button" onclick="supQMarcarMC('${id}', ${e === 'mal' ? 'null' : 'false'})" style="${BOT(VERM, '#FBE9E7', e === 'mal')}">❌</button></div>`; }));
+      return b + `</div>`; };
     const usadas = new Set(SUP_VOLTA.flatMap(([sec]) => qGrupos(sec)));
-    const extra = []; Object.keys(SUP_QUESTOES).filter(k => !usadas.has(k)).forEach(k => { const b = baseQ(k); if(!extra.includes(b)) extra.push(b); });
+    const extra = []; Object.keys(SUP_QUESTOES).filter(k => k.endsWith(' · Melhoria Contínua') && !usadas.has(k)).forEach(k => { const b = baseQ(k); if(!extra.includes(b)) extra.push(b); });
     const SECS = SUP_VOLTA.concat(extra.map(k => [k, []]));
     SECS.forEach(([sec, itens]) => {
       if(!itens.length){ const r = qRes(sec), ab = supAbertas.has(sec), cor = r.m ? VERM : r.f === r.t ? VERDE : r.f ? LAR : 'var(--ink-soft)';
-        h += `<div class="card" style="padding:4px 12px;margin-top:8px;border-left:5px solid ${r.m ? VERM : r.f === r.t ? VERDE : '#E4E9EE'};"><div onclick="supToggle('${q(sec)}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:14px;">${SUP_IC[sec] || '❓'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${cor};">❓ ${r.f}/${r.t} ${ab ? '▴' : '▾'}</span></div>${ab ? qBloco(sec) : ''}</div>`;
+        h += `<div class="card" style="padding:4px 12px;margin-top:8px;border-left:5px solid ${r.m ? VERM : r.f === r.t ? VERDE : '#E4E9EE'};"><div onclick="supToggle('${q(sec)}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:14px;">${SUP_IC[sec] || '🔁'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${cor};">🔁 ${r.f}/${r.t} ${ab ? '▴' : '▾'}</span></div>${ab ? qBloco(sec) : ''}</div>`;
         return; }
       const ks = itens.map((_, i) => sec + '|' + i), ok = ks.filter(k => est(k, supHora) === 'ok').length, mal = ks.filter(k => est(k, supHora) === 'mal').length, feito = ok + mal, ab = supAbertas.has(sec);
       const cor = mal ? VERM : feito === ks.length ? VERDE : feito ? LAR : 'var(--ink-soft)';
-      h += `<div class="card" style="padding:4px 12px;margin-top:8px;border-left:5px solid ${mal ? VERM : feito === ks.length ? VERDE : '#E4E9EE'};"><div onclick="supToggle('${q(sec)}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:14px;">${SUP_IC[sec] || '•'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${cor};">${feito === ks.length ? (mal ? mal + ' ❌' : '✓ tudo bem') : feito + '/' + ks.length}${qRes(sec).t ? ` · ❓ ${qRes(sec).f}/${qRes(sec).t}` : ''} ${ab ? '▴' : '▾'}</span></div>`;
+      h += `<div class="card" style="padding:4px 12px;margin-top:8px;border-left:5px solid ${mal ? VERM : feito === ks.length ? VERDE : '#E4E9EE'};"><div onclick="supToggle('${q(sec)}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer;"><b style="font-size:14px;">${SUP_IC[sec] || '•'} ${rpEsc(sec)}</b><span style="font-size:12px;font-weight:800;color:${cor};">${feito === ks.length ? (mal ? mal + ' ❌' : '✓ tudo bem') : feito + '/' + ks.length}${qRes(sec).t ? ` · 🔁 ${qRes(sec).f}/${qRes(sec).t}` : ''} ${ab ? '▴' : '▾'}</span></div>`;
       if(ab){
         h += `<div style="display:flex;justify-content:flex-end;padding:0 0 6px;"><button type="button" class="econ-btn" style="margin:0;font-size:12px;" onclick="supTudoOk('${q(sec)}')">✅ Marcar o resto como conforme</button></div>`;
         itens.forEach((t, i) => { const k = sec + '|' + i, c = D[k] && D[k][supHora], e = est(k, supHora);
@@ -16392,7 +16403,7 @@ async function supMarcar(k, v){
   const sec = k.split('|')[0], S = SUP_VOLTA.find(x => x[0] === sec), D = row.dados;
   if(S && S[1].every((_, i) => D[sec + '|' + i] && D[sec + '|' + i][supHora])){ supAbertas.delete(sec);
     const prox = SUP_VOLTA.find(([s2, l]) => l.some((_, i) => !(D[s2 + '|' + i] && D[s2 + '|' + i][supHora]))); if(prox) supAbertas.add(prox[0]); }
-  await renderSupervisao(); if(v != null) supQDepoisDaSecao(sec, D); }
+  renderSupervisao(); }
 // pontos marcados ❌ hoje que ainda não foram resolvidos (a última marcação do dia é ❌ e não há «resolvido» depois)
 function supPorResolver(D){ const out = [];
   SUP_VOLTA.forEach(([sec, itens]) => itens.forEach((t, i) => { const k = sec + '|' + i, x = D[k]; if(!x) return;
@@ -16402,10 +16413,17 @@ function supPorResolver(D){ const out = [];
 async function supResolver(k){ const row = await supCarregar('volta', supData, true); row.dados = row.dados || {}; const x = row.dados[k]; if(!x) return;
   const marc = SUP_HORAS.filter(hh => x[hh]); x.res = {...supQuem(), hora: marc[marc.length - 1]};
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
-function supQGruposVolta(sec){ const MCs = ' · Melhoria Contínua'; return (SUP_Q_DA_VOLTA[sec] || [sec]).flatMap(b => [b, b + MCs]).filter(k => (SUP_QUESTOES[k] || []).length); }
+function supQGruposVolta(sec){ const MCs = ' · Melhoria Contínua'; return (SUP_Q_DA_VOLTA[sec] || [sec]).map(b => b + MCs).filter(k => (SUP_QUESTOES[k] || []).length); }
+// checklist da Melhoria Contínua dentro da volta: ✅ conforme / ❌ não conforme (fica como «leve» no relatório do dia)
+async function supQMarcarMC(id, v){ let obs = ''; if(v === false){ const o = prompt('O que está mal?'); if(o == null) return; obs = o.trim(); }
+  const row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
+  if(v == null) delete row.dados[id]; else row.dados[id] = {r: v ? 'c' : 'l', obs, ...supQuem()};
+  try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
 async function supQPopupVolta(sec){ const g = supQGruposVolta(sec); if(!g.length) return;
   const D = (await supCarregar('questoes', supData, true)).dados || {}, falta = g.some(k => SUP_QUESTOES[k].some(([id]) => !D[id]));
   supQPopup(g, falta ? 'falta' : null); }
+const SUP_CHECK_AUD = [['RH', 'RH', '👥'], ['SHT (Segurança e Higiene no Trabalho)', 'SHT', '🦺'], ['Controlo operacional', 'Controlo operacional', '🧾'], ['HACCP', 'HACCP', '🧪']];
+async function supQPopupAud(k){ const D = (await supCarregar('questoes', supData, true)).dados || {}; supQPopup([k], (SUP_QUESTOES[k] || []).some(([id]) => !D[id]) ? 'falta' : null); }
 const supQAuto = new Set();
 // quando acaba os pontos de uma secção na volta, abre logo as questões dessa secção em pop-up (uma vez por dia)
 async function supQDepoisDaSecao(sec, D){
@@ -16421,7 +16439,7 @@ async function supTudoOk(sec){ const row = await supCarregar('volta', supData, t
   if(!row.responsavel && currentUser) row.responsavel = currentUser.name;
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); }
   supAbertas.delete(sec); const D = row.dados, prox = SUP_VOLTA.find(([s2, l]) => l.some((_, i) => !(D[s2 + '|' + i] && D[s2 + '|' + i][supHora]))); if(prox) supAbertas.add(prox[0]);
-  await renderSupervisao(); supQDepoisDaSecao(sec, D); }
+  renderSupervisao(); }
 function supEnviarPendentes(){ const row = supRow['volta' + supData]; if(!row) return; const P = supPorResolver(row.dados || {}); if(!P.length) return;
   const porSec = {}; P.forEach(p => (porSec[p.sec] = porSec[p.sec] || []).push(p));
   const dia = new Date(supData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'});
