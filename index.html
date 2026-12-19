@@ -698,6 +698,43 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .rp-volta-txt b{font-size:17px;}
 .rp-volta-txt small{font-size:12.5px;opacity:.9;font-weight:500;}
 .rp-volta-seta{font-size:26px;opacity:.8;}
+.rp-atalho{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid #D5DEE5;background:#F6F8FA;color:#12506B;border-radius:12px;min-height:46px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;}
+.rp-atalho span{font-size:18px;}
+.rp-dados{grid-column:1 / -1;border-top:1px solid #EEF1EC;padding-top:8px;}
+.rp-dados summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#12506B;list-style:none;display:flex;align-items:baseline;gap:8px;padding:4px 2px;}
+.rp-dados summary::-webkit-details-marker{display:none;}
+.rp-dados summary::after{content:'▾';margin-left:auto;color:var(--ink-soft);}
+.rp-dados[open] summary::after{content:'▴';}
+.rp-dados summary small{font-size:11.5px;font-weight:500;color:var(--ink-soft);}
+.rp-dados-in{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.rp-dados-in .h3s-pill{width:100%;margin:0;padding:10px 8px;font-size:14px;min-height:42px;border-radius:12px;box-shadow:none;background:#12506B;}
+.rp-dados-in .h3s-pill.claro{background:#fff;color:#12506B;border:1.5px solid #12506B;}
+.rp-dados-in #colar-caixa,.rp-dados-in .rp-estado{grid-column:1 / -1;}
+.rp-dados-in .rp-estado{text-align:left;font-size:12px;font-weight:500;color:var(--ink-soft);}
+.rp-mes2{background:#fff;border-radius:18px;box-shadow:0 2px 12px rgba(11,51,70,.07);overflow:hidden;margin:0 0 12px;}
+.rp-mes2-cab{display:flex;justify-content:space-between;align-items:baseline;background:#12506B;color:#fff;padding:10px 16px;font-size:13px;}
+.rp-mes2-cab b{font-size:15px;}
+.rp-mes2-vendas{padding:14px 16px 4px;}
+.rp-mes2-lbl{font-size:13px;color:var(--ink-soft);font-weight:600;}
+.rp-mes2-num{font-size:38px;font-weight:800;color:#141A16;letter-spacing:-.02em;line-height:1.1;margin:2px 0 8px;}
+.rp-barra{height:8px;background:#EEF1EC;border-radius:6px;overflow:hidden;}
+.rp-barra span{display:block;height:100%;border-radius:6px;}
+.rp-barra-txt{font-size:12px;color:var(--ink-soft);margin-top:5px;font-weight:600;}
+.rp-mes2-vars{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px 14px;}
+.rp-vl{display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:12px;padding:8px 6px;text-align:center;}
+.rp-vl.bom{background:#E3F1DD;} .rp-vl.mau{background:#FBE4E1;} .rp-vl.neutro{background:#EEF1EC;}
+.rp-vl-num{font-size:22px;font-weight:800;white-space:nowrap;}
+.rp-vl.bom .rp-vl-num{color:#165C26;} .rp-vl.mau .rp-vl-num{color:#9B1C14;} .rp-vl.neutro .rp-vl-num{color:#3D4A42;}
+.rp-vl-lbl{font-size:13px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;line-height:1.25;align-items:center;}
+.rp-vl-lbl small{font-size:11px;font-weight:600;color:var(--ink-soft);}
+.rp-mes2-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #EEF1EC;}
+.rp-kpi{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 4px 14px;text-align:center;}
+.rp-kpi + .rp-kpi{border-left:1px solid #EEF1EC;}
+.rp-kpi-tit{font-size:12px;color:var(--ink-soft);font-weight:700;}
+.rp-kpi-num{font-size:19px;font-weight:800;color:#141A16;white-space:nowrap;}
+.rp-kpi .rp-chip{font-size:11px;padding:2px 7px;}
+.rp-kpi-sub{font-size:10.5px;color:var(--ink-soft);font-weight:600;}
+@media (min-width:700px){ .rp-mes2-num{font-size:48px;} .rp-kpi-num{font-size:24px;} }
 .rp-acoes .rp-estado{text-align:left;font-size:12px;font-weight:500;color:var(--ink-soft);min-height:0;}
 .rp-areas{display:none;position:fixed;inset:0;z-index:900;background:rgba(10,20,14,.5);align-items:flex-end;justify-content:center;}
 .rp-areas.aberto{display:flex;}
@@ -2608,6 +2645,11 @@ function rpGraficoQuebra(meses){
 }
 
 
+function rpVarLinha(texto, bom, rotulo, base){
+  const neutro = /^[+−]?0,0%$/.test(texto), cls = texto === '–' || neutro ? 'neutro' : (bom ? 'bom' : 'mau');
+  const seta = neutro ? '=' : texto.startsWith('+') ? '▲' : texto.startsWith('−') ? '▼' : '';
+  return `<div class="rp-vl ${cls}"><div class="rp-vl-num">${seta} ${neutro ? texto.replace(/^[+−]/,'') : texto}</div><div class="rp-vl-lbl">${rotulo}<small>${base}</small></div></div>`;
+}
 function rpVarGrande(texto, bom, rotulo, base){
   const neutro = /^[+−]?0,0%$/.test(texto);
   const cls = neutro ? 'neutro' : (bom ? 'bom' : 'mau');
@@ -2695,6 +2737,7 @@ function renderPainelResumo(){
   const vb = mc['Vendas vs budget'] || {}, vaa = mc['Vendas vs ano passado'] || {};
   const qe = mc['Quebra (€)'] || {}, qp = mc['Quebra em % das vendas'] || {};
   const cli = mc['Clientes (nº de tickets)'] || {}, tm = mc['Ticket médio (€)'] || {};
+  const kpi = (tit, valor, chip, sub) => `<div class="rp-kpi"><div class="rp-kpi-tit">${tit}</div><div class="rp-kpi-num">${valor}</div>${chip}<div class="rp-kpi-sub">${sub||''}</div></div>`;
   const mini = (tit, valor, chip, sub) => `<div class="rp-mini"><div class="rp-mini-tit">${tit}</div><div class="rp-mini-num">${valor}</div>${chip}<div class="rp-mini-sub">${sub||''}</div></div>`;
   let h = `
   <div class="rp-topo">
@@ -2705,35 +2748,37 @@ function renderPainelResumo(){
     </div>
     <div class="rp-acoes">
       <button class="rp-volta" onclick="abrirVoltaHoje()"><span class="rp-volta-ic">🚶</span><span class="rp-volta-txt"><b>Volta à loja</b><small id="rp-volta-estado">volta de hoje</small></span><span class="rp-volta-seta">›</span></button>
-      <button class="h3s-pill" onclick="selectMenu('horarios-sec','Horários')">🗓️ Horários</button>
-      <button class="h3s-pill" onclick="selectMenu('manuais','Manuais')">📚 Manuais</button>
-      ${souDona() ? `<button class="h3s-pill" onclick="escolherFicheirosDia()">📥 Carregar relatórios</button>
-      <button class="h3s-pill" onclick="colarAbrir()">📋 Colar texto</button>
+      <button class="rp-atalho" onclick="selectMenu('horarios-sec','Horários')"><span>🗓️</span>Horários</button>
+      <button class="rp-atalho" onclick="selectMenu('manuais','Manuais')"><span>📚</span>Manuais</button>
+      ${souDona() ? `<details class="rp-dados"><summary>📥 Atualizar dados <small>carregar relatórios · colar texto</small></summary><div class="rp-dados-in">
+      <button class="h3s-pill" onclick="escolherFicheirosDia()">📥 Carregar relatórios</button>
+      <button class="h3s-pill claro" onclick="colarAbrir()">📋 Colar texto</button>
       <div id="colar-caixa" style="display:none;width:100%;margin-top:8px;"><textarea id="colar-texto" rows="6" style="width:100%;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid #D5DDD2;font-size:13px;" placeholder="Copie o texto do email (ex.: resultado do atendimento — Voz do Cliente) e cole aqui"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px;"><button class="btn-primary" style="margin:0;flex:1;background:#12506B;" onclick="colarLer()">Ler e guardar</button><button class="econ-btn" style="margin:0;" onclick="colarAbrir(false)">Fechar</button></div>
         <div id="colar-estado" style="font-size:12.5px;margin-top:6px;"></div></div>
       <input type="file" id="rp-input-ficheiro" accept=".xlsx,.xlsm,.xls,.csv,.pdf,.docx,.txt,.eml,image/*" multiple class="hidden" onchange="importarFicheirosDia(this)">
-      <div id="rp-estado" class="rp-estado">Pode escolher vários ficheiros de uma vez (Excel, PDF ou Word): a app põe cada um no sítio certo.</div>` : ''}
+      <div id="rp-estado" class="rp-estado">Pode escolher vários ficheiros de uma vez (Excel, PDF ou Word): a app põe cada um no sítio certo.</div></div></details>` : ''}
     </div>
   </div>
   <div id="rp-avisos-curtos"></div>
   <div id="rp-lembretes"></div>
   <div id="rp-import-res" class="h3s-card rp-imp" aria-live="polite" style="display:${impResHTML ? 'block' : 'none'}">${impResHTML}</div>
 
-  <div class="rp-bloco-tit">Mês em curso · ${rpEsc(r.mes||'')} ${anoA}</div>
-  <div class="rp-mes">
-    <div class="h3s-card rp-hero">
-      <div class="h3s-hero-tit">Vendas do mês</div>
-      <div class="h3s-hero-num">${rpEur(vb.atual)}</div>
-      <div class="rp-vars">
-        ${rpVarGrande(rpVarPct(vb.vari), vb.vari >= 0, 'vs budget', rpEur(vb.comp))}
-        ${rpVarGrande(rpVarPct(vaa.vari), vaa.vari >= 0, 'vs ' + anoP, rpEur(vaa.comp))}
-      </div>
+  <div class="rp-mes2">
+    <div class="rp-mes2-cab"><span>Mês em curso</span><b>${rpEsc(r.mes||'')} ${anoA}</b></div>
+    <div class="rp-mes2-vendas">
+      <div class="rp-mes2-lbl">Vendas do mês</div>
+      <div class="rp-mes2-num">${rpEur(vb.atual)}</div>
+      ${vb.comp > 0 && vb.atual != null ? (() => { const pc = vb.atual / vb.comp * 100; return `<div class="rp-barra"><span style="width:${Math.min(100, pc).toFixed(1)}%;background:${pc >= 100 ? '#165C26' : pc >= 97 ? '#C77F12' : '#B4231A'};"></span></div><div class="rp-barra-txt">${pc.toLocaleString('pt-PT', {maximumFractionDigits: 1})}% do budget até hoje</div>`; })() : ''}
     </div>
-    <div class="h3s-card rp-minis">
-      ${mini('Quebra em % das vendas', `<span class="${qp.vari > 0 ? 'rp-txt-mau' : 'rp-txt-bom'}">${rpPct(qp.atual,2)}</span>`, rpChip(rpVarPP(qp.vari), !(qp.vari > 0)), anoP + ': ' + rpPct(qp.comp,2))}
-      ${mini('Clientes', rpNum(cli.atual), rpChip(rpVarPct(cli.vari), cli.vari >= 0), 'tickets (' + anoP + ': ' + rpNum(cli.comp) + ')')}
-      ${mini('Ticket médio', tm.atual != null ? Number(tm.atual).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €' : '–', rpChip(rpVarPct(tm.vari), tm.vari >= 0), anoP + ': ' + (tm.comp != null ? Number(tm.comp).toLocaleString('pt-PT',{minimumFractionDigits:2}) + ' €' : '–'))}
+    <div class="rp-mes2-vars">
+      ${rpVarLinha(rpVarPct(vb.vari), vb.vari >= 0, 'vs budget', rpEur(vb.comp))}
+      ${rpVarLinha(rpVarPct(vaa.vari), vaa.vari >= 0, 'vs ' + anoP, rpEur(vaa.comp))}
+    </div>
+    <div class="rp-mes2-kpis">
+      ${kpi('Quebra', `<span class="${qp.vari > 0 ? 'rp-txt-mau' : 'rp-txt-bom'}">${rpPct(qp.atual,2)}</span>`, rpChip(rpVarPP(qp.vari), !(qp.vari > 0)), anoP + ': ' + rpPct(qp.comp,2))}
+      ${kpi('Clientes', rpNum(cli.atual), rpChip(rpVarPct(cli.vari), cli.vari >= 0), anoP + ': ' + rpNum(cli.comp))}
+      ${kpi('Ticket médio', tm.atual != null ? Number(tm.atual).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €' : '–', rpChip(rpVarPct(tm.vari), tm.vari >= 0), anoP + ': ' + (tm.comp != null ? Number(tm.comp).toLocaleString('pt-PT',{minimumFractionDigits:2}) + ' €' : '–'))}
     </div>
   </div>`;
 
