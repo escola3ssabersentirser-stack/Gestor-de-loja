@@ -15871,7 +15871,7 @@ const SUP_HORAS = ['7:50', '11:50', '14:00', '16:50', '19:00'];
 const SUP_IC = {'Gerência': '🧭', 'Mercearia': '🥫', 'Frutas e Legumes': '🍎', 'Talho': '🥩', 'Peixaria': '🐟', 'Padaria e Pastelaria': '🥖', 'Marketing': '🏷️', 'Frente de Loja': '🛒', 'Equipa': '👥', 'Áreas Sociais': '🛋️', 'Segurança': '🛡️', 'Limpeza': '🧽', 'Pronto a Comer': '🍗', 'Charcutaria e Laticínios': '🧀', 'Higiene e Segurança (SST)': '🧴'};
 // ponto da volta com origem: [MC] = auditoria Melhoria Contínua, [Manual …] = instrução de trabalho / anexo da companhia
 function supTxtPonto(t){ const m = String(t).match(/^\[([^\]]+)\]\s*(.*)$/); if(!m) return rpEsc(t); const mc = m[1] === 'MC'; return `<span style="display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;margin-right:4px;background:${mc ? '#E6F0F4' : '#FFF4D6'};color:${mc ? '#12506B' : '#8A5A00'};">${mc ? '🔁 MC' : '📘 ' + rpEsc(m[1])}</span>${rpEsc(m[2])}`; }
-let supVista = 'gerdia', supData = null, supHora = null, supDiaSem = null, supRow = {}, supAbertas = new Set();
+let supVista = 'volta', supData = null, supHora = null, supDiaSem = null, supRow = {}, supAbertas = new Set();
 const supHoje = () => impISO(new Date());
 function supHoraAtual(){ const m = new Date().getHours() * 60 + new Date().getMinutes(); let h = SUP_HORAS[0]; SUP_HORAS.forEach(x => { const [a, b] = x.split(':').map(Number); if(m >= a * 60 + b - 20) h = x; }); return h; }
 async function supCarregar(tipo, chave, forcar){ if(!forcar && supRow[tipo + chave]) return supRow[tipo + chave]; const r = await sb(`loja_supervisao?tipo=eq.${tipo}&chave=eq.${encodeURIComponent(chave)}&select=*`).catch(() => []); supRow[tipo + chave] = (r && r[0]) || {tipo, chave, dados: {}}; return supRow[tipo + chave]; }
@@ -16247,7 +16247,7 @@ async function gerBlocoChecklist(){
       <div style="text-align:center;font-family:Georgia,serif;font-style:italic;color:#163B1F;font-size:15px;margin-top:16px;">Disciplina · Trabalho em equipa · Excelência</div></div>`;
 }
 // atalho do início: abre a volta à loja de hoje, na volta da hora atual
-function abrirVoltaHoje(){ supVista = 'volta'; supData = supHoje(); supHora = supHoraAtual(); supAbertas = new Set(); selectMenu('supervisao', 'Supervisão e planeamento'); }
+function abrirVoltaHoje(){ supVista = 'volta'; supQModo = 'volta'; supData = supHoje(); supHora = supHoraAtual(); supAbertas = new Set(); selectMenu('supervisao', 'Supervisão e planeamento'); }
 async function voltaHomeEstado(){
   const el = document.getElementById('rp-volta-estado'); if(!el) return;
   const hh = supHoraAtual(), row = await supCarregar('volta', supHoje(), true), D = row.dados || {};
@@ -16260,16 +16260,18 @@ async function renderSupervisao(){
   const content = document.getElementById('supervisao-content'); if(!content) return;
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#12506B', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
-  const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';renderSupervisao()">${t}</button>`;
-  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('gerdia', '✅ Checklist diário')}${tab('volta', '🚶 Volta à loja')}${tab('hist', '📊 Resultados')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}${tab('questoes', '❓ Questões')}${tab('relatorio', '📝 Relatório do dia')}</div>`;
-  if(supVista === 'gerdia'){ h += await gerBlocoChecklist(); content.innerHTML = h; return; }
+  const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';${id === 'volta' ? "supQModo='volta';" : ''}renderSupervisao()">${t}</button>`;
+  let h = `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;">${tab('volta', '🚶 Volta à loja')}${tab('hist', '📊 Resultados')}${tab('equipa', '👥 Quem está')}${tab('semana', '📅 Planeamento')}${tab('relatorio', '📝 Relatório do dia')}</div>`;
+  if(supVista === 'questoes' && supQModo === 'volta') supQModo = 'base';
+  if(supVista === 'gerdia' || supVista === 'questoes') supVista = 'volta';
   if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
   if(supVista === 'hist'){ h += await supBlocoHistorico(); content.innerHTML = h; return; }
   if(supVista === 'relatorio'){ h += await supBlocoRelatorio(); content.innerHTML = h; return; }
-  if(supVista === 'questoes'){
+  if(supVista === 'volta'){
     const sw = (k, t) => `<button type="button" onclick="supQModo='${k}';renderSupervisao()" style="flex:1;padding:9px 4px;border:0;border-radius:10px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer;background:${supQModo === k ? 'var(--navy)' : 'transparent'};color:${supQModo === k ? '#fff' : 'var(--ink)'};">${t}</button>`;
-    h += `<div style="display:flex;gap:4px;background:#EEF1EC;border-radius:12px;padding:3px;margin:8px 0;">${sw('base', '❓ Base de questões')}${sw('mc', '🔁 Auditoria Melhoria Contínua')}</div>`;
-    h += supQModo === 'mc' ? await supBlocoMC() : await supBlocoQuestoes(); content.innerHTML = h; return; }
+    h += `<div style="display:flex;gap:4px;background:#EEF1EC;border-radius:12px;padding:3px;margin:8px 0;">${sw('volta', '🚶 Volta')}${sw('base', '❓ Base de questões')}${sw('mc', '🔁 Melhoria Contínua')}</div>`;
+    if(supQModo !== 'volta'){ h += supQModo === 'mc' ? await supBlocoMC() : await supBlocoQuestoes(); content.innerHTML = h; return; }
+  }
   if(supVista === 'volta'){
     const row = await supCarregar('volta', supData), D = row.dados || {};
     const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
@@ -16729,7 +16731,7 @@ const SUP_QMC = {"All About Food 2026":[["Pronto a Comer",[["aaf4","A preparaç�
 })();
 
 // ---------- AUDITORIA DE MELHORIA CONTÍNUA (All About Food e F&V + LS): perguntas com respostas pontuadas, em pop-up ----------
-let supQModo = 'base', supMCQ = null, supMCSec = 0, supMCPop = null;
+let supQModo = 'volta', supMCQ = null, supMCSec = 0, supMCPop = null;
 function supMCLista(q){ return (SUP_QMC[q] || []); }
 function supMCMax(ops){ return Math.max(...ops.map(o => o[0])); }
 function supMCResumo(D, secQs){ let v = 0, m = 0, f = 0; secQs.forEach(([id, , , ops]) => { const x = D[id]; if(!x) return; f++; if(x.v === 'na') return; v += x.v; m += supMCMax(ops); }); return {f, n: secQs.length, pct: m ? Math.round(v / m * 100) : null}; }
@@ -16880,7 +16882,7 @@ async function supBlocoHistorico(){
       if(c.ok) ok++; else { mal++; secMal[s] = (secMal[s] || 0) + 1; const f = falhas[k] = falhas[k] || {s, t, n: 0, ult: ''}; f.n++; if(r.chave > f.ult) f.ult = r.chave; } }));
     const pend = supPorResolver(D).length, p = ok + mal ? Math.round(ok / (ok + mal) * 100) : null;
     const dt = new Date(r.chave + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'short', day: '2-digit', month: '2-digit'});
-    return `<div onclick="supData='${r.chave}';supVista='volta';renderSupervisao()" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;"><div><b style="font-size:13.5px;">${dt}</b><div style="font-size:11px;color:var(--ink-soft);">${voltas.size} de ${SUP_HORAS.length} voltas${r.responsavel ? ' · ' + rpEsc(r.responsavel) : ''}</div></div><div style="text-align:right;"><b style="font-size:15px;color:${p == null ? 'var(--ink-soft)' : p >= 90 ? VERDE : p >= 75 ? LAR : VERM};">${p == null ? '—' : p + '%'}</b><div style="font-size:11px;color:${mal ? VERM : 'var(--ink-soft)'};">${mal} ❌${pend ? ` · ${pend} por resolver` : ''}</div></div></div>`; }).join('');
+    return `<div onclick="supData='${r.chave}';supVista='volta';supQModo='volta';renderSupervisao()" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;"><div><b style="font-size:13.5px;">${dt}</b><div style="font-size:11px;color:var(--ink-soft);">${voltas.size} de ${SUP_HORAS.length} voltas${r.responsavel ? ' · ' + rpEsc(r.responsavel) : ''}</div></div><div style="text-align:right;"><b style="font-size:15px;color:${p == null ? 'var(--ink-soft)' : p >= 90 ? VERDE : p >= 75 ? LAR : VERM};">${p == null ? '—' : p + '%'}</b><div style="font-size:11px;color:${mal ? VERM : 'var(--ink-soft)'};">${mal} ❌${pend ? ` · ${pend} por resolver` : ''}</div></div></div>`; }).join('');
   const top = Object.values(falhas).sort((a, b) => b.n - a.n).slice(0, 8);
   const secs = Object.keys(secTot).map(s => ({s, p: Math.round((1 - (secMal[s] || 0) / secTot[s]) * 100)})).sort((a, b) => a.p - b.p);
   let h = '';
