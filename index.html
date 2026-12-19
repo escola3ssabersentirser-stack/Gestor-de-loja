@@ -25017,7 +25017,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
       if(!dentro(d)) return;
       const w = rplDiaSem(iso(d)), dd = extraDia(w, d); cod = Object.assign({}, codBase, (dd && dd.cod) || {});
       pessoas.forEach(p => { const f = fx(p, d); if(fechado(d)) res[p.nome][d-1] = 'FE'; else if(f) res[p.nome][d-1] = f; else if(!trab[p.nome][j]) res[p.nome][d-1] = 'FO'; });
-      pessoas.forEach(p => { if(p.fixo && res[p.nome][d-1] === null && (!opt.noite || p.fixo !== opt.noite.cod || noiteW(w))) res[p.nome][d-1] = p.fixo; });   // turno fixo (ex.: noite)
+      pessoas.forEach(p => { const pf = Array.isArray(p.fixo) ? p.fixo[w] : p.fixo; if(pf && res[p.nome][d-1] === null && (!opt.noite || pf !== opt.noite.cod || noiteW(w))) res[p.nome][d-1] = pf; });   // turno fixo (ex.: noite)
       // noite: se quem faz a noite está de folga, outra pessoa a tempo inteiro que folgue no dia seguinte (para cumprir as 11 h)
       if(noiteW(w) && !fechado(d) && !pessoas.some(p => res[p.nome][d-1] === opt.noite.cod)){
         const nc = opt.noite.cod, ok = pessoas.filter(p => res[p.nome][d-1] === null && !p.menos && !hsMeia(p.h) && (() => { const u = d > 1 ? res[p.nome][d-2] : ultimo[p.nome]; return !u || !RPL_COD[u] || RPL_COD[nc][0] + 24 - RPL_COD[u][1] >= 11; })() && (j === 6 || !dentro(d + 1) || !trab[p.nome][j + 1] || fx(p, d + 1)));
@@ -25289,8 +25289,14 @@ function hsPessoas(sec){
   // a equipa adapta-se ao horário mensal carregado: quem está lá e falta aqui passa a contar
   const M = hsHMSec(sec), ym = hsHMMes(sec);
   if(ym) Object.values(M[ym]).forEach(x => { if(base.some(b => (b.num && x.num && b.num === x.num) || b.nome === x.nome)) return; base.push({nome: x.nome, num: x.num, h: x.h}); });
-  return base.map(x => Object.assign(x, R[hsChave(x.nome)] || {}));
+  return base.map(x => Object.assign(x, R[hsChave(x.nome)] || {}, HS_FIXO_NOME[hsNomeN(x.nome)] || {}));
 }
+// horários fixos por pessoa (nome completo), em qualquer secção — [2.ª, 3.ª, 4.ª, 5.ª, 6.ª, sábado, domingo]
+function hsNomeN(nm){ return String(nm || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' '); }
+const HS_FIXO_NOME = {
+  'tatiana horacio': {fixo: ['S104','S104','S104','S104','S104','G3','G3'], nota: 'fixa: fecho 18h–22h; ao fim de semana 6h–10h'},
+  'filipa araujo': {fixo: ['G3','G3','G3','G3','G3','S104','S104'], nota: 'fixa: abertura 6h–10h; ao fim de semana 18h–22h'}
+};
 // horário mensal (loja_horario_mes) por secção do gerador: {ym: {nome: {nome, num, h, cod: [dia 1…]}}}
 let hsHM = null;
 function hsHMSec(sec){ return (hsHM || {})[sec] || {}; }
