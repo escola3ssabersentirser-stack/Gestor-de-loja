@@ -916,6 +916,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn hidden" id="rp-btn-codigos" onclick="abrirCodigosEquipa()"><span class="rp-nav-ic">🔑</span><span><b>Códigos de acesso</b><small>gerar o código de entrada de cada colaborador</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>horários, banco de horas, formação</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>listas automáticas, reposição e plano de ação</small></span></button>
+          <button class="rp-nav-btn" onclick="selectMenu('manuais','Manuais')"><span class="rp-nav-ic">📚</span><span><b>Manuais</b><small>instruções de trabalho, regras e procedimentos por secção</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-nav-ic">🗓️</span><span><b>Horários</b><small>gerar por secção, com as necessidades do simulador</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('reposicao-plan','Reposição')"><span class="rp-nav-ic">📦</span><span><b>Reposição</b><small>paletes, horas necessárias, plano de trabalho e horários</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('dash:gestao:avaliacao-cliente','Avaliação do Cliente')"><span class="rp-nav-ic">⭐</span><span><b>Avaliação do Cliente</b><small>atendimento avaliado pelos clientes</small></span></button>
@@ -1518,6 +1519,23 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
       <button class="logout" onclick="logout()">Sair</button>
     </div>
     <div class="content" id="rpl-content">
+      <div class="placeholder-body"><p>A carregar...</p></div>
+    </div>
+  </div>
+
+  <!-- ===================== MANUAIS ===================== -->
+  <div id="manuais-screen" class="hidden">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
+        <div>
+          <div class="who">Instruções de trabalho por secção</div>
+          <div class="name">Manuais</div>
+        </div>
+      </div>
+      <button class="logout" onclick="logout()">Sair</button>
+    </div>
+    <div class="content" id="man-content">
       <div class="placeholder-body"><p>A carregar...</p></div>
     </div>
   </div>
@@ -2680,6 +2698,8 @@ function renderPainelResumo(){
       <div id="rp-datas" class="rp-datas"></div>
     </div>
     <div class="rp-acoes">
+      <button class="h3s-pill" onclick="selectMenu('horarios-sec','Horários')">🗓️ Horários</button>
+      <button class="h3s-pill" onclick="selectMenu('manuais','Manuais')">📚 Manuais</button>
       ${souDona() ? `<button class="h3s-pill" onclick="escolherFicheirosDia()">📥 Carregar relatórios</button>
       <button class="h3s-pill" onclick="colarAbrir()">📋 Colar texto</button>
       <div id="colar-caixa" style="display:none;width:100%;margin-top:8px;"><textarea id="colar-texto" rows="6" style="width:100%;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid #D5DDD2;font-size:13px;" placeholder="Copie o texto do email (ex.: resultado do atendimento — Voz do Cliente) e cole aqui"></textarea>
@@ -5719,6 +5739,7 @@ function selectMenu(id, label){
   document.getElementById('planogramas-screen').classList.add('hidden');
   { const _r = document.getElementById('reposicao-plan-screen'); if(_r) _r.classList.add('hidden'); }
   { const _h = document.getElementById('horsec-screen'); if(_h) _h.classList.add('hidden'); }
+  { const _m = document.getElementById('manuais-screen'); if(_m) _m.classList.add('hidden'); }
   document.getElementById('melhoria-screen').classList.add('hidden');
   { const _o = document.getElementById('objetivos-screen'); if(_o) _o.classList.add('hidden'); }
   document.getElementById('rastreabilidade-screen').classList.add('hidden');
@@ -5770,6 +5791,9 @@ function selectMenu(id, label){
   } else if(id === 'reposicao-plan'){
     document.getElementById('reposicao-plan-screen').classList.remove('hidden');
     renderReposicaoPlan();
+  } else if(id === 'manuais'){
+    document.getElementById('manuais-screen').classList.remove('hidden');
+    renderManuais();
   } else if(id === 'horarios-sec'){
     document.getElementById('horsec-screen').classList.remove('hidden');
     renderHorariosSec();
@@ -24394,6 +24418,67 @@ function rplExportar(ym){
   XLSX.writeFile(wb, 'Horarios ' + rplNomeMes(ym) + ' LS.xlsx');
 }
 
+// ---------- MANUAIS (instruções de trabalho por secção) ----------
+const MAN_SECOES = ['Geral','Livre Serviço','Frutas/Vegetais','Talho','Peixaria','Pronto a Comer','Charcutaria','Padaria','Frente de Loja','Direcção Loja','HACCP','SHT','RH'];
+let manLista = [], manSec = null, manBusca = '';
+async function renderManuais(){
+  const el = document.getElementById('man-content'); el.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
+  try{ manLista = await sb('loja_manuais?select=id,secao,titulo,caminho,nome_ficheiro,tipo_ficheiro,carregado_por,criado_em&order=secao,titulo') || []; }catch(e){ manLista = []; }
+  manDesenhar();
+}
+function manDesenhar(){
+  const el = document.getElementById('man-content'); if(!el) return;
+  const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const secs = [...new Set(MAN_SECOES.concat(manLista.map(m => m.secao)))];
+  let h = `<div class="card"><b>📥 Juntar manual / instrução de trabalho</b><div class="rpl-form" style="margin-top:8px;"><label>Secção<select id="man-sec">${secs.map(s => `<option${s === manSec ? ' selected' : ''}>${e(s)}</option>`).join('')}</select></label><label>Título<input id="man-tit" placeholder="ex.: Instrução de trabalho – Montar balcão"></label><label>Ficheiro(s)<input id="man-fich" type="file" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,image/*"></label></div>
+    <div class="rpl-botoes"><button class="rpl-btn" onclick="manGuardar()">Guardar</button></div><div class="rpl-nota" id="man-est">Pode escolher vários ficheiros: sem título, cada um fica com o nome do ficheiro.</div></div>`;
+  h += `<div class="card"><input id="man-busca" placeholder="🔎 Procurar nos manuais (regra, procedimento, palavra…)" value="${e(manBusca)}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #D5DDD2;" onkeydown="if(event.key==='Enter'){manBusca=this.value;manProcurar();}"><div id="man-res"></div></div>`;
+  h += '<div class="rpl-cards">' + secs.map(s => { const n = manLista.filter(m => m.secao === s).length; return `<button class="rpl-cardbtn" style="${s === manSec ? 'border-color:#12506B;background:#E6F0F4;' : ''}" onclick="manSec=${s === manSec ? 'null' : `'${e(s)}'`};manDesenhar()"><span class="ic">📘</span><span>${e(s)}<small style="display:block;font-size:11px;opacity:.7;">${n} documento${n === 1 ? '' : 's'}</small></span></button>`; }).join('') + '</div>';
+  if(manSec){
+    const L = manLista.filter(m => m.secao === manSec);
+    h += `<div class="section-title">${e(manSec)}</div><div class="card">` + (L.length ? L.map(m => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #EEE;"><div style="flex:1;"><b>${e(m.titulo)}</b><br><small>${e(m.nome_ficheiro || '')}${m.criado_em ? ' · ' + e(String(m.criado_em).slice(0,10)) : ''}</small></div><button class="rpl-btn sec" style="margin:0;" onclick="manAbrir(${m.id})">Abrir</button>${souDona() ? `<button class="rpl-btn sec" style="margin:0;" onclick="manApagar(${m.id})">✕</button>` : ''}</div>`).join('') : '<div class="rpl-nota">Ainda sem documentos nesta secção.</div>') + '</div>';
+  }
+  el.innerHTML = h;
+}
+async function manGuardar(){
+  const fs = [...(document.getElementById('man-fich').files || [])], sec = document.getElementById('man-sec').value, tit = document.getElementById('man-tit').value.trim(), est = document.getElementById('man-est');
+  if(!fs.length) return alert('Escolha o ficheiro.');
+  let ok = 0;
+  for(const f of fs){
+    est.textContent = `A guardar ${f.name}…`;
+    const limpo = f.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_'), caminho = `manuais/${Date.now()}_${limpo}`;
+    let texto = null; try{ texto = (await infoLerTextoBase(f) || '').slice(0, 300000); }catch(e){}
+    try{
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${caminho}`, {method:'POST', headers:{...cabecalhosBase(), 'Content-Type': f.type || 'application/octet-stream', 'x-upsert':'false'}, body: f});
+      if(!res.ok) throw 0;
+      await sb('loja_manuais', {method:'POST', body: JSON.stringify({secao: sec, titulo: (fs.length === 1 && tit) ? tit : f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), caminho, nome_ficheiro: f.name, tipo_ficheiro: f.type || null, texto, carregado_por: currentUser ? currentUser.name : null})});
+      ok++;
+    }catch(e){ est.textContent = `✕ Não consegui guardar ${f.name}.`; }
+  }
+  manSec = sec; await renderManuais();
+  const m = document.getElementById('man-est'); if(m) m.textContent = `✅ ${ok} documento(s) guardado(s) em ${sec}.`;
+}
+async function manAbrir(id){
+  const janela = window.open('', '_blank');
+  try{ const x = manLista.find(r => r.id === id); const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${x.caminho}`, {headers:{...cabecalhosBase()}}); if(!res.ok) throw 0; const url = URL.createObjectURL(await res.blob()); if(janela) janela.location.href = url; else window.location.href = url; }
+  catch(e){ if(janela) janela.close(); alert('Não consegui abrir o documento.'); }
+}
+async function manApagar(id){
+  if(!confirm('Apagar este documento?')) return;
+  const x = manLista.find(r => r.id === id);
+  try{ await sb(`loja_manuais?id=eq.${id}`, {method:'DELETE'}); if(x && x.caminho) await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${x.caminho}`, {method:'DELETE', headers:{...cabecalhosBase()}}); }catch(e){ alert('Não consegui apagar.'); }
+  renderManuais();
+}
+// procura no texto dos manuais e mostra o excerto
+async function manProcurar(){
+  const el = document.getElementById('man-res'), q = manBusca.trim(); if(!el) return; if(!q){ el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="rpl-nota">A procurar…</div>';
+  let L = []; try{ L = await sb(`loja_manuais?select=id,secao,titulo,caminho,texto&texto=ilike.*${encodeURIComponent(q)}*&limit=30`) || []; }catch(e){}
+  const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  el.innerHTML = L.length ? L.map(m => { const t = m.texto || '', i = t.toLowerCase().indexOf(q.toLowerCase()); const ex = t.slice(Math.max(0, i - 160), i + 260).replace(/\s+/g, ' '); return `<div style="padding:8px 0;border-bottom:1px solid #EEE;"><b>${e(m.secao)} · ${e(m.titulo)}</b><div style="font-size:13px;margin:4px 0;">…${e(ex)}…</div><button class="rpl-btn sec" style="margin:0;" onclick="manAbrir(${m.id})">Abrir documento</button></div>`; }).join('') : '<div class="rpl-nota">Nada encontrado.</div>';
+  if(L.length) L.forEach(m => { if(!manLista.find(x => x.id === m.id)) manLista.push(m); });
+}
+
 // ---------- HORÁRIOS POR SECÇÃO (cartão «Horários» das Áreas da loja) ----------
 // necessidades do simulador (10_26 Cálculo de Necessidades, Matriz_FTE_Turno, loja 747), em FTE por dia (2ª … Dom); [normal, julho/agosto]
 const HS_SIM = {
@@ -24401,14 +24486,43 @@ const HS_SIM = {
   'Frutas/Vegetais': {A: [[0.6,0.6,0.6,0.6,0.7,0.7,0.6],[0.6,0.7,0.7,0.7,0.8,0.8,0.8]], F: [[0.9,0.7,0.7,0.7,0.8,0.8,0.7],[1,0.8,0.8,0.9,0.9,1,0.9]]}
 };
 const HS_FORA = ['Direcção de Loja', 'Custos Comuns'];   // a equipa do LS está na Reposição
-const HS_COD_DEF = {A:'H96', M:'J96', F:'M90', A4:'G3', M4:'L3', F4:'S104', R:'I96'};
+const HS_COD_DEF = {A:'H96', M:'J96', F:'M90', A4:'G3', M4:'L3', F4:'S104'};
 // regras de cada secção: Talho — um abre, um às 10h (K89, sai às 20h) e um ao meio-dia (M90, sai às 22h);
 // se a abertura for part-time (Catarina em G108), entra outro às 8h
 // regras por pessoa (pelo primeiro nome): Cláudia faz 6 h por dia (amamentação); Catarina é part-time e folga sempre ao sábado
 const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'K89', F:'M90', A4:'G108', R:'I96'},
-  pessoas: {claudia: {cod: {A:'G6', M:'K6', F:'Q6'}, nota: '6 h por dia (amamentação)'}, catarina: {fixa: [5], nota: 'part-time, folga ao sábado'}}},
+  pessoas: {claudia: {menos: 2, nota: '6 h por dia (amamentação): sai sempre 2 h antes do fim do turno, nunca fecha'}, catarina: {fixa: [5], nota: 'part-time, folga ao sábado'}}},
   // Peixaria — um abre em G201, um entra às 9h (J94) e um fecha (M90; o part-time fecha em S104, 4 h)
-  'Peixaria': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'J94', F:'M90', F4:'S104'}, meia: 'F'}};
+  'Peixaria': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'J94', F:'M90', F4:'S104'}, meia: 'F'},
+  // Pronto a Comer: o Ricardo Nova faz sempre a noite (W183)
+  'Pronto a Comer': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), pessoas: {ricardo: {fixo: 'W183', nota: 'noite (W183)'}}},
+  // Padaria e Charcutaria fazem parte da equipa única: sem mínimos próprios (o plano é o do Pronto a Comer)
+  'Padaria': {nec: [0,1,2,3,4,5,6].map(() => [0,0,0])}, 'Charcut. Lactic. e Take-Away': {nec: [0,1,2,3,4,5,6].map(() => [0,0,0])}};
+// dimensionamento do Simulador Único (loja 747): q = FTE por dia, at = horas de atendimento por dia, tk = clientes por hora (5h…23h); [normal, julho/agosto]
+const HS_DIM = {"TALHO":{"q":[[3.0,4.0,4.0,4.0,4.0,5.0,4.0],[2.0,3.0,3.0,3.0,3.0,4.0,2.0]],"quadro":[6.0,5.0],"at":[[6.16,8.76,8.65,9.76,12.28,17.95,10.7],[6.46,9.28,8.64,10.55,12.02,14.62,8.68]],"tk":[[0,0,0,288,570,800,903,708,439,397,575,809,1065,1231,960,468,28,0,0],[0,0,0,448,828,1150,1064,811,457,474,724,945,1163,1367,1100,482,35,0,0],[0,0,0,451,852,1091,1106,882,563,509,693,926,1139,1344,1062,506,19,0,0],[0,0,0,419,878,1162,973,825,482,522,722,947,1144,1457,1160,577,36,0,0],[0,0,0,409,801,1197,1219,1007,516,620,826,1028,1230,1353,1101,560,23,0,0],[0,0,0,594,1087,1517,1704,1206,687,663,925,1047,1232,1247,1045,587,41,0,0],[0,0,0,506,951,1429,1346,1114,548,378,504,611,787,846,726,406,25,0,0]]},"PEIXARIA":{"q":[[2.5,2.5,2.5,2.5,2.5,2.5,2.5],[2.5,2.5,2.5,2.5,2.5,2.5,2.5]],"quadro":[4.5,4.5],"at":[[5.28,8.22,7.53,7.93,8.93,9.3,7.68],[5.53,8.02,7.86,7.86,8.79,8.84,7.04]],"tk":[[0,0,0,122,252,354,423,274,151,161,257,301,396,452,290,105,6,0,0],[0,0,0,256,483,750,619,425,214,277,383,459,613,601,446,159,11,0,0],[0,0,0,253,523,679,652,437,255,263,338,390,543,571,408,177,9,0,0],[0,0,0,230,437,632,534,425,206,207,352,415,494,584,444,193,15,0,0],[0,0,0,213,411,719,703,508,256,306,398,447,537,598,426,200,9,0,0],[0,0,0,305,595,771,795,564,297,277,399,447,546,524,421,240,16,0,0],[0,0,0,238,374,587,617,489,223,156,235,261,328,347,280,138,4,0,0]]},"FRENTE LOJA":{"q":[[3.5,3.5,3.5,3.5,4.5,4.5,4.5],[2.0,2.0,2.5,2.5,2.5,2.5,2.5]],"quadro":[6.5,4.0],"at":[[5.59,6.44,6.74,6.94,7.2,8.86,7.99],[5.99,6.86,7.13,7.91,7.59,8.61,7.71]],"tk":[[0,0,1,1273,2032,2658,2748,2723,1926,1830,2209,2898,3466,3633,2984,1633,83,0,0],[0,0,0,1626,2537,3274,3123,2960,2116,2060,2431,3005,3681,4042,3400,1799,102,0,0],[0,0,0,1565,2615,3323,3352,3196,2165,1974,2450,2995,3742,3871,3224,1831,79,1,0],[0,0,0,1483,2378,3115,2958,2990,1967,1906,2388,2858,3519,3881,3437,1983,123,0,0],[0,0,0,1508,2312,3331,3406,3247,2268,2129,2675,3278,3688,3734,3363,2086,109,0,0],[0,0,0,1636,2948,3727,4118,3671,2380,2272,2688,3026,3671,3769,3415,2143,147,0,0],[0,0,0,1806,2959,4309,4563,4395,2202,1675,2249,2685,3279,3330,2959,1621,101,0,0]]},"MEAL SOLUTIONS":{"q":[[3.5,3.5,3.5,3.5,3.5,3.5,3.5],[3.0,3.0,3.0,3.0,3.0,3.5,3.0]],"quadro":[6.0,5.5]},"FRUTAS VEGETAIS":{"q":[[1.5,1.5,1.5,1.5,1.5,1.5,1.0],[2.0,1.5,1.5,1.5,2.0,2.0,1.0]],"quadro":[3.0,3.0]}};
+const HS_DIM_SEC = {'Talho':'TALHO', 'Peixaria':'PEIXARIA', 'Frente de Loja':'FRENTE LOJA', 'Frutas/Vegetais':'FRUTAS VEGETAIS', 'Pronto a Comer':'MEAL SOLUTIONS'};
+// pessoas precisas em cada hora (6h…22h): atendimento repartido pelos clientes de cada hora + tarefas do simulador no seu período
+function hsDimHora(sec, w, ym){
+  const k = HS_DIM_SEC[sec], D = k && HS_DIM[k]; if(!D) return null;
+  const v = hsVerao(ym || ''), car = new Array(24).fill(0);
+  if(D.at && D.tk && D.tk[w]){ const tk = D.tk[w], tot = tk.reduce((a, b) => a + b, 0) || 1; tk.forEach((n, i) => { car[5 + i] += D.at[v][w] * n / tot; }); }
+  const per = {A:[6,8], M:[8,14], T:[14,21], F:[21,22]};
+  if(typeof HS_PLANO_SEC !== 'undefined' && HS_PLANO_SEC[sec]){ const o = hsSimHoras(sec, w); Object.entries(per).forEach(([p, [a, b]]) => { for(let h = a; h < b; h++) car[h] += (o[p] || 0) / (b - a); }); }
+  return car.map((c, h) => h >= 8 && h < 21 && D.at ? Math.max(1, Math.ceil(c - 0.2)) : Math.ceil(c - 0.2));
+}
+// quantos abrem, fazem meio e fecham para cobrir as horas, sem passar o FTE do dia do simulador
+function hsNecDim(sec, w, ym, cod, minimo, cap){
+  const nh = hsDimHora(sec, w, ym); if(!nh) return null;
+  const D = HS_DIM[HS_DIM_SEC[sec]], alvo = Math.min(Math.round(D.q[hsVerao(ym || '')][w]), cap || 99);
+  const K = t => RPL_COD[cod[t]] || RPL_COD[HS_COD_DEF[t]], cobre = (k, h) => k && h >= Math.floor(k[0]) && h < k[1] && !(k[2] !== k[3] && h >= k[2] && h + 1 <= k[3]);
+  let best = null, bc = Infinity; const mn = minimo || [1, 0, 1];
+  for(let a = mn[0]; a <= 5; a++) for(let m = mn[1]; m <= 5; m++) for(let f = mn[2]; f <= 5; f++){
+    let falta = 0; for(let h = 6; h < 22; h++){ const c = a * cobre(K('A'), h) + m * cobre(K('M'), h) + f * cobre(K('F'), h); if(c < nh[h]) falta += nh[h] - c; }
+    const n = a + m + f, c = falta * 10 + Math.max(0, n - alvo) * 60 + Math.max(0, alvo - n) * 3 + n;
+    if(c < bc){ bc = c; best = [a, m, f]; }
+  }
+  return best;
+}
 function hsChave(nm){ return String(nm || '').split(' ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 const HS_TURNOS = [['A','Abre'], ['M','Meio'], ['F','Fecha']];
 let hsSec = null, hsMes = null, hsCols = null;
@@ -24418,6 +24532,11 @@ function hsDiasPessoa(h){ h = +h || 40; return h >= 18 ? 5 : h >= 12 ? 4 : 3; }
 function hsMeia(h){ h = +h || 40; return h / hsDiasPessoa(h) <= 5; }
 // necessidades por defeito: simulador (LS e F&V); nas outras secções, pela gente que há
 function hsNecDef(sec, pessoas, ym){
+  if(typeof HS_DIM_SEC !== 'undefined' && HS_DIM_SEC[sec] && HS_DIM[HS_DIM_SEC[sec]].tk){
+    const c = hsCodSec(sec), mn = HS_SEC_DEF[sec] && HS_SEC_DEF[sec].nec;
+    const cap = Math.floor(pessoas.filter(p => !p.fixo).reduce((a, p) => a + hsDiasPessoa(p.h), 0) / 7 + 0.3);   // gente que há por dia, em média
+    return [0,1,2,3,4,5,6].map(w => hsNecDim(sec, w, ym, c, mn ? mn[w] : null, cap));
+  }
   if(HS_SEC_DEF[sec] && HS_SEC_DEF[sec].nec) return HS_SEC_DEF[sec].nec.map(x => x.slice());
   const s = HS_SIM[sec], v = hsVerao(ym || '');
   if(s) return [0,1,2,3,4,5,6].map(w => [hsFtePessoas(s.A[v][w]), 0, hsFtePessoas(s.F[v][w])]);
@@ -24512,6 +24631,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados){
       if(!dentro(d)) return;
       const w = rplDiaSem(iso(d));
       pessoas.forEach(p => { const f = fx(p, d); if(fechado(d)) res[p.nome][d-1] = 'FE'; else if(f) res[p.nome][d-1] = f; else if(!trab[p.nome][j]) res[p.nome][d-1] = 'FO'; });
+      pessoas.forEach(p => { if(p.fixo && res[p.nome][d-1] === null) res[p.nome][d-1] = p.fixo; });   // turno fixo (ex.: noite)
       const cand = pessoas.map((p, ip) => ({p, ip})).filter(x => res[x.p.nome][d-1] === null);
       const pode = (p, c) => { const u = d > 1 ? res[p.nome][d-2] : ultimo[p.nome]; if(!u || !RPL_COD[u]) return true; return RPL_COD[c][0] + 24 - RPL_COD[u][1] >= 11; };
       const modo = x => (s + x.ip) % 2 === 0 ? 'A' : 'F';
@@ -24527,7 +24647,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados){
       [['A', nec[w][0]], ['F', nec[w][2]], ['R', 0], ['M', nec[w][1]]].forEach(([t, q]) => {
         if(t === 'R') return reforco();
         for(let i = 0; i < q; i++){
-          const ok = cand.filter(x => !por.includes(x) && pode(x.p, codDe(x.p, t)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h)));
+          const ok = cand.filter(x => !por.includes(x) && pode(x.p, codDe(x.p, t)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h)) && !(t === 'F' && x.p.menos));
           ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'A' ? (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) : cnt[a.p.nome][t] - cnt[b.p.nome][t]) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
           if(!ok.length){ if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: falta alguém para ${t === 'A' ? 'abrir' : t === 'M' ? 'o meio' : 'fechar'}`); break; }
           ok[0].t = t; por.push(ok[0]); res[ok[0].p.nome][d-1] = codDe(ok[0].p, t); cnt[ok[0].p.nome][t]++;
@@ -24535,7 +24655,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados){
       });
       cand.filter(x => !por.includes(x)).forEach(x => {
         // os restantes: meio, ou o turno do seu modo se o descanso o permitir
-        const t = ['M', modo(x), 'F', 'A'].find(t => pode(x.p, codDe(x.p, t))) || 'M';
+        const t = ['M', modo(x), 'F', 'A'].filter(t => !(t === 'F' && x.p.menos)).find(t => pode(x.p, codDe(x.p, t))) || 'M';
         res[x.p.nome][d-1] = codDe(x.p, t);
       });
       if(!fechado(d) && conta(j) < nec[w][1] + nec[w][0] + nec[w][2]) alertas.push(`${rplDataTxt(iso(d))}: só ${conta(j)} pessoa(s) para ${nec[w][0] + nec[w][1] + nec[w][2]} necessárias`);
@@ -24651,7 +24771,7 @@ function hsPlanoDia(sec, iso){
   const P = HS_PLANO_SEC[sec]; if(!P) return null;
   const ym = iso.slice(0,7), d = +iso.slice(8) - 1, w = rplDiaSem(iso);
   const pessoas = [];
-  (P.equipa || [sec]).forEach(s => { const h = hsHor(s, ym); if(h) Object.entries(h).forEach(([nm, a]) => { const c = a[d], k = RPL_COD[c]; if(k) pessoas.push({nome: nm, c, k, noite: k[0] >= 21}); }); });
+  (P.equipa || [sec]).forEach(s => { const h = hsHor(s, ym), R = (HS_SEC_DEF[s] || {}).pessoas || {}; if(h) Object.entries(h).forEach(([nm, a]) => { const c = a[d]; let k = RPL_COD[c]; if(!k) return; const rp = R[hsChave(nm)] || {}; if(rp.menos){ k = k.slice(); k[1] -= rp.menos; if(k[2] >= k[1]){ k[2] = k[3] = 0; } } pessoas.push({nome: nm, c: c + (rp.menos ? ` (sai ${rplHM ? rplHM(k[1]) : k[1]})` : ''), k, noite: k[0] >= 21}); }); });
   if(!pessoas.length) return {pessoas, linhas: [], falta: []};
   const temNoite = pessoas.some(p => p.noite);
   const S = 0.25, livre = (p, t) => t >= p.k[0] - 1e-9 && t < p.k[1] - 1e-9 && !(p.k[2] !== p.k[3] && t >= p.k[2] - 1e-9 && t < p.k[3] - 1e-9);
@@ -24710,11 +24830,18 @@ function hsPlanoHtml(sec){
   const R = hsPlanoDia(sec, hsPlanoData), nm = P.equipa ? 'Equipa única (Pronto a Comer, Charcutaria e Padaria)' : sec;
   let h = `<div class="section-title">🕐 Plano de trabalho — ${rplE(nm)}</div><div class="card"><div class="rpl-form"><label>Dia<input type="date" value="${hsPlanoData}" onchange="hsPlanoData=this.value;hsMes=this.value.slice(0,7);hsDesenhar()"></label></div>`;
   if(!R || !R.pessoas.length) return h + '<div class="rpl-nota">Ninguém a trabalhar neste dia (ou ainda sem horário para este mês).</div></div>';
-  h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">🖨️ Exportar / imprimir A4</button></div>`;
+  h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">🖨️ Dia em A4</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em A4 (uma folha por dia)</button></div>`;
   h += hsPlanoTabela(R.dia, 'NOME') + (R.noite.rows.length ? '<div style="margin-top:8px;font-weight:700;">🌙 Noite</div>' + hsPlanoTabela(R.noite, 'NOME') : '');
   if(R.falta.length) h += `<div class="rpl-nota" style="color:var(--red);">Não couberam: ${rplE(R.falta.join(', '))}</div>`;
   h += `<div class="rpl-nota" style="margin-top:8px;">${hsPlanoLegenda(R)}</div><div class="rpl-nota">Tempos das tarefas do Simulador Único (meses regulares); bom dia às 7h45 e reunião MC às 15h; o tempo que sobra é ${rplE(R.banco[P.livre] || P.livre)}.</div></div>`;
   return h;
+}
+function hsDimHtml(sec){
+  if(!HS_DIM_SEC[sec] || !hsDimHora(sec, 0, hsMes)) return '';
+  const hs = []; for(let h = 6; h < 22; h++) hs.push(h);
+  return `<details class="card"><summary><b>⏱️ Dimensionamento por hora (pessoas)</b></summary><div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${hs.map(h => `<th>${h}h</th>`).join('')}<th>FTE</th></tr>`
+    + RPL_DIAS.map((d, w) => { const nh = hsDimHora(sec, w, hsMes); return `<tr><th class="rpl-fix" style="color:var(--ink);">${d}</th>${hs.map(h => `<td>${nh[h] || ''}</td>`).join('')}<td><b>${rplN(HS_DIM[HS_DIM_SEC[sec]].q[hsVerao(hsMes)][w])}</b></td></tr>`; }).join('')
+    + `</table></div><div class="rpl-nota">Atendimento do simulador repartido pelos clientes de cada hora, mais as tarefas de cada período. FTE = pessoas por dia no simulador.</div></details>`;
 }
 function hsSimHtml(sec){
   if(!HS_PLANO_SEC[sec]) return '';
@@ -24723,24 +24850,33 @@ function hsSimHtml(sec){
     + lin.map(([k, l]) => `<tr><th class="rpl-fix" style="color:var(--ink);">${l}</th>${[0,1,2,3,4,5,6].map(w => `<td>${rplN(hsSimHoras(sec, w)[k])}</td>`).join('')}</tr>`).join('')
     + `<tr><th class="rpl-fix" style="color:var(--ink);">Total</th>${[0,1,2,3,4,5,6].map(w => { const o = hsSimHoras(sec, w); return `<td><b>${rplN(o.A + o.M + o.T + o.F)}</b></td>`; }).join('')}</tr></table></div><div class="rpl-nota">Só tarefas (sem o tempo de atendimento ao balcão). As pessoas a abrir e a fechar por defeito saem daqui: abertura até às 8h e fecho depois das 21h.</div></details>`;
 }
-function hsPlanoA4(sec){
-  const R = hsPlanoDia(sec, hsPlanoData), P = HS_PLANO_SEC[sec]; if(!R) return;
-  const nm = P.equipa ? 'Equipa única' : sec, d = rplDataTxt(hsPlanoData);
+function hsPlanoA4Corpo(sec, iso){
+  const R = hsPlanoDia(sec, iso), P = HS_PLANO_SEC[sec]; if(!R || !R.pessoas.length) return '';
+  const nm = P.equipa ? 'Equipa única' : sec, d = rplDataTxt(iso);
   const tab = (L, titulo) => !L.rows.length ? '' : `<table><tr><th class="nm">${titulo}</th>${L.horas.map(h => `<th>${String(h % 24).padStart(2,'0')}H</th>`).join('')}</tr>${L.rows.map((r, i) => `<tr class="${i >= 8 ? 'cz' : ''}"><td class="nm"><b>${rplE(r.nome)}</b><br><small>${rplE(r.c)}</small></td>${r.cel.map(c => `<td>${c === 'P' ? '<i>pausa</i>' : rplE(c)}</td>`).join('')}</tr>`).join('')}</table>`;
-  const html = `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Plano de trabalho ${rplE(nm)} ${hsPlanoData}</title><style>
-  @page{size:A4 landscape;margin:8mm;} body{font-family:Calibri,Arial,sans-serif;margin:0;color:#000;}
-  .top{background:#000;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-weight:800;font-size:20px;}
+  return `<section><div class="top">PLANO DE TRABALHO – DIURNO <span>${rplE(nm)} · ${rplE(RPL_DIAS[rplDiaSem(iso)])} ${rplE(d)} · Loja 747 Portuzelo</span></div>
+  ${tab(R.dia, 'NOME')}${R.noite.rows.length ? '<div style="margin-top:6px;font-weight:800;">NOITE</div>' + tab(R.noite, 'NOME') : ''}
+  <div class="leg">${hsPlanoLegenda(R).split(' &nbsp;·&nbsp; ').map(x => `<div>${x}</div>`).join('')}</div></section>`;
+}
+function hsPlanoA4Abrir(titulo, corpo){
+  const html = `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>${rplE(titulo)}</title><style>
+  @page{size:A4 landscape;margin:8mm;} body{font-family:Calibri,Arial,sans-serif;margin:0;color:#000;} section{page-break-after:always;} section:last-child{page-break-after:auto;}
+  .top{background:#000;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-weight:800;font-size:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .top span{font-size:14px;font-weight:600;} table{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed;}
-  th{background:#BFBFBF;border:1px solid #000;font-size:13px;padding:4px 2px;} td{border:1px solid #000;height:30px;text-align:center;font-size:12px;font-weight:700;padding:1px;}
+  th{background:#BFBFBF;border:1px solid #000;font-size:13px;padding:4px 2px;-webkit-print-color-adjust:exact;print-color-adjust:exact;} td{border:1px solid #000;height:30px;text-align:center;font-size:12px;font-weight:700;padding:1px;}
   td.nm,th.nm{width:110px;text-align:left;padding-left:4px;font-weight:400;} tr.cz td{background:#D9D9D9;} i{font-weight:400;color:#666;}
   .leg{margin-top:6px;font-size:9.5px;column-count:3;column-gap:14px;} .leg div{break-inside:avoid;} .bt{margin:10px;} @media print{.bt{display:none;}}
-  </style></head><body><div class="bt"><button onclick="print()">🖨️ Imprimir / guardar PDF</button></div>
-  <div class="top">PLANO DE TRABALHO – DIURNO <span>${rplE(nm)} · ${rplE(d)} · Loja 747 Portuzelo</span></div>
-  ${tab(R.dia, 'NOME')}${R.noite.rows.length ? '<div style="margin-top:6px;font-weight:800;">NOITE</div>' + tab(R.noite, 'NOME') : ''}
-  <div class="leg">${hsPlanoLegenda(R).split(' &nbsp;·&nbsp; ').map(x => `<div>${x}</div>`).join('')}</div>
-  <script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  </style></head><body><div class="bt"><button onclick="print()">🖨️ Imprimir / guardar PDF</button></div>${corpo}
+  <script>setTimeout(()=>print(),500)<\/script></body></html>`;
   const w = window.open('', '_blank'); if(!w) return alert('Permita janelas novas para exportar o plano.');
   w.document.open(); w.document.write(html); w.document.close();
+}
+function hsPlanoA4(sec){ hsPlanoA4Abrir('Plano de trabalho ' + sec + ' ' + hsPlanoData, hsPlanoA4Corpo(sec, hsPlanoData) || '<p>Ninguém a trabalhar neste dia.</p>'); }
+// o mês inteiro: uma folha A4 por dia
+function hsPlanoMesA4(sec){
+  const ym = hsPlanoData.slice(0,7), n = rplDiasMes(ym); let c = '';
+  for(let d = 1; d <= n; d++) c += hsPlanoA4Corpo(sec, ym + '-' + String(d).padStart(2,'0'));
+  hsPlanoA4Abrir('Planos de trabalho ' + sec + ' ' + ym, c || '<p>Sem horário neste mês.</p>');
 }
 
 // ---------- ecrã ----------
@@ -24750,9 +24886,17 @@ function hsPessoas(sec){
   const base = E && E.length ? E.map(x => ({nome: x.nome, num: x.num || '', h: x.h || 40})) : (hsCols || []).filter(c => c.secao === sec).map(c => ({nome: c.nome, num: c.numero_pessoal || '', h: +c.horas_semana || 40}));
   return base.map(x => Object.assign(x, R[hsChave(x.nome)] || {}));
 }
+// códigos mais usados na secção (nos horários carregados): abre (entra até às 8h), fecha (sai às 21h ou depois), meio
+function hsCodAprender(sec){
+  const H = (hsDados().hor || {})[sec] || {}, E = ((hsDados().equipa || {})[sec] || []), meia = {}; E.forEach(x => meia[x.nome] = (x.h || 40) <= 20);
+  const cnt = {}; Object.values(H).forEach(m => Object.entries(m).forEach(([nm, a]) => a.forEach(c => { const k = RPL_COD[c]; if(!k || k[0] >= 21) return; const t = (k[0] <= 8 ? 'A' : k[1] >= 21 ? 'F' : 'M') + (meia[nm] ? '4' : ''); cnt[t] = cnt[t] || {}; cnt[t][c] = (cnt[t][c] || 0) + 1; })));
+  const o = {}; Object.entries(cnt).forEach(([t, m]) => { o[t] = Object.entries(m).sort((a, b) => b[1] - a[1])[0][0]; });
+  return o;
+}
+function hsCodSec(sec){ const c = (hsDados().cfg[sec] || {}).cod || {}; return Object.assign({}, HS_COD_DEF, hsCodAprender(sec), (HS_SEC_DEF[sec] || {}).cod || {}, c, (HS_SEC_DEF[sec] || {}).meia ? {meia: HS_SEC_DEF[sec].meia} : {}); }
 function hsCfg(sec, ym){
   const D = hsDados(), c = D.cfg[sec] || {};
-  return {nec: c.nec || hsNecDef(sec, hsPessoas(sec), ym), cod: Object.assign({}, HS_COD_DEF, (HS_SEC_DEF[sec] || {}).cod || {}, c.cod || {}, (HS_SEC_DEF[sec] || {}).meia ? {meia: HS_SEC_DEF[sec].meia} : {}), manual: !!c.nec};
+  return {nec: c.nec || hsNecDef(sec, hsPessoas(sec), ym), cod: hsCodSec(sec), manual: !!c.nec};
 }
 function hsHor(sec, ym){
   const h = hsDados().hor[sec] && hsDados().hor[sec][ym];
@@ -24777,6 +24921,7 @@ function hsDesenhar(){
   const el = document.getElementById('hs-content'); if(!el) return;
   const secs = hsSecoes();
   let h = `<div class="card"><div class="rpl-botoes" style="margin:0;"><label class="rpl-btn sec" style="cursor:pointer;">📥 Carregar horários da loja (Excel)<input type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="hsCarregarExcel(this)"></label></div><div class="rpl-nota" id="hs-imp-msg">O ficheiro do plano mensal com todas as secções (folhas «Plano» e «Horário»). Cada secção fica com o seu horário e a sua equipa; o Livre Serviço vai para os horários da Reposição.</div></div>`;
+  h += `<div class="card"><div class="rpl-botoes" style="margin:0;"><button class="rpl-btn" onclick="hsMes=hsMes||rplSomaMes(rplHoje().slice(0,7),1);hsGerarTodas()">⚙️ Gerar todas as secções</button></div><div class="rpl-nota">Pelo simulador: pessoas por hora (atendimento + tarefas), FTE do dia e regras de cada equipa.</div></div>`;
   h += '<div class="rpl-cards">' + secs.map(s => `<button class="rpl-cardbtn${s === hsSec ? ' on' : ''}" style="${s === hsSec ? 'border-color:#12506B;background:#E6F0F4;' : ''}" onclick="hsSec='${rplE(s)}';hsDesenhar()"><span class="ic">${HS_SIM[s] ? '📐' : '👥'}</span><span>${rplE(s)}<small style="display:block;font-size:11px;opacity:.7;">${s === 'Livre Serviço' ? 'reposição' : hsPessoas(s).length + ' pessoas'}</small></span></button>`).join('') + '</div>';
   if(!hsSec){ el.innerHTML = h + '<div class="card rpl-nota">Escolha a secção. O Livre Serviço e a Fruta usam as necessidades do simulador (ficheiro «Cálculo de Necessidades»); nas outras secções define quantas pessoas abrem, fazem meio e fecham.</div>'; return; }
   const meses = []; for(let i = -1; i <= 8; i++) meses.push(rplSomaMes(rplHoje().slice(0,7), i));
@@ -24818,20 +24963,37 @@ function hsDesenhar(){
   t += '</table><div class="rpl-nota">Linhas de verificação: pessoas no turno / necessárias. Toque num código para o alterar. Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
   nomes.forEach(nm => { const a = hor[nm] || []; let r = 0; a.forEach((c, i) => { r = RPL_COD[c] ? r + 1 : 0; if(r === 6) al.push(`${nm}: mais de 5 dias seguidos (até ${i+1})`); if(i && RPL_COD[a[i-1]] && RPL_COD[c] && RPL_COD[c][0] + 24 - RPL_COD[a[i-1]][1] < 11 - 0.01) al.push(`${nm}: menos de 11 h de descanso entre ${i} e ${i+1}`); }); });
   h += t + `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
-  try{ h += hsSimHtml(hsSec) + hsPlanoHtml(hsSec); }catch(e){ console.error(e); h += `<div class="card">Plano de trabalho: ${rplE(e.message)}</div>`; }
+  try{ h += hsDimHtml(hsSec) + hsSimHtml(hsSec) + hsPlanoHtml(hsSec); }catch(e){ console.error(e); h += `<div class="card">Plano de trabalho: ${rplE(e.message)}</div>`; }
   el.innerHTML = h;
 }
 async function hsNec(w, ti, v){ const D = hsDados(), c = hsCfg(hsSec, hsMes); c.nec = c.nec.map(x => x.slice()); c.nec[w][ti] = Math.max(0, +v || 0); D.cfg[hsSec] = Object.assign(D.cfg[hsSec] || {}, {nec: c.nec}); await rplGuardar(); hsDesenhar(); }
 async function hsNecRepor(){ const D = hsDados(); if(D.cfg[hsSec]) delete D.cfg[hsSec].nec; await rplGuardar(); hsDesenhar(); }
 async function hsCod(k, v){ const D = hsDados(); D.cfg[hsSec] = D.cfg[hsSec] || {}; D.cfg[hsSec].cod = Object.assign({}, D.cfg[hsSec].cod || {}, {[k]: v}); await rplGuardar(); hsDesenhar(); }
+// gera um mês de uma secção (mantém férias/ausências; quem esteve ausente o mês inteiro continua ausente)
+function hsGerarMes(sec, ym){
+  const ps = hsPessoas(sec), cfg = hsCfg(sec, ym), atual = hsHor(sec, ym), ant = hsHor(sec, rplSomaMes(ym, -1)) || {};
+  if(!ps.length) return null;
+  const n = rplDiasMes(ym), fixos = {};
+  if(atual) Object.entries(atual).forEach(([nm, a]) => { fixos[nm] = a.map(c => ['F','A','LP'].includes(c) ? c : null); });
+  const seg = hsHor(sec, rplSomaMes(ym, 1)) || {};
+  ps.forEach(p => { if(fixos[p.nome] && fixos[p.nome].some(Boolean)) return; const a = ant[p.nome], b = seg[p.nome]; if((a && a.length && a.every(c => c === 'A')) || (!a && b && b.length && b.every(c => c === 'A'))) fixos[p.nome] = new Array(n).fill('A'); });
+  const r = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO);
+  const D = hsDados(); D.hor[sec] = D.hor[sec] || {}; D.hor[sec][ym] = r.hor;
+  return r;
+}
+async function hsGerarTodas(){
+  const de = hsMes, ate = prompt('Gerar os horários de todas as secções desde ' + rplNomeMes(de) + ' até (AAAA-MM):', rplSomaMes(de, 5)); if(!ate) return;
+  if(!confirm('Substituir os horários de todas as secções de ' + rplNomeMes(de) + ' a ' + rplNomeMes(ate) + '? (As férias e ausências mantêm-se.)')) return;
+  const res = [];
+  for(let ym = de; ym <= ate; ym = rplSomaMes(ym, 1)) hsSecoes().filter(s => s !== 'Livre Serviço' && s !== 'Direcção Loja').forEach(s => { const r = hsGerarMes(s, ym); if(r) res.push(`${rplNomeMes(ym)} ${s}: ${r.alertas.length ? r.alertas.length + ' alerta(s)' : 'ok'}`); });
+  const ok = await rplGuardar(); hsDesenhar();
+  alert((ok ? '' : 'Guardado só neste aparelho.\n') + res.join('\n'));
+}
 async function hsGerarClick(){
-  const ym = hsMes, ps = hsPessoas(hsSec), cfg = hsCfg(hsSec, ym), D = hsDados(), atual = hsHor(hsSec, ym);
-  if(!ps.length) return alert('Não há colaboradores nesta secção.');
+  const ym = hsMes, D = hsDados();
+  if(!hsPessoas(hsSec).length) return alert('Não há colaboradores nesta secção.');
   if(D.hor[hsSec] && D.hor[hsSec][ym] && !confirm('Já há horário de ' + rplNomeMes(ym) + '. Substituir? (As férias e ausências mantêm-se.)')) return;
-  const fixos = {}; if(atual) Object.entries(atual).forEach(([nm, a]) => { fixos[nm] = a.map(c => ['F','A','LP'].includes(c) ? c : null); });
-  const ant = hsHor(hsSec, rplSomaMes(ym, -1)) || {};
-  const {hor, alertas} = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO);
-  D.hor[hsSec] = D.hor[hsSec] || {}; D.hor[hsSec][ym] = hor;
+  const {alertas} = hsGerarMes(hsSec, ym);
   const ok = await rplGuardar();
   if(!ok) alert('Horário gerado e guardado neste aparelho. Não foi possível guardar na base de dados da loja.');
   hsDesenhar();
