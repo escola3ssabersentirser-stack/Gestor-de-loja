@@ -1961,7 +1961,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612191258';
+const APP_V='202612202031';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -25395,6 +25395,22 @@ function hsDesenhar(){
   });
   t += '</table><div class="rpl-nota">Linhas de verificação: pessoas no turno / necessárias. Toque num código para o alterar. Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
   nomes.forEach(nm => { const a = hor[nm] || []; let r = 0; a.forEach((c, i) => { r = RPL_COD[c] ? r + 1 : 0; if(r === 6) al.push(`${nm}: mais de 5 dias seguidos (até ${i+1})`); if(i && RPL_COD[a[i-1]] && RPL_COD[c] && RPL_COD[c][0] + 24 - RPL_COD[a[i-1]][1] < 11 - 0.01) al.push(`${nm}: menos de 11 h de descanso entre ${i} e ${i+1}`); }); });
+  // regras da gerência (diretrizes): horários diferentes no mesmo dia, entrada cedo, 2 folgas seguidas, folgas a rodar, fim de semana de folga
+  try{
+    const limEnt = /frente/i.test(hsSec) ? 8 : /pronto|take/i.test(hsSec) ? 7 : 6.5, txtEnt = limEnt === 6.5 ? '6:30' : limEnt + 'h';
+    const ent = c => RPL_COD[c] ? RPL_COD[c][0] : null;
+    dias.forEach((x, i) => { const cs = nomes.map(nm => (hor[nm] || [])[i]).filter(c => RPL_COD[c]); if(!cs.length) return;
+      const rep = [...new Set(cs.filter((c, k) => cs.indexOf(c) !== k))]; if(rep.length) al.push(`Dia ${i+1}: horários iguais na mesma secção (${rep.join(', ')})`);
+      if(!cs.some(c => ent(c) <= limEnt && ent(c) >= 4)) al.push(`Dia ${i+1}: ninguém entra até às ${txtEnt}`); });
+    const pH = {}; ps.forEach(p => pH[p.nome] = p.h || 40);
+    nomes.forEach(nm => { const a = hor[nm] || []; if((pH[nm] || 40) < 30) return; const padroes = [];
+      let fdsLivre = 0; dias.forEach((x, i) => { if(x.w === 5 && i + 1 < n && a[i] === 'FO' && a[i+1] === 'FO') fdsLivre++; });
+      for(let i0 = dias.findIndex(x => x.w === 0); i0 >= 0 && i0 + 6 < n; i0 += 7){ const fo = []; for(let k = 0; k < 7; k++) if(a[i0+k] === 'FO') fo.push(k);
+        if(fo.length >= 2 && !fo.some((k, z) => z && fo[z-1] === k - 1) && !(fo.includes(0) && fo.includes(6))) al.push(`${nm}: folgas separadas na semana de ${i0+1} (deviam ser 2 seguidas)`);
+        padroes.push(fo.join(',')); }
+      for(let z = 2; z < padroes.length; z++) if(padroes[z] && padroes[z] === padroes[z-1] && padroes[z] === padroes[z-2]){ al.push(`${nm}: folgas sempre nos mesmos dias (não estão a rodar)`); break; }
+      if(!fdsLivre && !a.every(c => !RPL_COD[c])) al.push(`${nm}: nenhum fim de semana de folga no mês`); });
+  }catch(e){ console.error(e); }
   h += t + `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
   try{ h += hsDimHtml(hsSec) + hsSimHtml(hsSec) + hsPlanoHtml(hsSec); }catch(e){ console.error(e); h += `<div class="card">Plano de trabalho: ${rplE(e.message)}</div>`; }
   el.innerHTML = h;
