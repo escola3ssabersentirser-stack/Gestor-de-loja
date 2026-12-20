@@ -1961,7 +1961,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612202044';
+const APP_V='202612202046';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -24861,8 +24861,8 @@ const HS_COD_DEF = {A:'H96', M:'J96', F:'M90', A4:'G3', M4:'L3', F4:'S104', M2:'
 // se a abertura for part-time (Catarina em G108), entra outro às 8h
 // à segunda abrem 2 no Talho (a Catarina, part-time, e mais um) e nunca há 2 pessoas no mesmo horário no mesmo dia
 // regras por pessoa (pelo primeiro nome): Cláudia faz 6 h por dia (amamentação); Catarina é part-time e folga sempre ao sábado
-const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'K89', F:'M90', A4:'G108', R:'I96', M2:'J96'},
-  pessoas: {claudia: {menos: 2, nota: '6 h por dia (amamentação): sai sempre 2 h antes do fim do turno, nunca fecha'}, catarina: {fixa: [5], abre: [0], nota: 'part-time, folga ao sábado; à segunda abre sempre (com mais um)'}},
+const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1,0]), cod: {A:'G201', M:'K89', F:'M90', A4:'G108', F4:'S104', R:'I96', M2:'J96'}, meia: 'F',
+  pessoas: {claudia: {menos: 2, nota: '6 h por dia (amamentação): sai sempre 2 h antes do fim do turno, nunca fecha'}, catarina: {fixa: [5], abre: [0], nota: 'part-time: fecha (S104, 18h–22h), folga ao sábado; à segunda abre (com mais um)'}},
     abrir: {0: 2}, semRepetir: true, alt: ['J96', 'L90', 'M93']},
   // Peixaria — um abre em G201, um entra às 9h (J94) e um fecha (M90; o part-time fecha em S104, 4 h)
   'Peixaria': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'J94', F:'M90', F4:'S104'}, meia: 'F'},
@@ -24986,7 +24986,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
   const codBase = cod, ultSeg = d => d >= 1 && d + 7 > n;   // última segunda do mês
   const extraDia = (w, d) => opt.dia ? opt.dia(w, w === 0 && ultSeg(d)) : null;
   const noiteW = w => !!(opt.noite && opt.noite.dias.includes(w));
-  const codDe = (p, t) => p.cod && p.cod[t] ? p.cod[t] : cod.meia && hsMeia(p.h) ? cod[cod.meia + '4'] || HS_COD_DEF[cod.meia + '4'] : hsMeia(p.h) ? (cod[t+'4'] || HS_COD_DEF[t+'4']) : (cod[t] || HS_COD_DEF[t]);
+  const codDe = (p, t, w) => p.cod && p.cod[t] ? p.cod[t] : cod.meia && hsMeia(p.h) && t === 'A' && w != null && (p.abre || []).includes(w) ? (cod.A4 || HS_COD_DEF.A4) : cod.meia && hsMeia(p.h) ? cod[cod.meia + '4'] || HS_COD_DEF[cod.meia + '4'] : hsMeia(p.h) ? (cod[t+'4'] || HS_COD_DEF[t+'4']) : (cod[t] || HS_COD_DEF[t]);
   for(let s = 0, d0 = ini; d0 <= n; s++, d0 += 7){
     const dias = [0,1,2,3,4,5,6].map(k => d0 + k), dentro = d => d >= 1 && d <= n;
     const fx = (p, d) => dentro(d) ? (fixos[p.nome] && fixos[p.nome][d-1]) || null : null;
@@ -25042,7 +25042,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
         if(ok.length) res[ok[0].nome][d-1] = nc; else alertas.push(`${rplDataTxt(iso(d))}: falta alguém para a noite`);
       }
       const cand = pessoas.map((p, ip) => ({p, ip})).filter(x => res[x.p.nome][d-1] === null);
-      const pode = (p, c) => { const u = d > 1 ? res[p.nome][d-2] : ultimo[p.nome]; if(!u || !RPL_COD[u]) return true; return RPL_COD[c][0] + 24 - RPL_COD[u][1] >= 11; };
+      const pode = (p, c) => { if(!RPL_COD[c]) return false; const u = d > 1 ? res[p.nome][d-2] : ultimo[p.nome]; if(!u || !RPL_COD[u]) return true; return RPL_COD[c][0] + 24 - RPL_COD[u][1] >= 11; };
       const modo = x => (s + x.ip) % 2 === 0 ? 'A' : 'F';
       const por = [];
       const reforco = q => { // abertura só com part-time: entra outro às 8h
@@ -25056,8 +25056,8 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
       [['A', N(s, w)[0] + (dd && dd.A2 ? 1 : 0)], ['F', N(s, w)[2]], ['R', 0], ['M', N(s, w)[1]], ['M2', N(s, w)[3]]].forEach(([t, q]) => {
         if(t === 'R') return reforco();
         for(let i = 0; i < q; i++){
-          const codI = pp => t === 'A' && i > 0 && dd && dd.A2 ? dd.A2 : i > 0 && cod[t + '_' + (i + 1)] && !hsMeia(pp.h) && !(pp.cod && pp.cod[t]) ? cod[t + '_' + (i + 1)] : codDe(pp, t);
-          const ok = cand.filter(x => !por.includes(x) && pode(x.p, codI(x.p)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h)) && !(t === 'F' && x.p.menos));
+          const codI = pp => t === 'A' && i > 0 && dd && dd.A2 ? dd.A2 : i > 0 && cod[t + '_' + (i + 1)] && !hsMeia(pp.h) && !(pp.cod && pp.cod[t]) ? cod[t + '_' + (i + 1)] : codDe(pp, t, w);
+          const ok = cand.filter(x => !por.includes(x) && pode(x.p, codI(x.p)) && !(cod.meia && cod.meia !== t && hsMeia(x.p.h) && !(t === 'A' && (x.p.abre || []).includes(w))) && !(t === 'F' && x.p.menos));
           ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' || t === 'M2' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'A' ? (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) : cnt[a.p.nome][t] - cnt[b.p.nome][t]) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
           if(t === 'A') ok.sort((a, b) => ((b.p.abre || []).includes(w)) - ((a.p.abre || []).includes(w)));   // quem tem de abrir neste dia vai primeiro
           const usados = new Set(por.map(x => res[x.p.nome][d-1]));
@@ -25070,7 +25070,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
       cand.filter(x => !por.includes(x)).forEach(x => {
         // os restantes: meio, ou o turno do seu modo se o descanso o permitir
         const tt = ['M', modo(x), 'F', 'A'].filter(t => !(t === 'F' && x.p.menos)), usados = new Set(pessoas.map(p => res[p.nome][d-1]).filter(Boolean));
-        if(opt.semRepetir){ const op = tt.map(t => codDe(x.p, t)).concat(cod.R ? [cod.R] : [], (opt.alt || []).filter(c => !(x.p.menos && RPL_COD[c] && RPL_COD[c][1] >= 21))).find(c => RPL_COD[c] && !usados.has(c) && pode(x.p, c)); if(op){ res[x.p.nome][d-1] = op; return; } }
+        if(opt.semRepetir){ const op = tt.map(t => codDe(x.p, t)).concat((opt.alt || []).filter(c => !(x.p.menos && RPL_COD[c] && RPL_COD[c][1] >= 21)).concat(cod.R ? [cod.R] : [])).find(c => RPL_COD[c] && !usados.has(c) && pode(x.p, c)); if(op){ res[x.p.nome][d-1] = op; return; } }
         const t = tt.find(t => pode(x.p, codDe(x.p, t))) || 'M';
         res[x.p.nome][d-1] = codDe(x.p, t);
       });
