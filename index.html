@@ -1961,7 +1961,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612202031';
+const APP_V='202612202033';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -25059,6 +25059,13 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
       });
       if(opt.minDia && !fechado(d)){ const v = pessoas.filter(p => RPL_COD[res[p.nome][d-1]] && !(opt.noite && res[p.nome][d-1] === opt.noite.cod)).reduce((a, p) => a + (hsMeia(p.h) ? 0.5 : 1), 0);
         if(v < opt.minDia) alertas.push(`${rplDataTxt(iso(d))}: só ${String(v).replace('.', ',')} pessoas de dia (mínimo ${String(opt.minDia).replace('.', ',')})`); }
+      // nunca 2 pessoas com o mesmo horário no mesmo dia: troca para um código livre do mesmo tipo (abertura, meio ou fecho) e com as mesmas horas
+      if(opt.semRepetir){ const vistos = new Set(), tipo = c => { const k = RPL_COD[c]; return !k ? null : k[0] >= 21 ? 'N' : k[0] <= 8 ? 'A' : k[1] >= 21 ? 'F' : 'M'; };
+        pessoas.forEach(p => { const c = res[p.nome][d-1]; if(!RPL_COD[c]) return; if(!vistos.has(c)){ vistos.add(c); return; }
+          const hc = hsHorasCod(c), tc = tipo(c);
+          const alt = Object.keys(RPL_COD).filter(x => !vistos.has(x) && tipo(x) === tc && Math.abs(hsHorasCod(x) - hc) <= 0.5 && pode(p, x) && !(p.menos && RPL_COD[x][1] >= 21))
+            .sort((a, b) => Math.abs(RPL_COD[a][0] - RPL_COD[c][0]) - Math.abs(RPL_COD[b][0] - RPL_COD[c][0]));
+          if(alt.length){ res[p.nome][d-1] = alt[0]; vistos.add(alt[0]); } else alertas.push(`${rplDataTxt(iso(d))}: ${p.nome.split(' ')[0]} ficou com o mesmo horário que outra pessoa (${c})`); }); }
       cod = codBase;
       { const tot = precisa(j); if(!fechado(d) && conta(j) < tot) alertas.push(`${rplDataTxt(iso(d))}: só ${conta(j)} pessoa(s) para ${tot} necessárias`); }
     });
@@ -25283,7 +25290,11 @@ function hsPlanoMesA4(sec){
 
 // ---------- ecrã ----------
 function hsDados(){ rplDados.hsec = rplDados.hsec || {cfg:{}, hor:{}}; return rplDados.hsec; }
-function hsPessoas(sec){
+// pessoas retiradas do gerador por secção (primeiro nome)
+const HS_SEM = {'Talho': ['david', 'bruno', 'joao']};
+function hsFora(sec, nome){ const L = HS_SEM[sec] || []; return L.includes(hsNomeN(nome).split(' ')[0]); }
+function hsPessoas(sec){ return hsPessoas0(sec).filter(p => !hsFora(sec, p.nome)); }
+function hsPessoas0(sec){
   const R = (HS_SEC_DEF[sec] || {}).pessoas || {}, E = (hsDados().equipa || {})[sec];
   const base = E && E.length ? E.map(x => ({nome: x.nome, num: x.num || '', h: x.h || 40})) : (hsCols || []).filter(c => c.secao === sec).map(c => ({nome: c.nome, num: c.numero_pessoal || '', h: +c.horas_semana || 40}));
   // a equipa adapta-se ao horário mensal carregado: quem está lá e falta aqui passa a contar
@@ -25380,7 +25391,7 @@ function hsDesenhar(){
   const n = rplDiasMes(hsMes), dias = []; for(let d = 1; d <= n; d++){ const iso = hsMes + '-' + String(d).padStart(2,'0'); dias.push({iso, w: rplDiaSem(iso)}); }
   const cls = c => c === 'FO' ? 'fo' : ['F','A','LP','FE'].includes(c) ? 'fe' : (rplTipo(c) || '').replace(/[^A-Za-z]/g,'').toLowerCase();
   const turno = c => { const k = RPL_COD[c]; if(!k) return null; return k[0] <= 8 ? 'A' : k[1] >= 21 ? 'F' : 'M'; };
-  const nomes = ps.map(p => p.nome).filter(nm => hor[nm]).concat(Object.keys(hor).filter(nm => !ps.some(p => p.nome === nm)));
+  const nomes = ps.map(p => p.nome).filter(nm => hor[nm]).concat(Object.keys(hor).filter(nm => !ps.some(p => p.nome === nm) && !hsFora(hsSec, nm)));
   let t = `<div class="card rpl-scroll"><table class="rpl-t rpl-hor"><tr><th class="rpl-fix">Pessoa</th>${dias.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}<th>h</th><th>FDS</th></tr>`;
   nomes.forEach(nm => {
     const a = hor[nm] || []; const horas = a.reduce((s, c) => s + hsHorasCod(c), 0);
@@ -25429,7 +25440,7 @@ function hsGerarMes(sec, ym){
       const a = fixos[p.nome] || new Array(n).fill(null); fixos[p.nome] = a.map((c, i) => c || f[i] || null); }); }
   const seg = hsHor(sec, rplSomaMes(ym, 1)) || {};
   ps.forEach(p => { if(fixos[p.nome] && fixos[p.nome].some(Boolean)) return; const a = ant[p.nome], b = seg[p.nome]; if((a && a.length && a.every(c => c === 'A')) || (!a && b && b.length && b.every(c => c === 'A'))) fixos[p.nome] = new Array(n).fill('A'); });
-  const r = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO, {abrir: (HS_SEC_DEF[sec] || {}).abrir, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir, alt: (HS_SEC_DEF[sec] || {}).alt, noite: (HS_SEC_DEF[sec] || {}).noite, dia: (HS_SEC_DEF[sec] || {}).dia, minDia: (HS_SEC_DEF[sec] || {}).minDia});
+  const r = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO, {abrir: (HS_SEC_DEF[sec] || {}).abrir, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, alt: (HS_SEC_DEF[sec] || {}).alt, noite: (HS_SEC_DEF[sec] || {}).noite, dia: (HS_SEC_DEF[sec] || {}).dia, minDia: (HS_SEC_DEF[sec] || {}).minDia});
   const D = hsDados(); D.hor[sec] = D.hor[sec] || {}; D.hor[sec][ym] = r.hor;
   return r;
 }
