@@ -1980,7 +1980,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612211559';
+const APP_V='202612211720';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -25328,6 +25328,17 @@ const HS_PLANO_SEC = {'Talho':{sim:['TALHO'], banco:'TALHO', livre:'AT'}, 'Peixa
 // bom dia às 7h45; reunião MC às 15h (na equipa única a reunião é a 6)
 const HS_FIXAS = {EQUIPA: {'1': 7.75, '6': 15}, _: {'1': 7.75, '2': 15}};
 const HS_JANELA = {A:[0, 8], M:[8, 14], T:[14, 21], F:[21, 24], N:[21, 32]};
+// tarefas que faltavam no mapa: rotina de validades (todas as secções) e verificar o mapa dos artigos que saem à noite
+(function(){
+  const sete = v => [v, v, v, v, v, v, v];
+  const RV = {n: 'RV', d: 'Rotina de validades', p: 'T', m: sete(30)}, MN = {n: 'MN', d: 'Verificar o mapa dos artigos que saem à noite', p: 'F', m: sete(15)};
+  [['TALHO', 'TALHO'], ['PEIXARIA', 'PEIXARIA'], ['FRUTAS VEGETAIS', 'FRUTAS VEGETAIS'], ['MEAL SOLUTIONS', 'EQUIPA']].forEach(([t, b]) => {
+    if(!HS_TAR[t]) return;
+    if(!HS_TAR[t].some(x => x.n === 'RV')) HS_TAR[t].push(Object.assign({}, RV));
+    if(!HS_TAR[t].some(x => x.n === 'MN')) HS_TAR[t].push(Object.assign({}, MN));
+    HS_BANCO[b] = HS_BANCO[b] || {}; HS_BANCO[b].RV = RV.d; HS_BANCO[b].MN = MN.d; });
+  if(HS_TAR['FRENTE LOJA'] && !HS_TAR['FRENTE LOJA'].some(x => x.n === '21')) HS_TAR['FRENTE LOJA'].push({n: '21', d: 'Verificação de Validades', p: 'T', m: sete(30)});
+})();
 let hsPlanoData = null;
 // horas de tarefas por período (para as necessidades)
 function hsSimHoras(sec, w){
