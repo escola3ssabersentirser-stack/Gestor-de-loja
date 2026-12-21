@@ -1961,7 +1961,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612202046';
+const APP_V='202612211559';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -25257,7 +25257,7 @@ function hsPlanoHtml(sec){
   const R = hsPlanoDia(sec, hsPlanoData), nm = P.equipa ? 'Equipa única (Pronto a Comer, Charcutaria e Padaria)' : sec;
   let h = `<div class="section-title">🕐 Mapa de tarefas do dia — ${rplE(nm)}</div><div class="card"><div class="rpl-form"><label>Dia<input type="date" value="${hsPlanoData}" onchange="hsPlanoData=this.value;hsMes=this.value.slice(0,7);hsDesenhar()"></label></div>`;
   if(!R || !R.pessoas.length) return h + '<div class="rpl-nota">Ninguém a trabalhar neste dia (ou ainda sem horário para este mês).</div></div>';
-  h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">🖨️ Dia em A4</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em A4 (uma folha por dia)</button></div>`;
+  h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">📄 Dia em PDF (A4)</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em PDF (uma folha por dia)</button></div>`;
   h += hsPlanoTabela(R.dia, 'NOME') + (R.noite.rows.length ? '<div style="margin-top:8px;font-weight:700;">🌙 Noite</div>' + hsPlanoTabela(R.noite, 'NOME') : '');
   if(R.falta.length) h += `<div class="rpl-nota" style="color:var(--red);">Não couberam: ${rplE(R.falta.join(', '))}</div>`;
   h += `<div class="rpl-nota" style="margin-top:8px;">${hsPlanoLegenda(R)}</div><div class="rpl-nota">Tempos das tarefas do Simulador Único (meses regulares); bom dia às 7h45 e reunião MC às 15h; o tempo que sobra é ${rplE(R.banco[P.livre] || P.livre)}.</div></div>`;
@@ -25295,8 +25295,36 @@ function hsPlanoA4Abrir(titulo, corpo){
   .leg{margin-top:6px;font-size:9.5px;column-count:3;column-gap:14px;} .leg div{break-inside:avoid;} .bt{margin:10px;} @media print{.bt{display:none;}}
   </style></head><body><div class="bt"><button onclick="print()">🖨️ Imprimir / guardar PDF</button></div>${corpo}
   <script>setTimeout(()=>print(),500)<\/script></body></html>`;
-  const w = window.open('', '_blank'); if(!w) return alert('Permita janelas novas para exportar o plano.');
-  w.document.open(); w.document.write(html); w.document.close();
+  hsPdfDeHtml(html.replace(/<div class="bt">[\s\S]*?<\/div>/, '').replace(/<script>setTimeout\(\(\)=>print\(\),500\)<\\?\/script>/, ''), titulo).catch(e => {
+    console.warn('PDF falhou, abrir para imprimir', e);
+    const w = window.open('', '_blank'); if(!w) return alert('Não foi possível exportar: ' + (e && e.message || e));
+    w.document.open(); w.document.write(html); w.document.close(); });
+}
+// PDF direto (funciona no telemóvel e na app instalada): desenha cada folha e junta num PDF A4 deitado
+function hsCarregarJs(src){ return new Promise((ok, ko) => { if([...document.scripts].some(x => x.src === src)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error('sem internet para criar o PDF')); document.head.appendChild(sc); }); }
+async function hsPdfDeHtml(html, titulo){
+  const aviso = document.createElement('div'); aviso.textContent = '⏳ A preparar o PDF…';
+  aviso.style.cssText = 'position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:99999;background:#12506B;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);';
+  document.body.appendChild(aviso);
+  const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1123px;height:794px;border:0;';
+  try{
+    await hsCarregarJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await hsCarregarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    document.body.appendChild(fr); fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    await new Promise(r => setTimeout(r, 300));
+    const doc = fr.contentDocument, folhas = [...doc.querySelectorAll('section')]; if(!folhas.length) folhas.push(doc.body);
+    const pdf = new window.jspdf.jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4'}), W = 297, H = 210, m = 8;
+    for(let k = 0; k < folhas.length; k++){
+      aviso.textContent = `⏳ A preparar o PDF… ${k + 1}/${folhas.length}`;
+      const cv = await html2canvas(folhas[k], {scale: 1.6, backgroundColor: '#fff', windowWidth: 1123});
+      let w = W - 2 * m, h = cv.height * w / cv.width; if(h > H - 2 * m){ h = H - 2 * m; w = cv.width * h / cv.height; }
+      if(k) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.85), 'JPEG', m, m, w, h);
+    }
+    const nome = String(titulo).replace(/[^A-Za-zÀ-ú0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf', blob = pdf.output('blob');
+    const f = new File([blob], nome, {type: 'application/pdf'});
+    if(/Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({files: [f]})){ try{ await navigator.share({files: [f], title: nome}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+  } finally { fr.remove(); aviso.remove(); }
 }
 function hsPlanoA4(sec){ hsPlanoA4Abrir('Plano de trabalho ' + sec + ' ' + hsPlanoData, hsPlanoA4Corpo(sec, hsPlanoData) || '<p>Ninguém a trabalhar neste dia.</p>'); }
 // o mês inteiro: uma folha A4 por dia
