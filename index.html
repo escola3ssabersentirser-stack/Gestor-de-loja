@@ -25331,13 +25331,13 @@ const HS_JANELA = {A:[0, 8], M:[8, 14], T:[14, 21], F:[21, 24], N:[21, 32]};
 // tarefas que faltavam no mapa: rotina de validades (todas as secções) e verificar o mapa dos artigos que saem à noite
 (function(){
   const sete = v => [v, v, v, v, v, v, v];
-  const RV = {n: 'RV', d: 'Rotina de validades', p: 'T', m: sete(30)}, MN = {n: 'MN', d: 'Verificar o mapa dos artigos que saem à noite', p: 'F', m: sete(15)};
+  const RV = {n: 'RV', d: 'Rotina de validades', p: 'T', m: sete(60)}, MN = {n: 'MN', d: 'Verificar o mapa dos artigos que saem à noite', p: 'F', m: sete(15)};
   [['TALHO', 'TALHO'], ['PEIXARIA', 'PEIXARIA'], ['FRUTAS VEGETAIS', 'FRUTAS VEGETAIS'], ['MEAL SOLUTIONS', 'EQUIPA']].forEach(([t, b]) => {
     if(!HS_TAR[t]) return;
     if(!HS_TAR[t].some(x => x.n === 'RV')) HS_TAR[t].push(Object.assign({}, RV));
     if(!HS_TAR[t].some(x => x.n === 'MN')) HS_TAR[t].push(Object.assign({}, MN));
     HS_BANCO[b] = HS_BANCO[b] || {}; HS_BANCO[b].RV = RV.d; HS_BANCO[b].MN = MN.d; });
-  if(HS_TAR['FRENTE LOJA'] && !HS_TAR['FRENTE LOJA'].some(x => x.n === '21')) HS_TAR['FRENTE LOJA'].push({n: '21', d: 'Verificação de Validades', p: 'T', m: sete(30)});
+  if(HS_TAR['FRENTE LOJA'] && !HS_TAR['FRENTE LOJA'].some(x => x.n === '21')) HS_TAR['FRENTE LOJA'].push({n: '21', d: 'Verificação de Validades', p: 'T', m: sete(60)});
 })();
 let hsPlanoData = null;
 // horas de tarefas por período (para as necessidades)
