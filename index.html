@@ -643,6 +643,25 @@
   .lem-btns{display:flex;flex-direction:column;gap:6px;align-items:stretch;}
   .lem-w{border:none;cursor:pointer;background:#25D366;color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:10px 14px;min-height:40px;white-space:nowrap;font-family:inherit;}
   .lem-x{border:1px solid var(--line);cursor:pointer;background:#fff;color:var(--ink-soft);font-size:12px;border-radius:999px;padding:6px 10px;font-family:inherit;}
+  .lem-item > div:not(.lem-btns){flex:1;min-width:0;}
+  .lem-cx{flex:none;display:flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-6px -10px -6px -12px;cursor:pointer;}
+  .lem-cx input{width:22px;height:22px;margin:0;accent-color:#12506B;cursor:pointer;}
+  .lem-todos{display:block;margin:0 4px 8px;border:1px solid #12506B;background:#fff;color:#12506B;font-weight:700;font-size:13px;border-radius:999px;padding:9px 14px;min-height:40px;font-family:inherit;cursor:pointer;}
+  .lem-dia{font-size:13.5px;font-weight:800;color:#12506B;margin:12px 4px 6px;}
+  #lem-barra{position:sticky;bottom:10px;z-index:40;display:flex;gap:8px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:0 6px 22px rgba(0,0,0,.2);}
+  #lem-barra button,#lem-fila button{font-family:inherit;cursor:pointer;border:none;border-radius:999px;font-weight:700;min-height:46px;font-size:14px;}
+  #lem-barra .lem-b-x{background:#EEF2F5;color:var(--ink);padding:0 16px;}
+  #lem-barra .lem-b-env{flex:1;background:#0F7A3D;color:#fff;}
+  #lem-fila{position:fixed;inset:0;z-index:9999;background:rgba(10,20,40,.55);display:flex;align-items:flex-end;justify-content:center;}
+  .lem-f-cx{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;}
+  .lem-f-tit{font-size:17px;font-weight:800;color:#12506B;}
+  .lem-f-l{overflow:auto;min-height:60px;}
+  .lem-f-l > div{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;font-size:14px;}
+  .lem-f-l > div.at{background:#E8F1F5;}
+  .lem-f-l small{display:block;font-size:12px;color:var(--ink-soft);}
+  .lem-f-aj{font-size:12.5px;color:var(--ink-soft);}
+  #lem-fila .lem-f-go{background:#0F7A3D;color:#fff;font-size:16px;min-height:54px;flex:none;}
+  .lem-f-b{display:flex;gap:8px;} #lem-fila .lem-f-b button{flex:1;background:#EEF2F5;color:var(--ink);}
   .lem-ok{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#165C26;}
   .lem-vazio{font-size:13px;color:#165C26;}
   .lem-novo summary{cursor:pointer;font-weight:700;color:#165C26;font-size:14px;min-height:28px;}
@@ -5419,6 +5438,7 @@ function lemFmtData(iso){ return iso ? new Date(iso + 'T12:00:00').toLocaleDateS
 function lemTel(t){ const n = String(t||'').replace(/\D/g,''); if(!n) return ''; return n.length === 9 ? '351' + n : n; }
 function lemWhats(tel, texto){
   if(!soDona('enviar mensagens')) return;
+  lemAbriuEm++;
   const n = lemTel(tel);
   const tx = texto ? `&text=${encodeURIComponent(texto)}` : '';
   if(n && /Android|iPhone|iPad/i.test(navigator.userAgent)){ location.href = `whatsapp://send?phone=${n}${tx}`; return; }
@@ -5457,7 +5477,7 @@ async function carregarLembretes(){
   const picRows = await sb(`loja_picagens_manuais?data=gte.${mesPic}-01&data=lte.${mesPic}-31&select=data,numero,nome,n&order=data.asc`).catch(()=>[]) || [];
   const picPor = {}; picRows.forEach(r => { const k = horNum(r.numero) || r.nome; const x = picPor[k] = picPor[k] || {numero: horNum(r.numero), nome: r.nome, n: 0, dias: []}; x.n += Number(r.n) || 1; if(!x.dias.includes(r.data)) x.dias.push(r.data); });
   const picagens = Object.values(picPor).sort((a, b) => b.n - a.n);
-  const fixos = await sb(`loja_lembretes_log?tipo=in.(aniversario,bh-ok)&semana=gte.${new Date().getFullYear() - 1}&select=tipo,chave,semana`).catch(()=>[]);
+  const fixos = await sb(`loja_lembretes_log?tipo=in.(aniversario,bh-ok,dia-formacao)&semana=gte.${new Date().getFullYear() - 1}&select=tipo,chave,semana`).catch(()=>[]);
   const tel = {}; (colabs||[]).forEach(c => { tel[c.numero_pessoal] = c.telefone; tel['n:' + c.nome] = c.telefone; });
   const bhOk = new Set((fixos||[]).filter(l => l.tipo === 'bh-ok').map(l => l.chave));
   // só aparece a partir do dia marcado para gozar (ou se não tem data / tem horas a compensar); some quando se dá OK
@@ -5470,10 +5490,15 @@ async function carregarLembretes(){
   (percursos||[]).forEach(r => { if(!/conclu/i.test(r.observacoes||'')) formacao.push({numero: r.numero_pessoal, nome: r.nome, curso: r.curso, estado: r.data_prevista < hoje ? 'em atraso' : 'em breve', data: r.data_prevista}); });
   // formações marcadas na plataforma (fotos/Excel da formação pendente) ainda por fazer: uma linha por pessoa
   { const ag = await sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${dataLocalISO(new Date(Date.now() - 30*864e5))}&select=sap,nome,curso,data_fim&order=data_fim.asc`).catch(()=>[]) || [];
-    const pp = {}; ag.forEach(r => { const k = horNum(r.sap) || r.nome; (pp[k] = pp[k] || {numero: horNum(r.sap), nome: r.nome, cursos: [], fim: r.data_fim}).cursos.push(r.curso); if(r.data_fim < pp[k].fim) pp[k].fim = r.data_fim; });
+    const pp = {}; ag.filter(r => r.curso !== FORM_DIA).forEach(r => { const k = horNum(r.sap) || r.nome; (pp[k] = pp[k] || {numero: horNum(r.sap), nome: r.nome, cursos: [], fim: r.data_fim}).cursos.push(r.curso); if(r.data_fim < pp[k].fim) pp[k].fim = r.data_fim; });
     Object.values(pp).forEach(x => formacao.push({numero: x.numero, nome: x.nome, curso: x.cursos.join(' + '), cursos: x.cursos, estado: x.fim < hoje ? 'prazo acabou' : 'por fazer', data: x.fim, agendada: true})); }
   (pedidos||[]).forEach(r => { if(!/conclu|recus|aprovad/i.test(r.estado||'')) formacao.push({numero: r.colaborador_numero, nome: r.colaborador_nome, curso: r.curso_desejado, estado: 'pedido por responder', data: null}); });
+  formacao.sort((a, b) => String(a.data || '9999').localeCompare(String(b.data || '9999')) || String(a.nome||'').localeCompare(String(b.nome||'')));
+  // dias de formação marcados: do mais próximo para o mais distante; no dia seguinte já não aparecem
+  const diasForm = (await sb(`loja_formacao_agendada?feita=eq.false&curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${hoje}&select=sap,nome,data_inicio&order=data_inicio.asc,nome.asc`).catch(()=>[]) || [])
+    .map(r => ({numero: horNum(r.sap), nome: r.nome, data: r.data_inicio, chave: (horNum(r.sap) || r.nome) + ':' + r.data_inicio}));
   const enviados = new Set((logs||[]).map(l => l.tipo + '|' + (l.chave||'')));
+  (fixos||[]).filter(l => l.tipo === 'dia-formacao').forEach(l => enviados.add('dia-formacao|' + l.chave));
   const ausSemContacto = (ausencias||[]).filter(a => !a.ultimo_contacto || (new Date(hoje) - new Date(a.ultimo_contacto)) / 864e5 >= 7);
   // aniversários: hoje e próximos 7 dias
   const hojeD = new Date(); hojeD.setHours(12,0,0,0);
@@ -5484,13 +5509,13 @@ async function carregarLembretes(){
   }).filter(c => c.faltam >= 0 && c.faltam <= 7 && !lemAnosEnviado(fixos, c)).sort((a,b) => a.faltam - b.faltam);
   const semData = (colabs||[]).filter(c => !c.dia_aniversario || !c.mes_aniversario);
   horPendentes = alteracoes || [];
-  lemDados = {picagens, picMes: mesPic, pedidos: pedidosAcesso, bh, alteracoes: alteracoes||[], formacao, ausencias: ausencias||[], ausSemContacto, tel, colabs: colabs||[], enviados, anos, semDataAnos: semData};
+  lemDados = {picagens, picMes: mesPic, pedidos: pedidosAcesso, bh, alteracoes: alteracoes||[], formacao, diasForm, ausencias: ausencias||[], ausSemContacto, tel, colabs: colabs||[], enviados, anos, semDataAnos: semData};
   return lemDados;
 }
 
 function lemContagem(d){
   d = d || lemDados; if(!d) return 0;
-  return (d.pedidos||[]).length + d.anos.filter(a => a.faltam === 0).length + d.bh.length + d.alteracoes.length + (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length + d.formacao.length + d.ausSemContacto.length
+  return (d.pedidos||[]).length + d.anos.filter(a => a.faltam === 0).length + d.bh.length + d.alteracoes.length + (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length + d.formacao.length + (d.diasForm||[]).filter(f => !d.enviados.has('dia-formacao|' + f.chave)).length + d.ausSemContacto.length
     + (d.enviados.has('resumo-semanal|') ? 0 : 1) + (d.enviados.has('ata-semanal|') ? 0 : 1);
 }
 
@@ -5519,8 +5544,12 @@ async function renderFaixaLembretes(){
 
 async function renderLembretes(){
   const box = document.getElementById('lembretes-wrap'); if(!box) return;
-  box.innerHTML = `<div class="card" style="color:var(--ink-soft);font-size:13px;">A procurar lembretes…</div>`;
-  const d = await carregarLembretes();
+  if(lemFila) return; // a meio de um envio a várias pessoas: atualiza no fim
+  if(!box.innerHTML) box.innerHTML = `<div class="card" style="color:var(--ink-soft);font-size:13px;">A procurar lembretes…</div>`;
+  const d = await carregarLembretes(); if(lemFila) return;
+  // caixa para escolher várias pessoas
+  const cx = (k, nome, grupo, avisado) => souDona() ? `<label class="lem-cx"><input type="checkbox" data-k="${rpEsc(k)}" data-nome="${rpEsc(nome)}" data-g="${grupo}" data-av="${avisado ? 1 : ''}" ${lemSel.has(k) ? 'checked' : ''} onchange="lemEscolher(this)" aria-label="Escolher ${rpEsc(nome)}"></label>` : '';
+  const todos = (grupo, n) => souDona() && n > 1 ? `<button type="button" class="lem-todos" data-g="${grupo}" onclick="lemEscolherTodos('${grupo}')">☑️ Selecionar todos</button>` : '';
   box.classList.toggle('lem-so-ver', !souDona());
   const sec = (ic, tit, n, corpo, extra) => `<div class="lem-sec"><div class="lem-sec-tit">${ic} ${tit} <span class="lem-n ${n ? 'tem' : ''}">${n}</span></div>${extra || ''}${corpo || `<div class="card lem-vazio">✓ Nada pendente.</div>`}</div>`;
   const btnW = (onclick, txt) => `<button class="lem-w" onclick="${onclick}">${txt || 'WhatsApp'}</button>`;
@@ -5545,20 +5574,25 @@ async function renderLembretes(){
 
   // 3) alterações de horário
   const altG = {}; d.alteracoes.forEach(a => { const k = horNum(a.colaborador_numero) || a.colaborador_nome; (altG[k] = altG[k] || []).push(a); });
-  const alt = Object.entries(altG).map(([k, L]) => `<div class="card lem-item"><div><b>${rpEsc(L[0].colaborador_nome)}</b><small>${L.length} troca${L.length === 1 ? '' : 's'} por assinar no Hello · ${L.map(a => lemFmtData(a.data_alteracao).slice(0, 5)).join(', ')}</small>${d.enviados.has('alteracao-horario|' + horNum(L[0].colaborador_numero)) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`horLembrar('${rpEsc(L[0].colaborador_numero || '')}')`,'Lembrar')}</div>`).join('');
+  const alt = Object.entries(altG).map(([k, L]) => `<div class="card lem-item">${L[0].colaborador_numero ? cx('hor|' + horNum(L[0].colaborador_numero), L[0].colaborador_nome, 'hor', d.enviados.has('alteracao-horario|' + horNum(L[0].colaborador_numero))) : ''}<div><b>${rpEsc(L[0].colaborador_nome)}</b><small>${L.length} troca${L.length === 1 ? '' : 's'} por assinar no Hello · ${L.map(a => lemFmtData(a.data_alteracao).slice(0, 5)).join(', ')}</small>${d.enviados.has('alteracao-horario|' + horNum(L[0].colaborador_numero)) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`horLembrar('${rpEsc(L[0].colaborador_numero || '')}')`,'Lembrar')}</div>`).join('');
   // picagens manuais do mês
   const mesPicNome = impTitulo(IMP_MESES[Number(d.picMes.slice(5, 7)) - 1]);
-  const pic = (d.picagens||[]).map((p, i) => `<div class="card lem-item"><div><b>${rpEsc(p.nome)}</b><small><b style="color:${p.n > 1 ? '#9B1C14' : '#7A4A00'}">${p.n} picage${p.n === 1 ? 'm manual' : 'ns manuais'}</b> em ${mesPicNome} · ${p.dias.map(x => lemFmtData(x).slice(0, 5)).join(', ')}</small>${d.enviados.has('picagem|' + p.numero) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`lemMsgPicagem(${i})`,'Lembrar')}</div>`).join('');
+  const pic = (d.picagens||[]).map((p, i) => `<div class="card lem-item">${cx('pic|' + (p.numero || p.nome), p.nome, 'pic', d.enviados.has('picagem|' + p.numero))}<div><b>${rpEsc(p.nome)}</b><small><b style="color:${p.n > 1 ? '#9B1C14' : '#7A4A00'}">${p.n} picage${p.n === 1 ? 'm manual' : 'ns manuais'}</b> em ${mesPicNome} · ${p.dias.map(x => lemFmtData(x).slice(0, 5)).join(', ')}</small>${d.enviados.has('picagem|' + p.numero) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`lemMsgPicagem(${i})`,'Lembrar')}</div>`).join('');
 
   // 4) banco de horas
   const bh = d.bh.map((c,i) => {
     const pos = Number(c.bh_positivo)||0, neg = Number(c.bh_negativo)||0;
     const estado = neg < 0 ? `<b style="color:#9B1C14">${neg.toLocaleString('pt-PT')}h a compensar</b>` : c.hoje ? `<b style="color:#12506B">hoje é o dia marcado para gozar</b>` : c.atrasado ? `<b style="color:#9B1C14">data prevista ${lemFmtData(c.data_prevista_gozar_horas)} já passou</b>` : c.semData ? `<b style="color:#7A4A00">sem data marcada para gozar</b>` : `a gozar a ${lemFmtData(c.data_prevista_gozar_horas)}`;
-    return `<div class="card lem-item"><div><b>${rpEsc(c.nome)}</b><small>${pos ? pos.toLocaleString('pt-PT') + 'h de banco de horas · ' : ''}${estado}</small></div><div class="lem-btns">${btnW(`lemMsgBH(${i})`,'Lembrar')}<button class="lem-x" style="background:#12506B;color:#fff;border-color:#12506B" onclick="lemBHok(${i})" title="Já gozou / resolvido">✓ OK</button></div></div>`;
+    return `<div class="card lem-item">${cx('bh|' + c.numero_pessoal, c.nome, 'bh', d.enviados.has('banco-horas|' + c.numero_pessoal))}<div><b>${rpEsc(c.nome)}</b><small>${pos ? pos.toLocaleString('pt-PT') + 'h de banco de horas · ' : ''}${estado}</small>${d.enviados.has('banco-horas|' + c.numero_pessoal) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div><div class="lem-btns">${btnW(`lemMsgBH(${i})`,'Lembrar')}<button class="lem-x" style="background:#12506B;color:#fff;border-color:#12506B" onclick="lemBHok(${i})" title="Já gozou / resolvido">✓ OK</button></div></div>`;
   }).join('');
 
   // 5) formação
-  const form = d.formacao.map((f,i) => `<div class="card lem-item"><div><b>${rpEsc(f.nome)}</b><small>${rpEsc(f.curso)} · <b style="color:${/atraso|pedido/.test(f.estado) ? '#9B1C14' : '#7A4A00'}">${rpEsc(f.estado)}</b>${f.data ? ' · ' + lemFmtData(f.data) : ''}</small>${f.agendada && d.enviados.has('formacao|' + (f.numero||'') + ':agendada') ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`lemMsgFormacao(${i})`,'Lembrar')}</div>`).join('');
+  const form = d.formacao.map((f,i) => `<div class="card lem-item">${cx(lemChaveForm(f), f.nome, 'form', lemFormAvisado(d, f))}<div><b>${rpEsc(f.nome)}</b><small>${rpEsc(f.curso)} · <b style="color:${/atraso|pedido/.test(f.estado) ? '#9B1C14' : '#7A4A00'}">${rpEsc(f.estado)}</b>${f.data ? ' · ' + lemFmtData(f.data) : ''}</small>${lemFormAvisado(d, f) ? '<span class="lem-ok">✓ avisado esta semana</span>' : ''}</div>${btnW(`lemMsgFormacao(${i})`,'Lembrar')}</div>`).join('');
+
+  // dias de formação, por ordem de data, com o dia por cima
+  let diaAnt = '';
+  const diasF = (d.diasForm||[]).map(f => { const av = d.enviados.has('dia-formacao|' + f.chave), cab = f.data !== diaAnt ? `<div class="lem-dia">📅 ${lemDiaExtenso(f.data).replace(/^./, c => c.toUpperCase())}${f.data === lemHojeISO() ? ' · hoje' : ''}</div>` : ''; diaAnt = f.data;
+    return cab + `<div class="card lem-item">${cx('dia|' + f.chave, f.nome, 'dia', av)}<div><b>${rpEsc(f.nome)}</b><small>Dia de formação · ${lemFmtData(f.data).slice(0, 5)}</small>${av ? '<span class="lem-ok">✓ mensagem enviada</span>' : ''}</div>${btnW(`lemMsgDiaForm('${rpEsc(f.chave).replace(/'/g, '')}')`, 'Lembrar')}</div>`; }).join('');
 
   const diaTxt = a => a.faltam === 0 ? '<b style="color:#12506B">🎉 hoje!</b>' : a.faltam === 1 ? 'amanhã' : 'daqui a ' + a.faltam + ' dias';
   const anosHtml = d.anos.map(a => `<div class="card lem-item"><div><b>${rpEsc(a.nome)}</b><small>${String(a.dia_aniversario).padStart(2,'0')}/${String(a.mes_aniversario).padStart(2,'0')} · ${diaTxt(a)}${a.secao ? ' · ' + rpEsc(a.secao) : ''}</small>${d.enviados.has('aniversario|' + a.numero_pessoal) ? '<span class="lem-ok">✓ parabéns enviados</span>' : ''}</div>${btnW(`lemMsgAnos('${rpEsc(a.numero_pessoal)}')`, a.faltam === 0 ? '🎂 Dar os parabéns' : 'Mensagem')}</div>`).join('');
@@ -5567,14 +5601,79 @@ async function renderLembretes(){
     <div class="com-duo"><div><label class="com-lbl" for="anos-dia">Dia</label><input type="number" id="anos-dia" min="1" max="31"></div><div><label class="com-lbl" for="anos-mes">Mês</label><input type="number" id="anos-mes" min="1" max="12"></div></div>
     <button class="btn-primary" onclick="lemGuardarAnos()">Guardar</button></details>` : '';
   const pedidosHtml = (d.pedidos||[]).map(p => `<div class="card lem-item"><div><b>${rpEsc(p.nome)}</b><small>${rpEsc(p.motivo || 'sem motivo indicado')} · pedido às ${new Date(p.criado_em).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})} de ${new Date(p.criado_em).toLocaleDateString('pt-PT')}</small></div><div class="lem-btns"><button class="lem-w" style="background:#12506B" onclick="decidirPedidoAcesso(${p.id}, true)">Autorizar 12h</button><button class="lem-x" onclick="decidirPedidoAcesso(${p.id}, false)">Recusar</button></div></div>`).join('');
-  box.innerHTML = (pedidosHtml && souDona() ? sec('🔑','Pedidos de acesso de convidados', d.pedidos.length, pedidosHtml) : '') + `${souDona() ? '' : '<p class="com-ajuda" style="margin:0 4px 12px;">🔒 Só o gestor de loja envia lembretes e mensagens. Aqui pode consultar o que está pendente.</p>'}<p class="com-ajuda" style="margin:0 4px 12px;">Os botões abrem o WhatsApp com a mensagem já escrita — é só carregar em enviar. Semana ${numeroSemanaISO(new Date())}.</p>`
+  box.innerHTML = (pedidosHtml && souDona() ? sec('🔑','Pedidos de acesso de convidados', d.pedidos.length, pedidosHtml) : '') + `${souDona() ? '' : '<p class="com-ajuda" style="margin:0 4px 12px;">🔒 Só o gestor de loja envia lembretes e mensagens. Aqui pode consultar o que está pendente.</p>'}<p class="com-ajuda" style="margin:0 4px 12px;">Os botões abrem o WhatsApp com a mensagem já escrita — é só carregar em enviar. Para avisar várias pessoas, marque os quadrados e carregue em Enviar em baixo. Semana ${numeroSemanaISO(new Date())}.</p>`
     + sec('🎂','Aniversários (próximos 7 dias)', d.anos.filter(a => a.faltam === 0).length, anosHtml, formAnos)
     + sec('📲','Envios da semana', ['resumo-semanal|','ata-semanal|','comunicacao-semanal|'].filter(k => !d.enviados.has(k)).length, semanal)
     + sec('💙','Baixas e ausências', d.ausSemContacto.length, aus, formAus)
-    + sec('🖐️','Picagens manuais do mês', (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length, pic, `<p class="com-ajuda" style="margin:0 4px 8px;">Lista do mapa de controlo de picagens carregado em Recursos Humanos. Carregue em Lembrar para abrir o WhatsApp com a mensagem pronta.</p>`)
-    + sec('✍️','Horários por assinar no Hello', Object.keys(altG).filter(k => !d.enviados.has('alteracao-horario|' + horNum(altG[k][0].colaborador_numero))).length, alt, souDona() ? `<div class="card" style="margin-bottom:8px;"><input type="file" id="hor-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.csv,image/*" onchange="horCarregar(this)"><button class="btn-primary" style="margin:0;background:#12506B;" onclick="((this.closest('.card')||this.parentElement).querySelector('#hor-fich')||document.getElementById('hor-fich')).click()">📎 Atualizar com o ficheiro do Hello (Excel ou foto)</button><div id="hor-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '')
-    + sec('🕐','Banco de horas', d.bh.length, bh, `<p class="com-ajuda" style="margin:0 4px 8px;">Cada pessoa só aparece a partir do dia marcado para gozar. Depois de gozar, carregue em ✓ OK e sai da lista.</p>`)
-    + sec('🎓','Formação pendente', d.formacao.length, form);
+    + sec('🖐️','Picagens manuais do mês', (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length, pic, `<p class="com-ajuda" style="margin:0 4px 8px;">Lista do mapa de controlo de picagens carregado em Recursos Humanos. Carregue em Lembrar para abrir o WhatsApp com a mensagem pronta.</p>` + todos('pic', (d.picagens||[]).length))
+    + sec('✍️','Horários por assinar no Hello', Object.keys(altG).filter(k => !d.enviados.has('alteracao-horario|' + horNum(altG[k][0].colaborador_numero))).length, alt, souDona() ? `<div class="card" style="margin-bottom:8px;"><input type="file" id="hor-fich" class="hidden" accept=".xlsx,.xls,.xlsm,.csv,image/*" onchange="horCarregar(this)"><button class="btn-primary" style="margin:0;background:#12506B;" onclick="((this.closest('.card')||this.parentElement).querySelector('#hor-fich')||document.getElementById('hor-fich')).click()">📎 Atualizar com o ficheiro do Hello (Excel ou foto)</button><div id="hor-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` + todos('hor', Object.keys(altG).length) : '')
+    + sec('🕐','Banco de horas', d.bh.length, bh, `<p class="com-ajuda" style="margin:0 4px 8px;">Cada pessoa só aparece a partir do dia marcado para gozar. Depois de gozar, carregue em ✓ OK e sai da lista.</p>` + todos('bh', d.bh.length))
+    + sec('📅','Dias de formação', (d.diasForm||[]).filter(f => !d.enviados.has('dia-formacao|' + f.chave)).length, diasF, `<p class="com-ajuda" style="margin:0 4px 8px;">Do dia mais próximo para o mais distante. Passado o dia, a pessoa sai da lista.</p>` + todos('dia', (d.diasForm||[]).length))
+    + sec('🎓','Formação pendente', d.formacao.length, form, todos('form', d.formacao.length));
+  // tirar da seleção quem já não está na lista
+  const ha = new Set([...box.querySelectorAll('.lem-cx input')].map(x => x.dataset.k)); [...lemSel.keys()].forEach(k => { if(!ha.has(k)) lemSel.delete(k); });
+  lemBarra();
+}
+
+// ---- escolher várias pessoas e enviar de seguida
+let lemSel = new Map(), lemFila = null, lemAbriuEm = 0;
+function lemDiaExtenso(iso){ return new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: 'numeric', month: 'long'}); }
+function lemChaveForm(f){ return 'form|' + (f.numero || f.nome) + ':' + (f.agendada ? 'agendada' : f.curso); }
+function lemFormAvisado(d, f){ return d.enviados.has('formacao|' + (f.numero||'') + ':' + (f.agendada ? 'agendada' : f.curso)); }
+function lemEscolher(el){ if(el.checked) lemSel.set(el.dataset.k, el.dataset.nome); else lemSel.delete(el.dataset.k); lemBarra(); }
+function lemCaixas(g){ return [...document.querySelectorAll(`#lembretes-wrap .lem-cx input[data-g="${g}"]`)]; }
+// primeiro escolhe quem ainda não foi avisado; se já todos foram, escolhe todos
+function lemAlvo(g){ const C = lemCaixas(g), F = C.filter(x => !x.dataset.av); return F.length ? F : C; }
+function lemEscolherTodos(g){
+  const A = lemAlvo(g), tirar = A.every(x => x.checked);
+  (tirar ? lemCaixas(g) : A).forEach(x => { x.checked = !tirar; if(tirar) lemSel.delete(x.dataset.k); else lemSel.set(x.dataset.k, x.dataset.nome); });
+  lemBarra();
+}
+function lemLimparSel(){ lemSel.clear(); document.querySelectorAll('#lembretes-wrap .lem-cx input').forEach(x => x.checked = false); lemBarra(); }
+function lemBarra(){
+  document.querySelectorAll('#lembretes-wrap .lem-todos').forEach(b => { const A = lemAlvo(b.dataset.g), C = lemCaixas(b.dataset.g);
+    b.textContent = A.length && A.every(x => x.checked) ? '✕ Tirar seleção' : A.length < C.length ? `☑️ Selecionar os ${A.length} por avisar` : '☑️ Selecionar todos'; });
+  const ecra = document.getElementById('lembretes-wrap'); let b = document.getElementById('lem-barra');
+  if(!lemSel.size || !ecra){ if(b) b.remove(); return; }
+  if(!b){ b = document.createElement('div'); b.id = 'lem-barra'; ecra.appendChild(b); }
+  b.innerHTML = `<button type="button" class="lem-b-x" onclick="lemLimparSel()">Limpar</button><button type="button" class="lem-b-env" onclick="lemFilaAbrir()">📲 Enviar a ${lemSel.size} ${lemSel.size === 1 ? 'pessoa' : 'selecionados'}</button>`;
+}
+function lemFilaAbrir(){
+  if(!soDona('enviar mensagens') || !lemSel.size) return;
+  // pela ordem em que aparecem no ecrã
+  const L = [...document.querySelectorAll('#lembretes-wrap .lem-cx input')].filter(x => lemSel.has(x.dataset.k)).map(x => ({k: x.dataset.k, nome: x.dataset.nome, est: ''}));
+  lemFila = {L, i: 0};
+  const ov = document.createElement('div'); ov.id = 'lem-fila'; document.body.appendChild(ov); lemFilaVer();
+}
+function lemFilaVer(){
+  const ov = document.getElementById('lem-fila'); if(!ov || !lemFila) return;
+  const {L, i} = lemFila, a = L[i], fim = !a, nEnv = L.filter(x => x.est === 'env').length;
+  const tipo = {hor: 'Horários por assinar', pic: 'Picagens manuais', bh: 'Banco de horas', dia: 'Dia de formação', form: 'Formação pendente'};
+  ov.innerHTML = `<div class="lem-f-cx" role="dialog" aria-label="Enviar mensagens">
+    <div class="lem-f-tit">${fim ? `✓ Terminado · ${nEnv} de ${L.length} abertas no WhatsApp` : `Mensagem ${i + 1} de ${L.length}`}</div>
+    <div class="lem-f-l">${L.map((x, j) => `<div class="${j === i ? 'at' : ''}"><span>${x.est === 'env' ? '✅' : x.est === 'salt' ? '⏭️' : j === i ? '👉' : '▫️'}</span><span><b>${rpEsc(x.nome)}</b><small>${tipo[x.k.split('|')[0]] || ''}</small></span></div>`).join('')}</div>
+    ${fim ? `<button type="button" class="lem-f-go" style="background:#12506B" onclick="lemFilaFechar()">Fechar</button>`
+      : `<div class="lem-f-aj">Envie no WhatsApp e volte aqui: a pessoa seguinte já está pronta.</div><button type="button" class="lem-f-go" onclick="lemFilaEnviar()">📲 Enviar a ${rpEsc(lemPrimeiroNome(a.nome))}</button><div class="lem-f-b"><button type="button" onclick="lemFilaSaltar()">Saltar</button><button type="button" onclick="lemFilaFechar()">Parar</button></div>`}</div>`;
+  const at = ov.querySelector('.at'); if(at) at.scrollIntoView({block: 'nearest'});
+}
+function lemFilaEnviar(){
+  const a = lemFila && lemFila.L[lemFila.i]; if(!a) return;
+  const antes = lemAbriuEm, p = a.k.indexOf('|'), t = a.k.slice(0, p), k = a.k.slice(p + 1), ix = (l, f) => (l || []).findIndex(f);
+  let i;
+  if(t === 'hor') horLembrar(k);
+  else if(t === 'dia') lemMsgDiaForm(k);
+  else if(t === 'pic'){ i = ix(lemDados.picagens, x => (x.numero || x.nome) === k); if(i >= 0) lemMsgPicagem(i); }
+  else if(t === 'bh'){ i = ix(lemDados.bh, x => String(x.numero_pessoal) === k); if(i >= 0) lemMsgBH(i); }
+  else if(t === 'form'){ i = ix(lemDados.formacao, x => lemChaveForm(x) === a.k); if(i >= 0) lemMsgFormacao(i); }
+  if(lemAbriuEm === antes) return; // não chegou a abrir o WhatsApp (cancelou): fica na mesma pessoa
+  a.est = 'env'; lemSel.delete(a.k); lemFila.i++; lemFilaVer();
+}
+function lemFilaSaltar(){ if(!lemFila) return; lemFila.L[lemFila.i].est = 'salt'; lemSel.delete(lemFila.L[lemFila.i].k); lemFila.i++; lemFilaVer(); }
+function lemFilaFechar(){ lemFila = null; const ov = document.getElementById('lem-fila'); if(ov) ov.remove(); lemBarra(); setTimeout(() => { renderLembretes(); renderFaixaLembretes(); }, 300); }
+function lemMsgDiaForm(chave){
+  const f = (lemDados.diasForm || []).find(x => x.chave.replace(/'/g, '') === chave.replace(/'/g, '')); if(!f) return;
+  lemWhats(lemTelDe(f.numero, f.nome) || lemTelDe(String(Number(f.numero)), f.nome), `Olá ${lemPrimeiroNome(f.nome)} 😊 O seu dia de formação está marcado para ${f.data === lemHojeISO() ? 'hoje, ' : ''}${lemDiaExtenso(f.data)}. Se tiver alguma dúvida, diga-me. Obrigada!`);
+  lemRegistar('dia-formacao', f.chave); setTimeout(() => { renderLembretes(); renderFaixaLembretes(); }, 800);
 }
 
 // ---- mensagens
@@ -11654,6 +11753,7 @@ async function comunicacaoEquipa(){
   const L = [];
   const nomes = arr => { const u = [...new Set(arr.map(x => lemPrimeiroNome(x)))]; return u.slice(0,10).join(', ') + (u.length > 10 ? '…' : ''); };
   L.push(d.formacao.length ? `🎓 Formação pendente: ${d.formacao.length} — ${nomes(d.formacao.map(f => f.nome))}.` : '🎓 Formação: nada pendente.');
+  { const df = (d.diasForm||[]).filter(f => f.data <= dataLocalISO(new Date(Date.now() + 7*864e5))); if(df.length) L.push(`📅 Dias de formação: ${df.map(f => `${lemPrimeiroNome(f.nome)} (${lemFmtData(f.data).slice(0,5)})`).join(', ')}.`); }
   L.push(d.bh.length ? `🕐 Banco de horas: ${d.bh.map(c => `${lemPrimeiroNome(c.nome)} ${Number(c.bh_negativo) < 0 ? Number(c.bh_negativo).toLocaleString('pt-PT') + 'h' : (Number(c.bh_positivo)||0).toLocaleString('pt-PT') + 'h'}`).slice(0,10).join(', ')}.` : '🕐 Banco de horas: sem pendentes.');
   L.push(d.alteracoes.length ? `🔄 Trocas de horário por assinar no Hello: ${d.alteracoes.length} — ${nomes(d.alteracoes.map(a => a.colaborador_nome))}.` : '🔄 Trocas de horário: tudo assinado.');
   const anos = (d.anos||[]).filter(a => a.faltam <= 7); if(anos.length) L.push(`🎂 Aniversários: ${anos.map(a => `${lemPrimeiroNome(a.nome)} (${String(a.dia_aniversario).padStart(2,'0')}/${String(a.mes_aniversario).padStart(2,'0')})`).join(', ')}.`);
@@ -18806,7 +18906,7 @@ async function rhFolhaDados(){
   (C || []).filter(c => c.no_quadro !== false).forEach(c => pes[k(c.numero_pessoal)] = {nome: c.nome, secao: c.secao || 'Outros', pic: 0, picDias: [], form: [], bh: Math.max(0, Number(c.bh_positivo) || 0) - Math.max(0, Number(c.bh_negativo) || 0), ass: 0});
   const por = (n, nome) => pes[k(n)] || Object.values(pes).find(p => impNorm(p.nome) === impNorm(nome || ''));
   (P || []).forEach(r => { const p = por(r.numero, r.nome); if(p){ p.pic += Number(r.n) || 1; p.picDias.push(impDDMM(r.data)); } });
-  (AG || []).forEach(r => { const p = por(r.sap, r.nome); if(p) p.form.push(r.curso + (r.data_fim < hoje ? ' (prazo acabou)' : ' (até ' + impDDMM(r.data_fim) + ')')); });
+  (AG || []).filter(r => r.curso !== FORM_DIA || r.data_fim >= hoje).forEach(r => { const p = por(r.sap, r.nome); if(p) p.form.push(r.curso + (r.data_fim < hoje ? ' (prazo acabou)' : ' (até ' + impDDMM(r.data_fim) + ')')); });
   const CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
   (CO || []).forEach(r => { const p = por(r.numero_pessoal, r.nome); if(p) CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) p.form.push(t + ' (compliance)'); }); });
   (AL || []).forEach(r => { const p = por(r.colaborador_numero, r.colaborador_nome); if(p) p.ass++; });
@@ -19531,7 +19631,7 @@ const FORM_DIA = 'Dia de formação';
 // dias de formação marcados (um dia por pessoa), agrupados por dia
 async function blocoDiasFormacao(){
   await rhTelCarregar();
-  const lim = impISO(new Date(Date.now() - 7 * 86400000)), hoje = impISO(new Date());
+  const hoje = impISO(new Date()), lim = hoje; // passado o dia, sai da lista
   const R = (await sb(`loja_formacao_agendada?curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${lim}&select=id,sap,nome,data_inicio,feita&order=data_inicio.asc,nome.asc`).catch(() => []) || []);
   const D = {}; R.forEach(r => (D[r.data_inicio] = D[r.data_inicio] || []).push(r));
   let secDe = {}; try{ if(cartDados) cartPessoas().forEach(p => secDe[p.num] = p.secAtual); }catch(e){}
@@ -19581,7 +19681,7 @@ async function blocoFormacaoPorPessoa(){
   const [ag, co, pe] = await Promise.all([sb(`loja_formacao_agendada?feita=eq.false&data_fim=gte.${lim}&select=sap,nome,curso,data_fim`).catch(() => []), sb('loja_formacao_compliance?select=numero_pessoal,nome,codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []), sb('loja_formacoes_percurso?select=*').catch(() => [])]);
   const P = {}, k = (n, nome) => String(n || '').replace(/\D/g, '').replace(/^0+/, '') || 'n:' + impNorm(nome || '');
   const add = (n, nome, item, tipo) => { const kk = k(n, nome); (P[kk] = P[kk] || {numero: n, nome, itens: []}).itens.push({...item, tipo}); if(String(nome || '').length > String(P[kk].nome || '').length) P[kk].nome = nome; };
-  (ag || []).forEach(r => add(r.sap, r.nome, {t: r.curso, ate: r.data_fim}, FORM_EH_AAF(r.curso) ? 'AAF' : 'Educação'));
+  (ag || []).filter(r => r.curso !== FORM_DIA || r.data_fim >= impISO(new Date())).forEach(r => add(r.sap, r.nome, {t: r.curso, ate: r.data_fim}, FORM_EH_AAF(r.curso) ? 'AAF' : 'Educação'));
   const CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
   (co || []).forEach(r => CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) add(r.numero_pessoal, r.nome, {t}, 'Compliance'); }));
   (pe || []).filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '') && !/^convocat/i.test(r.observacoes || '') && FORM_EH_AAF(r.curso)).forEach(r => { const kk = k(r.numero_pessoal, r.nome); if(!(P[kk] && P[kk].itens.some(i => impNorm(i.t) === impNorm(r.curso)))) add(r.numero_pessoal, r.nome, {t: r.curso, ate: r.data_prevista}, 'AAF'); });
