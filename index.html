@@ -16303,7 +16303,7 @@ async function renderSupervisao(){
         if(g !== grupoAnt){ b += `<div style="font-size:11.5px;font-weight:800;color:var(--ink-soft);margin-top:10px;text-transform:uppercase;letter-spacing:.3px;">${rpEsc(g)}</div>`; grupoAnt = g; }
         b += `<div class="card" style="margin-top:8px;border-left:5px solid ${x.r === 'c' ? '#12506B' : ['p', 'l'].includes(x.r) ? '#C77F12' : x.r === 'g' ? '#B4231A' : x.r === 'na' ? '#9AA5B1' : '#E4E9EE'};">
           <div style="font-size:14px;font-weight:700;">${n}. ${rpEsc(t)}</div>
-          ${como ? `<div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">🔎 ${rpEsc(como)}</div>` : ''}
+          ${supProcHtml(id, como)}
           <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;">${SUP_RESP.map(([k, ic, nm, cor, fundo]) => `<button type="button" onclick="supQResponder('${id}', '${x.r === k ? '' : k}')" title="${nm}" style="border:2px solid ${x.r === k ? cor : '#E4E9EE'};background:${x.r === k ? fundo : '#fff'};color:${x.r === k ? cor : 'var(--ink-soft)'};border-radius:10px;padding:6px 0;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.1;">${ic}<br><span style="font-size:10.5px;">${nm}</span></button>`).join('')}</div>
           ${x.obs ? `<div style="font-size:12px;color:#8A5A00;margin-top:6px;">📝 ${rpEsc(x.obs)}</div>` : ''}${x.foto ? `<img src="${x.foto}" onclick="supFotoVer(this.src)" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin-top:6px;cursor:pointer;">` : ''}${x.r ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:3px;">${rpEsc(x.nome || '')} · ${x.quando || ''}</div>` : ''}</div>`; });
       return b + `</div>`; };
@@ -16425,6 +16425,33 @@ async function supResolver(k){ const row = await supCarregar('volta', supData, t
   const marc = SUP_HORAS.filter(hh => x[hh]); x.res = {...supQuem(), hora: marc[marc.length - 1]};
   try{ await supGravar(row); }catch(e){ return alert('Não consegui guardar.'); } renderSupervisao(); }
 // perguntas da secção na volta: primeiro as do manual, depois as da auditoria de Melhoria Contínua (com respostas Conforme/Parcial/Leve/Grave/N/A)
+// Procedimento correto de cada pergunta de Melhoria Contínua = resposta com a pontuação máxima do guião; as outras ficam em «O que não está correto».
+const SUP_PROC_TXT = {
+  aaf69: 'O LS foi recolhido e o vitafilme foi retirado',
+  aaf70: 'O balcão está totalmente preparado antes da abertura da loja, sem falhas nos preços nem nos artigos',
+  aaf73: 'O mapa de preparação das especialidades LS é cumprido na totalidade: todas as referências e a quantidade mínima de cada uma',
+  aaf76: 'Na secção só existe a documentação standard, sem outros documentos',
+  aaf103: 'O LS foi recolhido e o vitafilme foi retirado', aaf127: 'O LS foi recolhido e o vitafilme foi retirado',
+  aaf167: 'As devoluções de clientes são feitas nos SCO',
+  fvl33: 'Os artigos estão armazenados de acordo com o FEFO/FIFO',
+  fvl51: 'Os artigos Não Sortido estão o mais próximo possível do Mural Promocional',
+  fvl57: 'Não há carrinhos de clientes nem caixas de vasilhame a servir para armazenar produtos',
+  fvl62: 'Todos os artigos estão armazenados de acordo com o FEFO',
+  fvl70: 'É sempre a equipa de reposição de livre serviço que faz a receção do camião',
+  fvl86: 'Os carros de reposição são sempre utilizados na reposição seletiva',
+  fvl106: 'Os espaços em armazém estão devidamente identificados e numerados',
+  fvl107: 'A loja cumpre o processo de conferência à descarga'
+};
+let supProcOps = null;
+function supProcHtml(id, como){
+  if(!supProcOps){ supProcOps = {}; Object.values(SUP_QMC).forEach(S => S.forEach(([, Q]) => Q.forEach(([i, , , ops]) => { supProcOps[i] = ops; }))); }
+  const i = String(id).replace(/^mc_/, ''), ops = String(id).startsWith('mc_') ? supProcOps[i] : null;
+  if(!ops || !ops.length) return como ? `<div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">🔎 ${rpEsc(como)}</div>` : '';
+  const lim = t => { t = String(t).replace(/^\d+\.\s*/, '').replace(/\s*Comentários Gerais\s*$/, '').replace(/^(Sim|Não)\s*,\s*/, '').replace(/^Sim\s+/, '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const max = Math.max(...ops.map(o => o[0])), bom = ops.find(o => o[0] === max), maus = ops.filter(o => o !== bom && !/^(Sim|Não)$/.test(String(o[1]).trim()));
+  return `<div style="background:#E7F3EA;border-left:4px solid #2E7D4F;border-radius:8px;padding:8px 10px;margin-top:6px;"><div style="font-size:11.5px;font-weight:800;color:#23613D;">✅ Procedimento correto</div><div style="font-size:13px;color:var(--ink);margin-top:2px;line-height:1.35;">${rpEsc(SUP_PROC_TXT[i] || lim(bom[1]))}</div></div>
+    ${maus.length ? `<details style="margin-top:5px;font-size:12px;color:var(--ink-soft);"><summary style="cursor:pointer;padding:4px 0;font-weight:700;">O que não está correto</summary>${maus.map(o => `<div style="margin:3px 0 0 4px;">• ${rpEsc(lim(o[1]))}</div>`).join('')}</details>` : ''}`;
+}
 function supQListaVolta(sec){ const out = [];
   supQGruposVolta(sec).forEach(k => SUP_QUESTOES[k].forEach(q => out.push({g: String(q[2] || '').split(' · ')[0].replace(/^🗓️ /, '') || 'Melhoria Contínua', q})));
   return out; }
