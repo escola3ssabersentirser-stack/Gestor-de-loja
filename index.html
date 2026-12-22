@@ -25667,8 +25667,8 @@ function hsDesenhar(){
   }
   const ps = hsPessoas(hsSec), cfg = hsCfg(hsSec, hsMes), hor = hsHor(hsSec, hsMes);
   h += `<div class="card"><div class="rpl-form"><label>Mês${rplSelMes('hs-mes', hsMes, 'hsMes=this.value;hsDesenhar()', meses)}</label></div>
-    <div class="rpl-botoes"><button class="rpl-btn" onclick="hsGerarClick()">⚙️ Gerar horário</button>${hor ? `<button class="rpl-btn sec" onclick="hsExportar()">⬇️ Excel</button>` : ''}${hor && HS_PLANO_SEC[hsSec] ? `<button class="rpl-btn sec" onclick="(document.getElementById('hs-mapa')||{}).scrollIntoView&&document.getElementById('hs-mapa').scrollIntoView({behavior:'smooth'})">🕐 Mapa de tarefas do dia</button>` : ''}</div>
-    <div class="rpl-nota" id="hs-msg">${ps.length} pessoas (${ps.map(p => rplE(p.nome.split(' ')[0]) + ' ' + p.h + 'h' + (p.nota ? ' — ' + rplE(p.nota) : '')).join(', ')}). Regras: 2 folgas por semana (seguidas sempre que possível), máximo 5 dias seguidos, 11 h de descanso, 2 fins de semana de folga por mês quando a equipa deixa, semanas alternadas de abertura e de fecho; férias e ausências já marcadas mantêm-se.Com 2 ou mais no meio, podem ter o mesmo horário.${(HS_SEC_DEF[hsSec] || {}).regras ? " " + rplE(HS_SEC_DEF[hsSec].regras) : ""}</div></div>`;
+    <div class="rpl-botoes"><button class="rpl-btn" onclick="hsGerarClick()">⚙️ Gerar horário</button>${hor ? `<button class="rpl-btn sec" onclick="hsGarantirClick()">🛡️ Garantir turnos</button><button class="rpl-btn sec" onclick="hsExportar()">⬇️ Excel</button>` : ''}${hor && HS_PLANO_SEC[hsSec] ? `<button class="rpl-btn sec" onclick="(document.getElementById('hs-mapa')||{}).scrollIntoView&&document.getElementById('hs-mapa').scrollIntoView({behavior:'smooth'})">🕐 Mapa de tarefas do dia</button>` : ''}</div>
+    <div class="rpl-nota" id="hs-msg">${ps.length} pessoas (${ps.map(p => rplE(p.nome.split(' ')[0]) + ' ' + p.h + 'h' + (p.nota ? ' — ' + rplE(p.nota) : '')).join(', ')}). Regras: primeiro, gente em todos os turnos de todos os dias; 2 folgas por semana (seguidas só quando dá), máximo 5 dias seguidos, 11 h de descanso, 2 fins de semana de folga por mês quando a equipa deixa, semanas alternadas de abertura e de fecho; férias e ausências já marcadas mantêm-se.Com 2 ou mais no meio, podem ter o mesmo horário.${(HS_SEC_DEF[hsSec] || {}).regras ? " " + rplE(HS_SEC_DEF[hsSec].regras) : ""}</div></div>`;
   // necessidades
   h += `<div class="card"><b>${HS_SIM[hsSec] ? '📐 Necessidades do simulador' : '👥 Necessidades'} (pessoas por turno)</b>${cfg.manual ? ' <small>(alteradas à mão)</small>' : ''}${(() => { const SS = hsSemanas(hsMes), NS = ((hsDados().cfg[hsSec] || {}).necSem || {})[hsMes] || {}, at = window._hsSem; return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px;"><button type="button" class="rpl-btn${at == null ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=null;hsDesenhar()">Todas as semanas</button>${SS.map(x => `<button type="button" class="rpl-btn${at === x.s ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=${x.s};hsDesenhar()">${x.de}–${x.ate}${NS[x.s] ? ' ✏️' : ''}</button>`).join('')}</div>${at != null ? `<div class="rpl-nota" style="margin:0 0 4px;">A alterar só a semana de ${SS[at] ? SS[at].de + ' a ' + SS[at].ate : ''}. ${NS[at] ? `<a href="#" onclick="hsSemRepor();return false;">↺ Voltar a ser igual às outras semanas</a>` : 'Mude um número para esta semana ficar diferente.'}</div>` : Object.keys(NS).length ? `<div class="rpl-nota" style="margin:0 0 4px;">As semanas com ✏️ têm números próprios: o que mudar aqui não as altera. <a href="#" onclick="hsSemTodas();return false;">Usar estes números em todas as semanas</a></div>` : ''}`; })()}<div class="rpl-scroll" id="hs-nec-t"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
     + HS_TURNOS.map(([t, l], ti) => t === 'N' && !(HS_SEC_DEF[hsSec] || {}).noite ? '' : `<tr><th class="rpl-fix">${l}</th>${hsNecVer(cfg).map((x, w) => `<td><input type="number" min="0" max="9" value="${t === 'N' ? hsNecNoite(HS_SEC_DEF[hsSec].noite, w, [0,1,2,3,4,5,6].map(() => x), cfg.nec) : x[ti]}" style="width:42px;text-align:center;" onchange="hsNec(${w},${ti},this.value)"></td>`).join('')}</tr>${HS_PT[t] ? hsLinhaPT(cfg, t, ti) : ''}`).join('')
@@ -25764,8 +25764,126 @@ function hsMeioIgual(sec, ym, i, c, q){ const k = RPL_COD[c], x = hsNecDia(sec, 
 function hsSemanas(ym){ const n = rplDiasMes(ym), w1 = rplDiaSem(ym + '-01'), ini = 1 - w1, o = []; for(let s = 0, d0 = ini; d0 <= n; s++, d0 += 7) o.push({s, de: Math.max(1, d0), ate: Math.min(n, d0 + 6)}); return o; }
 async function hsNecRepor(){ const D = hsDados(); if(D.cfg[hsSec]) delete D.cfg[hsSec].nec; await rplGuardar(); hsDesenhar(); }
 function hsCod(k, v){ const D = hsDados(), C = D.cfg[hsSec] = D.cfg[hsSec] || {}; C.cod = Object.assign({}, C.cod || {}, {[k]: v}); C.codMao = Object.assign({}, C.codMao || {}, {[k]: true}); hsMudou(); }
+// ---------- GARANTIR TODOS OS TURNOS ----------
+// Parte de um horário e melhora-o por tentativas até haver gente em todos os turnos de todos os dias.
+// Nunca muda: férias e ausências, 2 folgas por semana (contando com o fim do mês anterior), máx. 5 dias seguidos, 11 h de descanso, turnos fixos.
+// Cede primeiro: folgas seguidas, fins de semana de folga, turnos sempre iguais. mudar = peso de cada alteração ao horário que já existe (0 = livre)
+function hsCobrir(x){
+  const {ym, pessoas: ps, hor, fixos, ant, cod, nec, def, fechados, mudar} = x, n = rplDiasMes(ym), P = ps.length, w1 = rplDiaSem(ym + '-01');
+  const W = i => (i + w1) % 7, S = i => Math.floor((i + w1) / 7), iso = i => ym + '-' + String(i + 1).padStart(2, '0');
+  const K = c => RPL_COD[c], tipo = c => { const k = K(c); return !k ? null : k[0] >= 21 ? 'N' : k[0] <= 8 ? 'A' : k[1] >= 21 ? 'F' : 'M'; };
+  let sem = x.semente || 7919; const rnd = () => { sem = (sem * 1103515245 + 12345) % 2147483648; return sem / 2147483648; };
+  const nc = (def.noite || {}).cod, eSub = p => !!def.noite && (def.noite.sub || []).includes(hsChave(p.nome)), temSub = ps.some(eSub);
+  // o que cada dia pede
+  const dia = Array.from({length: n}, (_, i) => { const w = W(i), q = nec(i), dd = def.dia ? def.dia(w, w === 0 && i + 7 >= n) : null, c = Object.assign({}, cod, (dd && dd.cod) || {});
+    const eA = K(c.A)[0], A = new Array(q.A).fill(eA); if(dd && dd.A2) A.push(K(dd.A2)[0]);
+    return {w, fe: fechados.includes(iso(i)), q, c, dd, A: A.sort((a, b) => a - b), fF: K(c.F)[1]}; });
+  // códigos possíveis de cada pessoa em cada dia (os primeiros são os da secção; os outros só servem para não repetir horários)
+  const pares = {}, iguais = c => pares[c] || (pares[c] = Object.keys(RPL_COD).filter(y => y !== c && tipo(y) === tipo(c) && Math.abs(hsHorasCod(y) - hsHorasCod(c)) <= 0.5 && K(y)[0] - K(c)[0] >= -0.5 && K(y)[0] - K(c)[0] <= 1.5 && K(y)[1] <= 22));
+  const base = [], dom = ps.map((p, ip) => { base[ip] = []; return dia.map((D, i) => {
+    const pf = Array.isArray(p.fixo) ? p.fixo[D.w] : p.fixo; let b;
+    if(pf) b = pf === nc && !D.q.N ? [] : [pf];
+    else { const c = D.c, meia = hsMeia(p.h);
+      if(p.cod) b = Object.values(p.cod);
+      else if(meia) b = c.meia ? [c[c.meia + '4']].concat((p.abre || []).includes(D.w) || D.q.ptA > 0 ? [c.A4] : [], D.q.ptF > 0 ? [c.F4] : []) : [c.A4, c.M4, c.F4];
+      else b = [c.A, c.M, c.F, c.M2, c.R, D.dd && D.dd.A2].concat(Object.keys(c).filter(k => /_\d$/.test(k)).map(k => c[k]));
+      b = [...new Set(b.filter(y => K(y) && (!meia || hsHorasCod(y) <= 5 || y === c.F4 || y === c.M4 || y === c.A4) && !(p.menos && K(y)[1] >= 21)))]; }
+    base[ip][i] = new Set(b);
+    let d = b.slice(); if(!pf && x.semRepetir) b.forEach(y => iguais(y).forEach(z => { if(!d.includes(z) && !(p.menos && K(z)[1] >= 21)) d.push(z); }));
+    if(!pf && D.q.N && (temSub ? eSub(p) : !p.menos && !hsMeia(p.h))){ d.push(nc); base[ip][i].add(nc); }
+    const o = (hor[p.nome] || [])[i]; if(mudar && !pf && K(o) && tipo(o) !== 'N' && !d.includes(o) && !(p.menos && K(o)[1] >= 21)){ d.push(o); base[ip][i].add(o); }
+    return d; }); });
+  const preso = ps.map(p => dia.map((D, i) => D.fe ? 'FE' : (fixos[p.nome] || [])[i] || null));
+  const v = ps.map((p, ip) => dia.map((D, i) => { if(preso[ip][i]) return preso[ip][i]; const o = (hor[p.nome] || [])[i]; return K(o) && dom[ip][i].includes(o) ? o : K(o) && dom[ip][i].length ? dom[ip][i][0] : 'FO'; }));
+  const orig = v.map(a => a.slice());
+  // folgas de cada semana: as do contrato, descontando as que já teve nessa semana no mês anterior
+  const nS = S(n - 1) + 1, alvo = ps.map((p, ip) => Array.from({length: nS}, (_, s) => { const ds = dia.map((_, i) => i).filter(i => S(i) === s), tot = 7 - hsDiasPessoa(p.h), a = ant[p.nome] || [];
+    const pres = ds.filter(i => preso[ip][i]).length, livres = ds.length - pres; let f;
+    if(s === 0 && ds.length < 7 && a.length >= 7 - ds.length) f = tot - a.slice(-(7 - ds.length)).filter(c => c === 'FO').length; else f = Math.round(tot * ds.length / 7);
+    // domingos e outros dias sem turno possível contam como folga
+    return Math.max(0, Math.min(f, livres)); }));
+  // última semana partida: dar já as folgas que não cabem nos primeiros dias do mês seguinte
+  { const sU = nS - 1, nd = dia.filter((_, i) => S(i) === sU).length, resto = 7 - nd;
+    if(resto && nS > 1){ let cabem = 0; for(let w = nd; w < 7; w++){ const i = dia.findIndex((D, j) => D.w === w && j > 6), q = dia[i].q; cabem += Math.max(0, P - (q.A + q.M + q.F + q.N)); }
+      const tot = ps.map(p => 7 - hsDiasPessoa(p.h)), fica = ps.map((_, ip) => dia.filter((D, i) => S(i) === sU && !preso[ip][i]).length);
+      let falta = tot.reduce((a, b) => a + b, 0) - cabem - alvo.reduce((a, L) => a + L[sU], 0);
+      for(let g = 0; g < 2 && falta > 0; g++) for(let ip = 0; ip < P && falta > 0; ip++) if(alvo[ip][sU] < Math.min(tot[ip], fica[ip])){ alvo[ip][sU]++; falta--; }
+      // e não dar mais folgas do que os dias aguentam (as que faltam passam para o início do mês seguinte)
+      let cab = 0; dia.forEach((D, i) => { if(S(i) === sU) cab += Math.max(0, ps.filter((_, ip) => !preso[ip][i]).length - (D.fe ? 0 : D.A.length + D.q.M + D.q.F + D.q.N)); });
+      for(let ip = P - 1, som = alvo.reduce((a, L) => a + L[sU], 0); ip >= 0 && som > cab; ip--) if(alvo[ip][sU] > 0 && fica[ip] <= 5 && nd <= 5){ alvo[ip][sU]--; som--; } } }
+  const antR = ps.map(p => { const a = ant[p.nome] || []; let r = 0; for(let i = a.length - 1; i >= 0 && K(a[i]); i--) r++; return {r, u: a.length ? a[a.length - 1] : null}; });
+  const fim = (p, c) => K(c)[1] - (p.menos || 0);
+  const PD = i => { const D = dia[i]; if(D.fe) return 0; let s = 0; const e = [], F = [], cont = {}; let M = 0, N = 0, At = 0, Afull = 0, g = 0, ptA = 0, ptF = 0;
+    for(let ip = 0; ip < P; ip++){ const c = v[ip][i], k = K(c); if(!k) continue; const t = tipo(c), me = hsMeia(ps[ip].h); cont[c] = (cont[c] || 0) + 1;
+      if(t === 'N'){ N++; continue; } g += me ? 0.5 : 1;
+      if(t === 'A'){ At++; e.push(k[0]); if(!me) Afull++; else if(k[0] <= D.A[D.A.length - 1]) ptA++; } else if(t === 'F'){ F.push(k[1]); if(me) ptF++; } else M++; }
+    e.sort((a, b) => a - b); D.A.forEach((l, j) => { if(!(e[j] <= l)) s += 1000; });
+    if(F.length < D.q.F) s += 1000 * (D.q.F - F.length); if(D.q.F && F.length && Math.max(...F) < D.fF) s += 700;
+    if(M < D.q.M) s += 800 * (D.q.M - M); if(N < D.q.N) s += 1000 * (D.q.N - N); if(N > D.q.N) s += 1500 * (N - D.q.N);
+    if(D.w === 0) s *= 1.6;   // as segundas são as primeiras a ficar garantidas
+    if(D.A.length && At && !Afull && cod.R && D.q.ptA == null) s += 400;
+    if(D.q.ptA != null){ if(ptA < D.q.ptA) s += 500; if(Afull < D.q.A - D.q.ptA) s += 500; }
+    if(D.q.ptF != null){ if(ptF < D.q.ptF) s += 500; if(F.length - ptF < D.q.F - D.q.ptF) s += 500; }
+    if(def.minDia && g < def.minDia) s += 300 * (def.minDia - g);
+    const sob = Math.max(0, At - D.A.length) + Math.max(0, F.length - D.q.F) + Math.max(0, M - D.q.M); s += 10 * sob * sob + 6 * Math.max(0, At - D.A.length) + 6 * Math.max(0, F.length - D.q.F);
+    if(x.semRepetir) for(const c in cont) if(cont[c] > 1 && tipo(c) !== 'N' && !(tipo(c) === 'M' && D.q.M >= 2 && cont[c] <= D.q.M)) s += 60 * (cont[c] - 1);
+    return s; };
+  const PP = ip => { const p = ps[ip], a = v[ip]; let s = 0, r = antR[ip].r, u = antR[ip].u, cA = 0, cF = 0, fds = 0; const fo = new Array(nS).fill(0), lin = {};
+    for(let i = 0; i < n; i++){ const c = a[i], k = K(c), w = W(i), sm = S(i);
+      if(k){ r++; if(r > 5) s += 5000; if(K(u) && k[0] + 24 - fim(p, u) < 10.99) s += 5000; const t = tipo(c); if(t === 'A') cA++; else if(t === 'F') cF++;
+        if(K(u) && i && w && ((t === 'A' && tipo(u) === 'F') || (t === 'F' && tipo(u) === 'A'))) s += 4;
+        if(!base[ip][i].has(c)) s += 40;   // códigos de fora da secção só para não haver dois horários iguais
+        if(!preso[ip][i]){ if((p.fixa || []).includes(w)) s += 1200; if((p.abre || []).includes(w) && t !== 'A') s += 700; }
+      } else { r = 0; if(c === 'FO'){ fo[sm]++; (lin[sm] = lin[sm] || []).push(i); if((p.abre || []).includes(w)) s += 700; } }
+      if(w === 5 && i + 1 < n && !k && !K(a[i + 1])) fds++;
+      if(mudar && c !== orig[ip][i] && !preso[ip][i]) s += tipo(c) === tipo(orig[ip][i]) ? mudar / 3 : mudar;
+      u = c; }
+    for(let j = 0; j < nS; j++){ const d = fo[j] - alvo[ip][j]; if(d < 0) s += 4000 * -d; else if(d > 0) s += 500 * d; const L = lin[j] || []; if(L.length >= 2 && !L.some((y, z) => z && y - L[z - 1] === 1) && !(W(L[0]) === 0 && L[0] > 0 && a[L[0] - 1] === 'FO')) s += 20; }
+    if(hsDiasPessoa(p.h) === 5) s += fds === 0 ? 260 : fds === 1 ? 60 : 0;
+    s += r >= 5 ? 45 : r === 4 ? 20 : 0;   // não chegar ao fim do mês com 5 dias seguidos (faltava gente no dia 1)
+    if(!hsMeia(p.h) && !p.fixo) s += 1.5 * (cA * cA + cF * cF);
+    return s; };
+  const semDia = ps.map((_, ip) => Array.from({length: nS}, (_, s) => dia.map((_, i) => i).filter(i => S(i) === s && !preso[ip][i])));
+  let sd = dia.map((_, i) => PD(i)), sp = ps.map((_, i) => PP(i)); const soma = a => a.reduce((x, y) => x + y, 0);
+  let tot = soma(sd) + soma(sp), melhor = tot, mv = v.map(a => a.slice());
+  const esc = L => L[Math.floor(rnd() * L.length)];
+  const tenta = (alt, T) => { // alt: [[pessoa, dia, código]…]
+    const vel = alt.map(([a, b]) => v[a][b]); alt.forEach(([a, b, c]) => v[a][b] = c);
+    const ds = [...new Set(alt.map(y => y[1]))], pp = [...new Set(alt.map(y => y[0]))], nd = ds.map(PD), np = pp.map(PP);
+    let dl = 0; ds.forEach((d, j) => dl += nd[j] - sd[d]); pp.forEach((q, j) => dl += np[j] - sp[q]);
+    if(dl <= 0 || rnd() < Math.exp(-dl / T)){ ds.forEach((d, j) => sd[d] = nd[j]); pp.forEach((q, j) => sp[q] = np[j]); tot += dl; if(tot < melhor - 1e-6){ melhor = tot; mv = v.map(a => a.slice()); } }
+    else for(let j = alt.length - 1; j >= 0; j--) v[alt[j][0]][alt[j][1]] = vel[j]; };
+  const V = x.voltas || 4, IT = x.passos || 60000, faltas = () => dia.some((D, i) => { if(D.fe) return false; const g = {A:0, M:0, F:0, N:0}; mv.forEach(a => { const t = tipo(a[i]); if(t) g[t]++; }); return g.A < D.A.length || g.M < D.q.M || g.F < D.q.F || g.N < D.q.N; });
+  for(let volta = 0; volta < V && (volta < 2 || faltas()); volta++){
+    mv.forEach((a, i) => a.forEach((c, j) => v[i][j] = c)); sd = dia.map((_, i) => PD(i)); sp = ps.map((_, i) => PP(i)); tot = soma(sd) + soma(sp);
+    const T0 = volta ? 150 : mudar ? 150 : 500;
+    for(let it = 0; it < IT; it++){ const T = T0 * Math.pow(1.5 / T0, it / IT), ip = Math.floor(rnd() * P), sm = Math.floor(rnd() * nS), L = semDia[ip][sm]; if(!L.length) continue; const m = rnd(), i = esc(L);
+      if(m < 0.06){ // vários dias seguidos com o mesmo turno (ex.: as noites)
+        const c = esc(dom[ip][i]), a = []; if(!c) continue; for(let d = i, z = 0; z < 2 + Math.floor(rnd() * 5) && L.includes(d); d++, z++){ if(dom[ip][d].includes(c)) a.push([ip, d, K(v[ip][d]) || rnd() < 0.3 ? c : 'FO']); }
+        const saem = a.filter(y => y[2] !== 'FO' && !K(v[ip][y[1]])).length; let q = saem; if(q) for(const d of L){ if(!q) break; if(!a.some(y => y[1] === d) && K(v[ip][d])){ a.push([ip, d, 'FO']); q--; } }
+        if(a.length) tenta(a, T); }
+      else if(m < 0.4){ if(!K(v[ip][i])) continue; const c = esc(dom[ip][i]); if(c && c !== v[ip][i]) tenta([[ip, i, c]], T); }
+      else if(m < 0.7){ const on = L.filter(d => K(v[ip][d])), off = L.filter(d => v[ip][d] === 'FO' && dom[ip][d].length); if(!on.length || !off.length) continue; const a = esc(on), b = esc(off); tenta([[ip, a, 'FO'], [ip, b, esc(dom[ip][b])]], T); }
+      else if(m < 0.95){ const q = Math.floor(rnd() * P); if(q === ip || preso[q][i]) continue; const a = v[ip][i], b = v[q][i], ok = (z, c) => c === 'FO' || dom[z][i].includes(c); if(a === b || !ok(ip, b) || !ok(q, a)) continue;
+        const alt = [[ip, i, b], [q, i, a]];
+        if((a === 'FO') !== (b === 'FO')){ // troca de folgas: devolve-se noutro dia da mesma semana
+          const j = L.find(d => d !== i && !preso[q][d] && (v[ip][d] === 'FO') === (b === 'FO' ? false : true) && (v[q][d] === 'FO') !== (v[ip][d] === 'FO') && okd(ip, q, d)); if(j == null) continue; alt.push([ip, j, v[q][j]], [q, j, v[ip][j]]); }
+        tenta(alt, T); }
+      else { if(K(v[ip][i])) tenta([[ip, i, 'FO']], T); else if(dom[ip][i].length) tenta([[ip, i, esc(dom[ip][i])]], T); } }
+    }
+  function okd(a, b, d){ const f = (z, c) => c === 'FO' || dom[z][d].includes(c); return f(a, v[b][d]) && f(b, v[a][d]); }
+  mv.forEach((a, i) => a.forEach((c, j) => v[i][j] = c));
+  // o que ficou por cobrir
+  const alertas = []; dia.forEach((D, i) => { if(D.fe) return; const cs = ps.map((_, ip) => v[ip][i]).filter(K), e = cs.filter(c => tipo(c) === 'A').map(c => K(c)[0]).sort((a, b) => a - b), q = t => cs.filter(c => tipo(c) === t).length, d = rplDataTxt(iso(i));
+    D.A.forEach((l, j) => { if(!(e[j] <= l)) alertas.push(`${d}: falta alguém para abrir`); });
+    if(q('M') < D.q.M) alertas.push(`${d}: falta alguém para o meio`); if(q('F') < D.q.F) alertas.push(`${d}: falta alguém para fechar`); if(q('N') < D.q.N) alertas.push(`${d}: falta alguém para a noite`); });
+  const out = {}; ps.forEach((p, ip) => out[p.nome] = v[ip].slice()); return {hor: out, alertas: [...new Set(alertas)], pontos: melhor};
+}
+// necessidades de um dia para hsCobrir
+function hsNecTurnos(sec, ym){ const d = HS_SEC_DEF[sec] || {}, NS = ((hsDados().cfg[sec] || {}).necSem || {})[ym] || {}, g = hsCfg(sec, ym).nec, w1 = rplDiaSem(ym + '-01');
+  return i => { const w = (i + w1) % 7, sm = NS[Math.floor((i + w1) / 7)], X = sm ? hsNec4(sm) : g, x = X[w], A = Math.max(x[0], (d.abrir || {})[w] || 0); return {A, M: x[1] + x[3], F: x[2], N: hsNecNoite(d.noite, w, sm, g), ptA: hsPT(x, 'A'), ptF: hsPT(x, 'F')}; }; }
 // gera um mês de uma secção (mantém férias/ausências; quem esteve ausente o mês inteiro continua ausente)
-function hsGerarMes(sec, ym){
+function hsGerarMes(sec, ym, reparar){
   const ps = hsPessoas(sec), cfg = hsCfg(sec, ym), atual = hsHor(sec, ym), ant = hsHor(sec, rplSomaMes(ym, -1)) || {};
   if(!ps.length) return null;
   const n = rplDiasMes(ym), fixos = {};
@@ -25776,6 +25894,9 @@ function hsGerarMes(sec, ym){
   const seg = hsHor(sec, rplSomaMes(ym, 1)) || {};
   ps.forEach(p => { if(fixos[p.nome] && fixos[p.nome].some(Boolean)) return; const a = ant[p.nome], b = seg[p.nome]; if((a && a.length && a.every(c => c === 'A')) || (!a && b && b.length && b.every(c => c === 'A'))) fixos[p.nome] = new Array(n).fill('A'); });
   const r = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO, {abrir: (HS_SEC_DEF[sec] || {}).abrir, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, necSem: ((hsDados().cfg[sec] || {}).necSem || {})[ym], alt: (HS_SEC_DEF[sec] || {}).alt, noite: (HS_SEC_DEF[sec] || {}).noite, dia: (HS_SEC_DEF[sec] || {}).dia, minDia: (HS_SEC_DEF[sec] || {}).minDia});
+  // reparar: parte do horário que já existe e muda o mínimo; senão parte do que foi gerado agora
+  const c = hsCobrir({ym, pessoas: ps, hor: reparar && atual ? atual : r.hor, fixos, ant, cod: cfg.cod, nec: hsNecTurnos(sec, ym), def: HS_SEC_DEF[sec] || {}, fechados: RPL_FECHADO, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, mudar: reparar && atual ? 40 : 0, passos: window._hsPassos, voltas: window._hsVoltas, semente: window._hsSemente});
+  r.hor = c.hor; r.alertas = c.alertas;
   const D = hsDados(); D.hor[sec] = D.hor[sec] || {}; D.hor[sec][ym] = r.hor;
   return r;
 }
@@ -25786,6 +25907,13 @@ async function hsGerarTodas(){
   for(let ym = de; ym <= ate; ym = rplSomaMes(ym, 1)) hsSecoes().filter(s => s !== 'Livre Serviço' && s !== 'Direcção Loja').forEach(s => { const r = hsGerarMes(s, ym); if(r) res.push(`${rplNomeMes(ym)} ${s}: ${r.alertas.length ? r.alertas.length + ' alerta(s)' : 'ok'}`); });
   const ok = await rplGuardar(); hsDesenhar();
   alert((ok ? '' : 'Guardado só neste aparelho.\n') + res.join('\n'));
+}
+// corrige o horário que já existe, a mudar o mínimo, até haver gente em todos os turnos
+async function hsGarantirClick(){
+  if(!hsHor(hsSec, hsMes) || !confirm('Corrigir ' + rplNomeMes(hsMes) + ' para haver gente em todos os turnos? As férias mantêm-se; algumas folgas e turnos podem mudar.')) return;
+  const r = hsGerarMes(hsSec, hsMes, true); if(!r) return;
+  const ok = await rplGuardar(); hsDesenhar();
+  alert((ok ? '' : 'Guardado só neste aparelho.\n') + (r.alertas.length ? 'Ainda falta gente em:\n' + r.alertas.join('\n') : 'Todos os turnos estão garantidos.'));
 }
 async function hsGerarClick(){
   const ym = hsMes, D = hsDados();
