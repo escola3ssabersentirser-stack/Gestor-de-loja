@@ -345,12 +345,12 @@ async function syPull(merge){if(!SY.tok||syBusy)return;syBusy=true;try{
    syPoe(db,syCl(syB?mg3(syB,L,remote):mg0(remote,L)),true);syBase(JSON.stringify(remote));
    SY.v=R.versao;biAplicar();arbLimpar();apagLimpar();liveUnicos();try{reunZoomMig()}catch(e){}syQuiet=true;save();syQuiet=false;SY.sujo=!syEq(syCl(db),syB);SY.t=new Date().toTimeString().slice(0,5);SY.por=R.por||"";sySave();syBusy=false;if(SY.sujo)syPush();syPinta()}else{syBusy=false;if(SY.sujo)syPush()}
  }catch(e){syBusy=false;if(!sySessaoFim(e))SY.erro="Sem ligação à internet"}sySave();syChip()}
-async function syPush(){if(!SY.tok)return;if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500);return}
+async function syPush(){if(!SY.tok)return;if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,300);return}
  if(!syB)return syPull(true);
  syBusy=true;const txt=JSON.stringify(db);try{const v=await sbRpc("vc_gravar_dados",{p_token:SY.tok,novos:JSON.parse(txt),versao_base:SY.v});SY.erro="";
-  if(v>0){SY.v=v;syBase(txt);SY.sujo=JSON.stringify(db)!==txt;SY.t=new Date().toTimeString().slice(0,5);syBusy=false;if(SY.sujo){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)}}else{syBusy=false;sySave();return syPull(true)}
+  if(v>0){SY.v=v;syBase(txt);SY.sujo=JSON.stringify(db)!==txt;SY.t=new Date().toTimeString().slice(0,5);syBusy=false;if(SY.sujo){clearTimeout(syTimer);syTimer=setTimeout(syPush,600)}}else{syBusy=false;sySave();return syPull(true)}
  }catch(e){syBusy=false;if(!sySessaoFim(e))SY.erro="Sem ligação à internet"}sySave();syChip()}
-function syMarca(){if(!SY.tok||syQuiet)return;SY.sujo=true;sySave();syChip();clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)}
+function syMarca(){if(!SY.tok||syQuiet)return;SY.sujo=true;sySave();syChip();clearTimeout(syTimer);syTimer=setTimeout(syPush,600)}
 function syLogin(){if(document.getElementById("loginVC"))return;const d=document.createElement("div");d.id="loginVC";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
  d.style.cssText="position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#123f73,#0b2a4d);display:flex;align-items:center;justify-content:center;padding:18px";
  d.innerHTML=`<form style="background:#fff;color:#111;max-width:380px;width:100%;border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)" autocomplete="on">
@@ -379,7 +379,7 @@ function syDialog(){if(!SY.tok)return syLogin();const d=document.createElement("
  document.body.appendChild(d)}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syPull(false);else if(SY.sujo)syPush()});
 window.addEventListener("online",()=>syPull(false));window.addEventListener("focus",()=>syPull(false));
-setInterval(()=>{if(document.visibilityState==="visible")syPull(false)},10000);
+setInterval(()=>{if(document.visibilityState==="visible")syPull(false)},2000);
 // atualização automática: quando há versão nova publicada, recarrega sozinha; nunca com o cronómetro a contar, um menu aberto, algo por enviar ou texto por guardar
 let vcNova=0,vcBase=0;{const d=Date.parse(document.lastModified);if(d>864e5&&Date.now()-d>60000)vcBase=d}
 async function vcVer(){try{const r=await fetch(location.pathname,{method:"HEAD",cache:"no-store"});const d=r.ok&&Date.parse(r.headers.get("last-modified")||"");if(!d)return;if(!vcBase)vcBase=d;else if(d>vcBase+1000)vcNova=d}catch(e){}}
