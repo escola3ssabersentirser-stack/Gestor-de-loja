@@ -25367,6 +25367,11 @@ const HS_PLANO_SEC = {'Talho':{sim:['TALHO'], banco:'TALHO', livre:'AT'}, 'Peixa
 ['Charcut. Lactic. e Take-Away','Padaria'].forEach(s => HS_PLANO_SEC[s] = HS_PLANO_SEC['Pronto a Comer']);
 // bom dia às 7h45; reunião MC às 15h (na equipa única a reunião é a 6)
 const HS_FIXAS = {EQUIPA: {'1': 7.75, '6': 15}, _: {'1': 7.75, '2': 15}};
+// tarefas com hora marcada, por secção (quem abre): cada quarto de hora pode ter mais do que uma tarefa
+const HS_HORA = {TALHO: {
+  tarefas: [[6.5, ['6']], [6.75, ['16']], [7, ['16']], [7.25, ['16']], [7.5, ['17', 'RC']], [7.75, ['12', '1']], [8, ['AT']], [8.25, ['AT']], [8.5, ['AT']], [8.75, ['AT']]],
+  texto: [['6h30', 'Verificar higienização e montar balcão'], ['7h30', 'Picar carne picada, registar carne picada e precificação'], ['8h00', 'Atendimento']]}};
+HS_BANCO.TALHO.RC = 'Registar carne picada';
 const HS_JANELA = {A:[0, 8], M:[8, 14], T:[14, 21], F:[21, 24], N:[21, 32]};
 // tarefas que faltavam no mapa: rotina de validades (todas as secções) e verificar o mapa dos artigos que saem à noite
 (function(){
@@ -25400,6 +25405,11 @@ function hsPlanoDia(sec, iso){
   let tar = [];
   P.sim.forEach(s => (HS_TAR[s] || []).forEach(t => { if(t.m[w] <= 0) return; if(t.mod === 'D' && temNoite) return; if(t.mod === 'N' && !temNoite) return; tar.push(t); }));
   const falta = [], FX = HS_FIXAS[P.banco] || HS_FIXAS._;
+  // com hora marcada: quem abre (o primeiro a entrar) faz a sequência; o que não tiver ninguém a essa hora segue as regras gerais
+  const HM = HS_HORA[P.banco], feitas = new Set();
+  if(HM){ const ab = pessoas.filter(p => !p.noite && p.k[0] <= 7).sort((a, b) => a.k[0] - b.k[0] || (b.k[1] - b.k[0]) - (a.k[1] - a.k[0]))[0];
+    if(ab) HM.tarefas.forEach(([h, ns]) => { if(meter(ab, h, ns.join(' · '))) ns.forEach(n => { if(FX[n] == null) feitas.add(n); }); }); }
+  tar = tar.filter(t => !feitas.has(t.n));
   // fixas: todos os que estão nesse quarto de hora
   tar.filter(t => FX[t.n] != null).forEach(t => { const h = FX[t.n], q = Math.max(1, Math.round(t.m[w] / 15)); pessoas.filter(p => !p.noite).forEach(p => { for(let i = 0; i < q; i++) meter(p, h + i * S, t.n); }); });
   const ordem = {N:0, A:1, M:2, T:3, F:4};
@@ -25427,7 +25437,7 @@ function hsPlanoDia(sec, iso){
     if(!lst.length) return {horas: [], rows: []};
     const h0 = Math.floor(Math.min(...lst.map(p => p.k[0]))), h1 = Math.ceil(Math.max(...lst.map(p => p.k[1])));
     const horas = []; for(let h = h0; h < h1; h++) horas.push(h);
-    const rows = lst.sort((a, b) => a.k[0] - b.k[0] || a.nome.localeCompare(b.nome)).map(p => ({nome: p.nome, c: p.c, cel: horas.map(h => { const v = []; for(let i = 0; i < 4; i++){ const k = (h + i * S).toFixed(2); if(k in p.g && !v.includes(p.g[k])) v.push(p.g[k]); } const fora = !Object.keys(p.g).some(k => +k >= h && +k < h + 1) ? (h >= p.k[0] && h < p.k[1] ? 'P' : '') : null; return fora != null ? fora : v.join(' · '); })}));
+    const rows = lst.sort((a, b) => a.k[0] - b.k[0] || a.nome.localeCompare(b.nome)).map(p => ({nome: p.nome, c: p.c, cel: horas.map(h => { const v = []; for(let i = 0; i < 4; i++){ const k = (h + i * S).toFixed(2); if(k in p.g) String(p.g[k]).split(' · ').forEach(n => { if(!v.includes(n)) v.push(n); }); } const fora = !Object.keys(p.g).some(k => +k >= h && +k < h + 1) ? (h >= p.k[0] && h < p.k[1] ? 'P' : '') : null; return fora != null ? fora : v.join(' · '); })}));
     return {horas, rows};
   };
   return {pessoas, dia: linhas(dia), noite: linhas(noite), falta, banco: HS_BANCO[P.banco] || {}, tar};
@@ -25443,6 +25453,7 @@ function hsPlanoLegenda(R){
   const ks = Object.keys(R.banco).filter(k => usados.has(k)).sort((a, b) => (parseInt(a.replace(/\D/g,'')) || 999) - (parseInt(b.replace(/\D/g,'')) || 999) || a.localeCompare(b));
   return ks.map(k => `<b>${rplE(k)}</b> ${rplE(R.banco[k])}`).join(' &nbsp;·&nbsp; ');
 }
+function hsHoraTxt(sec){ const H = HS_HORA[(HS_PLANO_SEC[sec] || {}).banco]; return H ? '<b>Abertura:</b> ' + H.texto.map(([h, t]) => `<b>${h}</b> ${rplE(t)}`).join(' &nbsp;·&nbsp; ') : ''; }
 function hsPlanoHtml(sec){
   const P = HS_PLANO_SEC[sec]; if(!P) return '';
   if(!hsPlanoData || hsPlanoData.slice(0,7) !== hsMes){ hsPlanoData = hsMes === rplHoje().slice(0,7) ? rplHoje() : hsMes + '-01';
@@ -25453,6 +25464,7 @@ function hsPlanoHtml(sec){
   h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">📄 Dia em PDF (A4)</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em PDF (uma folha por dia)</button></div>`;
   h += hsPlanoTabela(R.dia, 'NOME') + (R.noite.rows.length ? '<div style="margin-top:8px;font-weight:700;">🌙 Noite</div>' + hsPlanoTabela(R.noite, 'NOME') : '');
   if(R.falta.length) h += `<div class="rpl-nota" style="color:var(--red);">Não couberam: ${rplE(R.falta.join(', '))}</div>`;
+  if(hsHoraTxt(sec)) h += `<div class="rpl-nota" style="margin-top:8px;color:var(--ink);">${hsHoraTxt(sec).replace(/ &nbsp;·&nbsp; |<\/b> (?=<b>6h30)/g, x => x.startsWith('</b>') ? '</b><br>' : '<br>')}</div>`;
   h += `<div class="rpl-nota" style="margin-top:8px;">${hsPlanoLegenda(R)}</div><div class="rpl-nota">Tempos das tarefas do Simulador Único (meses regulares); bom dia às 7h45 e reunião MC às 15h; no resto do tempo: ${rplE(R.banco[P.livre] || P.livre)}.</div></div>`;
   return h;
 }
@@ -25476,7 +25488,7 @@ function hsPlanoA4Corpo(sec, iso){
   const tab = (L, titulo) => !L.rows.length ? '' : `<table><tr><th class="nm">${titulo}</th>${L.horas.map(h => `<th>${String(h % 24).padStart(2,'0')}H</th>`).join('')}</tr>${L.rows.map((r, i) => `<tr class="${i >= 8 ? 'cz' : ''}"><td class="nm"><b>${rplE(r.nome)}</b><br><small>${rplE(r.c)}</small></td>${r.cel.map(c => `<td>${c === 'P' ? '<i>pausa</i>' : rplE(c)}</td>`).join('')}</tr>`).join('')}</table>`;
   return `<section><div class="top">PLANO DE TRABALHO – DIURNO <span>${rplE(nm)} · ${rplE(RPL_DIAS[rplDiaSem(iso)])} ${rplE(d)} · Loja 747 Portuzelo</span></div>
   ${tab(R.dia, 'NOME')}${R.noite.rows.length ? '<div style="margin-top:6px;font-weight:800;">NOITE</div>' + tab(R.noite, 'NOME') : ''}
-  <div class="leg">${hsPlanoLegenda(R).split(' &nbsp;·&nbsp; ').map(x => `<div>${x}</div>`).join('')}</div></section>`;
+  ${hsHoraTxt(sec) ? `<div style="margin-top:6px;font-size:11px;">${hsHoraTxt(sec)}</div>` : ''}<div class="leg">${hsPlanoLegenda(R).split(' &nbsp;·&nbsp; ').map(x => `<div>${x}</div>`).join('')}</div></section>`;
 }
 function hsPlanoA4Abrir(titulo, corpo){
   const html = `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>${rplE(titulo)}</title><style>
