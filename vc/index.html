@@ -302,7 +302,7 @@ function liveUnicos(){let m=false;try{const t=x=>+x._t||(/^l[0-9a-z]{8}/.test(x.
   if(!fora.size)return;const ids=new Set([...fora].map(x=>x.id).filter(Boolean));r.live=L.filter(x=>!fora.has(x));r.live.forEach(x=>ids.delete(x.id));if(Array.isArray(r.inc))r.inc=r.inc.filter(x=>!(x&&x.auto&&ids.has(x.lid)));m=true};
  (db.arb&&db.arb.arbitros||[]).forEach(a=>{limpa(a.relDraft);(a.rels||[]).forEach(limpa)})}catch(e){console.warn(e)}return m}
 function liveApaga(x){if(!x||!x.id)return;const A=db.arb;A.apag=A.apag||[];const id="lv:"+x.id;if(!A.apag.some(z=>z.id===id))A.apag.push({id})}
-function save(){liveUnicos();cartScore();gdSync();relGuardaAuto();editSync();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}syMarca()}
+function save(){liveUnicos();cartScore();gdSync();relGuardaAuto();editSync();const tx=JSON.stringify(db);for(const lib of ["vc_antes","vc_base",""]){try{localStorage.setItem(KEY,tx);break}catch(e){if(lib)try{localStorage.removeItem(lib)}catch(x){}}}syMarca()}
 const SB_URL="https://gorgtbazhfzndhdpmuct.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdvcmd0YmF6aGZ6bmRoZHBtdWN0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMjI2MzksImV4cCI6MjExMTc5ODYzOX0.w_KnS9V8N8N7ymYZtOGy8ZNfLiBEJ7a83TpRn4zkUzc";
 const SY=(()=>{let o={};try{o=JSON.parse(localStorage.getItem("vc_sessao")||"{}")}catch(e){}return Object.assign({tok:"",nome:"",v:0,sujo:false,t:"",por:"",erro:""},o)})();
 let syTimer=null,syBusy=false,syQuiet=false;
@@ -313,14 +313,42 @@ function mg(L,R){if(L&&R&&!Array.isArray(L)&&!Array.isArray(R)&&typeof L==="obje
  if(L&&R&&typeof L==="object"&&typeof R==="object"&&!Array.isArray(L)&&!Array.isArray(R)){const o=Object.assign({},R);for(const k in L)o[k]=k in R?mg(L[k],R[k]):L[k];return o}return L===undefined?R:L}
 function syChip(){const el=document.getElementById("syncChip");if(!el)return;if(!SY.tok){el.textContent="🔒 Entrar";return}el.textContent=SY.erro?"⚠️ Sem ligação":SY.sujo?"☁️ A guardar…":"☁️ "+(SY.nome||"").split(" ")[0]+(SY.t?" · "+SY.t:"");el.title=SY.erro||"Dados guardados online"}
 function sySessaoFim(e){if(e&&/sessao/.test(e.message||"")){SY.tok="";SY.v=0;SY.sujo=false;sySave();syChip();syLogin();return true}return false}
-async function syPull(merge){if(!SY.tok||syBusy)return;syBusy=true;try{const r=await sbRpc("vc_ler_dados",{p_token:SY.tok});SY.erro="";const R=r[0]||{dados:{},versao:0};
+// Junção a três: SB = última versão igual à que está online. Só conta como alteração deste aparelho o que mudou desde aí;
+// o que ficou igual recebe sempre o que veio do outro aparelho (antes, os dados antigos deste aparelho tapavam os novos).
+const BKEY="vc_base";let syB=null;try{syB=JSON.parse(localStorage.getItem(BKEY)||"null")}catch(e){}
+const syCl=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
+const syOb=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const syIds=a=>a.every(x=>syOb(x)&&x.id!=null)&&new Set(a.map(x=>x.id)).size===a.length;
+function syBase(txt){syB=JSON.parse(txt);try{localStorage.setItem(BKEY,txt)}catch(e){try{localStorage.removeItem(BKEY)}catch(x){}}}
+function syEq(a,b){if(a===b)return true;if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&a.every((x,i)=>syEq(x,b[i]));if(syOb(a)&&syOb(b)){for(const k in a)if(!syEq(a[k],b[k]))return false;for(const k in b)if(!(k in a)&&b[k]!==undefined)return false;return true}return false}
+function mg3(B,L,R){if(syEq(L,R)||syEq(L,B))return R;if(syEq(R,B))return L;
+ if(syOb(L)&&syOb(R)){if(L.id!=null&&L.id===R.id&&(+L._t||0)!==(+R._t||0))return (+L._t||0)>(+R._t||0)?L:R;
+  if(L.id!==R.id)return L;const b=syOb(B)?B:{},o={};for(const k of new Set([...Object.keys(R),...Object.keys(L)])){const v=mg3(b[k],L[k],R[k]);if(v!==undefined)o[k]=v}return o}
+ if(Array.isArray(L)&&Array.isArray(R)&&L.length+R.length&&syIds(L)&&syIds(R)){const bm=new Map((Array.isArray(B)?B:[]).filter(syOb).map(x=>[x.id,x])),lm=new Map(L.map(x=>[x.id,x])),rm=new Map(R.map(x=>[x.id,x])),o=[];
+  for(const id of new Set([...rm.keys(),...lm.keys()])){const v=mg3(bm.get(id),lm.get(id),rm.get(id));if(v!==undefined)o.push(v)}return o}
+ return L===undefined?R:L}
+// sem base: vale o que está online; o que lá falta ou está vazio vem deste aparelho
+const syVz=x=>x===undefined||x===null||x===""||(Array.isArray(x)&&!x.length);
+function mg0(R,L){if(syVz(R))return syVz(L)?R:L;if(syVz(L))return R;
+ if(syOb(R)&&syOb(L)){if(R.id!=null&&L.id!=null){if(R.id!==L.id)return R;if((+L._t||0)!==(+R._t||0))return (+L._t||0)>(+R._t||0)?L:R}const o=Object.assign({},R);for(const k in L)o[k]=k in R?mg0(R[k],L[k]):L[k];return o}
+ if(Array.isArray(R)&&Array.isArray(L)&&syIds(R)&&syIds(L)){const m=new Map(R.map(x=>[x.id,x]));L.forEach(x=>m.set(x.id,m.has(x.id)?mg0(m.get(x.id),x):x));return [...m.values()]}return R}
+// escreve por cima dos mesmos objetos, para que um menu aberto continue ligado aos dados
+function syPoe(T,S,topo){for(const k of Object.keys(T))if(!(k in S)&&!topo)delete T[k];for(const k of Object.keys(S)){const t=T[k],v=S[k];if(syOb(t)&&syOb(v)&&t.id===v.id)syPoe(t,v);else if(Array.isArray(t)&&Array.isArray(v)){const m=new Map(t.filter(x=>syOb(x)&&x.id!=null).map(x=>[x.id,x]));const n=v.map(x=>{const y=syOb(x)&&x.id!=null&&m.get(x.id);if(!y)return x;m.delete(x.id);syPoe(y,x);return y});t.length=0;n.forEach(x=>t.push(x))}else T[k]=v}}
+let syToque=0,syRT=null;["input","keydown","pointerdown"].forEach(q=>document.addEventListener(q,()=>{syToque=Date.now()},true));
+function syPinta(){clearTimeout(syRT);const a=document.activeElement;if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&Date.now()-syToque<15000)||document.querySelector("#livePop,#faltaPop,dialog[open]")){syRT=setTimeout(syPinta,2000);return}try{rerender()}catch(e){}}
+async function syPull(merge){if(!SY.tok||syBusy)return;syBusy=true;try{
+  if(!merge&&syB&&SY.v>0){const v=await sbRpc("vc_gravar_dados",{p_token:SY.tok,novos:{},versao_base:-1});SY.erro="";if(-v===SY.v){syBusy=false;sySave();syChip();if(SY.sujo)syPush();return}}
+  const r=await sbRpc("vc_ler_dados",{p_token:SY.tok});SY.erro="";const R=r[0]||{dados:{},versao:0};
   if(R.versao===0&&!merge){syBusy=false;SY.sujo=true;sySave();return syPush()}
-  if(R.versao>SY.v||merge){const remote=R.dados||{};
-   if(merge||SY.sujo||SY.v===0){db=Object.assign(db,mg(JSON.parse(JSON.stringify(db)),remote));SY.sujo=true}else{for(const k of Object.keys(remote))db[k]=remote[k]}
-   SY.v=R.versao;if(biAplicar())SY.sujo=true;if(arbLimpar())SY.sujo=true;if(apagLimpar())SY.sujo=true;if(liveUnicos())SY.sujo=true;try{if(reunZoomMig())SY.sujo=true}catch(e){}syQuiet=true;save();syQuiet=false;SY.t=new Date().toTimeString().slice(0,5);SY.por=R.por||"";sySave();syBusy=false;if(SY.sujo)syPush();try{rerender()}catch(e){}}else syBusy=false
+  if(R.versao!==SY.v||merge||!syB){const remote=R.dados||{},L=syCl(db);if(!syB)try{if(!localStorage.getItem("vc_antes"))localStorage.setItem("vc_antes",JSON.stringify(L))}catch(e){}
+   // sem base guardada (primeira vez com esta versão): o que está online prevalece e só se acrescenta o que lá falta
+   syPoe(db,syCl(syB?mg3(syB,L,remote):mg0(remote,L)),true);syBase(JSON.stringify(remote));
+   SY.v=R.versao;biAplicar();arbLimpar();apagLimpar();liveUnicos();try{reunZoomMig()}catch(e){}syQuiet=true;save();syQuiet=false;SY.sujo=!syEq(syCl(db),syB);SY.t=new Date().toTimeString().slice(0,5);SY.por=R.por||"";sySave();syBusy=false;if(SY.sujo)syPush();syPinta()}else{syBusy=false;if(SY.sujo)syPush()}
  }catch(e){syBusy=false;if(!sySessaoFim(e))SY.erro="Sem ligação à internet"}sySave();syChip()}
-async function syPush(){if(!SY.tok)return;if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500);return}syBusy=true;try{const v=await sbRpc("vc_gravar_dados",{p_token:SY.tok,novos:db,versao_base:SY.v});SY.erro="";
-  if(v>0){SY.v=v;SY.sujo=false;SY.t=new Date().toTimeString().slice(0,5);syBusy=false}else{syBusy=false;sySave();return syPull(true)}
+async function syPush(){if(!SY.tok)return;if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500);return}
+ if(!syB)return syPull(true);
+ syBusy=true;const txt=JSON.stringify(db);try{const v=await sbRpc("vc_gravar_dados",{p_token:SY.tok,novos:JSON.parse(txt),versao_base:SY.v});SY.erro="";
+  if(v>0){SY.v=v;syBase(txt);SY.sujo=JSON.stringify(db)!==txt;SY.t=new Date().toTimeString().slice(0,5);syBusy=false;if(SY.sujo){clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)}}else{syBusy=false;sySave();return syPull(true)}
  }catch(e){syBusy=false;if(!sySessaoFim(e))SY.erro="Sem ligação à internet"}sySave();syChip()}
 function syMarca(){if(!SY.tok||syQuiet)return;SY.sujo=true;sySave();syChip();clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)}
 function syLogin(){if(document.getElementById("loginVC"))return;const d=document.createElement("div");d.id="loginVC";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
@@ -349,8 +377,9 @@ function syDialog(){if(!SY.tok)return syLogin();const d=document.createElement("
   if(b.id==="sySair"){try{await sbRpc("vc_sair",{p_token:SY.tok})}catch(x){}SY.tok="";SY.v=0;SY.sujo=false;sySave();syChip();d.remove();return syLogin()}
   if(b.id==="mcOk"){const m=d.querySelector("#mcMsg");try{const ok=await sbRpc("vc_mudar_codigo",{p_token:SY.tok,p_atual:d.querySelector("#mcA").value,p_novo:d.querySelector("#mcN").value});m.textContent=ok?"✓ Código mudado.":"O código atual está errado."}catch(x){m.textContent=x.message}}});
  document.body.appendChild(d)}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syPull(false)});
-setInterval(()=>{if(document.visibilityState==="visible")syPull(false)},60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syPull(false);else if(SY.sujo)syPush()});
+window.addEventListener("online",()=>syPull(false));window.addEventListener("focus",()=>syPull(false));
+setInterval(()=>{if(document.visibilityState==="visible")syPull(false)},10000);
 
 
 function calc(v){
