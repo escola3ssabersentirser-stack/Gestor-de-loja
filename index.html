@@ -23527,7 +23527,10 @@ async function gerarCodigoPara(id){
 const RPL_DIAS = ['2ª','3ª','4ª','5ª','6ª','Sáb','Dom'];
 const RPL_MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 // média de paletes por dia da semana (2ª..Dom), loja 747, por mês — ficheiro «Cálculo de Necessidades Equipas LS & FV»
-const RPL_HIST = {"1":{"np":[18,11,10,10,13,13,0],"op":[4,4,5,4,6,5,0],"cg":[2,2,3,1,3,0,0],"fv":[0,4,3,3,3,3,4]},"2":{"np":[17,10,10,12,13,15,0],"op":[4,4,5,4,6,4,0],"cg":[2,2,3,0,4,0,0],"fv":[0,3,3,4,4,3,4]},"3":{"np":[18,9,13,12,12,13,0],"op":[4,4,3,4,5,5,0],"cg":[1,2,3,0,4,0,0],"fv":[0,4,3,3,3,3,4]},"4":{"np":[18,8,17,15,14,18,0],"op":[3,5,6,5,6,5,0],"cg":[2,2,3,0,4,2,0],"fv":[0,4,3,3,3,3,5]},"5":{"np":[16,11,12,13,11,17,0],"op":[4,4,5,5,6,5,0],"cg":[2,2,3,0,3,3,0],"fv":[0,4,3,4,4,4,5]},"6":{"np":[23,10,17,12,17,17,0],"op":[4,4,6,4,5,5,0],"cg":[3,3,4,0,3,2,0],"fv":[0,4,3,4,4,5,4]},"7":{"np":[26,10,17,14,17,22,1],"op":[4,4,4,6,7,6,0],"cg":[3,3,3,0,4,3,0],"fv":[0,4,4,4,4,4,5]},"8":{"np":[24,10,18,15,20,19,2],"op":[4,4,5,5,6,6,0],"cg":[3,3,3,0,4,3,0],"fv":[0,5,3,3,5,4,7]},"9":{"np":[19,9,16,12,15,17,0],"op":[5,4,5,4,6,5,0],"cg":[3,2,3,0,4,3,0],"fv":[0,4,3,3,4,4,5]},"10":{"np":[15,11,17,13,17,14,0],"op":[4,4,6,5,6,6,0],"cg":[2,3,3,0,3,3,0],"fv":[0,4,3,4,4,4,5]},"11":{"np":[17,9,15,12,12,16,0],"op":[3,6,6,5,6,5,0],"cg":[2,3,3,0,3,3,0],"fv":[0,4,3,4,4,3,4]},"12":{"np":[15,8,13,15,15,17,0],"op":[4,4,5,5,5,5,0],"cg":[3,2,3,0,3,3,0],"fv":[0,4,3,4,4,3,5]}};
+// dados médios da folha «Configuração Inicial»: Meses Regulares, Julho e Agosto (ao sábado não há camião de congelados)
+const RPL_HIST_REG = {"np":[14,9,16,12,13,16,0],"op":[4,4,5,5,5,5,0],"cg":[2,3,3,0,3,0,0],"fv":[0,4,3,4,4,4,5]};
+const RPL_HIST = {7: {"np":[11,11,16,14,15,15,2],"op":[4,4,5,5,5,6,0],"cg":[2,3,3,0,4,0,0],"fv":[0,4,4,4,4,4,4]}, 8: {"np":[24,10,18,15,20,19,2],"op":[4,4,5,5,6,6,0],"cg":[3,3,3,0,4,0,0],"fv":[0,5,3,3,5,4,7]}};
+[1,2,3,4,5,6,9,10,11,12].forEach(m => { RPL_HIST[m] = RPL_HIST_REG; });
 // tempos por palete (modelo de reposição C, ficheiro de necessidades)
 const RPL_T = {np:0.54933, op:0.90125, cg:0.38625, desp:0.1365, inteira:0.0171667, inteira3:1.0815, desc:0.0515, rec:0.103, res:0.02575, descFV:3.17/60};
 // Banco de Tarefas (PDF)
@@ -23604,10 +23607,10 @@ function rplMedia(ym, w, reais){
   const mes = Number(ym.split('-')[1]);
   const doMes = Object.keys(reais || {}).filter(k => k.startsWith(ym) && rplDiaSem(k) === w);
   let lista = doMes, fonte = 'real';
-  if(!lista.length){
-    // últimas 8 semanas com registo
+  if(lista.length < 4){
+    // poucos registos no mês não fazem média: usa as últimas 8 semanas, se houver 4 ou mais; senão a média do ficheiro
     const todos = Object.keys(reais || {}).filter(k => rplDiaSem(k) === w).sort().slice(-8);
-    if(todos.length >= 2){ lista = todos; fonte = 'real recente'; } else lista = [];
+    if(todos.length >= 4){ lista = todos; fonte = 'real recente'; } else lista = [];
   }
   if(lista.length){
     const m = {np:0, op:0, cg:0, fv:0, dnp:0, dop:0, npi:0, dnpi:0};
@@ -23616,7 +23619,7 @@ function rplMedia(ym, w, reais){
     m.fonte = fonte; m.n = lista.length; return m;
   }
   const h = RPL_HIST[mes];
-  return {np:h.np[w], op:h.op[w], cg:h.cg[w], fv:h.fv[w], dnp:0, dop:0, npi:0, dnpi:0, fonte:'histórico', n:0};
+  return {np:h.np[w], op:h.op[w], cg:h.cg[w], fv:h.fv[w], dnp:0, dop:0, npi:0, dnpi:0, fonte:'média do ficheiro', n:0};
 }
 function rplPaletesDia(iso, reais){
   if(reais && reais[iso]) return Object.assign({fonte: reais[iso].prev ? 'previsão' : 'real', iso}, reais[iso]);
@@ -24357,7 +24360,7 @@ function rplDash(){
     <div class="rpl-stack">${W7.map(w => { const x = med[w], t = tLS[w], k = 120 / mxP;
       return `<div class="rpl-sc"><b>${rplN(t,0)}</b><div class="rpl-sb">${x.cg ? `<i style="height:${x.cg*k}px;background:#2E9CCA"></i>` : ''}${x.op ? `<i style="height:${x.op*k}px;background:#548235"></i>` : ''}${x.np ? `<i style="height:${x.np*k}px;background:#2F5597"></i>` : ''}</div><span>${RPL_DIAS[w]}</span></div>`; }).join('')}</div>
     <div class="rpl-legc"><span><i style="background:#2F5597"></i>Não perecíveis ${rplN(avg(med.map(x => x.np)))}</span><span><i style="background:#548235"></i>Frescos ${rplN(avg(med.map(x => x.op)))}</span><span><i style="background:#2E9CCA"></i>Congelados ${rplN(avg(med.map(x => x.cg)))}</span></div>
-    <div class="rpl-nota">${med.some(x => x.fonte !== 'histórico') ? 'Com as paletes registadas.' : 'Sem paletes registadas neste mês: média histórica do mês.'}</div></div>`;
+    <div class="rpl-nota">${med.some(x => x.fonte !== 'média do ficheiro') ? 'Com as paletes registadas.' : 'Média do ficheiro de necessidades (os registos só contam a partir de 4 por dia da semana).'}</div></div>`;
   // noite e dia: necessário vs escalado
   const painel = (tit, cor, hn, esc, pes) => {
     const mx = Math.max(...hn, ...(esc || [0]), 1), k = 110 / mx;
@@ -24858,7 +24861,7 @@ function rplHor(){
   let h = `<div class="card"><div class="rpl-form">
     <label>Gerar 3 meses a partir de${rplSelMes('rpl-ini', Object.keys(RPL_BASE_FERIAS)[0] > prox ? Object.keys(RPL_BASE_FERIAS)[0] : prox, '', (() => { const a = []; for(let i = 0; i <= 8; i++) a.push(rplSomaMes(rplHoje().slice(0,7), i)); return a; })())}</label>
   </div><div class="rpl-botoes"><button class="rpl-btn" onclick="rplGerarClick()">⚙️ Gerar horários</button></div>
-  <div class="rpl-nota" id="rpl-gerar-msg">Usa a média de paletes por dia da semana (reais, se houver; senão a do ficheiro de necessidades), as férias já marcadas e as regras: 2 folgas por semana, máximo 5 dias seguidos, 11 h de descanso, alguém a abrir e a fechar, mínimo 2 de noite.</div></div>`;
+  <div class="rpl-nota" id="rpl-gerar-msg">Usa a média de paletes por dia da semana (a do ficheiro de necessidades; as reais, quando houver 4 ou mais registos desse dia da semana), as férias já marcadas e as regras: 2 folgas por semana, máximo 5 dias seguidos, 11 h de descanso, alguém a abrir e a fechar, mínimo 2 de noite.</div></div>`;
   h += `<div class="rpl-barra">${rplSelMes('rpl-mes-h', ym, 'rplMes=this.value;rplDesenhar()', meses)}${hor ? `<button class="rpl-btn sec" onclick="rplExportar('${ym}')">⬇️ Excel</button>` : ''}</div>`;
   if(!hor) return h + '<div class="card rpl-nota">Sem horário para este mês.</div>';
   const n = rplDiasMes(ym), {v, al} = rplAlertas(ym, hor);
@@ -25064,6 +25067,13 @@ function hsPT(x, t){ const v = HS_PT[t] && x ? x[HS_PT[t]] : null; return v == n
 function hsNecNoite(noite, w, sem, geral){ if(!noite) return 0; const v = [sem, geral].map(x => x && x[w] ? x[w][4] : null).find(x => x != null); return v != null ? v : noite.dias.includes(w) ? 1 : 0; }
 let hsSec = null, hsMes = null, hsCols = null;
 function hsVerao(ym){ return /-0[78]$/.test(ym) ? 1 : 0; }
+// noite do LS pela média de paletes do dia, com os tempos do simulador (massiva + tarefas pontuais + receção de camião), em FTE de 7,5 h
+const HS_LS_PONT = [8.29, 0, 0.51, 1.53, 0, 0, 18.55];
+function hsNoiteLS(p, w){
+  const T = RPL_T, np = +p.np || 0, npi = +p.npi || 0, op = +p.op || 0, cg = +p.cg || 0, n = np + npi, tot = n + op + cg;
+  const mas = T.np*n + T.op*op + T.cg*cg + 0.07498*n + T.res*tot + T.inteira*n + (w === 1 ? T.inteira3 : 0);
+  return (mas + HS_LS_PONT[w] + T.desc*tot + T.rec*((n > 0) + (op > 0) + (cg > 0))) / 7.5;
+}
 function hsFtePessoas(f){ return f > 0 ? Math.max(1, Math.round(f)) : 0; }
 function hsDiasPessoa(h){ h = +h || 40; return h >= 18 ? 5 : h >= 12 ? 4 : 3; }
 function hsMeia(h){ h = +h || 40; return h / hsDiasPessoa(h) <= 5; }
@@ -25599,11 +25609,14 @@ function hsDesenhar(){
   const meses = []; for(let i = -1; i <= 8; i++) meses.push(rplSomaMes(rplHoje().slice(0,7), i));
   h += `<div class="section-title">${rplE(hsSec)}</div>`;
   if(hsSec === 'Livre Serviço'){
-    const v = hsVerao(hsMes), S = HS_SIM[hsSec];
+    const v = hsVerao(hsMes), S = HS_SIM[hsSec], md = [0,1,2,3,4,5,6].map(w => rplMedia(hsMes, w, (rplDados || {}).paletes || {}));
+    const fte = {N: md.map((p, w) => hsNoiteLS(p, w)), A: S.A[v], F: S.F[v]}, pal = t => md.map(p => `<td>${rplN(t(p), 0)}</td>`).join('');
     h += `<div class="rpl-barra">${rplSelMes('hs-mes', hsMes, 'hsMes=this.value;hsDesenhar()', meses)}</div>`;
     h += `<div class="card"><b>📐 Necessidades do simulador (pessoas por turno)</b><div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
-      + [['N','Noite'], ['A','Abertura'], ['F','Fecho']].map(([k, l]) => `<tr><th class="rpl-fix">${l}</th>${S[k][v].map(f => `<td>${hsFtePessoas(f)}<br><small>${rplN(f)} FTE</small></td>`).join('')}</tr>`).join('')
-      + `</table></div><div class="rpl-nota">O Livre Serviço gera-se na Reposição, com as paletes, as necessidades e todas as regras da equipa (domingos com 2 de noite, 3 à segunda, fechos da Elisabete Alves, Nilo às 17h…).</div>
+      + `<tr style="background:#E6F0F4;"><th class="rpl-fix">📦 Paletes</th>${md.map(p => `<td><b>${rplN(p.np + (p.npi || 0) + p.op + p.cg, 0)}</b></td>`).join('')}</tr>`
+      + [['N','Noite'], ['A','Abertura'], ['F','Fecho']].map(([k, l]) => `<tr><th class="rpl-fix">${l}</th>${fte[k].map(f => `<td>${hsFtePessoas(f)}<br><small>${rplN(f)} FTE</small></td>`).join('')}</tr>`).join('')
+      + `</table></div><details style="margin:8px 0;"><summary style="cursor:pointer;font-weight:700;color:var(--navy);">Ver paletes por tipo</summary><div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr><tr><th class="rpl-fix">NP</th>${pal(p => p.np + (p.npi || 0))}</tr><tr><th class="rpl-fix">OPLS</th>${pal(p => p.op)}</tr><tr><th class="rpl-fix">CONG</th>${pal(p => p.cg)}</tr></table></div></details>
+      <div class="rpl-nota">As pessoas da noite são calculadas pela média de paletes de cada dia da semana (${rplE([...new Set(md.map(p => p.fonte))].join(' + '))}).</div><div class="rpl-nota">O Livre Serviço gera-se na Reposição, com a média de paletes por dia, as necessidades e todas as regras da equipa (domingos com 2 de noite, 3 à segunda, fechos da Elisabete Alves, Nilo às 17h…).</div>
       <div class="rpl-botoes"><button class="rpl-btn" onclick="window._rplAbrir='hor';selectMenu('reposicao-plan','Reposição')">🗓️ Abrir horários do Livre Serviço</button></div></div>`;
     el.innerHTML = h; return;
   }
