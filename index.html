@@ -774,6 +774,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .rp-extra .rp-estado:empty{display:none;}
 @media (min-width:700px){ .rp-grelha{grid-template-columns:repeat(6,minmax(0,1fr));} }
 .rp-acoes .rp-estado{text-align:left;font-size:12px;font-weight:500;color:var(--ink-soft);min-height:0;}
+.rp-nav-btn.rp-nav-volta{background:#12506B;border-color:#12506B;}.rp-nav-btn.rp-nav-volta b{color:#fff;}.rp-nav-btn.rp-nav-volta small{color:#D6E4EE;}
+.rp-nav-btn.tem{background:#FDF0D8;border-color:#F0D49A;}.rp-nav-btn.tem small{color:#7A4A00;font-weight:800;}
 .rp-areas{display:none;position:fixed;inset:0;z-index:900;background:rgba(10,20,14,.5);align-items:flex-end;justify-content:center;}
 .rp-areas.aberto{display:flex;}
 .rp-areas-folha{background:#F4F1EA;width:100%;max-width:760px;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 14px 24px;box-sizing:border-box;}
@@ -983,6 +985,12 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
         <div id="rp-areas" class="rp-areas" onclick="if(event.target===this||event.target.closest('.rp-nav-btn:not(#rp-btn-aud),.h3s-pill'))setTimeout(()=>rpMenus(false),0)"><div class="rp-areas-folha">
         <div class="rp-areas-cab"><div class="rp-bloco-tit" style="margin:0;">Áreas da loja</div><button type="button" class="rp-areas-x" onclick="rpMenus(false)" aria-label="Fechar">✕</button></div>
         <div class="rp-nav">
+          <button class="rp-nav-btn rp-nav-volta" onclick="abrirVoltaHoje()"><span class="rp-nav-ic">🚶</span><span><b>Volta à loja</b><small id="rp-volta-estado">hoje</small></span></button>
+          <button class="rp-nav-btn" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-nav-ic">🗓️</span><span><b>Horários</b><small>gerar por secção, com as necessidades do simulador</small></span></button>
+          <button class="rp-nav-btn" onclick="selectMenu('manuais','Manuais')"><span class="rp-nav-ic">📚</span><span><b>Manuais</b><small>instruções de trabalho, regras e procedimentos por secção</small></span></button>
+          <button class="rp-nav-btn" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-nav-ic">🔔</span><span><b>Lembretes</b><small id="rp-lem-n">banco de horas, horários, formação, ausências</small></span></button>
+          <button class="rp-nav-btn hidden" id="rp-btn-relat" onclick="escolherFicheirosDia()"><span class="rp-nav-ic">📥</span><span><b>Relatórios</b><small>carregar os ficheiros do dia</small></span></button>
+          <button class="rp-nav-btn hidden" id="rp-btn-colar" onclick="colarAbrir(true)"><span class="rp-nav-ic">📋</span><span><b>Colar texto</b><small>email do resultado do atendimento</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('painel-vendas','Vendas')"><span class="rp-nav-ic">💶</span><span><b>Vendas</b><small>por dia, por secção e objetivo</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('painel-custos','Custos da Loja')"><span class="rp-nav-ic">💡</span><span><b>Custos da loja</b><small>luz, água, pessoal, economato</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('controlo-quebra','Controlo de Quebra')"><span class="rp-nav-ic">📉</span><span><b>Quebras</b><small>artigos, secções e motivos</small></span></button>
@@ -1002,11 +1010,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn hidden" id="rp-btn-codigos" onclick="abrirCodigosEquipa()"><span class="rp-nav-ic">🔑</span><span><b>Códigos de acesso</b><small>gerar o código de entrada de cada colaborador</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>horários, banco de horas, formação</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>listas automáticas, reposição e plano de ação</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('manuais','Manuais')"><span class="rp-nav-ic">📚</span><span><b>Manuais</b><small>instruções de trabalho, regras e procedimentos por secção</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-nav-ic">🗓️</span><span><b>Horários</b><small>gerar por secção, com as necessidades do simulador</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('reposicao-plan','Reposição')"><span class="rp-nav-ic">📦</span><span><b>Reposição</b><small>paletes, horas necessárias, plano de trabalho e horários</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('dash:gestao:avaliacao-cliente','Avaliação do Cliente')"><span class="rp-nav-ic">⭐</span><span><b>Avaliação do Cliente</b><small>atendimento avaliado pelos clientes</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-nav-ic">🔔</span><span><b>Lembretes</b><small>banco de horas, horários, formação, ausências</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('objetivos2027','Objetivos 2027')"><span class="rp-nav-ic">🚀</span><span><b>2027</b><small>objetivos da loja e secções</small></span></button>
         </div>
         </div></div>
@@ -2789,14 +2794,6 @@ function renderPainelResumo(){
       <div class="rp-sub">Loja 747 · Viana do Castelo – Portuzelo${rpDadosAte(r) ? ' · dados até ' + rpEsc(rpDadosAte(r)) : ''}</div>
       <div id="rp-datas" class="rp-datas"></div>
     </div>
-    <div class="rp-grelha">
-      <button class="rp-tile rp-tile-volta" onclick="abrirVoltaHoje()"><span class="rp-tile-ic">🚶</span><b>Volta à loja</b><small id="rp-volta-estado">hoje</small></button>
-      <button class="rp-tile" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-tile-ic">🗓️</span><b>Horários</b><small>equipas</small></button>
-      <button class="rp-tile" onclick="selectMenu('manuais','Manuais')"><span class="rp-tile-ic">📚</span><b>Manuais</b><small>instruções</small></button>
-      ${currentUser && ['gestora','area','responsavel'].includes(currentUser.role) ? `<button class="rp-tile rp-tile-lem" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-tile-ic">🔔</span><b>Lembretes</b><small id="rp-lem-n">…</small></button>` : ''}
-      ${souDona() ? `<button class="rp-tile" onclick="escolherFicheirosDia()"><span class="rp-tile-ic">📥</span><b>Relatórios</b><small>carregar</small></button>
-      <button class="rp-tile" onclick="colarAbrir()"><span class="rp-tile-ic">📋</span><b>Colar texto</b><small>email</small></button>` : ''}
-    </div>
     ${souDona() ? `<div class="rp-extra">
       <div id="colar-caixa" style="display:none;width:100%;margin-top:8px;"><textarea id="colar-texto" rows="6" style="width:100%;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid #D5DDD2;font-size:13px;" placeholder="Copie o texto do email (ex.: resultado do atendimento — Voz do Cliente) e cole aqui"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px;"><button class="btn-primary" style="margin:0;flex:1;background:#12506B;" onclick="colarLer()">Ler e guardar</button><button class="econ-btn" style="margin:0;" onclick="colarAbrir(false)">Fechar</button></div>
@@ -3894,7 +3891,7 @@ const IMP_DESTINO = {previsaopaletes: ['reposicao-plan', 'Reposição', 'Reposi�
   vendasugestiva: ['area:vendasugestiva', 'Venda Sugestiva', 'Venda Sugestiva'], lflarea: ['area:lflarea', 'Loja vs Área', 'Loja vs Área'],
   scorevalidades: ['area:validades', 'Gestão de Validades', 'Gestão de Validades'], vozcliente: ['dash:gestao:avaliacao-cliente', 'Avaliação do Cliente', 'Avaliação do Cliente'],
   auditoria: ['area:relatorios', 'Relatórios das auditorias', 'Auditorias'], audcontrolo: ['area:relatorios', 'Relatórios das auditorias', 'Auditorias']};
-function colarAbrir(abrir){ const c = document.getElementById('colar-caixa'); if(!c) return; const ver = abrir === false ? false : c.style.display === 'none'; c.style.display = ver ? 'block' : 'none'; if(ver){ const t = document.getElementById('colar-texto'); if(t) t.focus(); } }
+function colarAbrir(abrir){ const c = document.getElementById('colar-caixa'); if(!c) return; const ver = typeof abrir === 'boolean' ? abrir : c.style.display === 'none'; c.style.display = ver ? 'block' : 'none'; if(ver) setTimeout(() => { const t = document.getElementById('colar-texto'); if(t){ t.scrollIntoView({block:'center'}); t.focus(); } }, 50); }
 async function colarLer(){
   if(!soDona('carregar resultados')) return;
   const ta = document.getElementById('colar-texto'), est = document.getElementById('colar-estado'); const msg = t => { if(est) est.innerHTML = t; };
@@ -5528,7 +5525,7 @@ async function renderFaixaLembretes(){
     const d = await carregarLembretes(); const n = lemContagem(d);
     const segunda = new Date().getDay() === 1;
     const anosHoje = d.anos.filter(a => a.faltam === 0);
-    const tl = document.getElementById('rp-lem-n'); if(tl){ tl.textContent = n ? n + ' por ver' : 'nada pendente'; tl.parentElement.classList.toggle('tem', !!n); box.innerHTML = ''; return; }
+    const tl = document.getElementById('rp-lem-n'); if(tl){ tl.textContent = n ? n + ' por ver' : 'nada pendente'; tl.closest('button').classList.toggle('tem', !!n); box.innerHTML = ''; return; }
     box.innerHTML = n ? `<button class="rp-lem" onclick="selectMenu('lembretes','Lembretes')">🔔 <b>${n} lembrete${n>1?'s':''}</b> <span>${[
       (d.pedidos||[]).length ? '🔑 ' + d.pedidos.length + ' pedido(s) de acesso de convidado' : '',
       [1,4].includes(new Date().getDay()) ? '🗓️ hoje há reunião semanal (ata já preenchida)' : '',
@@ -5854,7 +5851,7 @@ function renderHome3S(){
   set('h3s-nome', currentUser ? String(currentUser.name || '').trim().split(/\s+/)[0] + ' 👋' : '—');
   fotoMostrar();
   set('h3s-semana', [currentUser && ROLE_LABELS[currentUser.role], storeData.week].filter(Boolean).join(' · '));
-  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); }
+  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); ['rp-btn-relat','rp-btn-colar'].forEach(x => { const b = document.getElementById(x); if(b) b.classList.toggle('hidden', !souDona()); }); }
   const [vendas, vendasNota] = separarValorNota(storeData.sales);
   set('h3s-vendas', vendas);
   set('h3s-vendas-sub', vendasNota || 'Mês');
