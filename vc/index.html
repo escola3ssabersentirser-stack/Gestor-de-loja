@@ -380,6 +380,12 @@ function syDialog(){if(!SY.tok)return syLogin();const d=document.createElement("
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syPull(false);else if(SY.sujo)syPush()});
 window.addEventListener("online",()=>syPull(false));window.addEventListener("focus",()=>syPull(false));
 setInterval(()=>{if(document.visibilityState==="visible")syPull(false)},10000);
+// atualização automática: quando há versão nova publicada, recarrega sozinha; nunca com o cronómetro a contar, um menu aberto, algo por enviar ou texto por guardar
+let vcNova=0,vcBase=0;{const d=Date.parse(document.lastModified);if(d>864e5&&Date.now()-d>60000)vcBase=d}
+async function vcVer(){try{const r=await fetch(location.pathname,{method:"HEAD",cache:"no-store"});const d=r.ok&&Date.parse(r.headers.get("last-modified")||"");if(!d)return;if(!vcBase)vcBase=d;else if(d>vcBase+1000)vcNova=d}catch(e){}}
+function vcLivre(){try{if(!navigator.onLine||SY.sujo||syBusy||SY.erro||chr.run)return false;if(Date.now()-syToque<30000)return false;if(document.querySelector("#livePop,#faltaPop,dialog[open],[role=dialog]"))return false;return ![...document.querySelectorAll("input,textarea")].some(x=>!/^(checkbox|radio|button|submit|hidden|range)$/.test(x.type)&&x.value!==x.defaultValue)}catch(e){return false}}
+function vcAtualiza(){if(!vcNova||!vcLivre())return;let u=[];try{u=JSON.parse(localStorage.getItem("vc_upd")||"[]")}catch(e){}if(u[0]===vcNova&&Date.now()-u[1]<600000)return;try{localStorage.setItem("vc_upd",JSON.stringify([vcNova,Date.now()]))}catch(e){return}location.reload()}
+setTimeout(vcVer,5000);setInterval(()=>{if(document.visibilityState==="visible")vcVer()},120000);setInterval(vcAtualiza,5000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")vcVer()});
 
 
 function calc(v){
