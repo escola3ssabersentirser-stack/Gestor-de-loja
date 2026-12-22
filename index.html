@@ -25556,6 +25556,8 @@ function hsCodAprender(sec){
   return o;
 }
 function hsCodSec(sec){ const c = (hsDados().cfg[sec] || {}).cod || {}; const o = Object.assign({}, HS_COD_DEF, hsCodAprender(sec), (HS_SEC_DEF[sec] || {}).cod || {}, c, (HS_SEC_DEF[sec] || {}).meia ? {meia: HS_SEC_DEF[sec].meia} : {}, (HS_SEC_DEF[sec] || {}).codFixo || {});
+  // o que ela escolhe e guarda no ecrã vale mais do que o código fixo da secção
+  Object.keys((hsDados().cfg[sec] || {}).codMao || {}).forEach(k => { if(c[k]) o[k] = c[k]; });
   // «0 — não usar»: o part-time fica com o código do turno normal; os outros (às 8h, meio 2, 2.ª pessoa…) deixam de existir
   Object.keys(c).forEach(k => { if(c[k] !== '0') return; if(/^(A|M|F|M2)4$/.test(k)) o[k] = o[k.slice(0, -1)]; else o[k] = ''; });
   return o; }
@@ -25573,7 +25575,7 @@ function hsHor(sec, ym){
 async function renderHorariosSec(){
   const el = document.getElementById('hs-content');
   el.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
-  await rplCarregar();
+  if(!(hsPorGuardar && rplDados && !(await hsGravar()))) await rplCarregar();
   try{ hsCols = await impTodos('loja_colaboradores?select=nome,numero_pessoal,secao,horas_semana&order=nome'); }catch(e){ try{ hsCols = await sb('loja_colaboradores?select=nome,numero_pessoal,secao,horas_semana&order=nome'); }catch(e2){ hsCols = []; } }
   if(!hsMes) hsMes = rplSomaMes(rplHoje().slice(0,7), 1);
   await hsHMCarregar();
@@ -25606,14 +25608,15 @@ function hsDesenhar(){
     <div class="rpl-botoes"><button class="rpl-btn" onclick="hsGerarClick()">⚙️ Gerar horário</button>${hor ? `<button class="rpl-btn sec" onclick="hsExportar()">⬇️ Excel</button>` : ''}${hor && HS_PLANO_SEC[hsSec] ? `<button class="rpl-btn sec" onclick="(document.getElementById('hs-mapa')||{}).scrollIntoView&&document.getElementById('hs-mapa').scrollIntoView({behavior:'smooth'})">🕐 Mapa de tarefas do dia</button>` : ''}</div>
     <div class="rpl-nota" id="hs-msg">${ps.length} pessoas (${ps.map(p => rplE(p.nome.split(' ')[0]) + ' ' + p.h + 'h' + (p.nota ? ' — ' + rplE(p.nota) : '')).join(', ')}). Regras: 2 folgas por semana (seguidas sempre que possível), máximo 5 dias seguidos, 11 h de descanso, 2 fins de semana de folga por mês quando a equipa deixa, semanas alternadas de abertura e de fecho; férias e ausências já marcadas mantêm-se.Com 2 ou mais no meio, podem ter o mesmo horário.${(HS_SEC_DEF[hsSec] || {}).regras ? " " + rplE(HS_SEC_DEF[hsSec].regras) : ""}</div></div>`;
   // necessidades
-  h += `<div class="card"><b>${HS_SIM[hsSec] ? '📐 Necessidades do simulador' : '👥 Necessidades'} (pessoas por turno)</b>${cfg.manual ? ' <small>(alteradas à mão)</small>' : ''}${(() => { const SS = hsSemanas(hsMes), NS = ((hsDados().cfg[hsSec] || {}).necSem || {})[hsMes] || {}, at = window._hsSem; return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px;"><button type="button" class="rpl-btn${at == null ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=null;hsDesenhar()">Todas as semanas</button>${SS.map(x => `<button type="button" class="rpl-btn${at === x.s ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=${x.s};hsDesenhar()">${x.de}–${x.ate}${NS[x.s] ? ' ✏️' : ''}</button>`).join('')}</div>${at != null ? `<div class="rpl-nota" style="margin:0 0 4px;">A alterar só a semana de ${SS[at] ? SS[at].de + ' a ' + SS[at].ate : ''}. ${NS[at] ? `<a href="#" onclick="hsSemRepor();return false;">↺ Voltar a ser igual às outras semanas</a>` : 'Mude um número para esta semana ficar diferente.'}</div>` : ''}`; })()}<div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
+  h += `<div class="card"><b>${HS_SIM[hsSec] ? '📐 Necessidades do simulador' : '👥 Necessidades'} (pessoas por turno)</b>${cfg.manual ? ' <small>(alteradas à mão)</small>' : ''}${(() => { const SS = hsSemanas(hsMes), NS = ((hsDados().cfg[hsSec] || {}).necSem || {})[hsMes] || {}, at = window._hsSem; return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px;"><button type="button" class="rpl-btn${at == null ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=null;hsDesenhar()">Todas as semanas</button>${SS.map(x => `<button type="button" class="rpl-btn${at === x.s ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=${x.s};hsDesenhar()">${x.de}–${x.ate}${NS[x.s] ? ' ✏️' : ''}</button>`).join('')}</div>${at != null ? `<div class="rpl-nota" style="margin:0 0 4px;">A alterar só a semana de ${SS[at] ? SS[at].de + ' a ' + SS[at].ate : ''}. ${NS[at] ? `<a href="#" onclick="hsSemRepor();return false;">↺ Voltar a ser igual às outras semanas</a>` : 'Mude um número para esta semana ficar diferente.'}</div>` : Object.keys(NS).length ? `<div class="rpl-nota" style="margin:0 0 4px;">As semanas com ✏️ têm números próprios: o que mudar aqui não as altera. <a href="#" onclick="hsSemTodas();return false;">Usar estes números em todas as semanas</a></div>` : ''}`; })()}<div class="rpl-scroll" id="hs-nec-t"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
     + HS_TURNOS.map(([t, l], ti) => t === 'N' && !(HS_SEC_DEF[hsSec] || {}).noite ? '' : `<tr><th class="rpl-fix">${l}</th>${hsNecVer(cfg).map((x, w) => `<td><input type="number" min="0" max="9" value="${t === 'N' ? hsNecNoite(HS_SEC_DEF[hsSec].noite, w, [0,1,2,3,4,5,6].map(() => x), cfg.nec) : x[ti]}" style="width:42px;text-align:center;" onchange="hsNec(${w},${ti},this.value)"></td>`).join('')}</tr>${HS_PT[t] ? hsLinhaPT(cfg, t, ti) : ''}`).join('')
-    + `</table></div><div class="rpl-nota" style="margin:4px 0 0;"><b>TI</b> = tempo inteiro · <b>PT</b> = part-time · <b>–</b> = tanto faz. Depois de mudar, toque em «Gerar horário».</div>${(() => { const extra = t => { const ti = HS_TURNOS.findIndex(x => x[0] === t), l = HS_TURNOS[ti][1], mx = Math.max(0, ...cfg.nec.map(x => +x[ti] || 0)), o = []; for(let i = 2; i <= mx; i++) o.push([t + '_' + i, `${l} — ${i}.ª pessoa`]); return o; };
+    + `</table></div><div class="rpl-nota" style="margin:4px 0 0;"><b>TI</b> = tempo inteiro · <b>PT</b> = part-time · <b>–</b> = tanto faz. Depois de guardar, toque em «Gerar horário».</div>${(() => { const extra = t => { const ti = HS_TURNOS.findIndex(x => x[0] === t), l = HS_TURNOS[ti][1], mx = Math.max(0, ...cfg.nec.map(x => +x[ti] || 0)), o = []; for(let i = 2; i <= mx; i++) o.push([t + '_' + i, `${l} — ${i}.ª pessoa`]); return o; };
       const cols = [['🌅 Abertura', [['A','Abre'],['A4','Abre (part-time)'],['R','Às 8h se abre part-time']].concat(extra('A'))],
                     ['☀️ Meio', [['M','Meio'],['M4','Meio (part-time)'],['M2','Meio 2'],['M24','Meio 2 (part-time)']].concat(extra('M'), extra('M2'))],
                     ['🌙 Fecho', [['F','Fecha'],['F4','Fecha (part-time)']].concat(extra('F'))]];
       const campo = ([k, l]) => `<label>${l}<select onchange="hsCod('${k}',this.value)">${(/_\d$/.test(k) && !cfg.cod[k] ? `<option value="" selected>Igual à 1.ª</option>` : /_\d$/.test(k) ? `<option value="">Igual à 1.ª</option>` : '') + (/^(A|M|F)$/.test(k) ? '' : `<option value="0"${((hsDados().cfg[hsSec] || {}).cod || {})[k] === '0' ? ' selected' : ''}>0 — não usar</option>`) + Object.keys(RPL_COD).map(c => `<option${c === cfg.cod[k] && ((hsDados().cfg[hsSec] || {}).cod || {})[k] !== '0' ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`;
       return `<div class="hs-cols">${cols.map(([t, fs]) => `<div class="hs-col"><div class="hs-col-t">${t}</div>${fs.map(campo).join('')}</div>`).join('')}</div>`; })()}
+    <div class="rpl-botoes" style="align-items:center;"><button class="rpl-btn" onclick="hsGuardarClick(this)">💾 Guardar</button><span id="hs-estado" class="rpl-nota" style="margin:0;flex:1;${hsErroG ? 'color:#B3261E;' : ''}">${hsEstadoTxt()}</span></div>
     ${cfg.manual ? `<div class="rpl-botoes"><button class="rpl-btn sec" onclick="hsNecRepor()">↺ Repor ${HS_SIM[hsSec] ? 'simulador' : 'valores por defeito'}</button></div>` : ''}</div>`;
   if(!hor){ el.innerHTML = h + '<div class="card rpl-nota">Sem horário para este mês. Toque em «Gerar horário».</div>' + hsSimHtml(hsSec); return; }
   const n = rplDiasMes(hsMes), dias = []; for(let d = 1; d <= n; d++){ const iso = hsMes + '-' + String(d).padStart(2,'0'); dias.push({iso, w: rplDiaSem(iso)}); }
@@ -25662,14 +25665,33 @@ function hsDesenhar(){
   el.innerHTML = h;
 }
 // linha por baixo de «Abre» e «Fecha»: escolher tempo inteiro ou part-time em cada dia
+function hsOpcPT(x, t, ti){ const q = x[ti], v = hsPT(x, t);
+  const nome = pt => q === 1 ? (pt ? 'PT' : 'TI') : [q - pt ? (q - pt) + ' TI' : '', pt ? pt + ' PT' : ''].filter(Boolean).join(' + ');
+  return `<option value="">–</option>${Array.from({length: q ? q + 1 : 0}, (_, pt) => `<option value="${pt}"${v === pt ? ' selected' : ''}>${nome(pt)}</option>`).join('')}`; }
 function hsLinhaPT(cfg, t, ti){
-  return `<tr><th class="rpl-fix" style="font-weight:400;font-size:12px;">↳ TI ou PT</th>${hsNecVer(cfg).map((x, w) => { const q = x[ti], v = hsPT(x, t);
-    const nome = pt => q === 1 ? (pt ? 'PT' : 'TI') : [q - pt ? (q - pt) + ' TI' : '', pt ? pt + ' PT' : ''].filter(Boolean).join(' + ');
-    return `<td><select aria-label="${t === 'A' ? 'Abre' : 'Fecha'} ${RPL_DIAS[w]}: tempo inteiro ou part-time" style="min-width:52px;padding:4px 2px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);"${q ? '' : ' disabled'} onchange="hsNec(${w},${HS_PT[t]},this.value)"><option value="">–</option>${Array.from({length: q ? q + 1 : 0}, (_, pt) => `<option value="${pt}"${v === pt ? ' selected' : ''}>${nome(pt)}</option>`).join('')}</select></td>`; }).join('')}</tr>`;
+  return `<tr><th class="rpl-fix" style="font-weight:400;font-size:12px;">↳ TI ou PT</th>${hsNecVer(cfg).map((x, w) => `<td><select data-pt="${t}${w}" aria-label="${t === 'A' ? 'Abre' : 'Fecha'} ${RPL_DIAS[w]}: tempo inteiro ou part-time" style="min-width:52px;padding:4px 2px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);"${x[ti] ? '' : ' disabled'} onchange="hsNec(${w},${HS_PT[t]},this.value)">${hsOpcPT(x, t, ti)}</select></td>`).join('')}</tr>`;
 }
-async function hsNec(w, ti, v0){ const v = ti >= 5 && v0 === '' ? null : Math.max(0, +v0 || 0), poe = (x, i) => { while(x.length < i) x.push(null); x[i] = v; }; const D = hsDados(), c = hsCfg(hsSec, hsMes), sem = window._hsSem;
-  if(sem != null){ D.cfg[hsSec] = D.cfg[hsSec] || {}; const NS = D.cfg[hsSec].necSem = D.cfg[hsSec].necSem || {}; NS[hsMes] = NS[hsMes] || {}; const x = hsNec4(NS[hsMes][sem] || c.nec).map(y => y.slice()); poe(x[w], ti); NS[hsMes][sem] = x; await rplGuardar(); hsDesenhar(); return; }
-  c.nec = c.nec.map(x => x.slice()); poe(c.nec[w], ti); D.cfg[hsSec] = Object.assign(D.cfg[hsSec] || {}, {nec: c.nec}); await rplGuardar(); hsDesenhar(); }
+// guardar: a alteração fica logo em memória, grava-se sozinha passado um instante e o ecrã só se redesenha no botão «Guardar»
+let hsPorGuardar = 0, hsGuardado = '', hsErroG = false, hsTempoG = null, hsFilaG = Promise.resolve();
+function hsEstadoTxt(){ return hsErroG ? '⚠️ Não ficou guardado na base de dados. Verifique a internet e toque em «Guardar».' : hsPorGuardar ? '✏️ Alterações por guardar…' : hsGuardado ? '✅ Guardado às ' + hsGuardado : ''; }
+function hsEstado(){ const e = document.getElementById('hs-estado'); if(e){ e.textContent = hsEstadoTxt(); e.style.color = hsErroG ? '#B3261E' : ''; } }
+function hsMudou(){ hsPorGuardar++; hsErroG = false; clearTimeout(hsTempoG); hsTempoG = setTimeout(hsGravar, 900); hsEstado(); }
+function hsGravar(){ clearTimeout(hsTempoG);
+  return hsFilaG = hsFilaG.then(async () => { const q = hsPorGuardar, ok = await rplGuardar();
+    if(ok){ hsPorGuardar -= q; hsErroG = false; hsGuardado = new Date().toLocaleTimeString('pt-PT', {hour:'2-digit', minute:'2-digit'}); } else { hsPorGuardar = hsPorGuardar || 1; hsErroG = true; }
+    hsEstado(); return ok; }); }
+async function hsGuardarClick(b){ if(b){ b.disabled = true; b.textContent = 'A guardar…'; }
+  await hsGravar(); const y = window.scrollY, t = document.querySelector('#hs-nec-t'), x = t ? t.scrollLeft : 0; hsDesenhar(); const t2 = document.querySelector('#hs-nec-t'); if(t2) t2.scrollLeft = x; window.scrollTo(0, y); }
+document.addEventListener('visibilitychange', () => { if(document.hidden && hsPorGuardar && rplDados) hsGravar(); });
+function hsNec(w, ti, v0){ const v = ti >= 5 && v0 === '' ? null : Math.max(0, +v0 || 0), poe = (x, i) => { while(x.length < i) x.push(null); x[i] = v; }; const D = hsDados(), c = hsCfg(hsSec, hsMes), sem = window._hsSem, C = D.cfg[hsSec] = D.cfg[hsSec] || {};
+  if(sem != null){ const NS = C.necSem = C.necSem || {}; NS[hsMes] = NS[hsMes] || {}; const x = hsNec4(NS[hsMes][sem] || c.nec).map(y => y.slice()); poe(x[w], ti); NS[hsMes][sem] = x; }
+  else { const x = c.nec.map(y => y.slice()); poe(x[w], ti); C.nec = x; }
+  // mudou o número de pessoas a abrir ou a fechar: as opções TI/PT desse dia acompanham
+  const t = ti === 0 ? 'A' : ti === 2 ? 'F' : null, e = t && document.querySelector(`#hs-nec-t select[data-pt="${t}${w}"]`);
+  if(e){ const x = hsNecVer(hsCfg(hsSec, hsMes))[w]; e.innerHTML = hsOpcPT(x, t, ti); e.disabled = !x[ti]; }
+  hsMudou(); }
+async function hsSemTodas(){ if(!confirm('As semanas com ✏️ de ' + rplNomeMes(hsMes) + ' perdem os números próprios e ficam iguais a «Todas as semanas». Continuar?')) return;
+  const NS = (hsDados().cfg[hsSec] || {}).necSem; if(NS) delete NS[hsMes]; hsMudou(); await hsGuardarClick(); }
 async function hsSemRepor(){ const D = hsDados(), NS = ((D.cfg[hsSec] || {}).necSem || {})[hsMes]; if(NS) delete NS[window._hsSem]; await rplGuardar(); hsDesenhar(); }
 // semanas do mês (de segunda a domingo), com o índice que o gerador usa
 function hsNecVer(cfg){ const at = window._hsSem, NS = ((hsDados().cfg[hsSec] || {}).necSem || {})[hsMes] || {}; return at != null && NS[at] ? hsNec4(NS[at]) : cfg.nec; }
@@ -25679,7 +25701,7 @@ function hsNecDia(sec, ym, i){ const NS = ((hsDados().cfg[sec] || {}).necSem || 
 function hsMeioIgual(sec, ym, i, c, q){ const k = RPL_COD[c], x = hsNecDia(sec, ym, i), nd = x[1] + x[3], cod = hsCodSec(sec); return !!k && nd >= 2 && q <= nd && ((k[0] > 8 && k[1] < 21) || Object.keys(cod).some(y => /^M/.test(y) && cod[y] === c)); }
 function hsSemanas(ym){ const n = rplDiasMes(ym), w1 = rplDiaSem(ym + '-01'), ini = 1 - w1, o = []; for(let s = 0, d0 = ini; d0 <= n; s++, d0 += 7) o.push({s, de: Math.max(1, d0), ate: Math.min(n, d0 + 6)}); return o; }
 async function hsNecRepor(){ const D = hsDados(); if(D.cfg[hsSec]) delete D.cfg[hsSec].nec; await rplGuardar(); hsDesenhar(); }
-async function hsCod(k, v){ const D = hsDados(); D.cfg[hsSec] = D.cfg[hsSec] || {}; D.cfg[hsSec].cod = Object.assign({}, D.cfg[hsSec].cod || {}, {[k]: v}); await rplGuardar(); hsDesenhar(); }
+function hsCod(k, v){ const D = hsDados(), C = D.cfg[hsSec] = D.cfg[hsSec] || {}; C.cod = Object.assign({}, C.cod || {}, {[k]: v}); C.codMao = Object.assign({}, C.codMao || {}, {[k]: true}); hsMudou(); }
 // gera um mês de uma secção (mantém férias/ausências; quem esteve ausente o mês inteiro continua ausente)
 function hsGerarMes(sec, ym){
   const ps = hsPessoas(sec), cfg = hsCfg(sec, ym), atual = hsHor(sec, ym), ant = hsHor(sec, rplSomaMes(ym, -1)) || {};
@@ -25737,7 +25759,7 @@ async function hsEditar(nm, i){
   document.body.appendChild(ov);
   ov.addEventListener('click', async e => { const b = e.target.closest('[data-hsc]'); if(!b && e.target !== ov) return; const c = b ? b.dataset.hsc : '__x'; ov.remove(); if(c === '__x') return;
     const D = hsDados(); D.hor[hsSec] = D.hor[hsSec] || {}; if(!D.hor[hsSec][hsMes]) D.hor[hsSec][hsMes] = JSON.parse(JSON.stringify(hor));
-    D.hor[hsSec][hsMes][nm][i] = c; await rplGuardar(); hsDesenhar(); });
+    D.hor[hsSec][hsMes][nm][i] = c; await hsGravar(); hsDesenhar(); if(hsErroG) alert('A alteração não ficou guardada na base de dados. Verifique a internet e toque em «Guardar».'); });
 }
 function hsExportar(){
   if(typeof XLSX === 'undefined') return alert('A biblioteca de Excel não carregou.');
