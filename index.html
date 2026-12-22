@@ -25367,11 +25367,19 @@ const HS_PLANO_SEC = {'Talho':{sim:['TALHO'], banco:'TALHO', livre:'AT'}, 'Peixa
 ['Charcut. Lactic. e Take-Away','Padaria'].forEach(s => HS_PLANO_SEC[s] = HS_PLANO_SEC['Pronto a Comer']);
 // bom dia às 7h45; reunião MC às 15h (na equipa única a reunião é a 6)
 const HS_FIXAS = {EQUIPA: {'1': 7.75, '6': 15}, _: {'1': 7.75, '2': 15}};
-// tarefas com hora marcada, por secção (quem abre): cada quarto de hora pode ter mais do que uma tarefa
+// tarefas com hora marcada, por secção. abre: o que faz quem abre, em cada quarto de hora (pode ter mais do que uma tarefa);
+// abre2: quando são 2 a abrir, dividem; at: horas só de atendimento; horas: tarefas de cada hora → quartos de hora (o resto da hora é atendimento)
 const HS_HORA = {TALHO: {
-  tarefas: [[6.5, ['6']], [6.75, ['16']], [7, ['16']], [7.25, ['16']], [7.5, ['17', 'RC']], [7.75, ['12', '1']], [8, ['AT']], [8.25, ['AT']], [8.5, ['AT']], [8.75, ['AT']]],
-  texto: [['6h30', 'Verificar higienização e montar balcão'], ['7h30', 'Picar carne picada, registar carne picada e precificação'], ['8h00', 'Atendimento']]}};
-HS_BANCO.TALHO.RC = 'Registar carne picada';
+  abre: [[6.5, '6'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '17 · 7 · 12 · 18'], [7.75, '1 · 3']],
+  abre2: [[[6.5, '6'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '17 · 7'], [7.75, '1 · 3']],
+          [[6.5, '16'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '12 · 18'], [7.75, '1']]],
+  inventario: [6.5, 6.75, 7],   // no dia de inventário, com 2 a abrir, o segundo faz a tarefa 5 antes de ajudar no balcão
+  at: [8, 10],
+  horas: {10: [['20', 1], ['21', 1], ['9', 1]], 12: [['19', 1]], 13: [['22', 3]], 14: [['22', 2], ['20', 1]], 15: [['11', 2]], 16: [['26', 1]], 17: [['21', 1], ['9', 1], ['20', 1]],
+    18: [['13', 3]], 19: [['23', 2], ['4', 1]], 20: [['4', 1]], 21: [['15', 2], ['10', 1], ['24', 1]]},
+  texto: [['6h30', '6 · 16 (até às 7h30)'], ['7h30', '17 · 7 · 12 · 18'], ['7h45', '1 · 3'], ['8h', 'AT'], ['10h', '20 · 21 · 9 · AT'], ['11h', 'AT'], ['12h', 'AT · 19'], ['13h', 'AT · 22'], ['14h', 'AT · 22 · 20'],
+    ['15h', '2 · 11 · AT'], ['16h', '26 · AT'], ['17h', '21 · 9 · AT · 20'], ['18h', '13 · AT'], ['19h', '23 · AT · 4'], ['20h', '4 · AT'], ['21h', '15 · 10 · 24']]}};
+HS_BANCO.TALHO['7'] = 'Fazer rastreabilidades (registar carne picada)';
 const HS_JANELA = {A:[0, 8], M:[8, 14], T:[14, 21], F:[21, 24], N:[21, 32]};
 // tarefas que faltavam no mapa: rotina de validades (todas as secções) e verificar o mapa dos artigos que saem à noite
 (function(){
@@ -25405,20 +25413,36 @@ function hsPlanoDia(sec, iso){
   let tar = [];
   P.sim.forEach(s => (HS_TAR[s] || []).forEach(t => { if(t.m[w] <= 0) return; if(t.mod === 'D' && temNoite) return; if(t.mod === 'N' && !temNoite) return; tar.push(t); }));
   const falta = [], FX = HS_FIXAS[P.banco] || HS_FIXAS._;
-  // com hora marcada: quem abre (o primeiro a entrar) faz a sequência; o que não tiver ninguém a essa hora segue as regras gerais
-  const HM = HS_HORA[P.banco], feitas = new Set();
-  if(HM){ const ab = pessoas.filter(p => !p.noite && p.k[0] <= 7).sort((a, b) => a.k[0] - b.k[0] || (b.k[1] - b.k[0]) - (a.k[1] - a.k[0]))[0];
-    if(ab) HM.tarefas.forEach(([h, ns]) => { if(meter(ab, h, ns.join(' · '))) ns.forEach(n => { if(FX[n] == null) feitas.add(n); }); }); }
-  tar = tar.filter(t => !feitas.has(t.n));
+  // com hora marcada: primeiro quem abre
+  const HM = HS_HORA[P.banco], feitas = new Set(), temTar = n => tar.some(t => t.n === n);
+  const poeHM = (p, t, v) => { if(meter(p, t, v)){ v.split(' · ').forEach(n => feitas.add(n)); return true; } return false; };
+  if(HM){ const ab = pessoas.filter(p => !p.noite && p.k[0] <= 7).sort((a, b) => a.k[0] - b.k[0] || (b.k[1] - b.k[0]) - (a.k[1] - a.k[0]));
+    if(ab.length > 1){ if(temTar('5')) HM.inventario.forEach(t => poeHM(ab[1], t, '5')); HM.abre2.forEach((L, i) => L.forEach(([t, v]) => poeHM(ab[i], t, v))); }
+    else if(ab.length) HM.abre.forEach(([t, v]) => poeHM(ab[0], t, v));
+    pessoas.filter(p => !p.noite).forEach(p => { for(let t = HM.at[0]; t < HM.at[1]; t += S) meter(p, t, 'AT'); }); }
   // fixas: todos os que estão nesse quarto de hora
   tar.filter(t => FX[t.n] != null).forEach(t => { const h = FX[t.n], q = Math.max(1, Math.round(t.m[w] / 15)); pessoas.filter(p => !p.noite).forEach(p => { for(let i = 0; i < q; i++) meter(p, h + i * S, t.n); }); });
+  // depois as tarefas de cada hora: uma pessoa faz as tarefas e as outras atendem; quem já começou uma tarefa continua-a
+  if(HM){ const carga = {}, quem = {}, ja = (L, p) => L.reduce((a, x) => a + (quem[x[0]] === p.nome ? x[1] : 0), 0), livresH = (p, h) => [0,1,2,3].map(i => h + i * S).filter(t => { const k = t.toFixed(2); return k in p.g && p.g[k] == null; });
+    Object.keys(HM.horas).map(Number).sort((a, b) => a - b).forEach(h => {
+      const L = HM.horas[h].filter(([n]) => temTar(n)), tot = L.reduce((a, x) => a + x[1], 0);
+      const cand = pessoas.filter(p => !p.noite && livresH(p, h).length);
+      cand.sort((a, b) => (livresH(b, h).length >= tot) - (livresH(a, h).length >= tot) || ja(L, b) - ja(L, a) || (carga[a.nome] || 0) - (carga[b.nome] || 0));
+      if(!cand.length) return;
+      // se não houver tempo para tudo, cada tarefa fica pelo menos escrita na hora (juntas no mesmo quarto de hora)
+      let cabe = cand.reduce((a, p) => a + livresH(p, h).length, 0); const q = L.map(x => x.slice()); while(q.reduce((a, x) => a + x[1], 0) > cabe && q.some(x => x[1] > 1)) q.sort((a, b) => b[1] - a[1])[0][1]--;
+      let fila = []; L.forEach(([n]) => { const x = q.find(y => y[0] === n); for(let i = 0; i < x[1]; i++) fila.push(n); });
+      while(fila.length > cabe){ const u = fila.pop(); fila[fila.length - 1] += ' · ' + u; }
+      cand.forEach(p => livresH(p, h).forEach(t => { if(!fila.length) return; const v = fila.shift(); if(poeHM(p, t, v)){ carga[p.nome] = (carga[p.nome] || 0) + 1; v.split(' · ').forEach(n => quem[n] = quem[n] || p.nome); } }));
+    });
+    tar = tar.filter(t => !feitas.has(t.n)); }
   const ordem = {N:0, A:1, M:2, T:3, F:4};
   tar = tar.filter(t => FX[t.n] == null).sort((a, b) => ordem[a.p] - ordem[b.p] || b.m[w] - a.m[w]);
-  const usados = {};
+  const usados = {}, livreHora = (p, t) => [0,1,2,3].filter(i => p.g[(Math.floor(t) + i * S).toFixed(2)] === null).length, sozinho = t => pessoas.filter(p => { const k = t.toFixed(2); return k in p.g && (p.g[k] == null || p.g[k] === 'AT'); }).length < 2;   // só um a atender a essa hora
   tar.forEach(t => {
     let q = Math.max(1, Math.round(t.m[w] / 15));
     const tenta = (j0, j1) => {
-      const cand = pessoas.filter(p => (t.p === 'N') === p.noite).map(p => ({p, liv: Object.keys(p.g).filter(k => +k >= j0 && +k < j1 && p.g[k] == null).map(Number).sort((a, b) => a - b)})).filter(x => x.liv.length);
+      const cand = pessoas.filter(p => (t.p === 'N') === p.noite).map(p => ({p, liv: Object.keys(p.g).filter(k => +k >= j0 && +k < j1 && p.g[k] == null).map(Number).sort((a, b) => (HM ? (sozinho(a) - sozinho(b)) || livreHora(p, b) - livreHora(p, a) : 0) || a - b)})).filter(x => x.liv.length);
       // quem tem mais tempo livre na janela; quem já fez esta tarefa fica com ela (não se mistura)
       cand.sort((a, b) => ((usados[t.n] === b.p.nome) - (usados[t.n] === a.p.nome)) || b.liv.length - a.liv.length);
       for(const x of cand){ for(const s of x.liv){ if(q <= 0) break; if(meter(x.p, s, t.n)){ q--; usados[t.n] = usados[t.n] || x.p.nome; } } if(q <= 0) break; }
@@ -25453,7 +25477,7 @@ function hsPlanoLegenda(R){
   const ks = Object.keys(R.banco).filter(k => usados.has(k)).sort((a, b) => (parseInt(a.replace(/\D/g,'')) || 999) - (parseInt(b.replace(/\D/g,'')) || 999) || a.localeCompare(b));
   return ks.map(k => `<b>${rplE(k)}</b> ${rplE(R.banco[k])}`).join(' &nbsp;·&nbsp; ');
 }
-function hsHoraTxt(sec){ const H = HS_HORA[(HS_PLANO_SEC[sec] || {}).banco]; return H ? '<b>Abertura:</b> ' + H.texto.map(([h, t]) => `<b>${h}</b> ${rplE(t)}`).join(' &nbsp;·&nbsp; ') : ''; }
+function hsHoraTxt(sec, sep){ const H = HS_HORA[(HS_PLANO_SEC[sec] || {}).banco]; return H ? H.texto.map(([h, t]) => `<b>${h}</b> ${rplE(t)}`).join(sep) : ''; }
 function hsPlanoHtml(sec){
   const P = HS_PLANO_SEC[sec]; if(!P) return '';
   if(!hsPlanoData || hsPlanoData.slice(0,7) !== hsMes){ hsPlanoData = hsMes === rplHoje().slice(0,7) ? rplHoje() : hsMes + '-01';
@@ -25464,7 +25488,7 @@ function hsPlanoHtml(sec){
   h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">📄 Dia em PDF (A4)</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em PDF (uma folha por dia)</button></div>`;
   h += hsPlanoTabela(R.dia, 'NOME') + (R.noite.rows.length ? '<div style="margin-top:8px;font-weight:700;">🌙 Noite</div>' + hsPlanoTabela(R.noite, 'NOME') : '');
   if(R.falta.length) h += `<div class="rpl-nota" style="color:var(--red);">Não couberam: ${rplE(R.falta.join(', '))}</div>`;
-  if(hsHoraTxt(sec)) h += `<div class="rpl-nota" style="margin-top:8px;color:var(--ink);">${hsHoraTxt(sec).replace(/ &nbsp;·&nbsp; |<\/b> (?=<b>6h30)/g, x => x.startsWith('</b>') ? '</b><br>' : '<br>')}</div>`;
+  if(HS_HORA[P.banco]) h += `<div style="margin-top:10px;font-size:13px;color:var(--ink);"><b>🕐 Plano da secção por hora</b><div style="columns:2;column-gap:14px;margin-top:4px;line-height:1.6;">${hsHoraTxt(sec, '<br>')}</div></div>`;
   h += `<div class="rpl-nota" style="margin-top:8px;">${hsPlanoLegenda(R)}</div><div class="rpl-nota">Tempos das tarefas do Simulador Único (meses regulares); bom dia às 7h45 e reunião MC às 15h; no resto do tempo: ${rplE(R.banco[P.livre] || P.livre)}.</div></div>`;
   return h;
 }
@@ -25488,7 +25512,7 @@ function hsPlanoA4Corpo(sec, iso){
   const tab = (L, titulo) => !L.rows.length ? '' : `<table><tr><th class="nm">${titulo}</th>${L.horas.map(h => `<th>${String(h % 24).padStart(2,'0')}H</th>`).join('')}</tr>${L.rows.map((r, i) => `<tr class="${i >= 8 ? 'cz' : ''}"><td class="nm"><b>${rplE(r.nome)}</b><br><small>${rplE(r.c)}</small></td>${r.cel.map(c => `<td>${c === 'P' ? '<i>pausa</i>' : rplE(c)}</td>`).join('')}</tr>`).join('')}</table>`;
   return `<section><div class="top">PLANO DE TRABALHO – DIURNO <span>${rplE(nm)} · ${rplE(RPL_DIAS[rplDiaSem(iso)])} ${rplE(d)} · Loja 747 Portuzelo</span></div>
   ${tab(R.dia, 'NOME')}${R.noite.rows.length ? '<div style="margin-top:6px;font-weight:800;">NOITE</div>' + tab(R.noite, 'NOME') : ''}
-  ${hsHoraTxt(sec) ? `<div style="margin-top:6px;font-size:11px;">${hsHoraTxt(sec)}</div>` : ''}<div class="leg">${hsPlanoLegenda(R).split(' &nbsp;·&nbsp; ').map(x => `<div>${x}</div>`).join('')}</div></section>`;
+  ${HS_HORA[P.banco] ? `<div style="margin-top:6px;font-size:11px;"><b>Por hora:</b> ${hsHoraTxt(sec, ' &nbsp;|&nbsp; ')}</div>` : ''}<div class="leg">${hsPlanoLegenda(R).split(' &nbsp;·&nbsp; ').map(x => `<div>${x}</div>`).join('')}</div></section>`;
 }
 function hsPlanoA4Abrir(titulo, corpo){
   const html = `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>${rplE(titulo)}</title><style>
