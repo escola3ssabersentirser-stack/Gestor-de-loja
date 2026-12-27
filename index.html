@@ -16681,7 +16681,7 @@ async function supFotoReduzir(f, L = 1280){
   cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
   return cv.toDataURL('image/jpeg', 0.72);
 }
-async function supFotosDia(dia){ try{ return await sb(`loja_relatorio_fotos?dia=eq.${dia}&select=id,acont_id,foto&order=criado_em.asc`) || []; }catch(e){ return []; } }
+async function supFotosDia(dia){ try{ return await sb(`loja_relatorio_fotos?dia=eq.${dia}&acont_id=not.like.aaf:*&select=id,acont_id,foto&order=criado_em.asc`) || []; }catch(e){ return []; } }
 async function supFotosEscolher(input){
   const fs = [...(input.files || [])]; input.value = ''; if(!fs.length) return;
   for(const f of fs){ try{ supFotosNovas.push(await supFotoReduzir(f)); }catch(e){} }
@@ -25110,9 +25110,154 @@ function rplExportar(ym){
   XLSX.writeFile(wb, 'Horarios ' + rplNomeMes(ym) + ' LS.xlsx');
 }
 
+// ---------- MANUAL AAF CIFRADO: os ficheiros do manual vão cifrados com a app; a chave só é dada a quem tem sessão da loja ----------
+let aafChaveP = null; const aafUrl = {};
+function aafChave(){ return aafChaveP || (aafChaveP = (async () => { const k = await rpc('loja_chave_manuais'); if(!k) throw new Error('sem acesso ao manual: entre de novo na app'); return crypto.subtle.importKey('raw', privDeB64(k), {name: 'AES-GCM'}, false, ['decrypt']); })().catch(e => { aafChaveP = null; throw e; })); }
+async function aafAbrir(caminho){ const k = await aafChave(), res = await fetch(caminho); if(!res.ok) throw new Error('ficheiro não encontrado'); const b = new Uint8Array(await res.arrayBuffer()); return crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, k, b.slice(12)); }
+function aafPagina(n){ return aafUrl[n] || (aafUrl[n] = aafAbrir(`manuais/aaf/p${n}.cif`).then(b => URL.createObjectURL(new Blob([b], {type: 'image/jpeg'}))).catch(e => { delete aafUrl[n]; throw e; })); }
+// ---------- RELATÓRIO DO DIA COM FOTOS: guião por secção (Manual AAF 2.0), foto de cada zona e certo/errado em cada ponto ----------
+// [id, ícone, zona, páginas do manual, [pontos a confirmar na foto]]
+const RDF_GUIAO = {
+  'Talho': ['🥩', [
+    ['t1', '🧊', 'Balcão', [668, 669, 686], ['Ordem do balcão certa: começa no suíno e acaba nas aves, no sentido do cliente', 'Sem tabuleiros vazios e com altura uniforme (cerca de 12 cm)', 'Portas acrílicas colocadas', 'Enchidos e especialidades no lugar do layout']],
+    ['t2', '🏷️', 'Preços, PLU e rastreabilidade', [677, 725], ['Rastreabilidade na frente do balcão e do lote que está exposto', 'Todos os artigos com preço', 'Langueta de PLU pela ordem do planograma e com as cores certas (verde vitela, amarelo vitelão, branco bovino AM, laranja Angus)']],
+    ['t3', '🛒', 'Livre-serviço e aranha', [690], ['Reposto e conforme o planograma', 'No máximo 3 caixas de altura, na horizontal', 'Ruturas tapadas com o artigo do lado e etiqueta «temporariamente indisponível»', 'Validades certas, com a mais curta à frente (FEFO)']],
+    ['t4', '🗄️', 'Móvel de apoio', [719], ['Luvas, rolos, sacos do lixo e sacos de atendimento no lugar', 'Cuvetes e material de especialidades no lugar', 'Locais identificados e sem objetos a mais (5S)']],
+    ['t5', '🧹', 'Armário de limpeza', [723], ['Dividido em 4 zonas: vassouras e detergentes, administrativo, precificação e EPI', 'Zonas identificadas', 'Limpo e arrumado']],
+    ['t6', '🚿', 'Zona de lavagens', [721, 722], ['Luvas, acessórios e detergentes no lugar', 'Separadores e tabuleiros no escorredor', 'Máquina de pressão arrumada no seu local']],
+    ['t7', '❄️', 'Câmara', [713], ['Caixas em prateleiras, separadas por família (aves, suíno, bovino)', 'Rótulos virados para a frente e FEFO respeitado', 'Peças penduradas com o rótulo de origem no mesmo gancho', 'Sem caixas de produto diretamente no chão']]]],
+  'Peixaria': ['🐟', [
+    ['p1', '🧊', 'Bancada', [411, 417, 418], ['Peixe pela ordem do planograma, no sentido do cliente', 'Peixe inclinado a 45 graus, com a barriga em contacto com o gelo', 'Uma fiada por artigo (no máximo 3 artigos por fiada)', 'Gelo suficiente e bem nivelado']],
+    ['p2', '🔪', 'Postas, especialidades e marisco', [414, 416], ['Camarão numa só camada', 'Postas sobrepostas cerca de 1/3 e sem palitos', 'Plástico por baixo das postas e das especialidades']],
+    ['p3', '🟦', 'Caixas azuis (se a loja as usar)', [499, 501], ['Caixas com gelo e sem peixe a mais', 'Quantidade mínima por caixa conforme o tamanho do peixe', 'No máximo 3 espécies por caixa']],
+    ['p4', '🏷️', 'Preços e rastreabilidade', [430], ['Preço no início de cada artigo', 'Rastreabilidade atualizada (espécie, zona de captura, método)']],
+    ['p5', '🛒', 'Livre-serviço, bacalhau e congelados', [445, 447], ['Reposto e conforme o planograma', 'Rastreabilidade do bacalhau atualizada e virada para o cliente', 'Validades certas, com a mais curta à frente (FEFO)']],
+    ['p6', '🗄️', 'Armário de apoio e comunicação', [478, 479], ['Pasta com o registo de temperaturas (Impresso 009) no armário', 'Listagem de PLU colocada', 'Folha de preparação do dia seguinte colocada', 'Arrumado e identificado (5S)']],
+    ['p7', '❄️', 'Câmara', [471, 472], ['Estantes por tipo: aquicultura e especialidades, peixe selvagem, camarão e bivalves', 'Caixas com gelo e FEFO respeitado', 'Limpa e arrumada, sem caixas de produto diretamente no chão']]]],
+  'Pronto a Comer': ['🍽️', [
+    ['m1', '🥐', 'Balcão de café e bolos', [739, 754], ['Exposição conforme o planograma e sem falhas', 'Preços à esquerda do artigo (vista do cliente)', 'Pinças na cesta do cliente']],
+    ['m2', '🍗', 'Chapa quente e banho-maria', [812, 755], ['Quantidades mínimas da hora na chapa quente', 'Preços à direita do artigo (vista do cliente)', 'Pratos do mais caro para o mais barato, no sentido do cliente']],
+    ['m3', '🛒', 'Livre-serviço', [882], ['Cheio e conforme o planograma', 'Ruturas sem stock tapadas com o artigo do lado e etiqueta', 'Validades certas, com a mais curta à frente (FEFO)']],
+    ['m4', '🍽️', 'Armário da loiça', [878], ['Copos, taças, pratos, talheres e utensílios nas prateleiras certas', 'Prateleiras identificadas', 'Limpo e arrumado']],
+    ['m5', '🗄️', 'Armário dos tabuleiros', [879], ['Tabuleiros separados por tamanho', 'Prateleiras identificadas', 'Limpo e arrumado']],
+    ['m6', '🥪', 'Móvel de apoio às sandes', [880], ['Rolos, luvas, economato e utensílios em cima', 'Embalagens e matéria-prima em baixo', 'Economato completo e sem excessos']],
+    ['m7', '🚿', 'Zona de lavagens e armário de limpeza', [874, 875, 876], ['Loiça suja só na zona marcada', 'Detergentes no lugar', 'Armário arrumado: vassouras, EPI, detergentes, escovas e pastilhas dos fornos']],
+    ['m8', '❄️', 'Câmaras e arcas', [863, 866, 870, 871], ['Produtos arrumados por família e pelo layout', 'Etiquetas das caixas visíveis e FEFO respeitado', 'Produto aberto com data de abertura e validade', 'Produto a descongelar no frio']]]],
+  'Charcutaria': ['🧀', [
+    ['c1', '🧊', 'Balcão de atendimento', [107, 108], ['Lácteos e cárneos separados', 'Enchidos expostos em escada', 'Queijo fresco e requeijão em tabuleiros limpos, sem água', 'Todos os artigos com preço']],
+    ['c2', '🧀', 'Balcão aberto de queijos', [131, 130], ['Conforme o planograma e com altura mínima de 2', 'Sem passar o limite de frio', 'Sem bolores, fendas, manchas ou massa exposta']],
+    ['c3', '🗄️', 'Retro balcão e bancada refrigerada', [142, 146], ['Portas identificadas com o que está dentro', 'Só peças abertas, com data e hora de abertura', 'Fiambres de porco, de aves, mortadela e enchidos separados', 'Tabela de validades secundárias no interior da porta']],
+    ['c4', '❄️', 'Estante da câmara', [141], ['Produtos nas prateleiras do layout', 'Produtos na caixa de origem', 'Limpa e arrumada']]]],
+  'Padaria': ['🥖', [
+    ['d1', '🛒', 'Móvel do pão e mesas', [306, 320], ['Cheio e conforme o planograma', 'Etiquetas certas em todas as gavetas', 'Não sortido no lugar definido']],
+    ['d2', '🛍️', 'Sacos e luvas do cliente', [291], ['Sacos e luvas repostos', 'Sem sacos no chão']],
+    ['d3', '🗄️', 'Móvel de apoio', [322], ['Rolos, luvas, saquetas e caixas no lugar', 'Açúcar, chocolate e brilho no lugar e com data de abertura', 'Economato acima de 50% e sem excessos']],
+    ['d4', '📄', 'Comunicação', [330, 331], ['Matriz de cozedura junto ao forno', 'Folhas de arrefecimento, sortido de fecho e descongelação nas costas do móvel']],
+    ['d5', '❄️', 'Câmara de congelados', [302, 303, 304], ['Pastelaria de cozer separada da de descongelar', 'Pão arrumado por programa', 'FEFO respeitado e circulação livre']]]],
+  'Fruta e Vegetais': ['🍎', [
+    ['f1', '🍎', 'Bancas', [], ['Planograma cumprido', 'Caixas acima de metade, na caixa de transporte', 'Triagem feita: sem produto estragado', 'Preços certos e rastreabilidade na caixa de origem']],
+    ['f2', '🥗', '4.ª gama, fatiados e cubos', [], ['Etiquetados e conforme o planograma', 'Validades certas, com a mais curta à frente (FEFO)']],
+    ['f3', '⚖️', 'Balanças e máquina de sumo', [], ['Balanças limpas, no lugar e sem etiquetas coladas', 'Máquina de sumo higienizada']],
+    ['f4', '🗄️', 'Armários', [45], ['Arrumados e identificados (5S)', 'Plano de higienização atualizado']],
+    ['f5', '❄️', 'Câmara', [], ['Centro da câmara livre', 'Separada por família: legumes, fruta e BCA', 'Só a mesma referência sobreposta e FEFO respeitado', 'Zona de vasilhame definida e cumprida']]]],
+  'Livre Serviço': ['🥫', [
+    ['l1', '🛒', 'Lineares e murais', [93], ['Planograma cumprido e etiquetas no lugar', 'Ruturas tratadas com a etiqueta «temporariamente indisponível»', 'Validades certas, com a mais curta à frente (FEFO)']],
+    ['l2', '📦', 'Armazém', [], ['Arrumado por categoria e identificado', 'Sortido separado do não sortido', 'Rótulos virados para a frente', 'Paletes no local definido, sem tapar a passagem']],
+    ['l3', '❄️', 'Câmaras de frio e de congelados', [], ['Centro da câmara livre', 'Estantes identificadas e por categoria', 'Cada artigo num único lugar e FEFO respeitado']]]],
+  'Frente de Loja': ['🧾', [
+    ['x1', '🗄️', 'Móvel de apoio às caixas automáticas', [250], ['Cartões, agrafador, chave do tablet e destacador em cima', 'Material de limpeza e sacos no lugar', 'Rolos e tablet no lugar', 'Limpo e sem objetos a mais']],
+    ['x2', '🧾', 'Caixas', [252], ['Tapetes e balcões limpos', 'Lista de extensões junto ao telefone', 'Artigos perdidos arrumados']]]]
+};
+let rdfData = null, rdfSec = null, rdfAberta = null, rdfFotos = [], rdfOcupado = '';
+const rdfZonas = sec => RDF_GUIAO[sec][1], rdfChave = id => 'aaf:' + id;
+function rdfEstado(x, pts){ if(!x) return 'falta'; if(x.na) return 'na'; const c = x.c || {}; if(Object.values(c).some(v => v === 0)) return 'mal'; return pts.every((_, i) => c[i] === 1) ? 'ok' : 'falta'; }
+const RDF_EST = {ok: ['✅ Certo', '#2E7D46'], mal: ['❌ Errado', '#B4231A'], na: ['Não se aplica', '#6B7785'], falta: ['Por ver', '#9A6A00']};
+function rdfResumo(D, sec){ const r = {ok: 0, mal: 0, na: 0, falta: 0}; rdfZonas(sec).forEach(([id, , , , pts]) => r[rdfEstado(D[id], pts)]++); return r; }
+async function rdfAbrirEcra(){ manVistaRel = true; rdfData = rdfData || supHoje(); await rdfDesenhar(); }
+async function rdfDia(d){ const x = new Date(rdfData + 'T12:00:00'); x.setDate(x.getDate() + d); const n = impISO(x); if(n > supHoje()) return; rdfData = n; rdfAberta = null; await rdfDesenhar(); }
+async function rdfEntrar(sec){ rdfSec = sec; rdfAberta = null; await rdfDesenhar(); window.scrollTo(0, 0); }
+async function rdfLerFotos(sec){ return await sb(`loja_relatorio_fotos?dia=eq.${rdfData}&acont_id=in.(${rdfZonas(sec).map(z => encodeURIComponent('"' + rdfChave(z[0]) + '"')).join(',')})&select=id,acont_id,foto&order=criado_em.asc`) || []; }
+async function rdfDesenhar(){
+  const el = document.getElementById('man-content'); if(!el) return;
+  let row; try{ row = (await sb(`loja_supervisao?tipo=eq.fotos_aaf&chave=eq.${rdfData}&select=*`) || [])[0]; }catch(e){ el.innerHTML = '<div class="card" style="color:#B4231A;">⚠️ Não consegui ler o relatório deste dia. Verifique a internet e tente de novo. <button class="econ-btn" onclick="rdfDesenhar()">Tentar de novo</button></div>'; return; }
+  const D = (row && row.dados) || {}, dia = new Date(rdfData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'});
+  let h = `<button type="button" class="econ-btn" style="margin:0 0 8px;" onclick="${rdfSec ? 'rdfEntrar(null)' : 'manVistaRel=false;manDesenhar()'}">‹ ${rdfSec ? 'Todas as secções' : 'Manuais'}</button>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><button class="econ-btn" style="margin:0;" onclick="rdfDia(-1)" aria-label="Dia anterior">‹</button><div style="text-align:center;"><b style="font-size:15px;">📷 Relatório do dia</b><div style="font-size:12.5px;color:var(--ink-soft);">${dia}</div></div><button class="econ-btn" style="margin:0;" onclick="rdfDia(1)" ${rdfData >= supHoje() ? 'disabled' : ''} aria-label="Dia seguinte">›</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;"><button type="button" class="econ-btn" style="margin:0;background:#12506B;color:#fff;" onclick="rdfPDF(this)">📄 PDF ${rdfSec ? 'da secção' : 'do dia'}</button><button type="button" class="econ-btn" style="margin:0;" onclick="rdfWhats()">💬 WhatsApp</button></div></div>`;
+  if(!rdfSec){
+    h += `<div class="section-title">Escolha a secção</div>` + Object.keys(RDF_GUIAO).map(sec => { const r = rdfResumo(D, sec), t = rdfZonas(sec).length, f = t - r.falta;
+      return `<button type="button" class="card" onclick="rdfEntrar('${sec}')" style="width:100%;text-align:left;display:flex;align-items:center;gap:12px;margin-bottom:8px;cursor:pointer;font-family:inherit;border-left:5px solid ${r.mal ? '#B4231A' : f === t ? '#2E7D46' : '#D5DDE3'};"><span style="font-size:24px;">${RDF_GUIAO[sec][0]}</span><span style="flex:1;min-width:0;"><b style="font-size:15px;color:var(--ink);">${sec}</b><span style="display:block;font-size:12.5px;color:var(--ink-soft);">${f ? `${f} de ${t} zonas vistas` : `${t} zonas por ver`}${r.mal ? ` · <b style="color:#B4231A;">${r.mal} com erros</b>` : ''}</span></span><span style="color:var(--ink-soft);">›</span></button>`; }).join('');
+    el.innerHTML = h; return; }
+  let erroF = ''; try{ rdfFotos = await rdfLerFotos(rdfSec); }catch(e){ rdfFotos = []; erroF = '<div class="card" style="color:#B4231A;font-size:13px;">⚠️ Não consegui carregar as fotos deste dia.</div>'; }
+  h += `<div class="section-title">${RDF_GUIAO[rdfSec][0]} ${rdfSec}</div>` + erroF;
+  rdfZonas(rdfSec).forEach(([id, ic, zona, pags, pts]) => { const x = D[id] || {}, est = rdfEstado(D[id], pts), F = rdfFotos.filter(f => f.acont_id === rdfChave(id)), ab = rdfAberta === id;
+    h += `<div class="card" id="rdf-${id}" style="margin-bottom:10px;border-left:5px solid ${est === 'falta' ? '#D5DDE3' : RDF_EST[est][1]};"><div onclick="rdfAberta=${ab ? 'null' : `'${id}'`};rdfDesenhar()" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><span style="font-size:20px;">${ic}</span><b style="flex:1;font-size:15px;">${zona}</b><b style="font-size:12.5px;color:${RDF_EST[est][1]};white-space:nowrap;">${RDF_EST[est][0]}</b><span style="color:var(--ink-soft);">${ab ? '▴' : '▾'}</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:${F.length || ab ? 10 : 0}px;">${F.map(f => `<span style="position:relative;"><img src="${f.foto}" onclick="supFotoVer(this.src)" alt="Foto: ${zona}" style="width:${ab ? 130 : 64}px;height:${ab ? 130 : 64}px;object-fit:cover;border-radius:10px;cursor:pointer;">${ab ? `<button type="button" aria-label="Apagar foto" onclick="rdfFotoApagar('${rpEsc(f.id)}')" style="position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:28px;height:28px;background:#B4231A;color:#fff;font-size:13px;cursor:pointer;">✕</button>` : ''}</span>`).join('')}</div>`;
+    if(ab){
+      h += `<label class="btn-primary" style="display:block;text-align:center;margin:10px 0 0;padding:12px;cursor:pointer;background:#12506B;">${rdfOcupado === id ? 'A guardar a foto…' : F.length ? '📷 Tirar outra foto' : '📷 Tirar foto'}<input type="file" accept="image/*" capture="environment" class="hidden" onchange="rdfFoto('${id}', this)"></label>
+        <label style="display:block;text-align:center;font-size:12.5px;color:var(--navy);text-decoration:underline;padding:8px;cursor:pointer;">ou escolher da galeria<input type="file" accept="image/*" multiple class="hidden" onchange="rdfFoto('${id}', this)"></label>
+        ${pags.length ? `<div style="font-size:12.5px;font-weight:800;margin:4px 0 6px;">Como deve estar (Manual AAF) · toque para ampliar</div><div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;">${pags.map(n => `<img data-aaf="${n}" alt="Manual AAF, página ${n}" onclick="if(this.src)supFotoVer(this.src)" style="height:210px;min-width:140px;border-radius:10px;border:1px solid var(--line);background:#F1F4F6;cursor:pointer;">`).join('')}</div>` : ''}
+        <div style="font-size:12.5px;font-weight:800;margin:10px 0 2px;">Compare a foto e marque cada ponto</div>
+        ${pts.map((p, i) => { const v = (x.c || {})[i], b = (val, t, cor, nome) => `<button type="button" aria-label="${nome}" aria-pressed="${v === val}" onclick="rdfPonto('${id}', ${i}, ${val})" style="flex:none;width:44px;height:44px;border-radius:12px;border:2px solid ${v === val ? cor : '#D5DDE3'};background:${v === val ? cor : '#fff'};color:${v === val ? '#fff' : cor};font-size:18px;font-weight:800;cursor:pointer;">${t}</button>`; return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);"><span style="flex:1;font-size:13.5px;line-height:1.35;">${p}</span>${b(1, '✓', '#2E7D46', 'Certo')}${b(0, '✕', '#B4231A', 'Errado')}</div>`; }).join('')}
+        <textarea id="rdf-obs-${id}" rows="2" placeholder="O que corrigir? (opcional)" onchange="rdfObs('${id}', this.value)" style="width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;">${rpEsc(x.obs || '')}</textarea>
+        <div style="display:flex;gap:6px;margin-top:8px;"><button type="button" class="econ-btn" style="margin:0;flex:1;" onclick="rdfTudoCerto('${id}')">✅ Tudo certo</button><button type="button" class="econ-btn" style="margin:0;flex:1;" onclick="rdfNA('${id}')">${x.na ? 'Volta a aplicar-se' : 'Não se aplica'}</button></div>`;
+    } else { const mal = pts.filter((_, i) => (x.c || {})[i] === 0); if(mal.length && !x.na) h += `<div style="font-size:12.5px;color:#B4231A;margin-top:8px;line-height:1.45;">${mal.map(p => '✕ ' + p).join('<br>')}</div>`; if(x.obs) h += `<div style="font-size:12.5px;color:#8A5A00;margin-top:4px;">📝 ${rpEsc(x.obs)}</div>`; }
+    h += '</div>'; });
+  el.innerHTML = h;
+  el.querySelectorAll('img[data-aaf]').forEach(im => aafPagina(im.dataset.aaf).then(u => { im.src = u; }).catch(e => { im.alt = 'Não consegui abrir a página do manual'; console.error('manual', e); }));
+}
+// lê sempre a versão mais recente antes de gravar, uma gravação de cada vez, para não perder toques seguidos
+let rdfFila = Promise.resolve();
+function rdfGravar(id, muda){ const dia = rdfData; return rdfFila = rdfFila.catch(() => {}).then(async () => {
+  try{ const row = (await sb(`loja_supervisao?tipo=eq.fotos_aaf&chave=eq.${dia}&select=*`) || [])[0] || {tipo: 'fotos_aaf', chave: dia, dados: {}};
+    const D = row.dados || {}, x = D[id] = Object.assign({c: {}}, D[id]); x.c = Object.assign({}, x.c); muda(x); x.nome = currentUser ? currentUser.name : ''; x.hora = new Date().toTimeString().slice(0, 5); row.dados = D; row.responsavel = x.nome; await supGravar(row);
+  }catch(e){ console.error('relatório com fotos', e); alert('Não consegui guardar. Tente de novo.'); }
+  const y = window.scrollY; await rdfDesenhar(); window.scrollTo(0, y); }); }
+function rdfPonto(id, i, v){ return rdfGravar(id, x => { delete x.na; if(x.c[i] === v) delete x.c[i]; else x.c[i] = v; }); }
+function rdfTudoCerto(id){ const z = rdfZonas(rdfSec).find(q => q[0] === id); return rdfGravar(id, x => { delete x.na; z[4].forEach((_, i) => { x.c[i] = 1; }); }); }
+function rdfNA(id){ return rdfGravar(id, x => { if(x.na) delete x.na; else x.na = true; }); }
+function rdfObs(id, t){ return rdfGravar(id, x => { x.obs = t.trim(); }); }
+async function rdfFoto(id, input){
+  const fs = [...(input.files || [])]; input.value = ''; if(!fs.length) return; const dia = rdfData; rdfOcupado = id; const lab = input.parentElement; if(lab.firstChild) lab.firstChild.textContent = 'A guardar a foto…';
+  try{ for(let i = 0; i < fs.length; i++){ const foto = await supFotoReduzir(fs[i], 1100); await sb('loja_relatorio_fotos', {method: 'POST', prefer: 'return=minimal', body: JSON.stringify({id: rdfChave(id) + '-' + Date.now().toString(36) + i, dia, acont_id: rdfChave(id), foto})}); } }
+  catch(e){ console.error('foto', e); alert('Não consegui guardar a foto. Tente de novo.'); }
+  rdfOcupado = ''; const y = window.scrollY; await rdfDesenhar(); window.scrollTo(0, y); }
+async function rdfFotoApagar(id){ if(!confirm('Apagar esta foto?')) return; try{ await sb(`loja_relatorio_fotos?id=eq.${encodeURIComponent(id)}`, {method: 'DELETE', prefer: 'return=minimal'}); }catch(e){ return alert('Não consegui apagar.'); } rdfDesenhar(); }
+async function rdfDados(){ await rdfFila.catch(() => {}); const row = (await sb(`loja_supervisao?tipo=eq.fotos_aaf&chave=eq.${rdfData}&select=*`) || [])[0]; return (row && row.dados) || {}; }
+const rdfDiaTxt = () => new Date(rdfData + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'});
+async function rdfWhats(){
+  let D; try{ D = await rdfDados(); }catch(e){ return alert('Não consegui ler o relatório.'); }
+  let t = `*Relatório do dia — ${rdfDiaTxt()}*\nLoja 747 Portuzelo`, n = 0;
+  (rdfSec ? [rdfSec] : Object.keys(RDF_GUIAO)).forEach(sec => { const r = rdfResumo(D, sec), vis = r.ok + r.mal; if(!vis) return; n++; t += `\n\n*${sec}* — ${r.ok} certo${r.ok === 1 ? '' : 's'}, ${r.mal} com erros${r.falta ? `, ${r.falta} por ver` : ''}`;
+    rdfZonas(sec).forEach(([id, , zona, , pts]) => { const x = D[id]; if(rdfEstado(x, pts) !== 'mal') return; t += `\n❌ ${zona}: ` + pts.filter((_, i) => (x.c || {})[i] === 0).join('; ') + (x.obs ? `\n   Corrigir: ${x.obs}` : ''); }); });
+  if(!n) return alert('Ainda não há zonas marcadas neste dia.'); lemWhats('', t); }
+async function rdfPDF(btn){
+  const t0 = btn && btn.textContent; if(btn){ btn.disabled = true; btn.textContent = 'A criar o PDF…'; }
+  try{ const D = await rdfDados(), secs = rdfSec ? [rdfSec] : Object.keys(RDF_GUIAO);
+    await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
+    const doc = new window.jspdf.jsPDF({unit: 'mm', format: 'a4'}), W = 210, M = 14, larg = W - 2 * M; let y = 0, n = 0;
+    const cab = () => { doc.setFillColor(18, 80, 107); doc.rect(0, 0, W, 22, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(pdfLimpo('Relatório do dia - ' + rdfDiaTxt()), M, 10); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(pdfLimpo('Loja 747 - Portuzelo' + (rdfSec ? ' - ' + rdfSec : '')), M, 16.5); y = 31; };
+    const espaco = h => { if(y + h > 284){ doc.addPage(); cab(); } };
+    const texto = (t, b, cor, tam) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(tam || 10.5); doc.setTextColor(...(cor || [30, 30, 30])); doc.splitTextToSize(pdfLimpo(t) || ' ', larg).forEach(l => { espaco(5.4); doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(tam || 10.5); doc.setTextColor(...(cor || [30, 30, 30])); doc.text(l, M, y); y += 5.4; }); };
+    const V = [46, 125, 70], E = [180, 35, 26], CZ = [107, 119, 133];
+    cab();
+    for(const sec of secs){ const F = await rdfLerFotos(sec), Z = rdfZonas(sec).filter(z => D[z[0]] && (rdfEstado(D[z[0]], z[4]) !== 'falta' || Object.keys(D[z[0]].c || {}).length || D[z[0]].obs) || F.some(f => f.acont_id === rdfChave(z[0]))); if(!Z.length) continue; n++;
+      const r = rdfResumo(D, sec); espaco(70); texto(`${sec} - ${r.ok} certo${r.ok === 1 ? '' : 's'}, ${r.mal} com erros, ${r.falta} por ver`, true, [18, 80, 107], 13); doc.setDrawColor(200, 214, 222); doc.line(M, y - 2, W - M, y - 2); y += 4;
+      for(const [id, , zona, , pts] of Z){ const x = D[id] || {}, est = rdfEstado(D[id], pts), fz = F.filter(f => f.acont_id === rdfChave(id));
+        const im = []; for(const f of fz){ const i = await new Promise(ok => { const q = new Image(); q.onload = () => ok(q); q.onerror = () => ok(null); q.src = f.foto; }); if(i) im.push([f.foto, i.naturalWidth, i.naturalHeight]); }
+        espaco(14 + (im.length ? 62 : 0)); texto(`${zona}: ${({ok: 'CERTO', mal: 'ERRADO', na: 'Não se aplica', falta: 'Por acabar'})[est]}`, true, est === 'ok' ? V : est === 'mal' ? E : CZ, 11.5);
+        if(im.length){ let px = M, alt = 58; for(const [src, w, hh] of im){ let ww = alt * w / hh, h2 = alt; if(ww > 88){ ww = 88; h2 = ww * hh / w; } if(px + ww > W - M){ px = M; y += alt + 3; espaco(alt + 3); } doc.addImage(src, 'JPEG', px, y - 2, ww, h2); px += ww + 3; } y += alt + 4; }
+        if(!x.na) pts.forEach((p, i) => { const v = (x.c || {})[i]; texto(`${v === 1 ? 'Certo' : v === 0 ? 'Errado' : 'Por ver'} - ${p}`, v === 0, v === 0 ? E : v === 1 ? [30, 30, 30] : CZ, 10); });
+        if(x.obs) texto('Corrigir: ' + x.obs, true, [138, 90, 0], 10); if(x.nome) texto(`Visto por ${x.nome}${x.hora ? ' às ' + x.hora : ''}`, false, CZ, 9); y += 4; }
+      y += 3; }
+    if(!n){ alert('Ainda não há fotos nem zonas marcadas neste dia.'); return; }
+    const np = doc.getNumberOfPages(); for(let i = 1; i <= np; i++){ doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(140, 140, 140); doc.text(`Página ${i} de ${np}`, W - M, 292, {align: 'right'}); }
+    await partilharOuDescarregarFicheiro(doc.output('blob'), `Relatorio_fotos_${rdfData}${rdfSec ? '_' + rdfSec.replace(/[^A-Za-z]+/g, '_') : ''}.pdf`, 'Relatório do dia');
+  }catch(e){ console.error('pdf', e); alert('Não consegui criar o PDF: ' + (e && e.message || e)); } finally{ if(btn){ btn.disabled = false; btn.textContent = t0; } } }
+
 // ---------- MANUAIS (instruções de trabalho por secção) ----------
 const MAN_SECOES = ['Geral','Livre Serviço','Frutas/Vegetais','Talho','Peixaria','Pronto a Comer','Charcutaria','Padaria','Frente de Loja','Direcção Loja','HACCP','SHT','RH'];
-let manLista = [], manSec = null, manBusca = '';
+let manLista = [], manSec = null, manBusca = '', manVistaRel = false;
 async function renderManuais(){
   const el = document.getElementById('man-content'); el.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
   try{ manLista = await sb('loja_manuais?select=id,secao,titulo,caminho,nome_ficheiro,tipo_ficheiro,carregado_por,criado_em,resumo&order=secao,titulo') || []; }catch(e){ manLista = []; }
@@ -25122,7 +25267,8 @@ function manDesenhar(){
   const el = document.getElementById('man-content'); if(!el) return;
   const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const secs = [...new Set(MAN_SECOES.concat(manLista.map(m => m.secao)))];
-  let h = `<div class="card"><b>📥 Juntar manual / instrução de trabalho</b><div class="rpl-form" style="margin-top:8px;"><label>Secção<select id="man-sec">${secs.map(s => `<option${s === manSec ? ' selected' : ''}>${e(s)}</option>`).join('')}</select></label><label>Título<input id="man-tit" placeholder="ex.: Instrução de trabalho – Montar balcão"></label><label>Ficheiro(s)<input id="man-fich" type="file" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,image/*"></label></div>
+  if(manVistaRel) return rdfDesenhar();
+  let h = `<button type="button" class="btn-primary" onclick="rdfAbrirEcra()" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 10px;padding:14px;background:#12506B;"><span style="font-size:26px;">📷</span><span><b style="font-size:16px;">Relatório do dia com fotos</b><small style="display:block;font-weight:500;opacity:.9;">Guião por secção: balcão, armários e câmaras, certo ou errado</small></span></button><div class="card"><b>📥 Juntar manual / instrução de trabalho</b><div class="rpl-form" style="margin-top:8px;"><label>Secção<select id="man-sec">${secs.map(s => `<option${s === manSec ? ' selected' : ''}>${e(s)}</option>`).join('')}</select></label><label>Título<input id="man-tit" placeholder="ex.: Instrução de trabalho – Montar balcão"></label><label>Ficheiro(s)<input id="man-fich" type="file" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,image/*"></label></div>
     <div class="rpl-botoes"><button class="rpl-btn" onclick="manGuardar()">Guardar</button></div><div class="rpl-nota" id="man-est">Pode escolher vários ficheiros: sem título, cada um fica com o nome do ficheiro.</div></div>`;
   h += `<div class="card"><input id="man-busca" placeholder="🔎 Procurar nos manuais (regra, procedimento, palavra…)" value="${e(manBusca)}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #D5DDD2;" onkeydown="if(event.key==='Enter'){manBusca=this.value;manProcurar();}"><div id="man-res"></div></div>`;
   h += '<div class="rpl-cards">' + secs.map(s => { const n = manLista.filter(m => m.secao === s).length; return `<button class="rpl-cardbtn" style="${s === manSec ? 'border-color:#12506B;background:#E6F0F4;' : ''}" onclick="manSec=${s === manSec ? 'null' : `'${e(s)}'`};manDesenhar()"><span class="ic">📘</span><span>${e(s)}<small style="display:block;font-size:11px;opacity:.7;">${n} documento${n === 1 ? '' : 's'}</small></span></button>`; }).join('') + '</div>';
@@ -25154,13 +25300,14 @@ async function manAbrir(id){
   const janela = window.open('', '_blank');
   try{ const x = manLista.find(r => r.id === id);
     if(String(x.caminho).startsWith('repo:')){ const u = x.caminho.slice(5); if(janela) janela.location.href = u; else window.location.href = u; return; }   // documento guardado com a app
+    if(String(x.caminho).startsWith('cif:')){ const u = URL.createObjectURL(new Blob([await aafAbrir(x.caminho.slice(4))], {type: 'application/pdf'})); if(janela) janela.location.href = u; else window.location.href = u; return; }   // manual cifrado
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${x.caminho}`, {headers:{...cabecalhosBase()}}); if(!res.ok) throw 0; const url = URL.createObjectURL(await res.blob()); if(janela) janela.location.href = url; else window.location.href = url; }
   catch(e){ if(janela) janela.close(); alert('Não consegui abrir o documento.'); }
 }
 async function manApagar(id){
   if(!confirm('Apagar este documento?')) return;
   const x = manLista.find(r => r.id === id);
-  try{ await sb(`loja_manuais?id=eq.${id}`, {method:'DELETE'}); if(x && x.caminho) await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${x.caminho}`, {method:'DELETE', headers:{...cabecalhosBase()}}); }catch(e){ alert('Não consegui apagar.'); }
+  try{ await sb(`loja_manuais?id=eq.${id}`, {method:'DELETE'}); if(x && x.caminho && !/^(repo|cif):/.test(x.caminho)) await fetch(`${SUPABASE_URL}/storage/v1/object/${REL_BUCKET}/${x.caminho}`, {method:'DELETE', headers:{...cabecalhosBase()}}); }catch(e){ alert('Não consegui apagar.'); }
   renderManuais();
 }
 // procura no texto dos manuais e mostra o excerto
@@ -25169,7 +25316,10 @@ async function manProcurar(){
   el.innerHTML = '<div class="rpl-nota">A procurar…</div>';
   let L = []; try{ L = await sb(`loja_manuais?select=id,secao,titulo,caminho,texto&texto=ilike.*${encodeURIComponent(q)}*&limit=30`) || []; }catch(e){}
   const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  el.innerHTML = L.length ? L.map(m => { const t = m.texto || '', i = t.toLowerCase().indexOf(q.toLowerCase()); const ex = t.slice(Math.max(0, i - 160), i + 260).replace(/\s+/g, ' '); return `<div style="padding:8px 0;border-bottom:1px solid #EEE;"><b>${e(m.secao)} · ${e(m.titulo)}</b><div style="font-size:13px;margin:4px 0;">…${e(ex)}…</div><button class="rpl-btn sec" style="margin:0;" onclick="manAbrir(${m.id})">Abrir documento</button></div>`; }).join('') : '<div class="rpl-nota">Nada encontrado.</div>';
+  const AAF = [[1, 100, 'Manual AAF – Geral'], [101, 146, 'Manual AAF – Charcutaria'], [147, 252, 'Manual AAF – Frente de Loja'], [253, 398, 'Manual AAF – Padaria'], [399, 662, 'Manual AAF – Peixaria'], [663, 727, 'Manual AAF – Talho'], [728, 907, 'Manual AAF – Pronto a Comer'], [908, 935, 'Manual AAF – Economato'], [936, 1015, 'Manual AAF – Reuniões de Melhoria Contínua']];
+  let hA = ''; try{ const T = window.__aafTexto || (window.__aafTexto = JSON.parse(new TextDecoder().decode(await aafAbrir('manuais/aaf/texto.cif')))), sa = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), qa = sa(q);
+    const R = Object.entries(T).filter(([, t]) => sa(t).includes(qa)); hA = R.slice(0, 25).map(([n, t]) => { const g = AAF.find(a => n >= a[0] && n <= a[1]), m = g && manLista.find(z => z.titulo === g[2]), i = sa(t).indexOf(qa); return `<div style="padding:8px 0;border-bottom:1px solid #EEE;"><b>${e(g ? g[2] : 'Manual AAF')} · página ${n - (g ? g[0] : 1) + 1}</b><div style="font-size:13px;margin:4px 0;">…${e(t.slice(Math.max(0, i - 120), i + 260))}…</div>${m ? `<button class="rpl-btn sec" style="margin:0;" onclick="manAbrir(${m.id})">Abrir documento</button>` : ''}</div>`; }).join('') + (R.length > 25 ? `<div class="rpl-nota">Há mais ${R.length - 25} páginas com esta palavra.</div>` : ''); }catch(x){ console.error('procura no manual', x); }
+  el.innerHTML = L.length || hA ? hA + L.map(m => { const t = m.texto || '', i = t.toLowerCase().indexOf(q.toLowerCase()); const ex = t.slice(Math.max(0, i - 160), i + 260).replace(/\s+/g, ' '); return `<div style="padding:8px 0;border-bottom:1px solid #EEE;"><b>${e(m.secao)} · ${e(m.titulo)}</b><div style="font-size:13px;margin:4px 0;">…${e(ex)}…</div><button class="rpl-btn sec" style="margin:0;" onclick="manAbrir(${m.id})">Abrir documento</button></div>`; }).join('') : '<div class="rpl-nota">Nada encontrado.</div>';
   if(L.length) L.forEach(m => { if(!manLista.find(x => x.id === m.id)) manLista.push(m); });
 }
 
