@@ -996,10 +996,11 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn" onclick="selectMenu('controlo-quebra','Controlo de Quebra')"><span class="rp-nav-ic">📉</span><span><b>Quebras</b><small>artigos, secções e motivos</small></span></button>
           <button class="rp-nav-btn hidden" onclick="selectMenu('inventario','Resultados de Inventário')"><span class="rp-nav-ic">📋</span><span><b>Inventário</b><small>registar resultados por secção e categoria</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('area:vendasugestiva','Venda Sugestiva')"><span class="rp-nav-ic">🛍️</span><span><b>Venda Sugestiva</b><small>campanha da semana e operadoras</small></span></button>
-          <button class="rp-nav-btn" onclick="rpAbrirAuditorias()" aria-expanded="false" id="rp-btn-aud"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>HACCP, SHT, RH, Ambiente, Controlo</small></span></button>
+          <button class="rp-nav-btn" onclick="rpAbrirAuditorias()" aria-expanded="false" id="rp-btn-aud"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>Melhoria Contínua, HACCP, SHT, RH, Ambiente, Controlo</small></span></button>
           <div id="rp-aud-lista" class="rp-pills" style="display:none;grid-column:1 / -1;flex-wrap:wrap;gap:8px;padding:10px;border:2px solid #12506B;border-radius:14px;background:#F2F7EC;">
           <button class="h3s-pill" onclick="selectMenu('area:relatorios','Relatórios das auditorias')">📄 Todos os relatórios</button>
           <button class="h3s-pill hidden" id="aud-pic-pill" onclick="audPicarMenu()">❓ Questões para picar</button>
+          <button class="h3s-pill claro" onclick="selectMenu('aud-melhoria','Melhoria Contínua')">🔁 Melhoria Contínua</button>
           <button class="h3s-pill claro" onclick="selectMenu('auditoria:HACCP','Auditoria HACCP')">🧪 HACCP</button>
           <button class="h3s-pill claro" onclick="selectMenu('auditoria:SHT','Auditoria SHT')">🦺 SHT</button>
           <button class="h3s-pill claro" onclick="selectMenu('auditoria:RH','Auditoria RH')">👤 RH</button>
@@ -1076,7 +1077,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
             </button>
             <button class="h3s-tile" onclick="selectMenu('supervisao','Supervisão e planeamento')">
               <span class="h3s-ic">🧭</span><span class="h3s-tile-tit">Supervisão e planeamento</span>
-              <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">volta à loja · semana</span>
+              <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">auditorias para picar</span>
             </button>
             <button class="h3s-tile" onclick="selectMenu('objetivos2027','Objetivos 2027')">
               <span class="h3s-ic">🎯</span><span class="h3s-tile-tit">2027</span>
@@ -1923,7 +1924,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
     <div class="topbar">
       <div class="topbar-left">
         <button class="menu-btn" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
-        <div><div class="who">Gestão</div><div class="name">🧭 Supervisão e planeamento</div></div>
+        <div><div class="who" id="sup-topo-area">Gestão</div><div class="name" id="sup-topo-nome">🧭 Supervisão e planeamento</div></div>
       </div>
       <button class="logout" onclick="logout()">Sair</button>
     </div>
@@ -2151,6 +2152,7 @@ const MENU_GRUPOS = [
   ]},
 
   {tipo:'grupo', label:'✅ Auditorias', icon:'✅', itens:[
+    {id:'aud-melhoria', icon:'🔁', label:'Melhoria Contínua por secção'},
     {id:'auditoria:SHT', icon:'🦺', label:'Auditoria SHT'},
     {id:'auditoria:RH', icon:'👤', label:'Auditoria RH'},
     {id:'auditoria:Ambiental', icon:'🌱', label:'Auditoria Ambiente'},
@@ -5818,7 +5820,7 @@ function abrirSubHome(qual){
   const box = document.getElementById('h3s-sub-auditorias');
   if(box.style.display === 'block'){ box.style.display = 'none'; return; }
   const audits = (storeData && storeData.audits) || [];
-  let html = `<div style="font-size:17px;font-weight:700;color:var(--ink);">✅ Auditorias</div>` + audBotaoAuto() + audPicarBotao() + `<div class="h3s-sub-lista">`;
+  let html = `<div style="font-size:17px;font-weight:700;color:var(--ink);">✅ Auditorias</div>` + audBotaoAuto() + audPicarBotao() + `<div class="h3s-sub-lista"><button class="h3s-tile" style="min-height:70px;" onclick="selectMenu('aud-melhoria', 'Melhoria Contínua')"><span class="h3s-tile-tit">🔁 Melhoria Contínua</span><span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">perguntas por secção</span></button>`;
   audits.forEach(a=>{
     const semDados = a.pct === null || a.pct === undefined;
     const nomeJs = String(a.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
@@ -6014,9 +6016,13 @@ function selectMenu(id, label){
   } else if(id === 'checklist-responsaveis'){
     document.getElementById('rastreabilidade-screen').classList.remove('hidden');
     renderRastreabilidade();
-  } else if(id === 'supervisao'){
-    document.getElementById('supervisao-screen').classList.remove('hidden');
+  } else if(id === 'supervisao' || id === 'aud-melhoria'){ // aud-melhoria: Auditorias › Melhoria Contínua (perguntas do guião do distrito, por secção)
+    supEcraMC = id === 'aud-melhoria';
+    document.getElementById('sup-topo-area').textContent = supEcraMC ? 'Auditorias' : 'Gestão';
+    document.getElementById('sup-topo-nome').textContent = supEcraMC ? '🔁 Melhoria Contínua' : '🧭 Supervisão e planeamento';
+    document.getElementById('supervisao-content').innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
     supRow = {}; renderSupervisao();
+    document.getElementById('supervisao-screen').classList.remove('hidden');
   } else if(id === 'painel-vendas'){
     document.getElementById('painel-vendas-screen').classList.remove('hidden');
     renderPainelVendas();
@@ -16423,12 +16429,14 @@ async function voltaHomeEstado(){
   const feitos = ok + mal, f = todos.length - feitos;
   el.textContent = `${hh} · ` + (!feitos ? 'por fazer' : f ? `${Math.round(feitos / todos.length * 100)}% feita` : '✓ feita');
 }
+let supEcraMC = false;
 async function renderSupervisao(){
+  const ecraMC = supEcraMC;
   const content = document.getElementById('supervisao-content'); if(!content) return;
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#12506B', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';${id === 'volta' ? "supQModo='volta';" : ''}renderSupervisao()">${t}</button>`;
-  let h = ''; supVista = 'volta'; // na supervisão fica só a Volta à loja (perguntas de Melhoria Contínua do guião do distrito, por secção)
+  let h = ''; supVista = 'volta'; // as perguntas de Melhoria Contínua por secção estão em Auditorias › Melhoria Contínua; na supervisão ficam as auditorias para picar
   if(supVista === 'questoes' && supQModo === 'volta') supQModo = 'base';
   if(supVista === 'gerdia' || supVista === 'questoes') supVista = 'volta';
   if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
@@ -16452,7 +16460,7 @@ async function renderSupervisao(){
         <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b><div style="font-size:12px;color:var(--ink-soft);">Responsável: <a href="#" onclick="event.preventDefault();supResponsavel()">${rpEsc(row.responsavel || 'definir')}</a></div></div>
         <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
 </div>`;
-    h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">Ande pela loja e responda às perguntas de Melhoria Contínua (guião do distrito) de cada secção.</div>`;
+    if(ecraMC) h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">Ande pela loja e responda às perguntas de Melhoria Contínua (guião do distrito) de cada secção.</div>`;
     const DQ = (await supCarregar('questoes', supData)).dados || {};
     const qGrupos = supQGruposVolta, baseQ = k => k.replace(/ · Melhoria Contínua$/, '');
     const qLista = sec => supQListaVolta(sec);
@@ -16471,7 +16479,7 @@ async function renderSupervisao(){
     const usadas = new Set(SUP_VOLTA.flatMap(([sec]) => qGrupos(sec)));
     const extra = []; Object.keys(SUP_QUESTOES).filter(k => k.endsWith(' · Melhoria Contínua') && !usadas.has(k)).forEach(k => { const b = baseQ(k); if(!extra.includes(b)) extra.push(b); });
     const SECS = SUP_VOLTA.concat(extra.map(k => [k, []]));
-    { // escolher a secção: só aparece a secção escolhida (ou todas)
+    if(ecraMC){ // escolher a secção: só aparece a secção escolhida (ou todas)
       const LS = SECS.map(([sec]) => sec).filter(sec => qLista(sec).length);
       if(supSecSel && !LS.includes(supSecSel)) supSecSel = '';
       const chip = (sec, txt, ativo) => `<button type="button" onclick="supEscolherSec('${q(sec)}')" style="border:2px solid ${ativo ? 'var(--navy)' : '#E4E9EE'};background:${ativo ? 'var(--navy)' : '#fff'};color:${ativo ? '#fff' : 'var(--ink)'};border-radius:12px;padding:8px 4px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-align:center;line-height:1.2;">${txt}</button>`;
@@ -16479,7 +16487,7 @@ async function renderSupervisao(){
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;">${chip('', '📋 Todas', !supSecSel)}${LS.map(sec => { const r = qRes(sec), ativo = supSecSel === sec, cor = r.m ? VERM : r.f === r.t ? VERDE : r.f ? LAR : 'var(--ink-soft)';
           return `<button type="button" onclick="supEscolherSec('${q(sec)}')" style="border:2px solid ${ativo ? 'var(--navy)' : r.m ? VERM : r.f === r.t ? VERDE : '#E4E9EE'};background:${ativo ? 'var(--navy)' : '#fff'};color:${ativo ? '#fff' : 'var(--ink)'};border-radius:12px;padding:8px 4px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-align:center;line-height:1.2;">${SUP_IC[sec] || '🔁'} ${rpEsc(sec)}<div style="font-size:11px;font-weight:700;margin-top:2px;color:${ativo ? '#fff' : cor};">${r.f}/${r.t}${r.f === r.t ? ' ✓' : ''}</div></button>`; }).join('')}</div></div>`;
     }
-    SECS.forEach(([sec, itens]) => { itens = [];
+    if(ecraMC) SECS.forEach(([sec, itens]) => { itens = [];
       if(supSecSel && sec !== supSecSel) return;
       if(!qLista(sec).length) return;
       if(!itens.length){ const r = qRes(sec), ab = supAbertas.has(sec), cor = r.m ? VERM : r.f === r.t ? VERDE : r.f ? LAR : 'var(--ink-soft)';
@@ -16499,7 +16507,7 @@ async function renderSupervisao(){
       }
       h += `</div>`;
     });
-    { const btn = ([k, nm, ic]) => { const L = SUP_QUESTOES[k] || [], f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length, cor = m ? VERM : f === L.length && L.length ? VERDE : 'var(--ink-soft)';
+    if(!ecraMC){ const btn = ([k, nm, ic]) => { const L = SUP_QUESTOES[k] || [], f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length, cor = m ? VERM : f === L.length && L.length ? VERDE : 'var(--ink-soft)';
         return `<button type="button" onclick="supQPopupAud('${q(k)}')" style="text-align:left;border:2px solid ${m ? VERM : f === L.length && L.length ? VERDE : '#E4E9EE'};background:#fff;border-radius:12px;padding:9px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13.5px;font-weight:800;">${ic} ${rpEsc(nm)}</div><div style="font-size:11.5px;font-weight:700;color:${cor};">${f}/${L.length}${m ? ' · ' + m + ' ❌' : f === L.length && L.length ? ' ✓' : ''}</div></button>`; };
       h += `<div class="card" style="margin-top:14px;"><b style="font-size:15px;">✅ Auditorias para picar</b><div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Toque numa auditoria: as perguntas abrem uma de cada vez.</div>
         <div style="font-size:12px;font-weight:800;color:var(--navy);margin-top:10px;">🧪 HACCP por secção (instruções de trabalho e relatório HACCP)</div>
@@ -16527,6 +16535,7 @@ async function renderSupervisao(){
     h += `<div class="section-title" style="margin-top:14px;">🗂️ Gerência · planear e organizar</div><div class="card" style="padding:4px 12px;">${PLANO_TEMAS.map((x, k) => linha(x, k)).join('')}</div>`;
     h += `<div class="section-title" style="margin-top:14px;">📝 Plano por secção</div><div class="card" style="padding:4px 12px;">${SUP_VOLTA_PL.map((x, k) => linha(x, k + PLANO_TEMAS.length)).join('')}</div>`;
   }
+  if(ecraMC !== supEcraMC) return; // mudou de ecrã enquanto carregava
   content.innerHTML = h;
 }
 const QUEM_FAZ = ['Conceição', 'Carlos', 'Andreia', 'Glória', 'Alexandrine'];
