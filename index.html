@@ -25368,7 +25368,7 @@ const HS_COD_DEF = {A:'H96', M:'J96', F:'M90', A4:'G3', M4:'L3', F4:'S104', M2:'
 // à segunda abrem 2 no Talho (a Catarina, part-time, e mais um) e nunca há 2 pessoas no mesmo horário no mesmo dia
 // regras por pessoa (pelo primeiro nome): Cláudia faz 6 h por dia (amamentação); Catarina é part-time e folga sempre ao sábado
 const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1,0]), cod: {A:'G201', M:'K89', F:'M90', A4:'G108', F4:'S104', R:'I96', M2:'J96'}, meia: 'F',
-  pessoas: {claudia: {menos: 2, nota: '6 h por dia (amamentação): sai sempre 2 h antes do fim do turno, nunca fecha'}, catarina: {fixa: [5], abre: [0], nota: 'part-time: fecha (S104, 18h–22h), folga ao sábado; à segunda abre (com mais um)'}},
+  pessoas: {claudia: {menos: 2, fecha: 'Q6', nota: '6 h por dia (amamentação): sai 2 h antes do fim do turno; quando fecha faz Q6, 16h–22h'}, catarina: {fixa: [5], abre: [0], nota: 'part-time: fecha (S104, 18h–22h), folga ao sábado; à segunda abre (com mais um)'}},
     abrir: {0: 2}, semRepetir: true, alt: ['J96', 'L90', 'M93']},
   // Peixaria — um abre em G201, um entra às 9h (J94) e um fecha (M90; o part-time fecha em S104, 4 h)
   'Peixaria': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), cod: {A:'G201', M:'J94', F:'M90', F4:'S104'}, meia: 'F'},
@@ -25512,7 +25512,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
   const extraDia = (w, d) => opt.dia ? opt.dia(w, w === 0 && ultSeg(d)) : null;
   const eNoite = p => !!opt.noite && p.fixo === opt.noite.cod, eSub = p => !!opt.noite && (opt.noite.sub || []).includes(hsChave(p.nome)), temSub = pessoas.some(eSub);
   const semAbs = d => Math.floor(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1, d) / 6048e5);
-  const codDe = (p, t, w) => p.cod && p.cod[t] ? p.cod[t] : cod.meia && hsMeia(p.h) && t === 'A' && w != null && (p.abre || []).includes(w) ? (cod.A4 || HS_COD_DEF.A4) : cod.meia && hsMeia(p.h) ? cod[cod.meia + '4'] || HS_COD_DEF[cod.meia + '4'] : hsMeia(p.h) ? (cod[t+'4'] || HS_COD_DEF[t+'4']) : (cod[t] || HS_COD_DEF[t]);
+  const codDe = (p, t, w) => t === 'F' && p.menos ? p.fecha || '' : p.cod && p.cod[t] ? p.cod[t] : cod.meia && hsMeia(p.h) && t === 'A' && w != null && (p.abre || []).includes(w) ? (cod.A4 || HS_COD_DEF.A4) : cod.meia && hsMeia(p.h) ? cod[cod.meia + '4'] || HS_COD_DEF[cod.meia + '4'] : hsMeia(p.h) ? (cod[t+'4'] || HS_COD_DEF[t+'4']) : (cod[t] || HS_COD_DEF[t]);
   for(let s = 0, d0 = ini; d0 <= n; s++, d0 += 7){
     const dias = [0,1,2,3,4,5,6].map(k => d0 + k), dentro = d => d >= 1 && d <= n;
     const fx = (p, d) => dentro(d) ? (fixos[p.nome] && fixos[p.nome][d-1]) || null : null;
@@ -25581,7 +25581,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
         if(ok.length) res[ok[0].nome][d-1] = nc; else { alertas.push(`${rplDataTxt(iso(d))}: falta alguém para a noite`); break; }
       }
       const cand = pessoas.map((p, ip) => ({p, ip})).filter(x => res[x.p.nome][d-1] === null);
-      const pode = (p, c) => { if(!RPL_COD[c]) return false; const u = d > 1 ? res[p.nome][d-2] : ultimo[p.nome]; if(!u || !RPL_COD[u]) return true; return RPL_COD[c][0] + 24 - (RPL_COD[u][1] - (p.menos || 0)) >= HS_DESC - 0.01; };
+      const pode = (p, c) => { if(!RPL_COD[c]) return false; const u = d > 1 ? res[p.nome][d-2] : ultimo[p.nome]; if(!u || !RPL_COD[u]) return true; return RPL_COD[c][0] + 24 - (RPL_COD[u][1] - hsSaiAntes(p.menos, u)) >= HS_DESC - 0.01; };
       const modo = x => (s + x.ip) % 2 === 0 ? 'A' : 'F';
       const por = [];
       const reforco = q => { // abertura só com part-time: entra outro às 8h
@@ -25604,7 +25604,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
         for(let i = 0; i < lug.length; i++){
           const tp = lug[i];
           const codI = pp => t === 'A' && i > 0 && dd && dd.A2 ? dd.A2 : i > 0 && cod[t + '_' + (i + 1)] && !hsMeia(pp.h) && !(pp.cod && pp.cod[t]) ? cod[t + '_' + (i + 1)] : tp && hsMeia(pp.h) && !(pp.cod && pp.cod[t]) ? (cod[t + '4'] || HS_COD_DEF[t + '4']) : codDe(pp, t, w);
-          let ok = cand.filter(x => !por.includes(x) && pode(x.p, codI(x.p)) && !(!tp && cod.meia && cod.meia !== t && hsMeia(x.p.h) && !(t === 'A' && (x.p.abre || []).includes(w))) && !(t === 'F' && x.p.menos));
+          let ok = cand.filter(x => !por.includes(x) && pode(x.p, codI(x.p)) && !(!tp && cod.meia && cod.meia !== t && hsMeia(x.p.h) && !(t === 'A' && (x.p.abre || []).includes(w))) && !(t === 'F' && x.p.menos && !x.p.fecha));
           ok.sort((a, b) => (cod.meia === t ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'F' || t === 'M' || t === 'M2' ? hsMeia(a.p.h) - hsMeia(b.p.h) : t === 'A' && cod.A4 === 'G108' ? hsMeia(b.p.h) - hsMeia(a.p.h) : 0) || (t === 'A' ? (cnt[a.p.nome].A + cnt[a.p.nome].R) - (cnt[b.p.nome].A + cnt[b.p.nome].R) : cnt[a.p.nome][t] - cnt[b.p.nome][t]) || (modo(b) === t) - (modo(a) === t) || hsMeia(a.p.h) - hsMeia(b.p.h) || a.ip - b.ip);
           if(t === 'A') ok.sort((a, b) => ((b.p.abre || []).includes(w)) - ((a.p.abre || []).includes(w)));   // quem tem de abrir neste dia vai primeiro
           if(tp != null && ok.length){ const certos = ok.filter(x => hsMeia(x.p.h) === tp); if(certos.length) ok = certos; else if(!fechado(d)) alertas.push(`${rplDataTxt(iso(d))}: não há ninguém ${tp ? 'part-time' : 'a tempo inteiro'} para ${t === 'A' ? 'abrir' : 'fechar'}`); }
@@ -25622,7 +25622,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
         // part-time pedido para abrir e não para fechar: quem sobra fica no meio, para poder abrir no dia seguinte (12 h)
         if(hsMeia(x.p.h) && !(x.p.cod && x.p.cod.F) && hsPT(N(s, w), 'A') > 0 && !hsPT(N(s, w), 'F')){ const c = cod.M4 || HS_COD_DEF.M4; if(pode(x.p, c)){ res[x.p.nome][d-1] = c; return; } }
         // os restantes: meio, ou o turno do seu modo se o descanso o permitir
-        const tt = ['M', modo(x), 'F', 'A'].filter(t => !(t === 'F' && x.p.menos)), usados = new Set(pessoas.map(p => res[p.nome][d-1]).filter(Boolean));
+        const tt = ['M', modo(x), 'F', 'A'].filter(t => !(t === 'F' && x.p.menos && !x.p.fecha)), usados = new Set(pessoas.map(p => res[p.nome][d-1]).filter(Boolean));
         if(opt.semRepetir){ const op = tt.map(t => codDe(x.p, t)).concat((opt.alt || []).filter(c => !(x.p.menos && RPL_COD[c] && RPL_COD[c][1] >= 21)).concat(cod.R ? [cod.R] : [])).find(c => RPL_COD[c] && !usados.has(c) && pode(x.p, c)); if(op){ res[x.p.nome][d-1] = op; return; } }
         const t = tt.find(t => pode(x.p, codDe(x.p, t))) || 'M';
         res[x.p.nome][d-1] = codDe(x.p, t);
@@ -25634,7 +25634,7 @@ function hsGerar(ym, pessoas, nec, cod, fixos, ant, fechados, opt){
         pessoas.slice().sort((a, b) => meios.has(b.nome) - meios.has(a.nome)).forEach(p => { const c = res[p.nome][d-1]; if(!RPL_COD[c]) return; if(!vistos.has(c)){ vistos.add(c); soMeio[c] = meios.has(p.nome); return; }
           if(soMeio[c] && meios.has(p.nome)) return;
           const hc = hsHorasCod(c), tc = tipo(c);
-          const alt = Object.keys(RPL_COD).filter(x => !vistos.has(x) && tipo(x) === tc && Math.abs(hsHorasCod(x) - hc) <= 0.5 && pode(p, x) && !(p.menos && RPL_COD[x][1] >= 21))
+          const alt = Object.keys(RPL_COD).filter(x => !vistos.has(x) && tipo(x) === tc && Math.abs(hsHorasCod(x) - hc) <= 0.5 && pode(p, x) && !hsNaoFecha(p, x))
             .sort((a, b) => Math.abs(RPL_COD[a][0] - RPL_COD[c][0]) - Math.abs(RPL_COD[b][0] - RPL_COD[c][0]));
           if(alt.length){ res[p.nome][d-1] = alt[0]; vistos.add(alt[0]); } else alertas.push(`${rplDataTxt(iso(d))}: ${p.nome.split(' ')[0]} ficou com o mesmo horário que outra pessoa (${c})`); }); }
       cod = codBase;
@@ -25823,7 +25823,7 @@ function hsPlanoDia(sec, iso){
   const P = HS_PLANO_SEC[sec]; if(!P) return null;
   const ym = iso.slice(0,7), d = +iso.slice(8) - 1, w = rplDiaSem(iso);
   const pessoas = [];
-  (P.equipa || [sec]).forEach(s => { const h = hsHor(s, ym), R = (HS_SEC_DEF[s] || {}).pessoas || {}; if(h) Object.entries(h).forEach(([nm, a]) => { const c = a[d]; let k = RPL_COD[c]; if(!k) return; const rp = R[hsChave(nm)] || {}; if(rp.menos){ k = k.slice(); k[1] -= rp.menos; if(k[2] >= k[1]){ k[2] = k[3] = 0; } } pessoas.push({nome: nm, c: c + (rp.menos ? ` (sai ${rplHM ? rplHM(k[1]) : k[1]})` : ''), k, noite: k[0] >= 21}); }); });
+  (P.equipa || [sec]).forEach(s => { const h = hsHor(s, ym), R = (HS_SEC_DEF[s] || {}).pessoas || {}; if(h) Object.entries(h).forEach(([nm, a]) => { const c = a[d]; let k = RPL_COD[c]; if(!k) return; const rp = R[hsChave(nm)] || {}; const sa = hsSaiAntes(rp.menos, c); if(sa){ k = k.slice(); k[1] -= sa; if(k[2] >= k[1]){ k[2] = k[3] = 0; } } pessoas.push({nome: nm, c: c + (sa ? ` (sai ${rplHM ? rplHM(k[1]) : k[1]})` : ''), k, noite: k[0] >= 21}); }); });
   if(!pessoas.length) return {pessoas, linhas: [], falta: []};
   const temNoite = pessoas.some(p => p.noite);
   const S = 0.25, livre = (p, t) => t >= p.k[0] - 1e-9 && t < p.k[1] - 1e-9 && !(p.k[2] !== p.k[3] && t >= p.k[2] - 1e-9 && t < p.k[3] - 1e-9);
@@ -26005,7 +26005,9 @@ function hsDados(){ rplDados.hsec = rplDados.hsec || {cfg:{}, hor:{}}; return rp
 // pessoas retiradas do gerador por secção (primeiro nome)
 const HS_SEM = {'Talho': ['david', 'bruno', 'joao']};
 function hsFora(sec, nome){ const L = HS_SEM[sec] || []; return L.includes(hsNomeN(nome).split(' ')[0]); }
-// horas a menos no fim do turno (ex.: Cláudia, 6 h por amamentação)
+// horas a menos no fim do turno (ex.: Cláudia, 6 h por amamentação); num turno que já é de 6 h (ex.: Q6, 16h–22h) não se desconta nada
+function hsSaiAntes(menos, c){ return menos && hsHorasCod(c) > 6.01 ? menos : 0; }
+function hsNaoFecha(p, c){ return !!p.menos && !!RPL_COD[c] && RPL_COD[c][1] >= 21 && hsHorasCod(c) > 6.01; }   // só fecha num turno de 6 h (Q6)
 function hsMenos(sec, nome){ return +((((HS_SEC_DEF[sec] || {}).pessoas || {})[hsChave(nome)] || {}).menos || 0); }
 function hsPessoas(sec){ return hsPessoas0(sec).filter(p => !hsFora(sec, p.nome)); }
 function hsPessoas0(sec){
@@ -26118,7 +26120,7 @@ function hsDesenhar(){
   const nomes = ps.map(p => p.nome).filter(nm => hor[nm]).concat(Object.keys(hor).filter(nm => !ps.some(p => p.nome === nm) && !hsFora(hsSec, nm)));
   let t = `<div class="rpl-scroll" style="margin-top:8px;"><table class="rpl-t rpl-hor"><tr><th class="rpl-fix">Pessoa</th>${dias.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}<th>h</th><th>FDS</th></tr>`;
   nomes.forEach(nm => {
-    const a = hor[nm] || []; const mn = hsMenos(hsSec, nm), horas = a.reduce((s, c) => s + (RPL_COD[c] ? Math.max(0, hsHorasCod(c) - mn) : hsHorasCod(c)), 0);
+    const a = hor[nm] || []; const mn = hsMenos(hsSec, nm), horas = a.reduce((s, c) => s + (RPL_COD[c] ? hsHorasCod(c) - hsSaiAntes(mn, c) : hsHorasCod(c)), 0);
     let f = 0; dias.forEach((x, i) => { if(x.w === 5 && i + 1 < n && !RPL_COD[a[i]] && !RPL_COD[a[i+1]]) f++; });
     t += `<tr><th class="rpl-fix" style="color:var(--ink);font-weight:700;">${rplE(nm)}</th>${a.map((c, i) => `<td class="rpl-c rpl-${cls(c)}" onclick="hsEditar('${rplE(nm).replace(/'/g, "\\'")}',${i})">${rplE(c)}</td>`).join('')}<td>${rplN(horas, 0)}</td><td>${f}</td></tr>`;
   });
@@ -26130,10 +26132,10 @@ function hsDesenhar(){
     t += `<tr class="rpl-chk"><th class="rpl-fix" style="color:var(--ink);">${l}</th>${dias.map((x, i) => { const q = nomes.filter(nm => turno((hor[nm] || [])[i]) === k).length, NW = (() => { const NS = ((hsDados().cfg[hsSec] || {}).necSem || {})[hsMes] || {}, sw = Math.floor((i + rplDiaSem(hsMes + '-01')) / 7); return NS[sw] ? hsNec4(NS[sw]) : cfg.nec; })(), nd = k === 'N' ? hsNecNoite(HS_SEC_DEF[hsSec].noite, x.w, NW, cfg.nec) : NW[x.w][ti] + (k === 'M' ? NW[x.w][3] : 0); const fe = nomes.some(nm => (hor[nm] || [])[i] === 'FE'); if(!fe && q < nd && k !== 'M') al.push(`${rplDataTxt(x.iso)}: ${l.toLowerCase()} ${q} de ${nd}`); return `<td>${fe ? '—' : `<span class="${q < nd ? 'rpl-neg' : ''}">${q}/${nd}</span>`}</td>`; }).join('')}<td></td><td></td></tr>`;
   });
   t += '</table><div class="rpl-nota">Linhas de verificação: pessoas no turno / necessárias. Toque num código para o alterar. Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
-  nomes.forEach(nm => { const a = hor[nm] || []; let r = 0; a.forEach((c, i) => { r = RPL_COD[c] ? r + 1 : 0; if(r === 6) al.push(`${nm}: mais de 5 dias seguidos (até ${i+1})`); if(i && RPL_COD[a[i-1]] && RPL_COD[c] && RPL_COD[c][0] + 24 - (RPL_COD[a[i-1]][1] - hsMenos(hsSec, nm)) < HS_DESC - 0.01) al.push(`${nm}: menos de ${HS_DESC} h de descanso entre ${i} e ${i+1}`); }); });
+  nomes.forEach(nm => { const a = hor[nm] || []; let r = 0; a.forEach((c, i) => { r = RPL_COD[c] ? r + 1 : 0; if(r === 6) al.push(`${nm}: mais de 5 dias seguidos (até ${i+1})`); if(i && RPL_COD[a[i-1]] && RPL_COD[c] && RPL_COD[c][0] + 24 - (RPL_COD[a[i-1]][1] - hsSaiAntes(hsMenos(hsSec, nm), a[i-1])) < HS_DESC - 0.01) al.push(`${nm}: menos de ${HS_DESC} h de descanso entre ${i} e ${i+1}`); }); });
   // restrições de cada pessoa: turno fixo e quem nunca fecha
   ps.forEach(p => (hor[p.nome] || []).forEach((c, i) => { if(!RPL_COD[c]) return; const pf = Array.isArray(p.fixo) ? p.fixo[dias[i].w] : p.fixo;
-    if(pf && c !== pf) al.push(`${p.nome}: dia ${i+1} em ${c}, a restrição é ${pf}`); if(p.menos && RPL_COD[c][1] >= 21) al.push(`${p.nome}: dia ${i+1} em ${c}, não pode fechar`); }));
+    if(pf && c !== pf) al.push(`${p.nome}: dia ${i+1} em ${c}, a restrição é ${pf}`); if(hsNaoFecha(p, c)) al.push(`${p.nome}: dia ${i+1} em ${c}, para fechar tem de ser um turno de 6 h (Q6, 16h–22h)`); }));
   // regras da gerência (diretrizes): horários diferentes no mesmo dia, entrada cedo, 2 folgas seguidas, folgas a rodar, fim de semana de folga
   try{
     const limEnt = /frente/i.test(hsSec) ? 8 : /pronto|take/i.test(hsSec) ? 7 : 6.5, txtEnt = limEnt === 6.5 ? '6:30' : limEnt + 'h';
@@ -26221,11 +26223,11 @@ function hsCobrir(x){
       if(p.cod) b = Object.values(p.cod);
       else if(meia) b = c.meia ? [c[c.meia + '4']].concat((p.abre || []).includes(D.w) || D.q.ptA > 0 ? [c.A4] : [], D.q.ptF > 0 ? [c.F4] : []) : [c.A4, c.M4, c.F4];
       else b = [c.A, c.M, c.F, c.M2, c.R, D.dd && D.dd.A2].concat(Object.keys(c).filter(k => /_\d$/.test(k)).map(k => c[k]));
-      b = [...new Set(b.filter(y => K(y) && (!meia || hsHorasCod(y) <= 5 || y === c.F4 || y === c.M4 || y === c.A4) && !(p.menos && K(y)[1] >= 21)))]; }
+      b = [...new Set(b.filter(y => K(y) && (!meia || hsHorasCod(y) <= 5 || y === c.F4 || y === c.M4 || y === c.A4) && !hsNaoFecha(p, y)))]; if(p.menos && p.fecha && D.q.F && !b.includes(p.fecha)) b.push(p.fecha); }
     base[ip][i] = new Set(b);
-    let d = b.slice(); if(!pf && x.semRepetir) b.forEach(y => iguais(y).forEach(z => { if(!d.includes(z) && !(p.menos && K(z)[1] >= 21)) d.push(z); }));
+    let d = b.slice(); if(!pf && x.semRepetir) b.forEach(y => iguais(y).forEach(z => { if(!d.includes(z) && !hsNaoFecha(p, z)) d.push(z); }));
     if(!pf && D.q.N && (temSub ? eSub(p) : !p.menos && !hsMeia(p.h))){ d.push(nc); base[ip][i].add(nc); }
-    const o = (hor[p.nome] || [])[i]; if(mudar && !pf && K(o) && tipo(o) !== 'N' && !d.includes(o) && !(p.menos && K(o)[1] >= 21)){ d.push(o); base[ip][i].add(o); }
+    const o = (hor[p.nome] || [])[i]; if(mudar && !pf && K(o) && tipo(o) !== 'N' && !d.includes(o) && !hsNaoFecha(p, o)){ d.push(o); base[ip][i].add(o); }
     return d; }); });
   const preso = ps.map(p => dia.map((D, i) => D.fe ? 'FE' : (fixos[p.nome] || [])[i] || null));
   const v = ps.map((p, ip) => dia.map((D, i) => { if(preso[ip][i]) return preso[ip][i]; const o = (hor[p.nome] || [])[i]; return K(o) && dom[ip][i].includes(o) ? o : K(o) && dom[ip][i].length ? dom[ip][i][0] : 'FO'; }));
@@ -26246,7 +26248,7 @@ function hsCobrir(x){
       let cab = 0; dia.forEach((D, i) => { if(S(i) === sU) cab += Math.max(0, ps.filter((_, ip) => !preso[ip][i]).length - (D.fe ? 0 : D.A.length + D.q.M + D.q.F + D.q.N)); });
       for(let ip = P - 1, som = alvo.reduce((a, L) => a + L[sU], 0); ip >= 0 && som > cab; ip--) if(alvo[ip][sU] > 0 && fica[ip] <= 5 && nd <= 5){ alvo[ip][sU]--; som--; } } }
   const antR = ps.map(p => { const a = ant[p.nome] || []; let r = 0; for(let i = a.length - 1; i >= 0 && K(a[i]); i--) r++; return {r, u: a.length ? a[a.length - 1] : null}; });
-  const fim = (p, c) => K(c)[1] - (p.menos || 0);
+  const fim = (p, c) => K(c)[1] - hsSaiAntes(p.menos, c);
   const PD = i => { const D = dia[i]; if(D.fe) return 0; let s = 0; const e = [], F = [], cont = {}; let M = 0, N = 0, At = 0, Afull = 0, g = 0, ptA = 0, ptF = 0;
     for(let ip = 0; ip < P; ip++){ const c = v[ip][i], k = K(c); if(!k) continue; const t = tipo(c), me = hsMeia(ps[ip].h); cont[c] = (cont[c] || 0) + 1;
       if(t === 'N'){ N++; continue; } g += me ? 0.5 : 1;
@@ -26346,7 +26348,7 @@ async function hsGerarTodas(){
 // descansos abaixo do mínimo num mês, contando com o último dia do mês anterior e com a saída real de quem sai mais cedo
 function hsDescansos(sec, ym, hor, ant){ const o = [];
   Object.entries(hor || {}).forEach(([nm, a]) => { const u = (ant && ant[nm]) || [], A = [u.length ? u[u.length - 1] : null].concat(a), m = hsMenos(sec, nm);
-    for(let i = 1; i < A.length; i++){ const x = RPL_COD[A[i-1]], y = RPL_COD[A[i]]; if(x && y && y[0] + 24 - (x[1] - m) < HS_DESC - 0.01) o.push({nome: nm, dia: i, de: A[i-1], para: A[i], h: y[0] + 24 - (x[1] - m)}); } });
+    for(let i = 1; i < A.length; i++){ const x = RPL_COD[A[i-1]], y = RPL_COD[A[i]]; if(x && y && y[0] + 24 - (x[1] - hsSaiAntes(m, A[i-1])) < HS_DESC - 0.01) o.push({nome: nm, dia: i, de: A[i-1], para: A[i], h: y[0] + 24 - (x[1] - hsSaiAntes(m, A[i-1]))}); } });
   return o; }
 async function hsDescansoClick(){
   const sec = hsSec, ym = hsMes, ant = hsHor(sec, rplSomaMes(ym, -1)) || {}, L = hsDescansos(sec, ym, hsHor(sec, ym), ant);
@@ -26384,8 +26386,8 @@ async function hsEditar(nm, i){
   const hh = x => String(Math.floor(x)).padStart(2, '0') + ':' + (x % 1 ? String(Math.round(x % 1 * 60)).padStart(2, '0') : '00');
   const ant = i > 0 ? hor[nm][i-1] : null, seg = hor[nm][i+1];
   const avis = c => { const k = RPL_COD[c], o = []; if(usados.has(c) && !hsMeioIgual(hsSec, hsMes, i, c, 1 + nomes.filter(x => x !== nm && hor[x][i] === c).length)) o.push('já usado neste dia');
-    if(k && RPL_COD[ant] && k[0] + 24 - (RPL_COD[ant][1] - hsMenos(hsSec, nm)) < HS_DESC - 0.01) o.push('menos de ' + HS_DESC + ' h depois do dia anterior');
-    if(k && RPL_COD[seg] && RPL_COD[seg][0] + 24 - (k[1] - hsMenos(hsSec, nm)) < HS_DESC - 0.01) o.push('menos de ' + HS_DESC + ' h antes do dia seguinte'); return o; };
+    if(k && RPL_COD[ant] && k[0] + 24 - (RPL_COD[ant][1] - hsSaiAntes(hsMenos(hsSec, nm), ant)) < HS_DESC - 0.01) o.push('menos de ' + HS_DESC + ' h depois do dia anterior');
+    if(k && RPL_COD[seg] && RPL_COD[seg][0] + 24 - (k[1] - hsSaiAntes(hsMenos(hsSec, nm), c)) < HS_DESC - 0.01) o.push('menos de ' + HS_DESC + ' h antes do dia seguinte'); return o; };
   const btn = c => { const k = RPL_COD[c], av = avis(c);
     return `<button type="button" data-hsc="${c}" style="text-align:left;padding:6px 8px;border-radius:10px;border:2px solid ${c === atual ? '#12506B' : av.length ? '#F2C7C3' : '#E4E9EE'};background:${c === atual ? '#E6F0F4' : '#fff'};font-family:inherit;cursor:pointer;"><b>${c}</b>${daSec.has(c) ? ' ⭐' : ''}<br><small>${k ? hh(k[0]) + '–' + hh(k[1]) + ' · ' + rplN(hsHorasCod(c), 1) + ' h' : ''}</small>${av.length ? `<br><small style="color:#B4231A;">⚠ ${av.join('; ')}</small>` : ''}</button>`; };
   const grupo = (t, l) => { const L = lista.filter(c => tipo(c) === t); return L.length ? `<div style="font-weight:800;margin:10px 0 4px;">${l}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;">${L.map(btn).join('')}</div>` : ''; };
