@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Pedido de fardamento · Loja 747</title><link rel="icon" href="favicon.png">
+<style>
+:root{--n:#12506B;--v:#1F7A4D;--l:#DCE7EC;--t:#22282C;--s:#5B6570}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#F4F8FA;color:var(--t);font:16px/1.4 system-ui,Roboto,Arial,sans-serif;padding-bottom:110px}
+header{background:var(--n);color:#fff;padding:18px 16px}header h1{margin:0;font-size:21px}header p{margin:4px 0 0;font-size:14px;opacity:.9}
+main{max-width:640px;margin:0 auto;padding:14px}
+.c{background:#fff;border:1px solid var(--l);border-radius:14px;padding:14px;margin-bottom:12px}h2{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:14px;font-weight:700;margin-top:10px}input,textarea{width:100%;font:inherit;padding:11px;border:1.5px solid #B9C9D1;border-radius:10px;margin-top:4px;background:#fff;color:inherit}
+button{font:inherit;cursor:pointer}:focus-visible{outline:3px solid #E0A93B;outline-offset:2px}
+.f{display:flex;gap:8px;margin-top:10px}.f button{flex:1;padding:9px 4px;border-radius:10px;border:1.5px solid var(--l);background:#fff;font-size:14px;color:inherit}.f button[aria-pressed=true]{background:var(--n);color:#fff;border-color:var(--n)}
+details{background:#fff;border:1px solid var(--l);border-radius:14px;margin-bottom:10px}summary{padding:14px;font-weight:700;cursor:pointer}summary small{font-weight:400;color:var(--s)}
+.a{padding:12px 14px;border-top:1px solid var(--l)}.a b{font-size:15px}.a em{font-style:normal;font-size:13px;color:var(--s)}
+.z{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.z button{min-width:46px;min-height:42px;padding:6px 11px;border-radius:10px;border:1.5px solid #B9C9D1;background:#fff;color:inherit;font-size:15px}.z button.on{background:var(--v);border-color:var(--v);color:#fff;font-weight:700}
+.p{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--l)}.p div:first-child{flex:1;min-width:0;font-size:15px}.p small{display:block;color:var(--s);font-size:12.5px}
+.q{display:flex;align-items:center;gap:8px}.q button{width:40px;height:40px;border-radius:50%;border:1.5px solid #B9C9D1;background:#fff;font-size:20px;line-height:1;color:inherit}.q span{min-width:20px;text-align:center;font-weight:700}
+#b{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--l);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}#b button,.g{display:block;width:100%;max-width:612px;margin:0 auto;padding:14px;border:0;border-radius:12px;background:var(--v);color:#fff;font-weight:700;font-size:17px}#b button:disabled{background:#6B7785}
+#e{color:#B4231A;font-weight:700;font-size:14.5px;text-align:center;margin:0 0 8px}#e:empty{display:none}.n{font-size:13.5px;color:var(--s);margin:6px 0 0}
+</style></head><body>
+<header><h1>👕 Pedido de fardamento</h1><p>Loja 747 · Viana do Castelo – Portuzelo</p></header>
+<main id="m">
+<section class="c"><h2>1. Quem pede</h2><label for="nome">Nome completo</label><input id="nome" autocomplete="name" maxlength="80"><label for="num">Número de colaborador</label><input id="num" inputmode="numeric" maxlength="12"></section>
+<section class="c"><h2>2. O que lhe falta</h2><p class="n" style="margin:0">Abra o grupo e toque no tamanho. Pode escolher várias peças.</p>
+<div class="f" role="group" aria-label="Mostrar peças de"><button data-g="" aria-pressed="true">Tudo</button><button data-g="Senhora" aria-pressed="false">Senhora</button><button data-g="Homem" aria-pressed="false">Homem</button></div>
+<label for="bus">Procurar</label><input id="bus" type="search" placeholder="Ex.: sapato, polo, bata"></section>
+<div id="l"><p class="c">A carregar as peças…</p></div>
+<section class="c" id="res" tabindex="-1"><h2>3. O seu pedido</h2><div id="ped"></div><label for="obs">Observações (opcional)</label><textarea id="obs" rows="3" maxlength="300" placeholder="Ex.: tamanho especial, as medidas são…"></textarea></section>
+</main>
+<div id="b"><p id="e" role="alert"></p><button id="env">Enviar pedido</button></div>
+<script>
+const U='https://hspekqrhttxeckghtryi.supabase.co',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzcGVrcXJodHR4ZWNrZ2h0cnlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgyNTc2OTQsImV4cCI6MjEwMzgzMzY5NH0.2MKWYnUYWbxJqogSzpsfbkVHD_J0QqqMse-duNtj_GI';
+const $=i=>document.getElementById(i),h=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),nm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let A=[],P=new Map(),g='',ab=new Set();
+try{$('nome').value=localStorage.fardNome||'';$('num').value=localStorage.fardNum||''}catch(e){}
+function lista(){const q=nm($('bus').value.trim()).split(/\s+/).filter(Boolean),C={};
+ A.forEach((a,i)=>{if((!g||!a.g||a.g===g)&&q.every(w=>nm(a.n+' '+a.g+' '+a.c).includes(w.replace(/s$/,''))))(C[a.c]=C[a.c]||[]).push(i)});
+ $('l').innerHTML=Object.entries(C).map(([c,L])=>`<details data-c="${h(c)}" ${q.length||ab.has(c)?'open':''}><summary>${h(c)} <small>· ${L.length}</small></summary>${L.map(i=>{const a=A[i];return `<div class="a"><b>${h(a.n)}</b>${a.g?` <em>· ${a.g}</em>`:''}<div class="z">${a.t.map((t,j)=>`<button data-i="${i}" data-j="${j}" class="${P.has(t[1])?'on':''}" aria-pressed="${P.has(t[1])}" aria-label="${h(a.n+' '+a.g+', tamanho '+t[0])}">${t[0]==='Único'?(P.has(t[1])?'✓ Escolhido':'Escolher'):h(t[0])}</button>`).join('')}</div></div>`}).join('')}</details>`).join('')||'<p class="c">Não encontrei essa peça. Tente outra palavra.</p>';
+ document.querySelectorAll('details').forEach(d=>d.ontoggle=()=>{if(!$('bus').value)d.open?ab.add(d.dataset.c):ab.delete(d.dataset.c)})}
+function pedido(){$('ped').innerHTML=[...P.values()].map(p=>`<div class="p"><div>${h(p.n)}<small>${p.t==='Único'?'Tamanho único':'Tamanho '+h(p.t)}</small></div><div class="q"><button data-k="${p.k}" data-d="-1" aria-label="Menos">−</button><span>${p.q}</span><button data-k="${p.k}" data-d="1" aria-label="Mais">+</button></div></div>`).join('')||'<p class="n">Ainda não escolheu nenhuma peça.</p>';
+ const n=[...P.values()].reduce((t,p)=>t+p.q,0);$('env').textContent=n?`Enviar pedido · ${n} ${n===1?'peça':'peças'}`:'Enviar pedido';$('e').textContent=''}
+$('l').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=A[b.dataset.i],t=a.t[b.dataset.j];P.has(t[1])?P.delete(t[1]):P.set(t[1],{k:t[1],d:t[2],t:t[0],n:a.n+(a.g?' · '+a.g:''),q:1});const on=P.has(t[1]);b.className=on?'on':'';b.setAttribute('aria-pressed',on);if(t[0]==='Único')b.textContent=on?'✓ Escolhido':'Escolher';pedido()};
+$('ped').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.k,p=P.get(k);p.q=Math.min(20,p.q+ +b.dataset.d);if(p.q<1){P.delete(k);lista()}pedido()};
+document.querySelector('.f').onclick=e=>{const b=e.target.closest('button');if(!b)return;g=b.dataset.g;document.querySelectorAll('.f button').forEach(x=>x.setAttribute('aria-pressed',x===b));lista()};
+$('bus').oninput=lista;
+$('env').onclick=async()=>{const nome=$('nome').value.trim().replace(/\s+/g,' '),num=$('num').value.replace(/\D/g,''),obs=$('obs').value.trim(),err=(t,i)=>{$('e').textContent=t;$(i).focus();$(i).scrollIntoView({block:'center'})};
+ if(nome.length<3)return err('Escreva o seu nome.','nome');if(!num)return err('Escreva o seu número de colaborador.','num');if(!P.size)return err('Escolha pelo menos uma peça.','bus');
+ if([...P.values()].some(p=>p.t==='Especial')&&!obs)return err('Escolheu tamanho especial: escreva as medidas nas observações.','obs');
+ const b=$('env');b.disabled=true;b.textContent='A enviar…';
+ try{const r=await fetch(U+'/rest/v1/loja_pedidos_fardamento',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify([...P.values()].map(p=>({colaborador_numero:num,colaborador_nome:nome,peca:p.k+' · '+p.d,tamanho:p.t,quantidade:p.q,motivo:obs||null,estado:'Pendente'})))});if(!r.ok)throw 0;
+  try{localStorage.fardNome=nome;localStorage.fardNum=num}catch(e){}
+  $('m').innerHTML=`<section class="c"><h2>✓ Pedido enviado</h2><p>Obrigada, ${h(nome.split(' ')[0])}. Pediu:</p>${[...P.values()].map(p=>`<div class="p"><div>${h(p.n)}<small>${p.t==='Único'?'Tamanho único':'Tamanho '+h(p.t)}</small></div><b>${p.q}×</b></div>`).join('')}<p class="n">Se se enganou, fale com a sua gestora de loja.</p></section><button class="g" onclick="location.reload()">Fazer outro pedido</button>`;$('b').remove();scrollTo(0,0)
+ }catch(e){b.disabled=false;pedido();$('e').textContent='Não foi possível enviar. Veja a internet e tente de novo.'}};
+fetch('fardamento-artigos.json').then(r=>r.json()).then(j=>{A=j;lista()}).catch(()=>{$('l').innerHTML='<p class="c">Não consegui carregar as peças. Atualize a página.</p>'});pedido();
+</script></body></html>

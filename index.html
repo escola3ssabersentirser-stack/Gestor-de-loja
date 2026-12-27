@@ -17590,47 +17590,79 @@ async function custoPlanoSugestoes(){
   try{ await sb('loja_plano_acao', {method:'POST', body: JSON.stringify(s.map(([ponto, acao]) => ({area:'Custos', ponto, acao, estado:'Pendente'}))), prefer:'return=minimal'}); showToast(); renderPainelCustos(); }catch(e){ alert('Não consegui criar as ações.'); }
 }
 
+// pedidos feitos no formulário (fardamento.html): a peça vem como «código · descrição do ficheiro»
+let fardDados = [];
+const FARD_LOJA = 747, FARD_LOJA_NOME = 'Viana do Castelo - Portuzelo';
+function fardPeca(r){ const m = String(r.peca || '').match(/^(\d{5,8}) · (.*)$/); return {cod: m ? Number(m[1]) : null, desc: m ? m[2] : String(r.peca || '')}; }
+function fardPend(){ return fardDados.filter(r => r.estado === 'Pendente'); }
+// soma as quantidades iguais de toda a loja, uma linha por código
+function fardTotais(){
+  const T = {}; fardPend().forEach(r => { const p = fardPeca(r), k = p.cod || p.desc + '|' + (r.tamanho || ''); (T[k] = T[k] || {cod: p.cod, desc: p.desc + (p.cod || !r.tamanho ? '' : ' - ' + r.tamanho), q: 0}).q += Number(r.quantidade) || 1; });
+  return Object.values(T).sort((a, b) => a.desc.localeCompare(b.desc, 'pt'));
+}
+function fardGrupos(L){ const G = {}; L.forEach(r => { const k = horNum(r.colaborador_numero) || r.colaborador_nome; (G[k] = G[k] || {nome: r.colaborador_nome, num: r.colaborador_numero, L: []}).L.push(r); }); return Object.values(G).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt')); }
+function fardLink(){ return new URL('fardamento.html', location.href.split(/[?#]/)[0]).href; }
+async function fardCopiar(txt, ok){ try{ await navigator.clipboard.writeText(txt); alert(ok); }catch(e){ prompt('Copie daqui:', txt); } }
+function fardCopiarCol(c){
+  const T = fardTotais().filter(t => t.cod); if(!T.length) return;
+  fardCopiar(T.map(t => t[c]).join('\n'), c === 'cod' ? `${T.length} códigos copiados. Cole na coluna «Código Artigo», na primeira linha em branco.` : `${T.length} quantidades copiadas, pela mesma ordem dos códigos. Cole na coluna «Quantidade Pretendida».`);
+}
 async function renderFardamentoScreen(){
   const content = document.getElementById('fardamento-content');
-  const rows = await sb('loja_pedidos_fardamento?select=*&order=criado_em.desc');
-  const pendentes = rows.filter(r=>r.estado==='Pendente');
-  const resolvidos = rows.filter(r=>r.estado!=='Pendente');
-
-  let html = `<div class="section-title">👕 Pedidos Pendentes <span class="count">· ${pendentes.length}</span></div>`;
-  html += `<div class="card">`;
-  if(!pendentes.length){
-    html += `<div style="font-size:12.5px;color:var(--ink-soft);">Sem pedidos pendentes.</div>`;
-  } else {
-    pendentes.forEach((r,i)=>{
-      html += `<div style="padding:9px 0;border-top:${i===0?'none':'1px solid var(--line)'};">
-        <div style="font-size:13px;font-weight:600;color:var(--ink);">${r.colaborador_nome}</div>
-        <div style="font-size:12.5px;color:var(--ink);margin-top:2px;">${r.peca} ${r.tamanho?'· Tam. '+r.tamanho:''} · ${r.quantidade}x</div>
-        <div style="font-size:11px;color:var(--ink-soft);margin-top:2px;">${new Date(r.criado_em).toLocaleDateString('pt-PT')}</div>
-        ${isChefe() ? `<button class="econ-btn filled" style="margin-top:6px;" onclick="resolverPedidoFardamento(${r.id})">✓ Entregue</button>` : ''}
-      </div>`;
-    });
-  }
-  html += `</div>`;
-
-  if(resolvidos.length){
-    html += `<div class="section-title">Histórico</div><div class="card">`;
-    resolvidos.slice(0,15).forEach((r,i)=>{
-      html += `<div style="padding:6px 0;border-top:${i===0?'none':'1px solid var(--line)'};font-size:12px;color:var(--ink-soft);">
-        ${r.colaborador_nome} — ${r.peca} (${r.quantidade}x) · ${new Date(r.criado_em).toLocaleDateString('pt-PT')}
-      </div>`;
-    });
-    html += `</div>`;
-  }
-
-  content.innerHTML = html;
+  try{ fardDados = await sb('loja_pedidos_fardamento?select=*&order=criado_em.desc&limit=1000') || []; }catch(e){ content.innerHTML = '<div class="card">Não consegui carregar os pedidos. Tente de novo.</div>'; return; }
+  const pend = fardPend(), enc = fardDados.filter(r => r.estado === 'Encomendado'), feitos = fardDados.filter(r => !['Pendente', 'Encomendado'].includes(r.estado)), T = fardTotais(), semCod = T.filter(t => !t.cod).length;
+  const data = d => d ? new Date(d).toLocaleDateString('pt-PT') : '', edita = isChefe() && !['demo', 'convidado'].includes(currentUser.role);
+  const pessoas = (L, bot) => fardGrupos(L).map(g => { const obs = [...new Set(g.L.map(r => r.motivo).filter(Boolean))];
+    return `<div class="card" style="padding:10px 12px;margin-bottom:8px;"><b style="font-size:13.5px;">${rpEsc(g.nome)}</b> <span style="font-size:11.5px;color:var(--ink-soft);">· nº ${rpEsc(g.num)} · ${data(g.L[0].criado_em)}</span>
+      ${g.L.map(r => { const p = fardPeca(r); return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;"><span style="flex:1;min-width:0;">${rpEsc(p.desc)}${!p.cod && r.tamanho ? ' · ' + rpEsc(r.tamanho) : ''}<br><small style="color:${p.cod ? 'var(--ink-soft)' : '#B4231A'};">${p.cod || 'sem código'}</small></span><b>${Number(r.quantidade) || 1}×</b>${edita ? bot(r) : ''}</div>`; }).join('')}
+      ${obs.length ? `<div style="font-size:12px;background:#FFF8E6;border-radius:8px;padding:6px 8px;margin-top:4px;">📝 ${obs.map(rpEsc).join('<br>')}</div>` : ''}</div>`; }).join('');
+  const b = (f, t, cor) => `<button type="button" class="econ-btn" style="margin:0;${cor ? `background:${cor};border-color:${cor};color:#fff;font-weight:800;` : ''}" onclick="${f}">${t}</button>`;
+  content.innerHTML = `<div class="card"><b style="font-size:14px;">Formulário para os colaboradores</b><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px;">Cada um escolhe as peças e os tamanhos que lhe faltam. Não precisa de entrar na app.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${souDona() ? b('fardEnviarLink()', '📲 Enviar no WhatsApp', '#1F7A4D') : ''}${b(`fardCopiar(fardLink(), 'Link copiado.')`, '🔗 Copiar link')}${b(`window.open(fardLink(), '_blank')`, '👁 Ver formulário')}</div></div>
+    <div class="section-title">📦 Para encomendar <span class="count">· ${T.length} ${T.length === 1 ? 'código' : 'códigos'}</span></div>
+    ${T.length ? `<div class="card" style="padding:10px 12px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="text-align:left;"><th style="padding:4px 6px 4px 0;">Código</th><th>Artigo</th><th style="text-align:right;">Qtd.</th></tr></thead><tbody>${T.map(t => `<tr style="border-top:1px solid var(--line);"><td style="padding:6px 8px 6px 0;font-weight:700;">${t.cod || '<span style="color:#B4231A;">falta</span>'}</td><td>${rpEsc(t.desc)}</td><td style="text-align:right;font-weight:800;">${t.q}</td></tr>`).join('')}</tbody></table>
+      ${semCod ? `<div style="font-size:11.5px;color:#B4231A;margin-top:6px;">⚠ ${semCod} sem código: foram pedidos à mão na ficha. Vão no Excel com o código em branco.</div>` : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">${b('fardExcel()', '📊 Exportar Excel', '#12506B')}${b('fardImprimir()', '🖨️ Imprimir')}${b(`fardCopiarCol('cod')`, '📋 Copiar códigos')}${b(`fardCopiarCol('q')`, '📋 Copiar quantidades')}</div>
+      ${edita ? `<div style="margin-top:8px;display:grid;">${b('fardEncomendado()', '✓ Já encomendei tudo')}</div>` : ''}</div>
+      <div class="section-title">👤 Pedidos por pessoa</div>${pessoas(pend, r => `<button type="button" class="econ-btn" style="margin:0;padding:5px 9px;color:#B4231A;" title="Tirar do pedido" aria-label="Tirar do pedido" onclick="fardEstado(${Number(r.id)}, 'Recusado', 'Tirar esta peça do pedido?')">✕</button>`)}` : '<div class="card" style="font-size:12.5px;color:var(--ink-soft);">Sem pedidos por encomendar.</div>'}
+    ${enc.length ? `<div class="section-title">🚚 Encomendado, por entregar <span class="count">· ${enc.length}</span></div>${pessoas(enc, r => `<button type="button" class="econ-btn filled" style="margin:0;padding:5px 9px;" onclick="fardEstado(${Number(r.id)}, 'Entregue')">✓ Entregue</button>`)}` : ''}
+    ${feitos.length ? `<details class="card" style="padding:4px 12px;"><summary style="padding:8px 0;cursor:pointer;font-size:13px;"><b>Histórico · ${feitos.length}</b></summary>${feitos.slice(0, 60).map(r => `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft);">${rpEsc(r.colaborador_nome)} — ${rpEsc(fardPeca(r).desc)} (${Number(r.quantidade) || 1}×) · ${rpEsc(r.estado)} · ${data(r.criado_em)}</div>`).join('')}</details>` : ''}`;
 }
-
-async function resolverPedidoFardamento(id){
+function fardEnviarLink(){ lemWhats('', `Olá a todos 😊 Quem precisar de fardamento, faça o pedido aqui:\n${fardLink()}\n\nEscolha as peças e os tamanhos que lhe faltam e carregue em «Enviar pedido». Obrigada!`); }
+async function fardEstado(id, estado, pergunta){
+  if(pergunta && !confirm(pergunta)) return;
+  try{ await sb(`loja_pedidos_fardamento?id=eq.${id}`, {method: 'PATCH', body: JSON.stringify({estado})}); showToast(); renderFardamentoScreen(); }catch(e){ console.error(e); alert('Não consegui guardar. Tente de novo.'); }
+}
+async function fardEncomendado(){
+  const L = fardPend(); if(!L.length || !confirm(`Marcar ${L.length} ${L.length === 1 ? 'peça' : 'linhas'} como encomendadas? Saem desta lista e ficam à espera de entrega.`)) return;
+  try{ await sb(`loja_pedidos_fardamento?id=in.(${L.map(r => Number(r.id)).join(',')})&estado=eq.Pendente`, {method: 'PATCH', body: JSON.stringify({estado: 'Encomendado'})}); showToast(); renderFardamentoScreen(); }catch(e){ console.error(e); alert('Não consegui guardar. Tente de novo.'); }
+}
+// Excel com as mesmas colunas do ficheiro «Pedidos de Fardamento e EPI», pronto a imprimir em A4
+async function fardExcel(){
+  const T = fardTotais(); if(!T.length) return;
   try{
-    await sb(`loja_pedidos_fardamento?id=eq.${id}`, {method:"PATCH", body: JSON.stringify({estado:'Entregue'})});
-    showToast();
-    renderFardamentoScreen();
-  }catch(e){ console.error('Erro ao guardar', e); }
+    await mcCarregarExcelJS();
+    const wb = new ExcelJS.Workbook(), borda = {style: 'thin', color: {argb: 'FFB9C9D1'}}, cx = {top: borda, left: borda, bottom: borda, right: borda};
+    const folha = (nome, tit, cols, linhas, deitada) => {
+      const ws = wb.addWorksheet(nome, {views: [{state: 'frozen', ySplit: 3}], pageSetup: {paperSize: 9, orientation: deitada ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:3', margins: {left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2}}});
+      ws.columns = cols.map(([, w]) => ({width: w})); ws.getCell('A1').value = tit; ws.getCell('A1').font = {name: 'Calibri', size: 14, bold: true};
+      const H = ws.getRow(3); H.values = cols.map(c => c[0]); H.height = 32;
+      H.eachCell(c => { c.font = {name: 'Calibri', size: 11, bold: true, color: {argb: 'FFFFFFFF'}}; c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF12506B'}}; c.alignment = {vertical: 'middle', horizontal: 'center', wrapText: true}; c.border = cx; });
+      linhas.forEach(l => { const r = ws.addRow(l); for(let i = 1; i <= cols.length; i++){ const c = r.getCell(i); c.font = {name: 'Calibri', size: 11}; c.border = cx; c.alignment = {vertical: 'middle', wrapText: true, horizontal: typeof c.value === 'number' ? 'center' : 'left'}; } });
+    };
+    const d = new Date().toLocaleDateString('pt-PT');
+    folha('Encomenda', `Pedidos de Fardamento e EPI · ${d}`, [['Código Loja', 13], ['Loja', 30], ['Código Artigo', 16], ['Descrição Artigo', 48], ['Quantidade Pretendida\n(Unidades individuais)', 23]], T.map(t => [FARD_LOJA, FARD_LOJA_NOME, t.cod || '', t.desc, t.q]), true);
+    folha('Por colaborador', `Fardamento por colaborador · ${d}`, [['Nº', 13], ['Colaborador', 32], ['Código Artigo', 16], ['Descrição Artigo', 46], ['Qtd.', 8], ['Observações', 32], ['Recebi (assinatura)', 28]], fardGrupos(fardPend()).flatMap(g => g.L.map(r => { const p = fardPeca(r); return [String(g.num || ''), g.nome, p.cod || '', p.desc + (!p.cod && r.tamanho ? ' - ' + r.tamanho : ''), Number(r.quantidade) || 1, r.motivo || '', '']; })), true);
+    const u = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), a = document.createElement('a');
+    a.href = u; a.download = `Pedido_Fardamento_747_${dataLocalISO(new Date())}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); showToast();
+  }catch(e){ console.error(e); alert('Não consegui preparar o Excel. Veja a internet e tente de novo.'); }
+}
+function fardImprimir(){
+  const T = fardTotais(); if(!T.length) return;
+  const w = window.open('', '_blank'); if(!w){ alert('O telemóvel bloqueou a janela. Autorize as janelas para esta página.'); return; }
+  const tab = (H, L) => `<table><thead><tr>${H.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${L.map(l => `<tr>${l.map(x => `<td>${rpEsc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  w.document.write(`<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Pedido de fardamento 747</title><style>@page{size:A4;margin:12mm}body{font:12px Arial,sans-serif;color:#000}h1{font-size:17px}h2{font-size:14px;margin-top:22px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #888;padding:5px 6px;text-align:left}th{background:#E6EEF2}tr{break-inside:avoid}</style></head><body><h1>Pedido de fardamento e EPI · Loja ${FARD_LOJA} ${FARD_LOJA_NOME} · ${new Date().toLocaleDateString('pt-PT')}</h1>${tab(['Código Artigo', 'Descrição Artigo', 'Quantidade'], T.map(t => [t.cod || 'sem código', t.desc, t.q]))}<h2>Por colaborador</h2>${tab(['Colaborador', 'Código', 'Artigo', 'Qtd.', 'Observações'], fardGrupos(fardPend()).flatMap(g => g.L.map(r => { const p = fardPeca(r); return [g.nome, p.cod || '', p.desc, Number(r.quantidade) || 1, r.motivo || '']; })))}</body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
 }
 
 function pedirFardamento(){
@@ -19289,12 +19321,10 @@ async function renderFormacoesScreen(){
       impTodos('loja_picagens_manuais?select=data,n').catch(() => []), sb('loja_formacao_compliance?select=codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao').catch(() => []),
       sb('loja_colaboradores?select=numero_pessoal,bh_positivo,bh_gozo,data_prevista_gozar_horas').catch(() => []), sb('loja_rh_indicadores?select=data_extracao,dados&order=data_extracao.desc&limit=1').catch(() => []),
       sb('loja_alteracoes_horario?assinado=eq.false&select=id').catch(() => [])]);
-    let marc = '', nMarc = 0, formSecoes = ''; try{ const [ed, aaf] = await Promise.all([blocoFormacoesMarcadas('edu'), blocoFormacoesAAF()]);
+    let marc = '', nMarc = 0, formSecoes = ''; try{ const ed = await blocoFormacoesMarcadas('edu');
       const sec = (ic, t, sub, corpo, aberto) => `<details class="card" style="padding:0;margin-bottom:10px;" ${aberto ? 'open' : ''}><summary style="padding:12px 14px;cursor:pointer;font-weight:800;font-size:14.5px;">${ic} ${t} <small style="font-weight:500;color:var(--ink-soft);">${sub}</small></summary><div style="padding:0 10px 10px;">${corpo}</div></details>`;
       const juntas = await blocoFormacaoPorPessoa().catch(() => '');
-      formSecoes = `<div class="section-title">👤 Por pessoa</div>` + juntas + `<div class="section-title" style="margin-top:14px;">Por tipo de formação</div>` + sec('🛡️', 'Formação Compliance', 'código de conduta, privacidade, anticorrupção, segurança', form || '<div class="card">✓ Nada por fazer.</div>', false)
-        + sec('🧭', 'Formações AAF', 'percursos formativos', aaf, false)
-        + sec('🎓', 'Educação', 'convocatórias da Escola de Formação', ed, false);
+      formSecoes = `<div class="section-title">👤 Por pessoa</div>` + juntas + sec('🎓', 'Educação', 'convocatórias da Escola de Formação', ed, false);
       marc = ed; const R = await sb(`loja_formacao_agendada?feita=eq.false&curso=neq.${encodeURIComponent(FORM_DIA)}&data_fim=gte.${impISO(new Date(Date.now() - 30 * 86400000))}&select=id`).catch(() => []) || []; nMarc = R.length; }catch(e){ console.error('formações marcadas', e); }
     let dForm = {n: 0, total: 0, html: ''}; try{ dForm = await blocoDiasFormacao(); }catch(e){ console.error('dias de formação', e); }
     const hojeM = impISO(new Date()).slice(0, 7), mesesP = [...new Set((pR || []).map(r => String(r.data).slice(0, 7)))].sort(), mP = mesesP.includes(hojeM) ? hojeM : mesesP[mesesP.length - 1];
