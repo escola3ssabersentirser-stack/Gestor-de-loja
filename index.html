@@ -19210,6 +19210,7 @@ function ferFeriados(ano){
   const P = new Date(ano, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1), r = n => impISO(new Date(P.getTime() + n * 86400000));
   const F = {[r(-47)]: 'Carnaval', [r(-2)]: 'Sexta-feira Santa', [r(0)]: 'Páscoa', [r(60)]: 'Corpo de Deus'};
   [['01-01', 'Ano Novo'], ['04-25', '25 de Abril'], ['05-01', 'Dia do Trabalhador'], ['06-10', 'Dia de Portugal'], ['08-15', 'Assunção'], ['10-05', 'Implantação da República'], ['11-01', 'Todos os Santos'], ['12-01', 'Restauração'], ['12-08', 'Imaculada Conceição'], ['12-25', 'Natal']].forEach(([md, n]) => F[ano + '-' + md] = n);
+  if(ano >= 2027){ delete F[r(-47)]; F[ano + '-08-20'] = 'Feriado municipal'; }   // calendário do mapa de férias de 2027: sem Carnaval, com o feriado de Viana do Castelo
   return F;
 }
 // dias úteis de férias de um período (sem fins de semana nem feriados)
@@ -19220,7 +19221,7 @@ async function ferCarregar(){
   const temQ = (C || []).some(c => c.no_quadro), pes = (C || []).filter(c => c.numero_pessoal && (temQ ? c.no_quadro : c.no_quadro !== false));
   const M = {}; (R || []).forEach(r => M[r.numero] = r); const F = ferFeriados(Number(ferAno));
   const P = pes.map(c => { const r = M[c.numero_pessoal] || {periodos: [], direito: 22, atraso: 0}; const dias = (r.periodos || []).flatMap(([a, b]) => ferDias(a, b, F));
-    return {num: c.numero_pessoal, nome: c.nome, sec: c.secao || 'Sem secção', periodos: r.periodos || [], direito: Number(r.direito) || 22, atraso: Number(r.atraso) || 0, dias: [...new Set(dias)].sort()}; });
+    return {num: c.numero_pessoal, nome: c.nome, sec: c.secao || 'Sem secção', periodos: r.periodos || [], direito: r.direito != null ? Number(r.direito) : 22, atraso: Number(r.atraso) || 0, dias: [...new Set(dias)].sort()}; });
   const porDia = {}; P.forEach(p => p.dias.forEach(d => (porDia[d] = porDia[d] || []).push(p)));
   ferCache = {P, porDia, F, lim: Math.max(1, Math.floor(P.length * 0.10))}; return ferCache;
 }
@@ -19256,21 +19257,21 @@ async function ferDesenhar(tent){
     <div class="card"><b style="font-size:14px;">📅 Mapa do ano</b><div style="font-size:11px;color:var(--ink-soft);margin:2px 0 8px;">🟩 há férias · 🟧 no limite · 🟥 acima de 10% · laranja-claro feriado · cinzento fim de semana. Toque num dia com férias para ver quem.</div>${cal}<div id="fer-dia"></div></div>
     ${secs.map(sec => { const L = G[sec].sort((a, b) => String(a.nome).localeCompare(String(b.nome))), sm = L.filter(p => !p.dias.length).length;
       return `<details class="card" style="padding:4px 12px;margin-bottom:8px;" ${ferAberto && L.some(p => p.num === ferAberto) ? 'open' : ''}><summary style="padding:10px 0;cursor:pointer;font-size:14.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);font-size:12.5px;">· ${L.length}${sm ? ` · <span style="color:#B4231A;">${sm} sem férias</span>` : ''}</span></summary>${L.map(linha).join('')}</details>`; }).join('')}
-    ${dona ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Toque num nome para marcar as férias (até 4 períodos). Fins de semana e feriados (os do calendário Pingo Doce) não contam.</div>' : ''}`;
+    ${dona ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Toque num nome para marcar as férias (até 6 períodos, com os dias em atraso). Os horários leem estas férias quando os gera. Fins de semana e feriados (os do calendário Pingo Doce) não contam.</div>' : ''}`;
 }
 function ferVerDia(iso){ const L = (ferCache.porDia[iso] || []), el = document.getElementById('fer-dia'); if(!el) return;
   el.innerHTML = `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#EEF2F7;font-size:12.5px;"><b>${new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b> · ${L.length} de férias${L.length > ferCache.lim ? ' <b style="color:#C62828;">(acima de 10%)</b>' : ''}<br>${L.map(p => rpEsc(p.nome) + ' <span style="color:var(--ink-soft);">(' + rpEsc(p.sec) + ')</span>').join('<br>')}</div>`; }
 function ferEditorHtml(p){
-  const per = [0, 1, 2, 3].map(i => p.periodos[i] || ['', '']), st = 'flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;';
+  const per = [0, 1, 2, 3, 4, 5].map(i => p.periodos[i] || ['', '']), st = 'flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;';
   return `<div style="background:#F6F8FA;border-radius:12px;padding:10px;margin-top:8px;">${per.map(([a, b], i) => `<div style="font-size:11px;color:var(--ink-soft);margin-top:${i ? 6 : 0}px;">${i + 1}.º período</div><div style="display:flex;gap:6px;align-items:center;"><input type="date" id="fer-de${i}" value="${a}" style="${st}"><span>a</span><input type="date" id="fer-ate${i}" value="${b}" style="${st}"></div>`).join('')}
     <div style="display:flex;gap:6px;margin-top:8px;"><label style="flex:1;font-size:11px;color:var(--ink-soft);">Direito (dias)<input type="number" id="fer-dir" value="${p.direito}" style="${st}width:100%;"></label><label style="flex:1;font-size:11px;color:var(--ink-soft);">Em atraso ${Number(ferAno) - 1}<input type="number" id="fer-atr" value="${p.atraso}" style="${st}width:100%;"></label></div>
     <button class="btn-primary" style="margin:10px 0 0;" onclick="ferGuardar('${p.num}')">💾 Guardar férias</button></div>`;
 }
 async function ferGuardar(num){
   if(!souDona()) return alert('Só a Conceição pode marcar férias.');
-  const per = [0, 1, 2, 3].map(i => [(document.getElementById('fer-de' + i) || {}).value || '', (document.getElementById('fer-ate' + i) || {}).value || '']).filter(([a, b]) => a || b);
+  const per = [0, 1, 2, 3, 4, 5].map(i => [(document.getElementById('fer-de' + i) || {}).value || '', (document.getElementById('fer-ate' + i) || {}).value || '']).filter(([a, b]) => a || b);
   for(const [a, b] of per){ if(!a || !b) return alert('Cada período precisa do dia «de» e do dia «até».'); if(b < a) return alert('O «até» não pode ser antes do «de».'); if(!a.startsWith(ferAno) && !b.startsWith(ferAno)) return alert('As datas têm de ser de ' + ferAno + '.'); }
-  const row = {ano: Number(ferAno), numero: num, periodos: per.sort((x, y) => x[0].localeCompare(y[0])), direito: Number((document.getElementById('fer-dir') || {}).value) || 22, atraso: Number((document.getElementById('fer-atr') || {}).value) || 0, atualizado_em: new Date().toISOString()};
+  const row = {ano: Number(ferAno), numero: num, periodos: per.sort((x, y) => x[0].localeCompare(y[0])), direito: (v => v === '' || v == null ? 22 : Number(v))((document.getElementById('fer-dir') || {}).value), atraso: Number((document.getElementById('fer-atr') || {}).value) || 0, atualizado_em: new Date().toISOString()};
   try{ await sb('loja_ferias?on_conflict=ano,numero', {method: 'POST', body: JSON.stringify([row]), headers: {Prefer: 'resolution=merge-duplicates'}}); }catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
   // avisa se algum dia passa os 10%
   const {porDia, lim} = await ferCarregar(), F = ferFeriados(Number(ferAno)), meus = per.flatMap(([a, b]) => ferDias(a, b, F)), mal = meus.filter(d => (porDia[d] || []).length > lim);
@@ -24237,6 +24238,8 @@ function rplGerar(inicioYM, meses, reais, fixos){
     return {noite: RPL_FECHADO.includes(rplISO(nx)) || rplDomingoSemNoite(iso) ? 0 : r.hNoite, ls:r.hLS, fv:r.hFV};
   });
   const fixo = (nome, i) => { const iso = dias[i]; if(rplSaiu(nome, iso.slice(0,7))) return 'A'; const f = fixos && fixos[iso.slice(0,7)] && fixos[iso.slice(0,7)][nome]; const v = f && f[Number(iso.slice(8)) - 1]; return v || null; };
+  // fins de semana a meio das férias: folga obrigatória
+  const ferM = {}, ferFds = (p, i) => { const ym = dias[i].slice(0, 7), k = p.num + ym; if(!(k in ferM)) ferM[k] = typeof hsFerMes === 'function' ? hsFerMes(p.num, ym) : null; return !!ferM[k] && ferM[k][+dias[i].slice(8) - 1] === 'FO'; };
   const res = {};
   const equipas = {noite: RPL_EQUIPA.filter(p => p.eq === 'noite'), dia: RPL_EQUIPA.filter(p => p.eq === 'dia'), fv: RPL_EQUIPA.filter(p => p.eq === 'fv')};
   // fase 1: dias de trabalho / folga (2 folgas por semana, seguidas sempre que possível, máx. 5 dias seguidos)
@@ -24262,7 +24265,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
       const base = s*7;
       const opcoes = ps.map(p => {
         const livre = [], indis = [], fo0 = [];
-        for(let d = 0; d < 7; d++){ const f = fixo(p.nome, base+d); if(eq === 'noite' && rplDomingoSemNoite(dias[base+d]) && !(f && f !== 'FO')){ fo0.push(d); continue; } (f && RPL_LIVRES.includes(f) && f !== 'FO') || need[base+d].fechado ? indis.push(d) : livre.push(d); }
+        for(let d = 0; d < 7; d++){ const f = fixo(p.nome, base+d); if(ferFds(p, base+d) && !need[base+d].fechado && !(f && f !== 'FO')){ fo0.push(d); continue; } if(eq === 'noite' && rplDomingoSemNoite(dias[base+d]) && !(f && f !== 'FO')){ fo0.push(d); continue; } (f && RPL_LIVRES.includes(f) && f !== 'FO') || need[base+d].fechado ? indis.push(d) : livre.push(d); }
         const nFO = Math.min(2 - fo0.length, livre.length), ops = [];
         if(nFO <= 0) ops.push([]);
         else if(nFO === 1) livre.forEach(d => ops.push([d]));
@@ -25140,6 +25143,9 @@ function rplFixos(){
   Object.entries(RPL_BASE_FERIAS).forEach(([ym, o]) => { f[ym] = {}; const n = rplDiasMes(ym); Object.entries(o).forEach(([nm, ds]) => { const a = new Array(n).fill(null); ds.forEach(d => a[d-1] = 'F'); f[ym][nm] = a; }); });
   // férias e ausências que já estejam num horário guardado mantêm-se
   Object.entries(rplDados.horarios || {}).forEach(([ym, o]) => { f[ym] = f[ym] || {}; Object.entries(o).forEach(([nm, a]) => { const b = f[ym][nm] || new Array(a.length).fill(null); a.forEach((c, i) => { if(['F','A','LP'].includes(c)) b[i] = c; }); f[ym][nm] = b; }); });
+  // o mapa de férias manda; as de 1 a 7 de fevereiro do Nilo Neto só estão no horário desse mês
+  RPL_EQUIPA.forEach(e => { [...new Set(Object.keys(f).concat(Array.from({length: 18}, (_, i) => rplSomaMes(rplHoje().slice(0, 7), i))))].forEach(ym => { const m = hsFerMes(e.num, ym); if(!m) return; f[ym] = f[ym] || {};
+    f[ym][e.nome] = (f[ym][e.nome] || new Array(m.length).fill(null)).map((c, i) => m[i] || (c === 'F' && !(e.nome === 'Nilo Neto' && ym === '2027-02') ? null : c)); }); });
   return f;
 }
 async function rplGerarClick(){
@@ -25147,7 +25153,7 @@ async function rplGerarClick(){
   const existentes = [0,1,2].map(i => rplSomaMes(ini, i)).filter(m => rplDados.horarios[m]);
   if(existentes.length && !confirm('Já há horário guardado para ' + existentes.map(rplNomeMes).join(', ') + '. Substituir? (As férias mantêm-se.)')) return;
   const el = document.getElementById('rpl-gerar-msg'); if(el) el.textContent = 'A gerar os horários… pode demorar alguns segundos.';
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise(r => setTimeout(r, 50)); await hsFerCarregar();
   try{
     const res = rplGerar(ini, 3, rplDados.paletes, rplFixos());
     Object.assign(rplDados.horarios, res);
@@ -26191,7 +26197,14 @@ const HS_FIXO_NOME = {
 let hsHM = null;
 function hsHMSec(sec){ return (hsHM || {})[sec] || {}; }
 function hsHMMes(sec){ const ks = Object.keys(hsHMSec(sec)).sort(), m = hsMes || ''; return ks.includes(m) ? m : (ks.filter(k => k <= m).pop() || ks.pop() || null); }
+// férias marcadas em Recursos Humanos › Férias (loja_ferias): {número: [[de, até]…]} por ano. Quem tem férias marcadas nesse ano segue só este mapa
+let hsFer = {};
+async function hsFerCarregar(){ try{ const L = await sb('loja_ferias?select=ano,numero,periodos'), o = {}; (L || []).forEach(x => { if((x.periodos || []).length) (o[x.ano] = o[x.ano] || {})[x.numero] = x.periodos; }); hsFer = o; }catch(e){ console.warn('férias', e); } }
+// F nos dias de semana do período e FO nos fins de semana lá dentro; null = sem férias marcadas nesse ano
+function hsFerMes(num, ym){ const P = (hsFer[+ym.slice(0, 4)] || {})[num]; if(!P) return null;
+  return Array.from({length: rplDiasMes(ym)}, (_, i) => { const d = ym + '-' + String(i + 1).padStart(2, '0'); return P.some(([a, b]) => d >= a && d <= b) ? (rplDiaSem(d) < 5 ? 'F' : 'FO') : null; }); }
 async function hsHMCarregar(){
+  await hsFerCarregar();
   let L = []; try{ L = await impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e){ try{ L = await sb('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e2){ L = []; } }
   const o = {};
   (L || []).forEach(x => { const n = rplDiasMes(x.mes), cod = Array.from({length: n}, (_, i) => String((x.dias || {})[i + 1] || '').toUpperCase());
@@ -26508,11 +26521,12 @@ function hsGerarMes(sec, ym, reparar){
   { const HM = hsHMSec(sec)[ym] || {}; ps.forEach(p => { const x = HM[p.nome] || Object.values(HM).find(y => p.num && y.num === p.num); if(!x) return;
       const f = x.cod.slice(0, n).map(c => ['F', 'A', 'LP'].includes(c) ? c : null); if(!f.some(Boolean)) return;
       const a = fixos[p.nome] || new Array(n).fill(null); fixos[p.nome] = a.map((c, i) => c || f[i] || null); }); }
+  ps.forEach(p => { const f = hsFerMes(p.num, ym); if(!f) return; fixos[p.nome] = (fixos[p.nome] || new Array(n).fill(null)).map((c, i) => f[i] || (c === 'F' ? null : c)); });
   const seg = hsHor(sec, rplSomaMes(ym, 1)) || {};
   ps.forEach(p => { if(fixos[p.nome] && fixos[p.nome].some(Boolean)) return; const a = ant[p.nome], b = seg[p.nome]; if((a && a.length && a.every(c => c === 'A')) || (!a && b && b.length && b.every(c => c === 'A'))) fixos[p.nome] = new Array(n).fill('A'); });
   // esquema fixo da semana; as férias e ausências valem primeiro, mesmo que venham da secção onde a pessoa estava
   ps.filter(p => p.esquema).forEach(p => { const a = fixos[p.nome] || new Array(n).fill(null), fb = (typeof RPL_BASE_FERIAS !== 'undefined' && RPL_BASE_FERIAS[ym] || {})[p.nome] || [];
-    const hm = Object.values(hsHM || {}).map(o => Object.values(o[ym] || {}).find(y => p.num && y.num === p.num)).filter(Boolean);
+    const hm = hsFerMes(p.num, ym) ? [] : Object.values(hsHM || {}).map(o => Object.values(o[ym] || {}).find(y => p.num && y.num === p.num)).filter(Boolean);
     fixos[p.nome] = a.map((c, i) => c || hm.map(y => y.cod[i]).find(z => ['F','A','LP'].includes(z)) || (fb.includes(i + 1) ? 'F' : p.esquema[rplDiaSem(ym + '-' + String(i + 1).padStart(2, '0'))])); });
   const r = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO, {abrir: (HS_SEC_DEF[sec] || {}).abrir, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, necSem: ((hsDados().cfg[sec] || {}).necSem || {})[ym], alt: (HS_SEC_DEF[sec] || {}).alt, noite: (HS_SEC_DEF[sec] || {}).noite, dia: (HS_SEC_DEF[sec] || {}).dia, minDia: (HS_SEC_DEF[sec] || {}).minDia});
   // reparar: parte do horário que já existe e muda o mínimo; senão parte do que foi gerado agora
