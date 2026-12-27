@@ -26265,7 +26265,7 @@ function hsDesenhar(){
   const el = document.getElementById('hs-content'); if(!el) return;
   const secs = hsSecoes();
   let h = `<div class="card"><div class="rpl-botoes" style="margin:0;"><label class="rpl-btn sec" style="cursor:pointer;">📥 Carregar horários da loja (Excel)<input type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="hsCarregarExcel(this)"></label></div><div class="rpl-nota" id="hs-imp-msg">O ficheiro do plano mensal com todas as secções (folhas «Plano» e «Horário»). Cada secção fica com o seu horário e a sua equipa; o Livre Serviço vai para os horários da Reposição.</div></div>`;
-  h += `<div class="card"><div class="rpl-botoes" style="margin:0;"><button class="rpl-btn" onclick="hsMes=hsMes||rplSomaMes(rplHoje().slice(0,7),1);hsGerarTodas()">⚙️ Gerar todas as secções</button></div><div class="rpl-nota">Pelo simulador: pessoas por hora (atendimento + tarefas), FTE do dia e regras de cada equipa.</div></div>`;
+  h += `<div class="card"><div class="rpl-botoes" style="margin:0;"><button class="rpl-btn" onclick="hsMes=hsMes||rplSomaMes(rplHoje().slice(0,7),1);hsGerarTodas()">⚙️ Gerar todas as secções</button><button class="rpl-btn sec" onclick="hsExportarTudo(this)">⬇️ Excel de todas as secções</button></div><div class="rpl-nota">O Excel traz uma folha por mês, com todas as secções e as férias marcadas.</div><div class="rpl-nota">Pelo simulador: pessoas por hora (atendimento + tarefas), FTE do dia e regras de cada equipa.</div></div>`;
   h += '<div class="rpl-cards">' + secs.map(s => `<button class="rpl-cardbtn${s === hsSec ? ' on' : ''}" style="${s === hsSec ? 'border-color:#1B4D3E;background:#E6F2EC;' : ''}" onclick="hsSec='${rplE(s)}';hsDesenhar()"><span class="ic">${HS_SIM[s] ? '📐' : '👥'}</span><span>${rplE(s)}<small style="display:block;font-size:11px;opacity:.7;">${s === 'Livre Serviço' ? 'reposição' : hsPessoas(s).length + ' pessoas'}</small></span></button>`).join('') + '</div>';
   if(!hsSec){ el.innerHTML = h + '<div class="card rpl-nota">Escolha a secção. O Livre Serviço e a Fruta usam as necessidades do simulador (ficheiro «Cálculo de Necessidades»); nas outras secções define quantas pessoas abrem, fazem meio e fecham.</div>'; return; }
   const meses = []; for(let i = -1; i <= 8; i++) meses.push(rplSomaMes(rplHoje().slice(0,7), i));
@@ -26609,12 +26609,51 @@ async function hsEditar(nm, i){
     const D = hsDados(); D.hor[hsSec] = D.hor[hsSec] || {}; if(!D.hor[hsSec][hsMes]) D.hor[hsSec][hsMes] = JSON.parse(JSON.stringify(hor));
     D.hor[hsSec][hsMes][nm][i] = c; await hsGravar(); hsDesenhar(); if(hsErroG) alert('A alteração não ficou guardada na base de dados. Verifique a internet e toque em «Guardar».'); });
 }
+// férias do mapa por cima do horário guardado (mesmo que tenham sido marcadas depois de o gerar)
+function hsComFerias(num, ym, a){ const f = num ? hsFerMes(num, ym) : null; return f ? a.map((c, i) => c === 'FE' || c === 'F' ? c : f[i] || c) : a; }
+// ---------- Excel de todas as secções: uma folha por mês ----------
+const HS_XL = [['Direcção Loja', '0324 Direcção Loja'], ['Frutas/Vegetais', '0324 Frutas e Vegetais'], ['Livre Serviço', '0324 Livre Serviço'], ['Peixaria', '0324 Peixaria'], ['Talho', '0324 Talho'], ['Frente de Loja', '0324 Frente de Loja'],
+  ['Charcut. Lactic. e Take-Away', '0324 Charcut. Lactic. e Take-Away'], ['Padaria', '0324 Padaria'], ['Pronto a Comer', '0324 Pronto a Comer']];
+function hsXlMes(ym){
+  const L = []; HS_XL.forEach(([sec, tit]) => { const h = sec === 'Livre Serviço' ? rplHorario(ym) : hsHor(sec, ym); if(!h) return;
+    hsDefMes(ym); const ps = sec === 'Livre Serviço' ? RPL_EQUIPA : hsPessoas(sec), HM = hsHMSec(sec), num = nm => { const p = ps.find(x => x.nome === nm); if(p && p.num) return p.num; for(const m in HM) if(HM[m][nm]) return HM[m][nm].num; return ''; };
+    const nomes = hsOrdenar(Object.keys(h).filter(nm => sec !== 'Livre Serviço' || RPL_EQUIPA.some(e => e.nome === nm)).filter(nm => !hsFora(sec, nm))); if(!nomes.length) return;
+    L.push({sec, tit, P: nomes.map(nm => ({nome: nm, num: num(nm), cod: hsComFerias(num(nm), ym, h[nm])}))}); });
+  return L; }
+function hsXlMeses(){ const a = []; for(let ym = rplHoje().slice(0, 7), i = 0; i < 18; i++, ym = rplSomaMes(ym, 1)) if(hsXlMes(ym).length >= 5) a.push(ym); return a; }
+function hsXlLivro(X, meses, cores){
+  const wb = X.utils.book_new(), usados = new Set(), bd = {style: 'thin', color: {rgb: 'BFBFBF'}}, B = {top: bd, bottom: bd, left: bd, right: bd}, G = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+  const cor = c => { if(c === 'FO') return 'E7E6E6'; if(c === 'F' || c === 'FE') return 'E4DFEC'; if(c === 'A' || c === 'LP') return 'F8CBAD'; const k = RPL_COD[c]; return !k ? null : k[0] >= 21 ? 'BDD7EE' : k[0] <= 8.5 ? 'E2EFDA' : k[1] >= 21 ? 'FCE4D6' : 'FFF2CC'; };
+  const est = (o) => cores ? Object.assign({border: B}, o) : undefined, cel = (v, s, z) => { const c = {v: v == null ? '' : v, t: typeof v === 'number' ? 'n' : 's'}; if(s) c.s = s; if(z) c.z = z; return c; };
+  meses.forEach(ym => { const n = rplDiasMes(ym), w0 = rplDiaSem(ym + '-01'), W = i => (i + w0) % 7, ws = {}, por = (r, c, x) => ws[X.utils.encode_cell({r, c})] = x; let r = 4;
+    por(0, 0, cel(rplNomeMes(ym), cores ? {font: {bold: true, sz: 14}} : null)); por(1, 0, cel('0324 - VCast-Portuzelo')); por(2, 0, cel('Verde: abertura · amarelo: meio · laranja: fecho · azul: noite · cinzento: folga · lilás: férias ou loja fechada · salmão: ausência', cores ? {font: {italic: true, sz: 9}} : null));
+    const cab = (w) => est({font: {bold: true, sz: 10}, alignment: {horizontal: 'center', vertical: 'center', wrapText: true}, fill: {fgColor: {rgb: w >= 5 ? 'BFBFBF' : 'D9D9D9'}}});
+    ['Secção / Nº Colaborador', 'Nome Colaborador'].concat(Array.from({length: n}, (_, i) => G[W(i)] + '\n' + String(i + 1).padStart(2, '0')), ['Folgas', 'Férias', 'Fins de semana livres']).forEach((v, c) => por(r, c, cel(v, cab(c > 1 && c < n + 2 ? W(c - 2) : 0)))); r++;
+    hsXlMes(ym).forEach(S => { for(let c = 0; c < n + 5; c++) por(r, c, cel(c ? '' : S.tit, est({font: {bold: true, sz: 11}, fill: {fgColor: {rgb: 'FF6600'}}}))); r++;
+      S.P.forEach(p => { por(r, 0, cel(p.num, est({alignment: {horizontal: 'center'}, font: {sz: 10}}))); por(r, 1, cel(p.nome, est({font: {sz: 10}})));
+        let fds = 0; p.cod.forEach((c, i) => { usados.add(c); const k = cor(c); por(r, 2 + i, cel(c, est(Object.assign({alignment: {horizontal: 'center'}, font: {sz: 9}}, k ? {fill: {fgColor: {rgb: k}}} : {})))); if(W(i) === 5 && i + 1 < n && !RPL_COD[c] && !RPL_COD[p.cod[i + 1]]) fds++; });
+        [p.cod.filter(c => c === 'FO').length, p.cod.filter(c => c === 'F').length, fds].forEach((v, j) => por(r, n + 2 + j, cel(v, est({alignment: {horizontal: 'center'}, font: {sz: 10}})))); r++; }); });
+    ws['!ref'] = X.utils.encode_range({s: {r: 0, c: 0}, e: {r: r - 1, c: n + 4}}); ws['!cols'] = [{wch: 13}, {wch: 20}].concat(new Array(n).fill({wch: 5.5}), [{wch: 7}, {wch: 7}, {wch: 12}]); ws['!rows'] = [, , , , {hpt: 40}];
+    X.utils.book_append_sheet(wb, ws, rplNomeMes(ym).slice(0, 31)); });
+  const hm = h => { const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, '0') + ':' + String(Math.round((x % 1) * 60)).padStart(2, '0'); };
+  const T = [['Código', 'Entrada', 'Início da pausa', 'Fim da pausa', 'Saída', 'Horas']].concat([...usados].filter(c => RPL_COD[c]).sort((a, b) => RPL_COD[a][0] - RPL_COD[b][0] || (a < b ? -1 : 1)).map(c => { const k = RPL_COD[c], p = k[2] !== k[3]; return [c, hm(k[0]), p ? hm(k[2]) : '', p ? hm(k[3]) : '', hm(k[1]), hsHorasCod(c)]; }), [[], ['FO', 'Folga'], ['F', 'Férias'], ['A', 'Ausência'], ['FE', 'Loja fechada'], [], ['A Cláudia Gomes faz 6 horas: sai 2 horas antes do fim do turno (o Q6 já é de 6 horas).']]);
+  const wc = X.utils.aoa_to_sheet(T); wc['!cols'] = [{wch: 12}, {wch: 12}, {wch: 15}, {wch: 13}, {wch: 10}, {wch: 8}]; X.utils.book_append_sheet(wb, wc, 'Códigos'); return wb; }
+async function hsExportarTudo(b){
+  const txt = b && b.textContent; if(b){ b.disabled = true; b.textContent = 'A preparar…'; }
+  try{ await hsFerCarregar(); const meses = hsXlMeses(); if(!meses.length) return alert('Ainda não há horários de todas as secções para exportar.');
+    // a versão com cores entra só aqui; se não houver internet para ela, sai o mesmo livro sem cores
+    const velho = window.XLSX; let X = window.__xlsxCor; if(!X){ try{ await hsCarregarJs('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'); X = window.__xlsxCor = window.XLSX !== velho ? window.XLSX : null; }catch(e){ X = null; } window.XLSX = velho; }
+    const L = X || velho; if(!L) return alert('A biblioteca de Excel não carregou.');
+    const a = rplNomeMes(meses[0]), z = rplNomeMes(meses[meses.length - 1]); L.writeFile(hsXlLivro(L, meses, !!X), 'Horarios ' + (a === z ? a : a + ' a ' + z) + '.xlsx');
+  }catch(e){ console.error(e); alert('Não foi possível exportar: ' + e.message); }
+  finally{ hsDefMes(hsMes); if(b){ b.disabled = false; b.textContent = txt; } }
+}
 function hsExportar(){
   if(typeof XLSX === 'undefined') return alert('A biblioteca de Excel não carregou.');
   const ym = hsMes, hor = hsHor(hsSec, ym), n = rplDiasMes(ym), L = ['S','T','Q','Q','S','S','D'], ps = hsPessoas(hsSec);
   const cab = []; for(let d = 1; d <= n; d++) cab.push(L[rplDiaSem(ym + '-' + String(d).padStart(2,'0'))] + '\n' + d);
   const aoa = [[rplNomeMes(ym) + ' — ' + hsSec], [], ['Subárea RH', '0324 - VCast-Portuzelo'], [], ['Nº Colaborador', 'Nome Colaborador'].concat(cab)];
-  hsOrdenar(Object.keys(hor)).forEach(nm => { const p = ps.find(x => x.nome === nm); aoa.push([p ? p.num : '', nm].concat(hor[nm])); });
+  hsOrdenar(Object.keys(hor)).forEach(nm => { const p = ps.find(x => x.nome === nm); aoa.push([p ? p.num : '', nm].concat(hsComFerias(p && p.num, ym, hor[nm]))); });
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{wch:14}, {wch:22}].concat(new Array(n).fill({wch:6}));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Horário');
   XLSX.writeFile(wb, 'Horarios ' + rplNomeMes(ym) + ' ' + hsSec.replace(/[^A-Za-zÀ-ú ]/g, ' ').trim() + '.xlsx');
