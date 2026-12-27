@@ -15476,6 +15476,19 @@ function folhaPartilhar(){
     setTimeout(() => { location.href = 'mailto:?subject=' + encodeURIComponent(x.assunto) + '&body=' + encodeURIComponent(x.corpo + '\n\n(Anexar o ficheiro ' + x.nomeF + ', que ficou nas Transferências.)'); }, 600);
   });
 }
+// entrega um PDF já feito: partilha no telemóvel, ou transfere e abre o email no computador
+function folhaEntregar(file, assunto, corpo, nomeF){
+  // o telemóvel só deixa partilhar logo a seguir a um toque: o PDF demora, por isso pede-se um segundo toque com o PDF já pronto
+  if(navigator.canShare && navigator.canShare({files: [file]})){
+    window.__folhaPartilha = {file, assunto, corpo, nomeF};
+    let bar = document.getElementById('folha-env'); if(bar) bar.remove();
+    bar = document.createElement('div'); bar.id = 'folha-env'; bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:100000;background:#12506B;color:#fff;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center;';
+    bar.innerHTML = `<div style="flex:1;font-size:13.5px;line-height:1.3;">✅ PDF pronto<br><span style="opacity:.85;font-size:12px;">${rpEsc(nomeF)}</span></div><button type="button" style="border:0;border-radius:10px;padding:12px 16px;font-weight:800;font-size:15px;background:#fff;color:#12506B;" onclick="folhaPartilhar()">✉️ Enviar</button><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:20px;padding:6px;" onclick="this.parentNode.remove()">✕</button>`;
+    document.body.appendChild(bar); return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nomeF; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => { location.href = 'mailto:?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo + '\n\n(Anexar o ficheiro ' + nomeF + ', que ficou nas Transferências.)'); }, 600);
+}
 // cria o PDF das folhas que estão no ecrã e abre o email (no telemóvel: escolher Gmail/Outlook) com o PDF anexado
 async function folhaEmail(btn){
   const ov = document.getElementById('folha-ov'); if(!ov) return;
@@ -15494,16 +15507,7 @@ async function folhaEmail(btn){
     const file = new File([doc.output('blob')], nomeF, {type: 'application/pdf'});
     const assunto = `Vendas e quebra — ${sec} — dados até ${String(dt).split('-').reverse().join('/')}`;
     const corpo = `Olá,\n\nEnvio em anexo a folha de vendas e quebra (${sec}), com os dados até ${String(dt).split('-').reverse().join('/')}.\nPor favor, preencha o plano de ação, assine e devolva-me.\n\nObrigada,\nConceição Alves\nPingo Doce 747 Portuzelo`;
-    // o telemóvel só deixa partilhar logo a seguir a um toque: o PDF demora, por isso pede-se um segundo toque com o PDF já pronto
-    if(navigator.canShare && navigator.canShare({files: [file]})){
-      window.__folhaPartilha = {file, assunto, corpo, nomeF};
-      let bar = document.getElementById('folha-env'); if(bar) bar.remove();
-      bar = document.createElement('div'); bar.id = 'folha-env'; bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:100000;background:#12506B;color:#fff;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center;';
-      bar.innerHTML = `<div style="flex:1;font-size:13.5px;line-height:1.3;">✅ PDF pronto<br><span style="opacity:.85;font-size:12px;">${rpEsc(nomeF)}</span></div><button type="button" style="border:0;border-radius:10px;padding:12px 16px;font-weight:800;font-size:15px;background:#fff;color:#12506B;" onclick="folhaPartilhar()">✉️ Enviar</button><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:20px;padding:6px;" onclick="this.parentNode.remove()">✕</button>`;
-      document.body.appendChild(bar); return;
-    }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nomeF; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => { location.href = 'mailto:?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo + '\n\n(Anexar o ficheiro ' + nomeF + ', que ficou nas Transferências.)'); }, 600);
+    folhaEntregar(file, assunto, corpo, nomeF);
   }catch(e){ console.error('folhaEmail', e); alert('Não consegui criar o PDF: ' + (e.message || e)); }
   finally{ if(btn){ btn.disabled = false; btn.textContent = t0; } }
 }
@@ -18949,6 +18953,134 @@ function rhFolhaVer(sec){
     <div class="nao-imprimir" style="font-size:11.5px;color:var(--ink-soft);margin-bottom:8px;">No PDF: carregue em «Guardar em PDF» e escolha «Guardar como PDF» na impressora. No WhatsApp: escolha o responsável da secção e envie.</div>
     ${lista.map(([s2, L]) => rhFolhaSecHtml(s2, L)).join('')}`);
 }
+// ---------- folhas da semana (A4 deitado): formação, banco de horas, férias e o que falta assinar — imprimir ou enviar por email ----------
+let fsSem = null, fsD = null, fsSel = {}, fsMao = {}, fsPedido = 0; // fsMao: folhas que se ligaram ou desligaram à mão
+const FS_TIPOS = [['form', '🎓', 'Formação'], ['bh', '⏰', 'Banco de horas'], ['fer', '🏖️', 'Férias'], ['ass', '✍️', 'Assinar no Hello'], ['pic', '🖐️', 'Picagens manuais']];
+const FS_LINHAS = 14; // linhas por folha
+function fsMais(iso, n){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return impISO(d); }
+function fsSegunda(iso){ return fsMais(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7)); }
+// de sexta a domingo já se prepara a semana seguinte
+function fsSemanaInicial(){ const h = impISO(new Date()), wd = new Date(h + 'T12:00:00').getDay(); return fsMais(fsSegunda(h), wd === 0 || wd >= 5 ? 7 : 0); }
+function fsSemanaTxt(seg){
+  const a = new Date(seg + 'T12:00:00'), b = new Date(fsMais(seg, 6) + 'T12:00:00'), mes = d => d.toLocaleDateString('pt-PT', {month: 'long'});
+  const ini = a.getMonth() === b.getMonth() ? a.getDate() : `${a.getDate()} de ${mes(a)}` + (a.getFullYear() !== b.getFullYear() ? ' de ' + a.getFullYear() : '');
+  return {n: numeroSemanaISO(a), txt: `${ini} a ${b.getDate()} de ${mes(b)} de ${b.getFullYear()}`};
+}
+async function fsDados(seg){
+  const dias = [0, 1, 2, 3, 4, 5, 6].map(i => fsMais(seg, i)), dom = dias[6], meses = [...new Set(dias.map(d => d.slice(0, 7)))], anos = [...new Set(dias.map(d => d.slice(0, 4)))];
+  const hoje = impISO(new Date()), mesPic = (seg < hoje ? seg : hoje).slice(0, 7);
+  const [C, FO, FE, HO, AL, PI] = await Promise.all([
+    sb('loja_colaboradores?select=numero_pessoal,nome,secao,no_quadro,bh_positivo,bh_gozo,data_prevista_gozar_horas&order=nome.asc'),
+    sb(`loja_formacao_agendada?curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${seg}&data_inicio=lte.${dom}&select=sap,nome,data_inicio,feita&order=nome.asc`),
+    sb(`loja_ferias?ano=in.(${anos.join(',')})&select=numero,periodos`),
+    impTodos(`loja_horario_mes?mes=in.(${meses.join(',')})&select=mes,numero,nome,secao,dias`),
+    sb('loja_alteracoes_horario?assinado=not.is.true&select=colaborador_numero,colaborador_nome,descricao,data_alteracao&order=colaborador_nome.asc,data_alteracao.asc'),
+    impTodos(`loja_picagens_manuais?data=gte.${mesPic}-01&data=lt.${fsMais(mesPic + '-28', 5).slice(0, 7)}-01&select=data,numero,nome,secao,horas,n&order=data.asc`)]);
+  const k = n => String(n || '').replace(/\D/g, '').replace(/^0+/, ''), pes = {};
+  (C || []).filter(c => k(c.numero_pessoal) !== '123456').forEach(c => pes[k(c.numero_pessoal)] = c);
+  const quem = (num, nome, sec) => { const c = pes[k(num)] || (nome && Object.values(pes).find(x => impNorm(x.nome) === impNorm(nome))); return {id: k(num) || nome, nome: (c && c.nome) || nome || '', sec: (c && c.secao) || sec || ''}; };
+  const ord = L => L.sort((a, b) => a.sec.localeCompare(b.sec, 'pt') || a.nome.localeCompare(b.nome, 'pt'));
+  const junta = () => { const M = {}; return {M, em: q => M[q.id] = M[q.id] || {...q, d: {}}}; };
+  // formação
+  const f = junta(); (FO || []).forEach(r => { f.em(quem(r.sap, r.nome)).d[r.data_inicio] = r.feita ? '✓ feita' : 'Formação'; });
+  // banco de horas: dias marcados nesta semana e, à parte, quem tem horas e nenhum dia marcado daqui para a frente
+  const b = junta(), sem = [];
+  Object.values(pes).forEach(c => { const q = {...quem(c.numero_pessoal, c.nome), bh: Number(c.bh_positivo) || 0}; let G = (Array.isArray(c.bh_gozo) ? c.bh_gozo : []).filter(x => x && x.data);
+    if(!G.some(x => x.data === c.data_prevista_gozar_horas) && c.data_prevista_gozar_horas) G = G.concat({data: c.data_prevista_gozar_horas});
+    const S = G.filter(x => x.data >= seg && x.data <= dom);
+    if(S.length) S.forEach(x => { const e = b.em(q); e.d[x.data] = (e.d[x.data] ? e.d[x.data] + '<br>' : '') + (Number(x.horas) ? rhH(x.horas) : 'Gozo') + (x.hora_inicio && x.hora_fim ? `<small>${rpEsc(x.hora_inicio)}–${rpEsc(x.hora_fim)}</small>` : ''); });
+    else if(q.bh > 0 && c.no_quadro !== false && !G.some(x => x.data >= hoje)) sem.push({...q, d: {}}); });
+  // férias: mapa anual da app e, para quem lá não está, os «F» do horário do mês
+  const v = junta();
+  (FE || []).forEach(r => { const q = quem(r.numero); if(!q.nome) return; (r.periodos || []).forEach(([de, ate]) => { if(!de || !ate || ate < seg || de > dom) return; const e = v.em(q); (e.per = e.per || []).push(impDDMM(de) + ' a ' + impDDMM(ate)); dias.forEach(d => { if(d >= de && d <= ate) e.d[d] = 'Férias'; }); }); });
+  (HO || []).forEach(r => dias.forEach(d => { if(d.slice(0, 7) !== r.mes) return; const c = String((r.dias || {})[Number(d.slice(8))] || '').toUpperCase(); if(c === 'F' || /^FER?$/.test(c)) v.em(quem(r.numero, r.nome, r.secao)).d[d] = 'Férias'; }));
+  const ass = (AL || []).map(r => { const m = String(r.descricao || '').match(/Dia (\d{2}\/\d{2}):\s*(\S+)\s*→\s*(\S+)(?:\s*\(([^)]*)\))?/); return {...quem(r.colaborador_numero, r.colaborador_nome), dia: m ? m[1] : (r.data_alteracao ? impDDMM(r.data_alteracao) : ''), de: m ? m[2] : '', para: m ? m[3] : '', tipo: m ? m[4] || '' : String(r.descricao || '')}; });
+  const pic = (PI || []).map(r => ({...quem(r.numero, r.nome, r.secao), data: r.data, horas: r.horas || '', n: Number(r.n) || 1}));
+  return {seg, dias, nomes: Object.values(pes).map(c => c.nome), fer: Object.assign({}, ...anos.map(a => ferFeriados(Number(a)))), form: ord(Object.values(f.M)), bh: ord(Object.values(b.M)), sem: ord(sem), fr: ord(Object.values(v.M)), ass, pic, picMes: impTitulo(IMP_MESES[Number(mesPic.slice(5)) - 1])};
+}
+const FS_CSS = `@font-face{font-family:'Playfair Display';font-weight:700;src:url(playfair-700.woff2) format('woff2');}
+@page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#fff;color:#16303D;font-family:Arial,Helvetica,sans-serif}
+.pg{width:1123px;height:792px;padding:34px 40px 26px;position:relative;background:#fff;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}
+.fx{position:absolute;left:0;top:0;bottom:0;width:12px;background:var(--c)}
+.cab{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}.lj{font-size:12px;color:#5B6B75;margin-bottom:5px}h1{font-family:'Playfair Display',Georgia,serif;font-size:33px;line-height:1.1;margin:0;color:#0B3346}
+.sm{text-align:right}.sm b{display:block;font-size:19px;color:var(--c)}.sm span{font-size:13.5px;color:#16303D}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#0B3346;color:#fff;font-size:12px;font-weight:700;padding:7px 5px;text-align:center;line-height:1.25}th.e{text-align:left;padding-left:12px}th b{display:block;font-size:17px}th.w{background:#476472}th i{display:block;font-style:normal;font-size:9.5px;font-weight:400;white-space:nowrap;overflow:hidden}
+td{height:38px;border-bottom:1px solid #D5DEE2;border-right:1px solid #E8EDEF;padding:2px 4px;text-align:center;font-size:12.5px;line-height:1.2}td.e{text-align:left;padding-left:12px;border-left:1px solid #E8EDEF}td.w{background:#F4F7F8}
+td.e b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden}td.e span{font-size:10.5px;color:#5B6B75}
+.m{background:var(--c);color:#fff;font-weight:700;font-size:12.5px;border-radius:7px;padding:5px 2px;line-height:1.15}.m:has(small){padding:3px 2px}.m small{display:block;font-size:10px;font-weight:400}
+.vz{padding:120px 0;text-align:center;font-size:18px;color:#5B6B75}.nt{font-size:12px;color:#40545F;margin-top:11px}
+.pe{position:absolute;left:40px;right:40px;bottom:22px;display:flex;justify-content:space-between;font-size:11px;color:#5B6B75;border-top:1px solid #D5DEE2;padding-top:8px}`;
+function fsPaginas(){
+  const D = fsD, S = fsSemanaTxt(D.seg), WD = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'], P = [];
+  const curto0 = n => { const a = String(n || '').split(' ').filter(Boolean); return a.length > 2 ? a[0] + ' ' + a[a.length - 1] : a.join(' '); };
+  const curto = n => D.nomes.filter(x => curto0(x) === curto0(n)).length > 1 ? n : curto0(n); // dois nomes curtos iguais: fica o nome completo
+  const pess = p => `<td class="e"><b>${rpEsc(curto(p.nome))}</b><span>${rpEsc(p.sec)}</span></td>`;
+  const folha = (cor, tit, L, cab, lin, nota, vazio, semSemana) => { const n = Math.max(1, Math.ceil(L.length / FS_LINHAS));
+    for(let i = 0; i < n; i++) P.push(`<section class="pg" style="--c:${cor}"><div class="fx"></div><div class="cab"><div><div class="lj">Pingo Doce 747 · Viana do Castelo – Portuzelo</div><h1>${tit}</h1></div><div class="sm">${semSemana ? `<b>${semSemana}</b><span>Folha de ${impDDMMAAAA(impISO(new Date()))}</span>` : `<b>Semana ${S.n}</b><span>${S.txt}</span>`}</div></div>
+      ${L.length ? `<table>${cab}${L.slice(i * FS_LINHAS, (i + 1) * FS_LINHAS).map(lin).join('')}</table>${nota && i === n - 1 ? `<div class="nt">${nota}</div>` : ''}` : `<div class="vz">${vazio}</div>`}
+      <div class="pe"><span>Gestora de loja: ______________________________</span><span>${n > 1 ? `Folha ${i + 1} de ${n} · ` : ''}Impresso a ${impDDMMAAAA(impISO(new Date()))}</span></div></section>`); };
+  const fds = i => i > 4 || D.fer[D.dias[i]] ? 'w' : '';
+  const cabS = (ult, larg) => `<tr><th class="e" style="width:220px">Colaborador</th>${D.dias.map((d, i) => `<th class="${fds(i)}">${WD[i]}<b>${impDDMM(d)}</b>${D.fer[d] ? `<i>${D.fer[d]}</i>` : ''}</th>`).join('')}<th style="width:${larg}px">${ult}</th></tr>`;
+  const linS = ult => p => `<tr>${pess(p)}${D.dias.map((d, i) => `<td class="${fds(i)}">${p.d[d] ? `<div class="m">${p.d[d]}</div>` : ''}</td>`).join('')}<td>${ult(p)}</td></tr>`;
+  if(fsSel.form) folha('#2F6DB5', 'Dias de formação', D.form, cabS('Rubrica', 130), linS(() => ''), 'Rubrique no dia da formação.', 'Ninguém tem dia de formação marcado nesta semana.');
+  if(fsSel.bh){
+    if(D.bh.length || !D.sem.length) folha('#A85F00', 'Banco de horas planeado', D.bh, cabS('Saldo', 90), linS(p => `<b>${rhH(p.bh)}</b>`), 'O saldo é o que cada pessoa tem hoje no banco de horas.', 'Ninguém tem horas marcadas para gozar nesta semana.');
+    if(D.sem.length) folha('#A85F00', 'Banco de horas por planear', D.sem, cabS('Saldo', 90), linS(p => `<b>${rhH(p.bh)}</b>`), 'Pessoas com horas e sem dias marcados. Escreva no dia combinado as horas a gozar.', '');
+  }
+  if(fsSel.fer) folha('#1E7A5A', 'Férias da semana', D.fr, cabS('Período', 130), linS(p => p.per ? p.per.join('<br>') : ''), '', 'Ninguém está de férias nesta semana.');
+  if(fsSel.ass) folha('#7A3E8E', 'Horários por assinar no Hello', D.ass, '<tr><th class="e" style="width:240px">Colaborador</th><th style="width:90px">Dia</th><th style="width:190px">Alteração</th><th>Motivo</th><th style="width:110px">Assinei em</th><th style="width:210px">Rubrica</th></tr>',
+    p => `<tr>${pess(p)}<td><b>${rpEsc(p.dia)}</b></td><td>${p.de ? `${rpEsc(p.de)} → <b>${rpEsc(p.para)}</b>` : ''}</td><td>${rpEsc(p.tipo)}</td><td></td><td></td></tr>`, 'Entre no Hello, assine a alteração e rubrique aqui depois de assinar.', 'Não há horários por assinar no Hello.', 'Todos os pendentes');
+  if(fsSel.pic) folha('#B4231A', 'Picagens manuais', D.pic, '<tr><th class="e" style="width:260px">Colaborador</th><th style="width:130px">Dia</th><th style="width:210px">Horas</th><th style="width:110px">Picagens</th><th>Rubrica</th></tr>',
+    p => `<tr>${pess(p)}<td><b>${impDDMM(p.data)}</b></td><td>${rpEsc(p.horas)}</td><td>${p.n}</td><td></td></tr>`, 'Confirme as horas registadas e rubrique. A picagem é obrigatória à entrada, na pausa e à saída.', 'Não há picagens manuais neste mês.', D.picMes);
+  return P;
+}
+function fsHtml(P){ return `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><base href="${rpEsc(document.baseURI)}"><title>${fsNome()}</title><style>${FS_CSS}</style></head><body>${P.join('')}</body></html>`; }
+function fsNome(){ return `Folhas da semana ${fsSemanaTxt(fsD.seg).n} - ${fsD.seg}`; }
+async function fsAbrir(so){
+  if(!soDona('exportar')) return;
+  fsSem = fsSemanaInicial(); fsMao = {}; if(so) FS_TIPOS.forEach(([t]) => fsMao[t] = t === so); await fsMudar(0);
+}
+async function fsMudar(n){
+  fsSem = fsMais(fsSem, 7 * n); const ped = ++fsPedido;
+  fsOverlay('<div class="card">A preparar as folhas…</div>');
+  let D; try{ D = await fsDados(fsSem); }catch(e){ console.error('folhas da semana', e); if(ped === fsPedido && document.getElementById('folha-ov')) fsOverlay('<div class="card">Não consegui carregar os dados. Verifique a internet e tente outra vez.<button class="btn-primary" style="margin:10px 0 0;" onclick="fsMudar(0)">Tentar outra vez</button></div>'); return; }
+  if(ped !== fsPedido || !document.getElementById('folha-ov')) return; // entretanto mudou de semana ou fechou
+  fsD = D; const tem = {form: D.form.length, bh: D.bh.length + D.sem.length, fer: D.fr.length, ass: D.ass.length, pic: D.pic.length};
+  fsSel = {}; FS_TIPOS.forEach(([t]) => fsSel[t] = t in fsMao ? fsMao[t] : !!tem[t]);
+  fsDesenhar();
+}
+function fsOverlay(html){ rhFolhaOverlay(html); const t = document.querySelector('#folha-ov .nao-imprimir b'); if(t) t.textContent = '🗓️ Folhas da semana'; const b = document.getElementById('folha-env'); if(b) b.remove(); }
+function fsDesenhar(){
+  const D = fsD, S = fsSemanaTxt(D.seg), P = fsPaginas(), n = {form: D.form.length, bh: D.bh.length + D.sem.length, fer: D.fr.length, ass: D.ass.length, pic: D.pic.length};
+  const seta = 'border:1px solid var(--line);background:#fff;border-radius:10px;width:46px;height:46px;font-size:22px;color:#12506B;';
+  fsOverlay(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><button type="button" aria-label="Semana anterior" style="${seta}" onclick="fsMudar(-1)">‹</button><div style="flex:1;text-align:center;"><b style="font-size:16px;">Semana ${S.n}</b><div style="font-size:12.5px;color:var(--ink-soft);">${S.txt}</div></div><button type="button" aria-label="Semana seguinte" style="${seta}" onclick="fsMudar(1)">›</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${FS_TIPOS.map(([t, ic, nm]) => `<button type="button" aria-pressed="${!!fsSel[t]}" onclick="fsMao['${t}']=fsSel['${t}']=!fsSel['${t}'];fsDesenhar()" style="border:1.5px solid ${fsSel[t] ? '#12506B' : '#C9D2DC'};background:${fsSel[t] ? '#12506B' : '#fff'};color:${fsSel[t] ? '#fff' : 'var(--ink)'};border-radius:999px;padding:9px 13px;font-size:13px;font-weight:700;font-family:inherit;">${ic} ${nm} · ${n[t]}</button>`).join('')}</div>
+    ${P.length ? `<div style="display:flex;gap:8px;margin-bottom:12px;"><button type="button" class="btn-primary" style="margin:0;flex:1;background:#12506B;" onclick="fsEmail(this)">✉️ Enviar por email</button><button type="button" class="btn-primary" style="margin:0;flex:1;background:#476472;" onclick="fsImprimir()">🖨️ Imprimir</button></div>
+    <div id="fs-ver" style="overflow:hidden;border-radius:8px;border:1px solid var(--line);background:#fff;"><iframe id="fs-fr" title="Folhas da semana" style="width:1123px;height:${P.length * 792}px;border:0;transform-origin:0 0;display:block;pointer-events:none;"></iframe></div>` : '<div class="card">Escolha pelo menos uma folha.</div>'}`);
+  if(!P.length) return;
+  const fr = document.getElementById('fs-fr'), cx = document.getElementById('fs-ver'), z = cx.clientWidth / 1123;
+  fr.style.transform = `scale(${z})`; cx.style.height = Math.ceil(P.length * 792 * z) + 'px'; fr.srcdoc = fsHtml(P);
+}
+function fsImprimir(){
+  const w = window.open('', '_blank'); if(!w) return alert('O telemóvel não deixou abrir a impressão. Use «Enviar por email» para criar o PDF e imprima a partir daí.');
+  w.document.open(); w.document.write(fsHtml(fsPaginas())); w.document.close(); setTimeout(() => { try{ w.focus(); w.print(); }catch(e){} }, 600);
+}
+async function fsEmail(btn){
+  if(!soDona('enviar emails')) return;
+  const t0 = btn.textContent, fr = document.createElement('iframe'); btn.disabled = true; btn.textContent = '⏳ A preparar o PDF…';
+  fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1123px;height:794px;border:0;';
+  try{
+    await libCarregar(LIB_H2C, () => window.html2canvas); await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
+    document.body.appendChild(fr); const d = fr.contentDocument; d.open(); d.write(fsHtml(fsPaginas())); d.close();
+    try{ await d.fonts.load("700 33px 'Playfair Display'"); }catch(e){} await new Promise(r => setTimeout(r, 200));
+    const pdf = new window.jspdf.jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4'}), els = [...d.querySelectorAll('.pg')];
+    for(let i = 0; i < els.length; i++){ const cv = await window.html2canvas(els[i], {scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 1123}); if(i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 297, 297 * cv.height / cv.width); }
+    const S = fsSemanaTxt(fsD.seg), nomes = FS_TIPOS.filter(([t]) => fsSel[t]).map(x => x[2]), nomeF = fsNome().replace(/ /g, '_') + '.pdf';
+    folhaEntregar(new File([pdf.output('blob')], nomeF, {type: 'application/pdf'}), `Folhas da semana ${S.n} — ${S.txt}`,
+      `Olá,\n\nEnvio em anexo as folhas da semana ${S.n} (${S.txt}), prontas a imprimir em A4:\n${nomes.map(x => '- ' + x).join('\n')}\n\nObrigada,\nConceição Alves\nPingo Doce 747 Portuzelo`, nomeF);
+  }catch(e){ console.error('fsEmail', e); alert('Não consegui criar o PDF: ' + (e.message || e)); }
+  finally{ fr.remove(); btn.disabled = false; btn.textContent = t0; }
+}
 // tocar num cartão abre os detalhes num ecrã próprio, por cima de tudo (com «‹ Voltar»)
 function rhFechar(){
   const ov = document.getElementById('rh-ov'); if(!ov) return;
@@ -19278,8 +19410,9 @@ async function renderFormacoesScreen(){
       {id: 'dform', ic: '📅', t: 'Formação planeada', v: dForm.n, ok: true, s: dForm.total ? 'dias marcados por fazer' : 'nenhum dia marcado', html: dForm.html},
       {id: 'fer', ic: '🏖️', t: 'Férias', v: '📂', ok: true, s: 'mapa anual · pastas por ano', html: '<div id="fer-wrap"></div>'},
       {id: 'cart', ic: '🗂️', t: 'Histórico por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.ano}${cartDados.fonte ? '' : ' · ' + cartMeses(cartDados.mesesCarregados)}` : 'carregue o horário do mês', html: cart}];
+    if(currentUser && souDona()) [['dform', 'form'], ['bh', 'bh'], ['fer', 'fer'], ['ass', 'ass'], ['pic', 'pic']].forEach(([id, t]) => { const x = T.find(y => y.id === id); if(x) x.html = `<button type="button" class="btn-primary" style="margin:0 0 10px;background:#2F6DB5;" onclick="fsAbrir('${t}')">🗓️ Folha da semana (imprimir ou email)</button>` + (x.html || ''); });
     const dona = currentUser && souDona();
-    let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#12506B;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
+    let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#12506B;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button><button type="button" class="btn-primary" style="margin:0 0 8px;background:#2F6DB5;" onclick="fsAbrir()">🗓️ Folhas da semana (imprimir ou enviar por email)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${['dform', 'form', 'pic', 'ass', 'fer', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#12506B' : '#B4231A'};">${x.v}</div>
