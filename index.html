@@ -490,6 +490,7 @@
   .rp-tab.rp-tab-per td:first-child{min-width:0;}
   .rp-tab-per .rp-chip{white-space:nowrap;font-size:11.5px;padding:2px 7px;}
   @media (max-width:480px){ .rp-tab.rp-tab-per{font-size:12px;} .rp-tab-per th,.rp-tab-per td{padding-left:2px;padding-right:2px;} .rp-tab-per .rp-chip{font-size:10.5px;padding:2px 5px;} .rp-tab.rp-tab-per td:first-child{overflow-wrap:anywhere;} }
+  .cmp-tab{font-size:12.5px;} @media (max-width:480px){ .cmp-tab{font-size:11.5px;letter-spacing:-.01em;} .cmp-tab .rp-chip{font-size:10px;padding:2px 4px;} .cmp-tab td,.cmp-tab th{padding-left:2px !important;padding-right:2px !important;} }
   .rp-tab-per tr.rp-com-nota td{border-bottom:0;padding-bottom:2px;}
   .rp-tab-per tr.rp-nota td{padding-top:0;font-size:11.5px;color:var(--ink-soft);font-weight:600;max-width:none;}
   .rp-tab tr.rp-tot td{font-weight:800;border-top:2px solid #D7E2D2;}
@@ -1000,6 +1001,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn hidden" id="rp-btn-relat" onclick="escolherFicheirosDia()"><span class="rp-nav-ic">📥</span><span><b>Relatórios</b><small>carregar os ficheiros do dia</small></span></button>
           <button class="rp-nav-btn hidden" id="rp-btn-colar" onclick="colarAbrir(true)"><span class="rp-nav-ic">📋</span><span><b>Colar texto</b><small>email do resultado do atendimento</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('painel-vendas','Vendas')"><span class="rp-nav-ic">💶</span><span><b>Vendas</b><small>por dia, por secção e objetivo</small></span></button>
+          <button class="rp-nav-btn hidden" id="rp-btn-comparar" onclick="selectMenu('area:comparar','Comparação com o ano passado')"><span class="rp-nav-ic">🆚</span><span><b>2025 vs 2026</b><small>vendas, quebra e custos, mês a mês</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('painel-custos','Custos da Loja')"><span class="rp-nav-ic">💡</span><span><b>Custos da loja</b><small>luz, água, pessoal, economato</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('controlo-quebra','Controlo de Quebra')"><span class="rp-nav-ic">📉</span><span><b>Quebras</b><small>artigos, secções e motivos</small></span></button>
           <button class="rp-nav-btn hidden" onclick="selectMenu('inventario','Resultados de Inventário')"><span class="rp-nav-ic">📋</span><span><b>Inventário</b><small>registar resultados por secção e categoria</small></span></button>
@@ -4433,7 +4435,7 @@ async function comDesenharHistorico(p){
 
 
 // ===================== ÁREAS: VALIDADES, NOTAS DE CRÉDITO, VENDA SUGESTIVA =====================
-const AREA_TITULOS = {posicao:'Posição na Área', lflarea:'Loja vs Área', validades:'Gestão de Validades', notas:'Notas de Crédito', vendasugestiva:'Venda Sugestiva', relatorios:'Relatórios das auditorias'};
+const AREA_TITULOS = {comparar:'Comparação com o ano passado', posicao:'Posição na Área', lflarea:'Loja vs Área', validades:'Gestão de Validades', notas:'Notas de Crédito', vendasugestiva:'Venda Sugestiva', relatorios:'Relatórios das auditorias'};
 let areaAtual = null;
 // ===== Loja vs Área — mapa "Vendas LFL e Quebra Dia" (todas as lojas PD) =====
 const LFL_ID = 10;   // linha em loja_resumo_painel
@@ -4723,11 +4725,47 @@ async function renderArea(qual){
   try{
     if(qual === 'posicao') box.innerHTML = await blocoPosicaoArea();
     else if(qual === 'lflarea') box.innerHTML = await areaLflHtml();
+    else if(qual === 'comparar') box.innerHTML = await areaCompararHtml();
     else if(qual === 'validades') box.innerHTML = await areaValidadesHtml();
     else if(qual === 'notas') box.innerHTML = (souDona() ? `<div class="card" style="margin-bottom:10px;"><input type="file" id="nc-fich" class="hidden" accept=".xlsx,.xls" onchange="ncCarregar(this)"><button class="btn-primary" style="margin:0;background:#12506B;" onclick="((this.closest('.card')||this.parentElement).querySelector('#nc-fich')||document.getElementById('nc-fich')).click()">📎 Carregar ficheiro Notas de Crédito (Excel)</button><div id="nc-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '') + `<p class="com-ajuda" style="margin:0 4px 10px;">A app fica só com as notas da loja 747. Valide cada uma aqui.</p><div class="card">${await blocoNotasCredito('area', true)}</div>`;
     else if(qual === 'relatorios') box.innerHTML = await areaRelatoriosHtml();
     else if(qual === 'vendasugestiva') box.innerHTML = `<p class="com-ajuda" style="margin:0 4px 10px;">Atualiza ao carregar o relatório "Venda Sugestiva" nos ficheiros do dia.</p>` + await blocoVendaSugestiva();
   }catch(e){ box.innerHTML = `<div class="card" style="color:var(--red);font-size:13px;">Não consegui carregar os dados.</div>`; }
+}
+// ===== Comparação com o ano passado (meses fechados): valores do relatório «Contribuição Lojas», guardados em loja_resumo_painel id=31 =====
+const CMP_ID = 31;
+const CMP_RUB = [{k:'v', n:'Vendas', ic:'💶', maisBom:true}, {k:'q', n:'Quebra', ic:'📉'}, {k:'p', n:'Pessoal', ic:'👥'}, {k:'ls', n:'Limpeza, segurança e transporte', ic:'🧹'}, {k:'al', n:'Água e luz', ic:'💡'}, {k:'eco', n:'Economato', ic:'📦'}, {k:'man', n:'Manutenções', ic:'🔧'}];
+let cmpDados = null, cmpSel = 'v';
+function cmpEscolher(k){ cmpSel = k; const el = document.getElementById('cmp-mes'); if(el && cmpDados) el.outerHTML = cmpMesHtml(cmpDados); }
+function cmpMesHtml(d){
+  const r = CMP_RUB.find(x => x.k === cmpSel) || CMP_RUB[0], a = r.k + 'a', M = d.meses, mx = Math.max(1, ...M.map(m => Math.max(+m[r.k] || 0, +m[a] || 0)));
+  const td = 'padding:7px 3px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);';
+  return `<div id="cmp-mes"><div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px;">${CMP_RUB.map(x => `<button type="button" class="econ-btn" style="margin:0;padding:6px 10px;font-size:12px;${x.k === r.k ? 'background:#0B3346;color:#fff;' : ''}" onclick="cmpEscolher('${x.k}')">${x.ic} ${x.n}</button>`).join('')}</div>
+    <div class="card" style="padding:12px 10px;"><div style="font-size:14px;font-weight:800;margin-bottom:8px;">${r.ic} ${r.n} · mês a mês</div>
+    <div style="display:flex;align-items:flex-end;gap:4px;height:120px;border-bottom:1px solid var(--line);">${M.map(m => `<div style="flex:1;display:flex;gap:1px;align-items:flex-end;height:100%;"><div style="flex:1;background:#C9D2DC;height:${((+m[a] || 0) / mx * 100).toFixed(1)}%;border-radius:3px 3px 0 0;"></div><div style="flex:1;background:#12506B;height:${((+m[r.k] || 0) / mx * 100).toFixed(1)}%;border-radius:3px 3px 0 0;"></div></div>`).join('')}</div>
+    <div style="display:flex;gap:4px;">${M.map(m => `<div style="flex:1;text-align:center;font-size:9.5px;color:var(--ink-soft);">${RP_MESES_CURTOS[m.mes] || ''}</div>`).join('')}</div>
+    <div style="display:flex;gap:12px;font-size:11px;color:var(--ink-soft);margin:6px 0 4px;"><span><i style="display:inline-block;width:10px;height:10px;background:#C9D2DC;border-radius:2px;"></i> ${d.ano_ant}</span><span><i style="display:inline-block;width:10px;height:10px;background:#12506B;border-radius:2px;"></i> ${d.ano}</span></div>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;"><tr style="font-size:11px;color:var(--ink-soft);"><th style="text-align:left;padding:4px 3px;">Mês</th><th style="text-align:right;padding:4px 3px;">${d.ano_ant}</th><th style="text-align:right;padding:4px 3px;">${d.ano}</th><th style="text-align:right;padding:4px 3px;">Variação</th></tr>
+    ${M.map(m => { const v = +m[a] ? m[r.k] / m[a] - 1 : null; return `<tr><td style="${td}text-align:left;">${m.mes}</td><td style="${td}color:var(--ink-soft);">${rpEur(m[a])}</td><td style="${td}font-weight:700;">${rpEur(m[r.k])}</td><td style="${td}">${rpChip(rpVarPct(v), r.maisBom ? v >= 0 : v <= 0)}</td></tr>`; }).join('')}</table></div></div>`;
+}
+async function areaCompararHtml(){
+  if(!souDona()) return '<div class="card">🔒 Só o gestor de loja pode ver esta comparação.</div>';
+  const [rows, bd] = await Promise.all([sb(`loja_resumo_painel?id=eq.${CMP_ID}&select=dados`), sb('loja_resumo_painel?id=eq.3&select=dados').catch(() => [])]);
+  const d = rows && rows[0] && rows[0].dados; if(!d || !(d.meses || []).length) return '<div class="card">Ainda não há meses fechados para comparar.</div>';
+  cmpDados = d; const M = d.meses, soma = k => M.reduce((t, m) => t + (+m[k] || 0), 0);
+  const v = soma('v'), va = soma('va'), custos = CMP_RUB.filter(r => !['v', 'q'].includes(r.k)), c = custos.reduce((t, r) => t + soma(r.k), 0), ca = custos.reduce((t, r) => t + soma(r.k + 'a'), 0);
+  const per = `${M[0].mes.toLowerCase()} a ${M[M.length - 1].mes.toLowerCase()}`, bda = ((bd || [])[0] || {}).dados || {};
+  const cx = (t, a, b, bom, sub) => { const x = b ? a / b - 1 : null, ok = bom ? x >= 0 : x <= 0; return `<div style="background:${ok ? '#E3F1DD' : '#FBE4E1'};border-radius:14px;padding:12px 8px;text-align:center;"><div style="font-size:12px;font-weight:700;color:var(--ink);">${t}</div><div style="font-size:23px;font-weight:800;color:${ok ? '#165C26' : '#9B1C14'};">${x >= 0 ? '▲' : '▼'} ${rpVarPct(x)}</div><div style="font-size:11px;color:var(--ink-soft);">${sub}</div></div>`; };
+  const difE = x => (x > 0 ? '+' : x < 0 ? '−' : '') + rpEur(Math.abs(x));
+  const td = 'padding:8px 3px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);', th = 'text-align:right;padding:4px 3px;';
+  const linha = (n, a, b, bom, f) => { const x = b ? a / b - 1 : null; return `<tr${f ? ' style="font-weight:800;background:#F6F7F9;"' : ''}><td style="${td}text-align:left;white-space:normal;">${n}</td><td style="${td}color:var(--ink-soft);">${rpEur(b)}</td><td style="${td}font-weight:700;">${rpEur(a)}</td><td style="${td}">${rpChip(rpVarPct(x), bom ? x >= 0 : x <= 0)}</td></tr>`; };
+  const pct = (n, k) => { const a = soma(k) / v, b = soma(k + 'a') / va; return `<tr><td style="${td}text-align:left;white-space:normal;">${n}</td><td style="${td}color:var(--ink-soft);">${rpPct(b, 2)}</td><td style="${td}font-weight:700;">${rpPct(a, 2)}</td><td style="${td}">${rpChip(rpVarPP((a - b) * 100), a <= b)}</td></tr>`; };
+  return `<div class="section-title">🆚 ${d.ano_ant} vs ${d.ano} · ${per}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">${cx('Vendas', v, va, true, difE(v - va))}${cx('Custos', c, ca, false, difE(c - ca))}${cx('Quebra', soma('q'), soma('qa'), false, difE(soma('q') - soma('qa')))}${cx('Pessoal', soma('p'), soma('pa'), false, difE(soma('p') - soma('pa')))}</div>
+    <div class="card" style="padding:8px 8px;"><table class="cmp-tab" style="width:100%;border-collapse:collapse;"><tr style="font-size:11px;color:var(--ink-soft);"><th style="text-align:left;padding:4px 3px;">Rubrica</th><th style="${th}">${d.ano_ant}</th><th style="${th}">${d.ano}</th><th style="${th}">Variação</th></tr>
+      ${linha('Vendas', v, va, true, true)}${linha('Quebra', soma('q'), soma('qa'))}${pct('Quebra, % das vendas', 'q')}${custos.map(r => linha(r.n, soma(r.k), soma(r.k + 'a'))).join('')}${pct('Pessoal, % das vendas', 'p')}${linha('Total destes custos', c, ca, false, true)}</table>
+      <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">${bda.ano && bda.ano.vsaa != null ? `Vendas em LFL (só dias comparáveis), ano até ${impDDMM(bda.data)}: <b>${rpVarPct(bda.ano.vsaa)}</b>. ` : ''}${rpEsc(d.nota || '')}</div></div>
+    <div class="section-title">📅 Mês a mês</div>${cmpMesHtml(d)}`;
 }
 async function areaRelatoriosHtml(){
   const auds = await sb('loja_auditorias?select=nome,percentagem&order=id.asc').catch(()=>[]);
@@ -5869,7 +5907,7 @@ function renderHome3S(){
   set('h3s-nome', currentUser ? String(currentUser.name || '').trim().split(/\s+/)[0] + ' 👋' : '—');
   fotoMostrar();
   set('h3s-semana', [currentUser && ROLE_LABELS[currentUser.role], storeData.week].filter(Boolean).join(' · '));
-  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); ['rp-btn-relat','rp-btn-colar'].forEach(x => { const b = document.getElementById(x); if(b) b.classList.toggle('hidden', !souDona()); }); }
+  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); ['rp-btn-relat','rp-btn-colar','rp-btn-comparar'].forEach(x => { const b = document.getElementById(x); if(b) b.classList.toggle('hidden', !souDona()); }); }
   const [vendas, vendasNota] = separarValorNota(storeData.sales);
   set('h3s-vendas', vendas);
   set('h3s-vendas-sub', vendasNota || 'Mês');
@@ -15454,7 +15492,7 @@ async function blocoAlertasQuebraArtigo(secao, opc){
   if(!opc.semDiaMes) html += anoH;
   else { // fechado por defeito: toca e abre (menos ruído)
     const caixa = (id, t, corpo) => `<details id="${id}" class="card" style="padding:10px 12px;margin-bottom:10px;"><summary style="cursor:pointer;font-size:14px;font-weight:800;list-style:none;display:flex;justify-content:space-between;align-items:center;"><span>${t}</span><span style="color:var(--ink-soft);font-size:12px;font-weight:600;">tocar para abrir ▾</span></summary><div style="margin-top:8px;">${corpo.replace(/class="card"/g, 'class="qa-in"').replace(/margin-bottom:1[06]px;/g, '')}</div></details>`;
-    html += caixa('qa-det-mes', '🔴 Artigos com mais quebra · Mês', mesH) + caixa('qa-det-ano', '🔴 Artigos com mais quebra · Ano', anoH);
+    if(mesesF.length) html += caixa('qa-det-mes', '🔴 Artigos com mais quebra · outros meses', mesH); // mês atual e ano já estão no topo (quebraTopo)
   }
   html += `</div>`;
   return html;
@@ -15594,6 +15632,28 @@ async function folhaEmail(btn){
 function imprimirFolhas(){ document.body.classList.add('folha-print'); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('folha-print'), 500); }, 50); }
 function fecharFolhas(){ const ov = document.getElementById('folha-ov'); if(ov) ov.remove(); }
 // valores de quebra da loja e de cada secção: dia anterior, mês e ano
+// Quebras: dia anterior, mês e ano em grande e, logo por baixo, os artigos com mais quebra do mês e do ano
+async function quebraTopo(){
+  try{ await carregarResumoPainel(); }catch(x){}
+  const P = resumoPainel || {}, T = P.secoes_total || {}, ate = P.dados_ate; if(!ate) return '';
+  const [snap, yt, art, arts] = await Promise.all([
+    sb(`loja_quebra_snap?sec=eq.Total&data=lte.${ate}&select=data,q,v&order=data.desc&limit=2`).catch(() => []),
+    sb('loja_vq_ano?nivel=eq.total&select=data_ref,venda_ac,venda_aa,quebra_ac,quebra_aa&order=data_ref.desc&limit=1').catch(() => []),
+    impTodos('loja_vq_ano?nivel=eq.artigo&select=data_ref,divisao,categoria,cod,artigo,venda_ac,quebra_ac,quebra_aa').catch(() => []), quebraArtigosAtuais(10).catch(() => [])]);
+  const [s0, s1] = snap || [], y = (yt || [])[0], e = v => v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-PT') + ' €';
+  // dia = acumulado do último Bom Dia − acumulado da véspera (no dia 1, o próprio acumulado)
+  let dq = null, dv = null; if(s0){ if(s0.data.slice(8) === '01'){ dq = +s0.q; dv = +s0.v; } else if(s1 && s1.data.slice(0, 7) === s0.data.slice(0, 7) && (new Date(s0.data) - new Date(s1.data)) <= 864e5 * 1.5){ dq = s0.q - s1.q; dv = s0.v - s1.v; } }
+  const cx = (t, sub, q, p, pa) => `<div style="flex:1;min-width:0;background:#fff;border-radius:14px;padding:10px 6px;text-align:center;border:1px solid var(--line);"><div style="font-size:12px;font-weight:700;color:var(--ink);">${t}</div><div style="font-size:10px;color:var(--ink-soft);">${sub}</div>
+      <div style="font-size:18px;font-weight:800;color:#B4231A;margin:3px 0;white-space:nowrap;">${e(q)}</div><div style="font-size:11px;">${p != null && isFinite(p) ? `<b>${rpPct(p, 2)}</b> das vendas` : ''}</div>${pa != null ? `<div style="font-size:10.5px;color:${p > pa ? '#B4231A' : '#165C26'};">${p > pa ? '▲' : '▼'} ano passado ${rpPct(pa, 2)}</div>` : ''}</div>`;
+  const mesN = impTitulo(IMP_MESES[Number(ate.slice(5, 7)) - 1]);
+  let h = `<div class="section-title">📉 Quebra</div><div style="display:flex;gap:6px;">${cx('Dia ' + impDDMM(s0 ? s0.data : ate), 'dia anterior', dq, dv > 0 ? dq / dv : null)}${cx(mesN, 'até ' + impDDMM(ate), T.q != null ? Math.abs(T.q) : null, T.qp != null ? Math.abs(T.qp) : null, T.qp_aa != null ? Math.abs(T.qp_aa) : null)}${y ? cx('Ano', 'até ' + impDDMM(y.data_ref), Math.abs(y.quebra_ac), Math.abs(y.quebra_ac) / y.venda_ac, y.venda_aa ? Math.abs(y.quebra_aa) / y.venda_aa : null) : cx('Ano', '', null)}</div>${dq == null ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:4px;">O dia precisa do Bom Dia da véspera; aparece com o próximo.</div>' : ''}`;
+  const lin = (i, n, sub, q, det) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:${i ? '1px solid var(--line)' : 'none'};font-size:12.5px;"><span style="min-width:0;"><b>${i + 1}.</b> ${rpEsc(n)}<div style="font-size:10.5px;color:var(--ink-soft);">${sub}</div></span><span style="text-align:right;white-space:nowrap;"><b style="color:#B4231A;">${e(q)}</b><div style="font-size:10.5px;color:var(--ink-soft);">${det || ''}</div></span></div>`;
+  const vazio = t => `<div style="font-size:12.5px;color:var(--ink-soft);padding:6px 0;">${t}</div>`;
+  const AM = arts || [], AN = (art || []).map(a => ({...a, q: -(Number(a.quebra_ac) || 0), qa: a.quebra_aa != null ? -Number(a.quebra_aa) : null})).filter(a => a.q > 0).sort((a, b) => b.q - a.q).slice(0, 10);
+  h += `<div class="section-title">🔴 Artigos com mais quebra · ${mesN}</div><div class="card" style="padding:8px 12px;">${AM.length ? `<div style="font-size:11px;color:var(--ink-soft);">Acumulado do mês até ${impDDMM(AM[0].data)} (Bom Dia)</div>` + AM.map((a, i) => lin(i, impTitulo(a.descricao), rpEsc(String(a.material || '').replace(/^0+/, '')) + (a.secao ? ' · ' + rpEsc(labelSecaoPainel(a.secao)) : ''), a.valor_quebra, a.ontem != null && a.ontem > 0 && a.dataAnterior ? '+' + e(a.ontem) + ' desde ' + impDDMM(a.dataAnterior) : '')).join('') : vazio('Aparece com o próximo Bom Dia carregado.')}</div>`;
+  h += `<div class="section-title">🔴 Artigos com mais quebra · ano</div><div class="card" style="padding:8px 12px;">${AN.length ? `<div style="font-size:11px;color:var(--ink-soft);">Ano até ${impDDMM(AN[0].data_ref)} · atualiza ao carregar o «Vendas e quebras do ano»</div>` + AN.map((a, i) => lin(i, impTitulo(a.artigo), rpEsc(a.cod || '') + ' · ' + rpEsc(a.divisao || '') + (a.venda_ac > 0 ? ' · ' + rpPct(a.q / a.venda_ac, 1) + ' das vendas' : ''), a.q, a.qa != null && a.qa > 0 ? 'ano passado ' + e(a.qa) : '')).join('') : vazio('Aparece quando carregar o «Vendas e quebras do ano».')}</div>`;
+  return h;
+}
 async function blocoQuebraValores(){
   const P = resumoPainel || (((await sb('loja_resumo_painel?id=eq.1&select=dados').catch(() => [])) || [])[0] || {}).dados || {};
   const ate = P.dados_ate; if(!ate) return '';
@@ -17250,6 +17310,20 @@ function vdAbrir(id, manter){
   document.querySelectorAll('[id^="vd-t-"]').forEach(b => b.style.boxShadow = b.id === 'vd-t-' + id ? '0 0 0 2px var(--navy)' : 'none');
   const el = id && document.getElementById('vd-d-' + id); if(el && !manter) el.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
+// o que mais perde vendas, logo por baixo dos números: categorias (mês) e artigos (ano, em dias comparáveis)
+async function vendasPerdemTopo(cats){
+  const e = v => Math.round(Math.abs(v)).toLocaleString('pt-PT') + ' €';
+  const lin = (i, n, sub, perda, v) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:${i ? '1px solid var(--line)' : 'none'};font-size:12.5px;"><span style="min-width:0;"><b>${i + 1}.</b> ${rpEsc(n)}<div style="font-size:10.5px;color:var(--ink-soft);">${sub}</div></span><span style="text-align:right;white-space:nowrap;"><b style="color:#B4231A;">−${e(perda)}</b><div style="font-size:10.5px;color:#B4231A;">${rpVarPct(v)}</div></span></div>`;
+  const lista = (id, L) => L.slice(0, 5).join('') + (L.length > 5 ? `<details id="${id}"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--navy);padding:8px 0;">Ver mais ${L.length - 5}</summary>${L.slice(5).join('')}</details>` : '');
+  const C = (cats || []).map(c => ({...c, ac: Number(c.venda_ac) || 0, aa: Number(c.venda_aa) || 0})).filter(c => c.aa > c.ac).sort((a, b) => (b.aa - b.ac) - (a.aa - a.ac)).slice(0, 15);
+  let A = []; try{ A = await impTodos('loja_vq_ano?nivel=eq.artigo&select=data_ref,divisao,categoria,cod,artigo,venda_ac,venda_aa,lfl') || []; }catch(x){ console.warn('artigos a perder', x); }
+  // LFL do ficheiro: compara só os mesmos dias; sem LFL usa a venda total do ano passado
+  A = A.map(a => { const ac = Number(a.venda_ac) || 0, l = a.lfl != null && a.lfl > -1 ? Number(a.lfl) : null, base = l != null ? ac / (1 + l) : Number(a.venda_aa) || 0; return {...a, ac, base, v: base ? ac / base - 1 : null}; }).filter(a => a.base > a.ac).sort((a, b) => (b.base - b.ac) - (a.base - a.ac)).slice(0, 15);
+  let h = '';
+  if(C.length) h += `<div class="section-title">📉 Categorias que mais perdem · ${impTitulo(IMP_MESES[Number(String(C[0].data_referencia || '').slice(5, 7)) - 1] || 'mês')}</div><div class="card" style="padding:8px 12px;"><div style="font-size:11px;color:var(--ink-soft);">Mês até ${impDDMM(C[0].data_referencia)}, comparado com os mesmos dias do ano passado</div>${lista('vd-mais-c', C.map((c, i) => lin(i, c.categoria, rpEsc(c.divisao || '') + ' · ' + e(c.ac) + ' este ano', c.aa - c.ac, c.ac / c.aa - 1)))}</div>`;
+  if(A.length) h += `<div class="section-title">📉 Artigos que mais perdem · ano</div><div class="card" style="padding:8px 12px;"><div style="font-size:11px;color:var(--ink-soft);">Ano até ${impDDMM(A[0].data_ref)}, só dias comparáveis (LFL). Atualiza ao carregar o «Vendas e quebras do ano».</div>${lista('vd-mais-a', A.map((a, i) => lin(i, impTitulo(a.artigo), rpEsc(a.cod || '') + ' · ' + rpEsc(a.divisao || '') + ' · ' + e(a.ac) + ' este ano', a.base - a.ac, a.v)))}</div>`;
+  return h;
+}
 async function vendasVistaLimpa(r, cats){
   const pega = async (f, n) => { try{ return await f(); }catch(e){ console.error(n, e); return ''; } };
   try{ await carregarResumoPainel(); }catch(e){}
@@ -17269,7 +17343,8 @@ async function vendasVistaLimpa(r, cats){
       ${vsaa != null ? `<div style="font-size:11px;">ano passado <b style="color:${cor(vsaa)};">${pc(vsaa)}</b></div>` : ''}</div>`;
   const dd = kv.data ? impDDMM(kv.data) : '';
   let h = `<div class="section-title">💶 Vendas</div><div style="display:flex;gap:6px;">
-    ${big('Dia', dd, dia.real, dia.vsb, dia.vsaa)}${big('Mês', dd ? 'até ' + dd : '', mes.real, mes.vsb, mes.vsaa)}${big('Ano', yt ? 'até ' + impDDMM(yt.data_ref) : '', anoV, ano.vsb, anoAA)}</div>`;
+    ${big(dd ? 'Dia ' + dd : 'Dia', kv.data ? new Date(kv.data + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long'}) : '', dia.real, dia.vsb, dia.vsaa)}${big(kv.data ? impTitulo(IMP_MESES[Number(kv.data.slice(5, 7)) - 1]) : 'Mês', dd ? 'até ' + dd : '', mes.real, mes.vsb, mes.vsaa)}${big('Ano', yt ? 'até ' + impDDMM(yt.data_ref) : '', anoV, ano.vsb, anoAA)}</div>`;
+  h += await vendasPerdemTopo(cats);
   // números-chave para os quadrados
   const secs = (P.secoes || []).filter(x => x.real > 100), abaixo = secs.filter(x => x.vsaa != null && x.vsaa < 0).length;
   const perde = cats.map(c => Number(c.venda_aa) - Number(c.venda_ac)).filter(v => v > 0).sort((a, b) => b - a).slice(0, 10).reduce((t, v) => t + v, 0);
@@ -23339,7 +23414,7 @@ async function renderControloQuebra(){
 
   let html = '';
   // a pedido da gestora: o Controlo de Quebra mostra só a quebra do dia anterior, do mês e do ano, e (dez 2026) os mapas de produção
-  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>` + blocoRegrasMapaProducao(); try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } try{ html += `<div id="mp-bloco">${await blocoMapasProducao()}</div>`; }catch(e){ console.error('mapas produção', e); } html += await blocoAlertasQuebraArtigo(null, {semDiaMes: true}); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } html += `<div class="sec-aa" data-tipo="q"></div>`; content.innerHTML = html; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
+  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>`; try{ html += await quebraTopo(); }catch(e){ console.error('quebra topo', e); } html += blocoRegrasMapaProducao(); try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } try{ html += `<div id="mp-bloco">${await blocoMapasProducao()}</div>`; }catch(e){ console.error('mapas produção', e); } html += await blocoAlertasQuebraArtigo(null, {semDiaMes: true}); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } html += `<div class="sec-aa" data-tipo="q"></div>`; content.innerHTML = html; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
 
   html += `<div class="sec-aa" data-tipo="q"></div>`; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80);
   try{ html += await blocoTopQuebraVQ(); }catch(e){ console.error('top quebra VQ', e); }
