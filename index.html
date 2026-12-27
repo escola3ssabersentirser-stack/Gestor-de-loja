@@ -26141,8 +26141,8 @@ function hsPessoas0(sec){
 // horários fixos por pessoa (nome completo), em qualquer secção — [2.ª, 3.ª, 4.ª, 5.ª, 6.ª, sábado, domingo]
 function hsNomeN(nm){ return String(nm || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' '); }
 const HS_FIXO_NOME = {
-  'tatiana horacio': {fixo: ['S104','S104','S104','S104','S104','G3','G3'], nota: 'fixa: fecho 18h–22h; ao fim de semana 6h–10h'},
-  'filipa araujo': {fixo: ['G3','G3','G3','G3','G3','S104','S104'], nota: 'fixa: abertura 6h–10h; ao fim de semana 18h–22h'}
+  'tatiana horacio': {fixo: 'S104', nota: 'fixa ao fecho, todos os dias (S104, 18h–22h)'},
+  'filipa araujo': {fixo: 'G3', nota: 'fixa à abertura, todos os dias (G3, 6h–10h)'}
 };
 // horário mensal (loja_horario_mes) por secção do gerador: {ym: {nome: {nome, num, h, cod: [dia 1…]}}}
 let hsHM = null;
