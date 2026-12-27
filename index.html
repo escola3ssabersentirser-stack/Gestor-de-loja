@@ -26269,13 +26269,13 @@ function hsCobrir(x){
       if(k){ r++; if(r > 5) s += 5000; if(K(u) && k[0] + 24 - fim(p, u) < HS_DESC - 0.01) s += 5000; const t = tipo(c); if(t === 'A') cA++; else if(t === 'F') cF++;
         if(K(u) && i && w && ((t === 'A' && tipo(u) === 'F') || (t === 'F' && tipo(u) === 'A'))) s += 4;
         if(!base[ip][i].has(c)) s += 40;   // códigos de fora da secção só para não haver dois horários iguais
-        if(!preso[ip][i]){ if((p.fixa || []).includes(w)) s += 1200; if((p.abre || []).includes(w) && t !== 'A') s += 700; }
-      } else { r = 0; if(c === 'FO'){ fo[sm]++; (lin[sm] = lin[sm] || []).push(i); if((p.abre || []).includes(w)) s += 700; } }
+        if(!preso[ip][i]){ if((p.fixa || []).includes(w)) s += 1200; if((p.abre || []).includes(w) && t !== 'A') s += 2500; }
+      } else { r = 0; if(c === 'FO'){ fo[sm]++; (lin[sm] = lin[sm] || []).push(i); if((p.abre || []).includes(w)) s += 2500; } }
       if(w === 5 && i + 1 < n && !k && !K(a[i + 1])) fds++;
       if(mudar && c !== orig[ip][i] && !preso[ip][i]) s += tipo(c) === tipo(orig[ip][i]) ? mudar / 3 : mudar;
       u = c; }
     for(let j = 0; j < nS; j++){ const d = fo[j] - alvo[ip][j]; if(d < 0) s += 4000 * -d; else if(d > 0) s += 500 * d; const L = lin[j] || []; if(L.length >= 2 && !L.some((y, z) => z && y - L[z - 1] === 1) && !(W(L[0]) === 0 && L[0] > 0 && a[L[0] - 1] === 'FO')) s += 20; }
-    if(hsDiasPessoa(p.h) === 5) s += fds === 0 ? 260 : fds === 1 ? 60 : 0;
+    if(hsDiasPessoa(p.h) === 5) s += fds === 0 ? 900 : fds === 1 ? 120 : 0;
     s += r >= 5 ? 45 : r === 4 ? 20 : 0;   // não chegar ao fim do mês com 5 dias seguidos (faltava gente no dia 1)
     if(!hsMeia(p.h) && !p.fixo) s += 1.5 * (cA * cA + cF * cF);
     return s; };
