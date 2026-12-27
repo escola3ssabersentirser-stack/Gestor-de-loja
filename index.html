@@ -485,6 +485,13 @@
   .rp-tab td{padding:7px 8px;text-align:right;border-bottom:1px solid #F0F3EE;white-space:nowrap;color:var(--ink);}
   .rp-tab th:first-child,.rp-tab td:first-child{text-align:left;}
   .rp-tab td:first-child{white-space:normal;min-width:120px;max-width:260px;}
+  .rp-tab.rp-tab-per{min-width:0;}
+  .rp-tab-per th,.rp-tab-per td{padding-left:4px;padding-right:4px;}
+  .rp-tab.rp-tab-per td:first-child{min-width:0;}
+  .rp-tab-per .rp-chip{white-space:nowrap;font-size:11.5px;padding:2px 7px;}
+  @media (max-width:480px){ .rp-tab.rp-tab-per{font-size:12px;} .rp-tab-per th,.rp-tab-per td{padding-left:2px;padding-right:2px;} .rp-tab-per .rp-chip{font-size:10.5px;padding:2px 5px;} .rp-tab.rp-tab-per td:first-child{overflow-wrap:anywhere;} }
+  .rp-tab-per tr.rp-com-nota td{border-bottom:0;padding-bottom:2px;}
+  .rp-tab-per tr.rp-nota td{padding-top:0;font-size:11.5px;color:var(--ink-soft);font-weight:600;max-width:none;}
   .rp-tab tr.rp-tot td{font-weight:800;border-top:2px solid #D7E2D2;}
   .rp-tab-custos th[colspan]{text-align:center;}
   .rp-ant{color:var(--ink-soft) !important;}
@@ -2819,7 +2826,7 @@ function renderPainelResumo(){
     </div>
     <div class="rp-mes2-vars">
       ${rpVarLinha(rpVarPct(vb.vari), vb.vari >= 0, 'vs budget', rpEur(vb.comp))}
-      ${rpVarLinha(rpVarPct(vaa.vari), vaa.vari >= 0, 'vs ' + anoP, rpEur(vaa.comp))}
+      ${rpVarLinha(rpVarPct(vaa.vari), vaa.vari >= 0, 'LFL vs ' + anoP, rpEur(vaa.comp))}
     </div>
     <div class="rp-mes2-kpis">
       ${kpi('Quebra', `<span class="${qp.vari > 0 ? 'rp-txt-mau' : 'rp-txt-bom'}">${rpPct(qp.atual,2)}</span>`, rpChip(rpVarPP(qp.vari), !(qp.vari > 0)), anoP + ': ' + rpPct(qp.comp,2))}
@@ -2831,17 +2838,23 @@ function renderPainelResumo(){
   // ---- Período de comparação
   const periodoVQ = (r.periodo||[]).filter(l => /^(Vendas|Quebra em|Absentismo)/i.test(l.rub));
   if(periodoVQ.length){
-    h += `<div class="rp-bloco-tit">Período · ${rpEsc(r.periodo_titulo||'')}</div><div class="h3s-card rp-tabela-box"><table class="rp-tab"><thead><tr><th>Rubrica</th><th>${anoP}</th><th>${anoA}</th><th>Variação</th><th>Avaliação</th></tr></thead><tbody>`;
+    // LFL oficial (dias comparáveis): Bom Dia; se faltar, mapa «Vendas LFL». O valor de 2025 comparável só se calcula quando a data do Bom Dia é a mesma das vendas
+    const bdA = window.__bomDiaAno || {}, lflA = bdA.vsaa != null ? Number(bdA.vsaa) : (window.__lflAno != null ? Number(window.__lflAno) : null);
+    h += `<div class="rp-bloco-tit">Período · ${rpEsc(r.periodo_titulo||'')}</div><div class="h3s-card rp-tabela-box"><table class="rp-tab rp-tab-per"><thead><tr><th>Rubrica</th><th>${anoP}</th><th>${anoA}</th><th>Variação</th></tr></thead><tbody>`;
     periodoVQ.forEach(l => {
-      const ePct = /%|Absentismo/i.test(l.rub);
+      const ePct = /%|Absentismo/i.test(l.rub), eLfl = /^Vendas$/i.test(l.rub) && lflA != null && lflA > -1;
       const fmt = v => ePct ? rpPct(v, 1) : rpEur(v);
       const semAnt = !l.ant;
-      const variacao = semAnt ? '–' : ePct ? rpVarPP(l.dif) : rpVarPct(l.vari);
-      const bom = l.aval.startsWith('▲') ? true : l.aval.startsWith('▼') ? false : null;
-      const extra = (l.budget ? `<div class="rp-mini-sub">budget${l.bdg_meses ? ' ' + rpEsc(l.bdg_meses) : ''} ${rpEur(l.budget)}${l.v_bdg ? ' vs real ' + rpEur(l.v_bdg) : ''} · ${rpVarPct(l.vsb)}</div>` : '')
-        + (/^Vendas$/i.test(l.rub) && window.__bomDiaAno && window.__bomDiaAno.vsb != null ? `<div class="rp-mini-sub">vs budget: <b>${rpVarPct(window.__bomDiaAno.vsb)}</b> · Bom Dia até ${rpEsc(window.__bomDiaAno.ate || '')}</div>` : '')
-        + (/^Vendas$/i.test(l.rub) && ((window.__bomDiaAno && window.__bomDiaAno.vsaa != null) || window.__lflAno != null) ? `<div class="rp-mini-sub">LFL ano (comparável): <b>${rpVarPct(window.__bomDiaAno && window.__bomDiaAno.vsaa != null ? window.__bomDiaAno.vsaa : window.__lflAno)}</b></div>` : '');
-      h += `<tr${/^Total/.test(l.rub) ? ' class="rp-tot"' : ''}><td>${rpEsc(l.rub)}</td><td>${semAnt ? '–' : fmt(l.ant)}</td><td>${fmt(l.atual)}${extra}</td><td>${variacao}</td><td>${bom === null ? `<span class="rp-mini-sub">${rpEsc(l.aval)}</span>` : `<span class="rp-chip ${bom ? 'bom' : 'mau'}">${bom ? '▲ melhor' : '▼ pior'}</span>`}</td></tr>`;
+      const baseLfl = eLfl && bdA.vsaa != null && l.ate && bdA.ate === l.ate ? Number(l.atual) / (1 + lflA) : null;
+      const variacao = eLfl ? rpVarPct(lflA) : semAnt ? '–' : ePct ? rpVarPP(l.dif) : rpVarPct(l.vari);
+      const aval = String(l.aval || '');
+      const bom = eLfl ? lflA >= 0 : aval.startsWith('▲') ? true : aval.startsWith('▼') ? false : null;
+      const notas = [];
+      if(eLfl) notas.push(`LFL = só dias comparáveis${semAnt ? '' : ` (total de ${anoP}: ${fmt(l.ant)})`}`);
+      if(l.budget) notas.push(`budget${l.bdg_meses ? ' ' + rpEsc(l.bdg_meses) : ''} ${rpEur(l.budget)}${l.v_bdg ? ' vs real ' + rpEur(l.v_bdg) : ''} · ${rpVarPct(l.vsb)}`);
+      if(/^Vendas$/i.test(l.rub) && bdA.vsb != null) notas.push(`vs budget: <b>${rpVarPct(bdA.vsb)}</b> · Bom Dia até ${rpEsc(bdA.ate || '')}`);
+      h += `<tr${notas.length ? ' class="rp-com-nota"' : ''}><td>${rpEsc(l.rub)}${eLfl ? ' <b>LFL</b>' : ''}</td><td>${eLfl ? (baseLfl != null ? fmt(baseLfl) : '–') : semAnt ? '–' : fmt(l.ant)}</td><td>${fmt(l.atual)}</td><td>${rpChip(variacao, bom)}</td></tr>`;
+      if(notas.length) h += `<tr class="rp-nota"><td colspan="4">${notas.join('<br>')}</td></tr>`;
     });
     h += `</tbody></table></div>`;
   }
