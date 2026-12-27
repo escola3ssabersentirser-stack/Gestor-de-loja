@@ -26406,7 +26406,7 @@ function hsGerarMes(sec, ym, reparar){
   ps.forEach(p => { if(fixos[p.nome] && fixos[p.nome].some(Boolean)) return; const a = ant[p.nome], b = seg[p.nome]; if((a && a.length && a.every(c => c === 'A')) || (!a && b && b.length && b.every(c => c === 'A'))) fixos[p.nome] = new Array(n).fill('A'); });
   const r = hsGerar(ym, ps, cfg.nec, cfg.cod, fixos, ant, RPL_FECHADO, {abrir: (HS_SEC_DEF[sec] || {}).abrir, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, necSem: ((hsDados().cfg[sec] || {}).necSem || {})[ym], alt: (HS_SEC_DEF[sec] || {}).alt, noite: (HS_SEC_DEF[sec] || {}).noite, dia: (HS_SEC_DEF[sec] || {}).dia, minDia: (HS_SEC_DEF[sec] || {}).minDia});
   // reparar: parte do horário que já existe e muda o mínimo; senão parte do que foi gerado agora
-  const c = hsCobrir({ym, pessoas: ps, hor: reparar && atual ? atual : r.hor, fixos, ant, cod: cfg.cod, nec: hsNecTurnos(sec, ym), def: HS_SEC_DEF[sec] || {}, fechados: RPL_FECHADO, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, mudar: reparar && atual ? (reparar === 'descanso' ? 420 : 40) : 0, passos: window._hsPassos, voltas: window._hsVoltas, semente: window._hsSemente});
+  const c = hsCobrir({ym, pessoas: ps, hor: reparar && atual ? atual : r.hor, fixos, ant, cod: cfg.cod, nec: hsNecTurnos(sec, ym), def: HS_SEC_DEF[sec] || {}, fechados: RPL_FECHADO, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, mudar: reparar && atual ? (typeof reparar === 'number' ? reparar : 40) : 0, passos: window._hsPassos, voltas: window._hsVoltas, semente: window._hsSemente});
   r.hor = c.hor; r.alertas = c.alertas;
   const D = hsDados(); D.hor[sec] = D.hor[sec] || {}; D.hor[sec][ym] = r.hor;
   return r;
@@ -26429,12 +26429,18 @@ async function hsDescansoClick(){
   const sec = hsSec, ym = hsMes, ant = hsHor(sec, rplSomaMes(ym, -1)) || {}, L = hsDescansos(sec, ym, hsHor(sec, ym), ant);
   if(!L.length) return alert('Todos têm ' + HS_DESC + ' h ou mais entre turnos em ' + rplNomeMes(ym) + '.');
   if(!confirm(L.length + ' descanso(s) com menos de ' + HS_DESC + ' h em ' + rplNomeMes(ym) + '. Corrigir, a mudar o mínimo de turnos? As férias mantêm-se.')) return;
-  const D = hsDados(), o = JSON.parse(JSON.stringify(hsHor(sec, ym))); if(!hsGerarMes(sec, ym, 'descanso')) return;
+  const D = hsDados(), o = JSON.parse(JSON.stringify(hsHor(sec, ym))), sem0 = window._hsSemente; let melhor = null;
+  // várias tentativas: fica a que resolve os descansos sem perder aberturas nem fechos e com menos trocas
+  for(const [z, mu] of [[977, 450], [1954, 150], [2931, 450], [3908, 150], [4885, 450], [5862, 150], [6839, 450], [7919, 150]]){
+    D.hor[sec] = D.hor[sec] || {}; D.hor[sec][ym] = JSON.parse(JSON.stringify(o)); window._hsSemente = z; const g = hsGerarMes(sec, ym, mu); if(!g) break; const H = D.hor[sec][ym];
+    const semTurno = g.alertas.filter(a => !/meio/.test(a)); let q = 0; Object.entries(o).forEach(([nm, a]) => a.forEach((c, i) => { if(H[nm] && H[nm][i] !== c) q++; }));
+    const pt = hsDescansos(sec, ym, H, ant).length * 2000 + semTurno.length * 500 + (g.alertas.length - semTurno.length) * 20 + q; if(!melhor || pt < melhor.pt) melhor = {pt, H, semTurno}; }
+  window._hsSemente = sem0; if(!melhor){ D.hor[sec][ym] = o; return; } D.hor[sec][ym] = melhor.H;
   const N = D.hor[sec][ym]; Object.keys(o).forEach(nm => { if(!N[nm]) N[nm] = o[nm]; });
   D.hor_antes = D.hor_antes || {}; (D.hor_antes[sec] = D.hor_antes[sec] || {})[ym] = o;
   const mud = []; Object.entries(o).forEach(([nm, a]) => a.forEach((c, i) => { if(N[nm][i] !== c) mud.push(`${nm.split(' ')[0]} dia ${i+1}: ${c} → ${N[nm][i]}`); }));
   const ok = await rplGuardar(), f = hsDescansos(sec, ym, N, ant).length; hsDesenhar();
-  alert((ok ? '' : 'Guardado só neste aparelho.\n') + (f ? `Ainda ficam ${f} por resolver.\n` : 'Todos com ' + HS_DESC + ' h ou mais entre turnos.\n') + 'Mudou:\n' + mud.join('\n'));
+  alert((ok ? '' : 'Guardado só neste aparelho.\n') + (f ? `Ainda ficam ${f} por resolver.\n` : 'Todos com ' + HS_DESC + ' h ou mais entre turnos.\n') + (melhor.semTurno.length ? 'Atenção: ' + melhor.semTurno.join('; ') + '\n' : '') + 'Mudou:\n' + mud.join('\n'));
 }
 async function hsGarantirClick(){
   if(!hsHor(hsSec, hsMes) || !confirm('Corrigir ' + rplNomeMes(hsMes) + ' para haver gente em todos os turnos? As férias mantêm-se; algumas folgas e turnos podem mudar.')) return;
