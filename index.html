@@ -18180,7 +18180,7 @@ async function blocoFundacao(){
   return h;
 }
 // ===== Indicadores RH para Gerentes (horários e descanso) — cartão Recursos Humanos =====
-const IND_MIN_FDS = 6, IND_MIN_DOM = 17, IND_MAX_TROCAS = 7;
+const IND_MIN_FDS = 5, IND_MIN_DOM = 17, IND_MAX_TROCAS = 7;
 function indLerExcel(wb){
   const nm = wb.SheetNames.find(n => /hor[áa]rios e descanso/i.test(n)); if(!nm) return null;
   const R = XLSX.utils.sheet_to_json(wb.Sheets[nm], {header:1, defval:'', raw:true});
@@ -19310,6 +19310,65 @@ function cartDesenharSecao(w){
   h += `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:8px;">Abertura = entrada antes das 08:00 · Fecho = saída às 21:00 ou depois · Noite = entrada às 21:00 ou depois · Meio = os restantes. FO folga, F férias, A ausência, LP parentalidade. FDS não trab. = sábado e domingo seguidos sem turno; conta na secção do sábado. Quem mudou de secção tem um cartão em cada uma.</div>`;
   w.innerHTML = h;
 }
+// ===================== 🚨 ALERTAS DE FOLGAS E DESCANSO: 5 fins de semana e 17 domingos por ano, 11 h entre turnos, 2 folgas seguidas em cada 2 semanas =====================
+const AFD_DESCANSO = 11 * 60;
+const afdMais = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return impISO(d); };
+const afdMin = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const afdDia = iso => new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'short'}).replace('.', '') + ' ' + impDDMM(iso);
+// D = {iso: código do dia}; C = {código: {entrada, saida}}
+const afdFolga = c => c === 'FO', afdFora = c => /^(FO|F|A|LP)$/.test(c || '');
+function afdDescanso(D, C, desde){ // menos de 11 h entre a saída de um dia e a entrada do dia seguinte
+  const out = []; Object.keys(D).sort().forEach(iso => { const seg = afdMais(iso, 1), a = C[D[iso]], b = C[D[seg]]; if(seg < desde || !a || !b) return;
+    const e1 = afdMin(a.entrada), s1 = afdMin(a.saida), e2 = afdMin(b.entrada); if(e1 == null || s1 == null || e2 == null) return;
+    const desc = 1440 + e2 - (s1 <= e1 ? s1 + 1440 : s1); if(desc < AFD_DESCANSO) out.push({iso, seg, sai: a.saida, entra: b.entrada, desc}); });
+  return out;
+}
+function afdSeguidas(D, desde){ // quaisquer 2 semanas seguidas (segunda a domingo) têm de ter 2 dias de folga juntos; férias e ausências também contam como descanso
+  const ds = Object.keys(D).sort(), out = []; if(!ds.length) return out;
+  let seg = ds[0]; while(new Date(seg + 'T12:00:00').getDay() !== 1) seg = afdMais(seg, 1);
+  for(; afdMais(seg, 13) <= ds[ds.length - 1]; seg = afdMais(seg, 7)){ const J = Array.from({length: 14}, (_, i) => afdMais(seg, i)), fim = J[13];
+    if(fim < desde || J.some(d => !D[d])) continue;
+    if(J.some((d, i) => i < 13 && afdFora(D[d]) && afdFora(D[J[i + 1]]))) continue;
+    const u = out[out.length - 1]; if(u && seg <= u.ate) u.ate = fim; else out.push({de: seg, ate: fim}); }
+  return out;
+}
+async function afdDados(){
+  const [H, CC, PDF, I] = await Promise.all([impTodos('loja_horario_mes?select=mes,numero,nome,dias'), sb('loja_horario_codigos?select=*'), sb('loja_cartoes_rh?select=ano,dados&order=ano.desc'), sb('loja_rh_indicadores?select=data_extracao,dados&order=data_extracao.desc&limit=1').catch(() => [])]);
+  const k0 = n => String(n || '').replace(/\D/g, '').replace(/^0+/, ''), teste = n => /^(123456|9990001)$/.test(k0(n)), hoje = impISO(new Date());
+  const C = {}; (CC || []).forEach(c => C[String(c.codigo).toUpperCase()] = c);
+  const P = {}; (H || []).filter(h => !teste(h.numero)).forEach(h => { const p = P[k0(h.numero)] = P[k0(h.numero)] || {num: h.numero, nome: h.nome, D: {}}; Object.entries(h.dias || {}).forEach(([d, c]) => { p.D[`${h.mes}-${String(d).padStart(2, '0')}`] = String(c).toUpperCase(); }); });
+  const L = Object.values(P), semHora = new Set(); L.forEach(p => Object.entries(p.D).forEach(([d, c]) => { if(d >= hoje && !afdFora(c) && !(C[c] && afdMin(C[c].entrada) != null)) semHora.add(c); }));
+  // contas do ano: do arquivo anual, se houver; senão dos horários mensais desse ano. Só contam folgas, não férias
+  const anos = [...new Set([...(PDF || []).filter(x => x.dados && x.dados.c).map(x => String(x.ano)), ...(H || []).map(h => String(h.mes).slice(0, 4))])].filter(a => a >= hoje.slice(0, 4)).sort();
+  const ANO = {}; anos.forEach(ano => { const Q = {}, pdf = (PDF || []).find(x => String(x.ano) === ano && x.dados && x.dados.c);
+    if(pdf){ const {k, c} = pdf.dados, M = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+      c.forEach(r => { const o = {}; k.forEach((x, i) => o[x] = r[i]); const n = o.num || o.numero; if(teste(n)) return; const q = Q[k0(n)] = Q[k0(n)] || {num: n, nome: o.nome, dom: 0, fds: 0, dias: 0, fora: 0, meses: new Set()};
+        q.dom += Number(o.dom_folga) || 0; q.fds += Number(o.fds_folga) || 0; q.dias += Number(o.dias) || 0; q.fora += (Number(o.aus) || 0) + (Number(o.lp) || 0);
+        String(o.meses || '').toLowerCase().split(',').forEach(t => { const m = (t.match(/[a-zç]{3}/g) || []).map(x => M.indexOf(x)).filter(x => x >= 0); if(m.length) for(let i = m[0]; i <= m[m.length - 1]; i++) q.meses.add(i); }); }); }
+    else L.forEach(p => { const ds = Object.keys(p.D).filter(d => d.startsWith(ano)); if(!ds.length) return; const q = Q[k0(p.num)] = {num: p.num, nome: p.nome, dom: 0, fds: 0, dias: ds.filter(d => !afdFora(p.D[d])).length, fora: ds.filter(d => /^(A|LP)$/.test(p.D[d])).length, meses: new Set(ds.map(d => d.slice(5, 7)))};
+      ds.forEach(d => { if(new Date(d + 'T12:00:00').getDay() === 0 && afdFolga(p.D[d])){ q.dom++; if(afdFolga(p.D[afdMais(d, -1)])) q.fds++; } }); });
+    // só quem está no horário de hoje em diante e trabalhou nesse ano; quem esteve parte do ano (entrada, baixa, licença) tem o mínimo proporcional
+    const T = Object.entries(Q).filter(([k, q]) => q.dias > 0 && P[k] && Object.keys(P[k].D).some(d => d >= hoje)).map(([, q]) => ({...q, n: Math.max(0, (q.meses.size || 12) - q.fora / 30.4)})), alvo = (min, n) => Math.floor(min * n / 12 + 1e-9);
+    ANO[ano] = {pdf: !!pdf, meses: Math.max(0, ...T.map(q => q.meses.size)), dom: T.map(q => ({...q, tem: q.dom, min: alvo(IND_MIN_DOM, q.n)})).filter(q => q.tem < q.min).sort((a, b) => (a.tem - a.min) - (b.tem - b.min)), fds: T.map(q => ({...q, tem: q.fds, min: alvo(IND_MIN_FDS, q.n)})).filter(q => q.tem < q.min).sort((a, b) => (a.tem - a.min) - (b.tem - b.min))}; });
+  const por = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt');
+  const ate = L.flatMap(p => Object.keys(p.D)).sort().pop() || '';
+  return {hoje, ate, ANO, semHora: [...semHora].sort(), d11: L.map(p => ({...p, x: afdDescanso(p.D, C, hoje)})).filter(p => p.x.length).sort(por), seg: L.map(p => ({...p, x: afdSeguidas(p.D, hoje)})).filter(p => p.x.length).sort(por), sap: (I || [])[0]};
+}
+function afdHtml(A){
+  const horas = m => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`, pess = n => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
+  const caixa = (tit, sub, L, info) => `<details class="card" style="padding:0;margin-bottom:10px;border-left:5px solid ${L.length ? '#B4231A' : '#2E7D46'};"><summary style="padding:12px 14px;cursor:pointer;"><b style="font-size:14.5px;">${tit}</b> <b style="font-size:13px;white-space:nowrap;color:${L.length ? '#B4231A' : '#2E7D46'};">${L.length ? '⚠️ ' + pess(L.length) : '✓ tudo cumprido'}</b><div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">${sub}</div></summary>${L.length ? `<div style="padding:0 14px 10px;">${L.map(p => `<div style="padding:7px 0;border-top:1px solid var(--line);"><b style="font-size:13.5px;">${rpEsc(p.nome)}</b><div style="font-size:12.5px;line-height:1.5;">${info(p)}</div></div>`).join('')}</div>` : ''}</details>`;
+  const conta = p => `<b style="color:#B4231A;">${p.tem} de ${p.min}</b> · ${p.min - p.tem === 1 ? 'falta 1' : 'faltam ' + (p.min - p.tem)}${p.n < 12 ? ` <span style="color:var(--ink-soft);">(conta ${p.n.toLocaleString('pt-PT', {maximumFractionDigits: 1})} meses)</span>` : ''}`;
+  let h = `<div class="section-title">No horário, de hoje até ${A.ate ? impDDMM(A.ate) : '—'}</div>`;
+  h += caixa('🌙 11 horas de descanso', 'Menos de 11 horas entre a saída e a entrada do dia seguinte.', A.d11, p => p.x.map(x => `${afdDia(x.iso)} sai ${rpEsc(x.sai)} → ${afdDia(x.seg)} entra ${rpEsc(x.entra)} · <b style="color:#B4231A;">${horas(x.desc)}</b>`).join('<br>'));
+  h += caixa('🛌 2 folgas seguidas em 2 semanas', 'Em cada 2 semanas seguidas tem de haver 2 folgas juntas.', A.seg, p => p.x.map(x => `sem 2 folgas juntas de <b>${impDDMM(x.de)} a ${impDDMM(x.ate)}</b>`).join('<br>'));
+  if(A.semHora.length) h += `<div class="card" style="font-size:12px;color:#8A5A00;">Não sei a hora destes códigos, por isso não entram nas 11 horas: <b>${A.semHora.map(rpEsc).join(', ')}</b>.</div>`;
+  Object.entries(A.ANO).forEach(([ano, o]) => { h += `<div class="section-title" style="margin-top:14px;">Ano ${ano}${o.pdf || o.meses >= 12 ? '' : ` · ${o.meses} ${o.meses === 1 ? 'mês' : 'meses'} de horário`}</div>`;
+    h += caixa(`🏖️ ${IND_MIN_FDS} fins de semana`, 'Sábado e domingo de folga no mesmo fim de semana.', o.fds, conta) + caixa(`☀️ ${IND_MIN_DOM} domingos`, 'Domingos de folga.', o.dom, conta); });
+  const s = A.sap && A.sap.dados, sp = ((s && s.pessoas) || []).filter(p => p.oc11 > 0);
+  if(sp.length) h += `<div class="card" style="font-size:12.5px;"><b>Descanso inferior a 11 horas já registado no SAP</b> (${impDDMM(A.sap.data_extracao)}): ${sp.map(p => rpEsc(p.nome) + ' ' + p.oc11).join(', ')}</div>`;
+  return h + `<div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">Nos fins de semana e domingos só contam folgas, não férias nem ausências. Quem entrou a meio do ano ou esteve ausente tem o mínimo proporcional.</div>`;
+}
+
 async function renderFormacoesScreen(){
   const content = document.getElementById('formacoes-content');
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
@@ -19363,7 +19422,10 @@ async function renderFormacoesScreen(){
       if(eqQ.length && eqFora.length) x += `<details class="card" style="padding:4px 12px;"><summary style="padding:8px 0;cursor:pointer;font-size:13px;color:#9A6A00;"><b>Na app mas não estão no quadro · ${eqFora.length}</b></summary><div style="font-size:12.5px;color:var(--ink-soft);padding:4px 0 8px;">${eqFora.map(c => rpEsc(c.nome)).join(', ')}</div><div style="font-size:11px;color:var(--ink-soft);padding-bottom:8px;">Podem ser contratos temporários, saídas ou pessoas de outra loja. Continuam na app.</div></details>`;
       return x; })();
     const fP = (formSecoes && window.__formPess) || {total: nForm + nMarc + dForm.n, pend: nForm + nMarc};
+    let afd = null; try{ afd = await afdDados(); }catch(e){ console.error('alertas de folgas e descanso', e); }
+    const nAfd = afd ? new Set([...afd.d11, ...afd.seg, ...Object.values(afd.ANO).flatMap(o => [...o.fds, ...o.dom])].map(p => String(p.num).replace(/^0+/, ''))).size : 0;
     const T = [
+      {id: 'afd', ic: '🚨', t: 'Alertas de folgas e descanso', html: afd ? afdHtml(afd) : '<div class="card" style="color:#B4231A;">⚠️ Não consegui ler os horários. Volte a abrir este ecrã.</div>'},
       {id: 'equipa', ic: '👥', t: 'Pessoas que trabalham comigo', v: eqH.length || '—', ok: true, s: eqQ.length ? 'no quadro de pessoal' : 'colaboradores na app', html: eqHtml},
       {id: 'pic', ic: '🖐️', t: 'Picagens manuais', v: nPic, ok: !nPic, s: mP ? 'em ' + mesN(mP) : 'sem dados', html: pic},
       {id: 'form', ic: '🎓', t: 'Formação', v: fP.total, ok: !fP.pend, s: fP.total === 1 ? 'colaborador para formar' : 'colaboradores para formar', html: rhBotaoUpload('form', '📷 Ler imagens da formação pendente (fotos, capturas ou Excel)') + (formSecoes || (marc + form)) + `<details class="card" style="padding:0;margin-bottom:10px;"><summary style="padding:12px 14px;cursor:pointer;font-weight:800;font-size:14.5px;">📅 Dias planeados <small style="font-weight:500;color:var(--ink-soft);">por data</small></summary><div style="padding:0 10px 10px;">${dForm.html}</div></details>`},
@@ -19377,6 +19439,7 @@ async function renderFormacoesScreen(){
       {id: 'cart', ic: '🗂️', t: 'Histórico por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.ano}${cartDados.fonte ? '' : ' · ' + cartMeses(cartDados.mesesCarregados)}` : 'carregue o horário do mês', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#12506B;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
+      <button type="button" onclick="rhAbrir('afd')" id="rh-t-afd" data-tit="🚨 Alertas de folgas e descanso" style="width:100%;text-align:left;margin:0 0 8px;background:${afd && !nAfd ? '#fff' : '#FDECEA'};border:1.5px solid ${afd && !nAfd ? '#CFE3D4' : '#B4231A'};border-radius:14px;padding:12px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:12px;"><span style="font-size:26px;font-weight:800;color:${afd && !nAfd ? '#12506B' : '#B4231A'};">${afd ? nAfd : '—'}</span><span style="min-width:0;"><b style="font-size:14px;color:var(--ink);">🚨 Alertas de folgas e descanso</b><span style="display:block;font-size:11.5px;color:var(--ink-soft);">${afd ? (nAfd ? (nAfd === 1 ? 'pessoa com alerta' : 'pessoas com alerta') : 'tudo cumprido') : 'não consegui ler os horários'} · ${IND_MIN_FDS} fins de semana, ${IND_MIN_DOM} domingos, 11 horas, 2 folgas seguidas</span></span></button>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${['form', 'pic', 'ass', 'fer', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#12506B' : '#B4231A'};">${x.v}</div>
@@ -19768,6 +19831,11 @@ async function blocoFormacoesMarcadas(tipo){
   if(dona && tipo !== 'aaf') h += `<div style="font-size:11px;color:var(--ink-soft);margin:-2px 0 10px;">Em cima ficam as formações por fazer. Toque no quadrado quando a pessoa fizer a formação e ela passa para «Feitas». Em «Feitas», toque no nome para voltar a pôr por fazer.</div><button class="econ-btn" style="margin:0 0 12px;color:#B4231A;border-color:#B4231A;" onclick="formLimparLista()">🗑 Limpar a lista</button>`;
   return h;
 }
+// nome do curso sem os códigos da plataforma («_Elearning_RN», «F0.20249», «RN 2026»), que as fotos leem de maneiras diferentes
+function formCursoLimpo(c){
+  const t = String(c || '').replace(/_/g, ' ').replace(/\(?\bF[0O][0-9OI.]*\s?[0-9.]{3,}\)?/g, ' ').replace(/\d?\.?\s*\be-?learning\b/ig, ' ').replace(/\bRN\b(\s*20\.?\d\d)?/g, ' ').replace(/\s+/g, ' ').trim() || String(c || '');
+  return t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase().replace(/\baaf\b/, 'AAF') : t;
+}
 // todas as formações por fazer, juntas por pessoa (compliance + AAF + educação), com uma só mensagem
 async function blocoFormacaoPorPessoa(){
   await rhTelCarregar();
@@ -19779,7 +19847,7 @@ async function blocoFormacaoPorPessoa(){
   (ag || []).forEach(r => { if(r.curso !== FORM_DIA) add(r.sap, r.nome, {t: r.curso, ate: r.data_fim}, FORM_EH_AAF(r.curso) ? 'AAF' : 'Educação'); else if((r.data_inicio || r.data_fim) >= hoje) add(r.sap, r.nome, r.data_inicio || r.data_fim, 'dia'); });
   const CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
   (co || []).forEach(r => CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) add(r.numero_pessoal, r.nome, {t}, 'Compliance'); }));
-  (pe || []).filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '') && !/^convocat/i.test(r.observacoes || '') && FORM_EH_AAF(r.curso)).forEach(r => { const kk = k(r.numero_pessoal, r.nome); if(!(P[kk] && P[kk].itens.some(i => impNorm(i.t) === impNorm(r.curso)))) add(r.numero_pessoal, r.nome, {t: r.curso, ate: r.data_prevista}, 'AAF'); });
+  (pe || []).filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '') && !/^convocat|retirad|conclu/i.test(r.observacoes || '')).forEach(r => { const kk = k(r.numero_pessoal, r.nome), t = formCursoLimpo(r.curso); if(!(P[kk] && P[kk].itens.some(i => impNorm(formCursoLimpo(i.t)) === impNorm(t)))) add(r.numero_pessoal, r.nome, {t, ate: r.data_prevista}, FORM_EH_AAF(r.curso) ? 'AAF' : 'Educação'); }); // todos os cursos, não só os AAF
   // primeiro quem tem formação por fazer; depois quem só tem o dia marcado, do mais próximo para o mais distante
   const L = Object.values(P); L.forEach(p => p.dias = [...new Set(p.dias)].sort());
   L.sort((a, b) => b.itens.length - a.itens.length || String(a.dias[0] || '9').localeCompare(String(b.dias[0] || '9')) || String(a.nome).localeCompare(String(b.nome)));
