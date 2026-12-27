@@ -33,7 +33,7 @@ const U='https://hspekqrhttxeckghtryi.supabase.co',K='eyJhbGciOiJIUzI1NiIsInR5cC
 const $=i=>document.getElementById(i),h=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),nm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 // só estes grupos aparecem no formulário, por esta ordem; cada peça é escolhida pelo nome que tem em fardamento-artigos.json
 const GER=/^(sapato gerente|calça cinza|camisa branca gerente|top gerente|túnica gerente|gravata|lenço de gerente|cinto)$/i;
-const GR=[['Sapato preto',/^sapato preto microfibra lynx$/i],['Sapato branco',/^(calçado branco|sapato perecíveis|soca branca)/i],['Calças pretas',/^calça preta/i],['Calças brancas',/^calça branca/i],['Polos',/^polo /i],['Casacos',/^(casaco|cardigan)/i],['Colete',/^colete/i],['Avental verde',/^avental verde/i],['Avental branco',/^avental pvc/i],['Toucas',/^toucas? /i],['Boinas',/^boina/i],['Roupa de Gerente',GER],['Roupa de Gestor de Área',GER]];
+const GR=[['Sapato preto',/^sapato preto microfibra lynx$/i],['Sapato branco',/^(calçado branco|soca branca|galocha)/i],['Calças pretas',/^calça preta/i],['Calças brancas',/^calça branca/i],['Polos',/^polo /i],['Casacos',/^(casaco|cardigan)/i],['Colete',/^colete/i],['Avental verde',/^avental verde/i],['Avental branco',/^avental pvc/i],['Toucas',/^toucas? /i],['Boinas',/^boina/i],['Roupa de Gerente',GER],['Roupa de Gestor de Área',GER]];
 let A=[],P=new Map(),g='',ab=new Set();
 try{$('nome').value=localStorage.fardNome||'';$('num').value=localStorage.fardNum||''}catch(e){}
 function lista(){const q=nm($('bus').value.trim()).split(/\s+/).filter(Boolean),C={};
