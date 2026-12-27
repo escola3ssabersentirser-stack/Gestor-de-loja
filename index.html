@@ -1087,7 +1087,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
             </button>
             <button class="h3s-tile" onclick="selectMenu('supervisao','Supervisão e planeamento')">
               <span class="h3s-ic">🧭</span><span class="h3s-tile-tit">Supervisão e planeamento</span>
-              <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">auditorias para picar</span>
+              <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">guião distrital</span>
             </button>
             <button class="h3s-tile" onclick="selectMenu('objetivos2027','Objetivos 2027')">
               <span class="h3s-ic">🎯</span><span class="h3s-tile-tit">2027</span>
@@ -11677,8 +11677,8 @@ function audPicarFechar(){ audPic = null; const ov = document.getElementById('au
 function audPicarMenu(){
   if(!isChefe()) return alert('As questões das auditorias estão disponíveis para gestores e responsáveis de secção.');
   audPic = null;
-  audPicarFolha('❓ Questões das auditorias', `<div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;">Escolha a auditoria para ver o relatório por área e picar as questões.</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${Object.entries({HACCP: '🧪', SHT: '🦺', RH: '👤', Ambiental: '🌱', Controlo: '🎯', Distrito: '🗺️', Marketing: '📢'}).map(([n, ic]) => `<button type="button" onclick="audPicar('${n}')" style="text-align:left;border:2px solid #E4E9EE;background:#fff;color:var(--ink);border-radius:12px;padding:13px 10px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;">${ic} ${rpEsc(AUD_NOMES[n])}</button>`).join('')}</div>`);
+  audPicarFolha('❓ Questões das auditorias', `<div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;">Escolha a auditoria para picar as questões. O guião distrital está em Supervisão e planeamento.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${Object.entries({HACCP: '🧪', RH: '👤', Melhoria: '🔁', Ambiental: '🌱', SHT: '🦺', Controlo: '🎯', Marketing: '📢'}).map(([n, ic]) => `<button type="button" onclick="${n === 'Melhoria' ? "audPicarFechar();selectMenu('aud-melhoria', 'Melhoria Contínua')" : `audPicar('${n}')`}" style="text-align:left;border:2px solid #E4E9EE;background:#fff;color:var(--ink);border-radius:12px;padding:13px 10px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;">${ic} ${rpEsc(n === 'Melhoria' ? 'Melhoria Contínua' : AUD_NOMES[n])}</button>`).join('')}</div>`);
 }
 // ponto do relatório → questão (no guião do Distrito separa a pergunta da nota do auditor)
 function audPicarQuestao(n, sec){
@@ -11705,7 +11705,7 @@ async function audPicar(nome){
   const dd = iso => iso ? iso.split('-').reverse().join('/') : 'sem data', G = {};
   pts.filter(p => rel && p.auditoria_id === rel.id && !p.resolvida).forEach(p => { const a = String(p.secao || 'Geral').replace(/^Atenção · /, ''); (G[a] = G[a] || []).push(audPicarQuestao(p, (AUD_NOMES[nome] || nome) + ' · ' + a)); });
   const grupos = Object.entries(G).map(([a, L]) => ({a, L, rel: true}));
-  const chaves = nome === 'HACCP' ? SUP_CHECK_HACCP.map(([k, a]) => [k, a]) : nome === 'Distrito' ? Object.keys(SUP_QUESTOES).filter(k => k.endsWith(' · Melhoria Contínua')).map(k => [k, k.replace(' · Melhoria Contínua', '')]) : AUD_CHECK[nome] ? [[AUD_CHECK[nome], AUD_NOMES[nome]]] : [];
+  const chaves = nome === 'HACCP' ? SUP_CHECK_HACCP.map(([k, a]) => [k, a]) : nome === 'Distrito' ? SUP_GUIAO_DIST.map(([k, a]) => [k, a]) : AUD_CHECK[nome] ? [[AUD_CHECK[nome], AUD_NOMES[nome]]] : [];
   chaves.forEach(([k, a]) => { const L = (SUP_QUESTOES[k] || []).map(([id, t, como]) => ({sec: k, id, t, como})); if(L.length) grupos.push({a, L}); });
   pedido.grupos = grupos;
   const btn = (g, i) => { const f = g.L.filter(q => D[q.id] && D[q.id].r).length, m = g.L.filter(q => D[q.id] && ['p', 'l', 'g'].includes(D[q.id].r)).length, cor = m ? '#B4231A' : f === g.L.length ? '#12506B' : 'var(--ink-soft)';
@@ -16510,7 +16510,7 @@ async function renderSupervisao(){
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#12506B', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';${id === 'volta' ? "supQModo='volta';" : ''}renderSupervisao()">${t}</button>`;
-  let h = ''; supVista = 'volta'; // as perguntas de Melhoria Contínua por secção estão em Auditorias › Melhoria Contínua; na supervisão ficam as auditorias para picar
+  let h = ''; supVista = 'volta'; // as perguntas de Melhoria Contínua por secção estão em Auditorias › Melhoria Contínua; na supervisão fica só o guião distrital; as outras auditorias picam-se em Auditorias › Questões para picar
   if(supVista === 'questoes' && supQModo === 'volta') supQModo = 'base';
   if(supVista === 'gerdia' || supVista === 'questoes') supVista = 'volta';
   if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
@@ -16534,7 +16534,7 @@ async function renderSupervisao(){
         <div style="text-align:center;"><b style="font-size:15px;">${dt.toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit'})}</b><div style="font-size:12px;color:var(--ink-soft);">Responsável: <a href="#" onclick="event.preventDefault();supResponsavel()">${rpEsc(row.responsavel || 'definir')}</a></div></div>
         <button class="econ-btn" style="margin:0;" onclick="supMudarDia(1)" ${supData >= supHoje() ? 'disabled' : ''}>›</button></div>
 </div>`;
-    if(ecraMC) h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">Ande pela loja e responda às perguntas de Melhoria Contínua (guião do distrito) de cada secção.</div>`;
+    if(ecraMC) h += `<div style="font-size:12px;color:var(--ink-soft);margin:12px 4px 4px;">Ande pela loja e responda às perguntas de Melhoria Contínua de cada secção.</div>`;
     const DQ = (await supCarregar('questoes', supData)).dados || {};
     const qGrupos = supQGruposVolta, baseQ = k => k.replace(/ · Melhoria Contínua$/, '');
     const qLista = sec => supQListaVolta(sec);
@@ -16583,11 +16583,11 @@ async function renderSupervisao(){
     });
     if(!ecraMC){ const btn = ([k, nm, ic]) => { const L = SUP_QUESTOES[k] || [], f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length, cor = m ? VERM : f === L.length && L.length ? VERDE : 'var(--ink-soft)';
         return `<button type="button" onclick="supQPopupAud('${q(k)}')" style="text-align:left;border:2px solid ${m ? VERM : f === L.length && L.length ? VERDE : '#E4E9EE'};background:#fff;border-radius:12px;padding:9px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13.5px;font-weight:800;">${ic} ${rpEsc(nm)}</div><div style="font-size:11.5px;font-weight:700;color:${cor};">${f}/${L.length}${m ? ' · ' + m + ' ❌' : f === L.length && L.length ? ' ✓' : ''}</div></button>`; };
-      h += `<div class="card" style="margin-top:14px;"><b style="font-size:15px;">✅ Auditorias para picar</b><div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Toque numa auditoria: as perguntas abrem uma de cada vez.</div>
-        <div style="font-size:12px;font-weight:800;color:var(--navy);margin-top:10px;">🧪 HACCP por secção (instruções de trabalho e relatório HACCP)</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">${SUP_CHECK_HACCP.map(btn).join('')}</div>
-        <div style="font-size:12px;font-weight:800;color:var(--navy);margin-top:12px;">📄 Pelos relatórios das auditorias</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">${SUP_CHECK_AUD.map(btn).join('')}</div></div>`; }
+      const LD = SUP_GUIAO_DIST.flatMap(([k]) => SUP_QUESTOES[k] || []), fD = LD.filter(([id]) => DQ[id] && DQ[id].r).length, mD = LD.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length;
+      h += `<div class="card" style="margin-top:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:15px;">🗺️ Guião distrital</b><span style="font-size:12.5px;font-weight:800;color:${mD ? VERM : fD === LD.length ? VERDE : 'var(--ink-soft)'};">${fD}/${LD.length}${mD ? ' · ' + mD + ' ❌' : ''}</span></div>
+        <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Perguntas da visita do District Manager. Toque numa área: abrem uma de cada vez.</div>
+        <button type="button" class="btn-primary" style="margin:10px 0 0;padding:11px;" onclick="supQPopup(SUP_GUIAO_DIST.map(x => x[0]), ${fD < LD.length ? "'falta'" : 'null'})">${fD === LD.length ? '↻ Rever as respostas' : fD ? '▶ Continuar a supervisão' : '▶ Começar a supervisão'}</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${SUP_GUIAO_DIST.map(btn).join('')}</div></div>`; }
   } else {
     const semana = semanaAtualLabel(), row = await supCarregar('semana', semana), D = row.dados || {};
     // planeamento da semana: só planear (as tarefas do dia estão na volta à loja → Gerência); cada ponto tem «quem faz» e o plano escrito
@@ -17200,6 +17200,37 @@ async function supMCIr(d){
   if(obs && x && x.v !== 'na' && x.v < supMCMax(q[3]) && obs.value.trim() !== (x.obs || '')) await supMCGravar({obs: obs.value.trim()});
   const n = supMCPop.i + d; if(n >= supMCPop.lista.length) return supMCFechar(true); if(n < 0) return; supMCPop.i = n; supMCDesenhar(); }
 function supMCFechar(fim){ const ov = document.getElementById('sup-pop'); if(ov) ov.remove(); supMCPop = null; if(fim && typeof showToast === 'function') showToast(); renderSupervisao(); }
+// Guião de Visita do District Manager: perguntas com o texto dos relatórios de 25/10 e 13/11/2026; a nota é a do auditor nessas visitas
+Object.assign(SUP_QUESTOES, {
+  'Distrito · Entrada de Loja': [
+    ['dm1', 'O parque de estacionamento está em conformidade?', 'Papéis no chão (25/10). Acompanhar a limpeza ao longo do dia (13/11).'],
+    ['dm2', 'Existem carrinhos e cestos disponíveis para os clientes e os mesmos encontram-se limpos?', 'Papéis ou lixo esquecido nos carrinhos (25/10).'],
+    ['dm3', 'A iluminação disponível está em pleno funcionamento?', 'Ver o exterior e a entrada.'],
+    ['dm4', 'A entrada da loja está limpa?', 'Restos de cola na madeira (13/11).']],
+  'Distrito · Frente de Loja': [
+    ['dm5', 'Os Selfs Checkouts têm presença de Operadora a apoiar e verificar processo de registo dos Clientes?', 'NÃO em 25/10: garantir assistente todos os dias e durante todo o dia. 13/11: em permanência, proativa e dinâmica com o cliente.'],
+    ['dm6', 'As caixas estão todas limpas, arrumadas e os expositores de checkout estão bem abastecidos de acordo com o planograma?', 'Falta de preço normal ou promocional, por exemplo nas pilhas (25/10).']],
+  'Distrito · Perecíveis': [
+    ['dm7', 'Todas as secções: os balcões de atendimento, arcas e móveis de livre serviço estão devidamente limpos?', 'Balcão do talho: manter a limpeza durante o dia (25/10).'],
+    ['dm8', 'Todas as secções de frescos: as câmaras estão devidamente arrumadas e limpas, e apresentam um adequado nível de stock?', 'NÃO em 13/11: portas das câmaras com humidade e bolores, arrumação da câmara de congelados, stocks de talho e fruta. 25/10: gelo no chão da câmara de congelados da padaria.'],
+    ['dm9', 'Todas as secções: o controlo de validades está assegurado, o markdown permitido foi efetuado no horário estabelecido e a exposição dos artigos encontra-se corretamente executada?', 'Markdown nos queijos: confirmar possíveis antecipações (25/10).'],
+    ['dm10', 'Talho: a secção acompanha o fluxo de clientes, prioriza o atendimento face à preparação e, em tempos de maior espera, pede desculpa, agradece e disponibiliza ajuda ao cliente?', 'NÃO em 25/10: a equipa não priorizou o atendimento. 13/11: reforçar o procedimento com toda a equipa.'],
+    ['dm11', 'Talho: a secção procura perceber qual é a necessidade do cliente? Sugere artigos similares, caso não haja produto, e artigos complementares em venda sugestiva?', 'NÃO em 13/11: reforçar a venda sugestiva com todos os colaboradores.'],
+    ['dm12', 'Peixaria: a secção acompanha o fluxo de clientes, prioriza o atendimento face à preparação e, em tempos de maior espera, pede desculpa, agradece e disponibiliza ajuda ao cliente?', 'Reforçar o procedimento com toda a equipa (13/11).'],
+    ['dm13', 'Peixaria: a secção procura perceber qual é a necessidade do cliente? Sugere artigos similares, caso não haja produto, e artigos complementares em venda sugestiva?', 'Reforçar a venda sugestiva com todos os colaboradores (13/11).']],
+  'Distrito · Livre Serviço': [
+    ['dm14', 'O armazém está acessível e organizado segundo o modelo de Melhoria Contínua (por áreas e sortido vs não sortido)?', 'Não permitir cestos e carrinhos de clientes com mercadoria (25/10).'],
+    ['dm15', 'A reposição seletiva é feita cumprindo todas as etapas? 1. Picagem loja toda (ruturas e enchimentos); 2. Picking em armazém; 3. Reposição; 4. Regularização de stocks', 'NÃO em 25/10: etiquetas com stock teórico e rutura no linear, prateleiras mais de metade vazias. 13/11: artigo da charcutaria LS em rutura e com stock.'],
+    ['dm16', 'O controlo de validades está assegurado, o markdown permitido foi efetuado no horário estabelecido e a exposição dos artigos encontra-se corretamente executada?', 'Não pôr a etiqueta de markdown por cima da data original do produto (25/10).'],
+    ['dm17', 'Está garantida a legalidade de fixação de preço? Todos os artigos têm etiqueta e/ou cartaz?', 'NÃO nas duas visitas: checkouts, bancada dos frutos secos, expositores, mural promocional e tiras de cross.']],
+  'Distrito · Marketing': [
+    ['dm18', 'Nos corredores, as gôndolas têm tiras de cross de 3 em 3 módulos?', 'Atenção ao enchimento e à precificação (25/10 e 13/11).'],
+    ['dm19', 'A Loja tem 3 stoppers APROVEITE por módulo?', 'NÃO nas duas visitas: faltavam stoppers em módulos com promoção e havia cartazes em artigos sem promoção. Confirmar às 3.ªs feiras.']],
+  'Distrito · Aspetos gerais': [
+    ['dm20', 'Os equipamentos avariados/danificados da Loja (arcas, vidros, máquina sumo, etc) estão devidamente identificados?', 'Reclamar os pedidos de serviço em atraso (25/10).'],
+    ['dm21', "A apresentação dos colaboradores está adequada (fardamento, EPI's, identificadores)?", 'Os identificadores são obrigatórios e têm de estar visíveis (25/10 e 13/11).']]
+});
+const SUP_GUIAO_DIST = [['Distrito · Entrada de Loja', 'Entrada de Loja', '🚪'], ['Distrito · Frente de Loja', 'Frente de Loja', '🛒'], ['Distrito · Perecíveis', 'Perecíveis', '🥩'], ['Distrito · Livre Serviço', 'Livre Serviço', '🥫'], ['Distrito · Marketing', 'Marketing', '📣'], ['Distrito · Aspetos gerais', 'Aspetos gerais', '🏪']];
 let supPop = null;
 async function supQPopup(secs, so){
   const row = await supCarregar('questoes', supData, true), D = row.dados || {};
