@@ -17617,7 +17617,7 @@ function fardCopiarCol(c){
   fardCopiar(T.map(t => t[c]).join('\n'), c === 'cod' ? `${T.length} códigos copiados. Cole na coluna «Código Artigo», na primeira linha em branco.` : `${T.length} quantidades copiadas, pela mesma ordem dos códigos. Cole na coluna «Quantidade Pretendida».`);
 }
 async function renderFardamentoScreen(){
-  const content = document.getElementById('fardamento-content');
+  const content = (rhAberto === 'fard' && document.getElementById('fard-rh')) || document.getElementById('fardamento-content');   // também abre dentro dos Recursos Humanos
   try{ fardDados = await sb('loja_pedidos_fardamento?select=*&order=criado_em.desc&limit=1000') || []; }catch(e){ content.innerHTML = '<div class="card">Não consegui carregar os pedidos. Tente de novo.</div>'; return; }
   const pend = fardPend(), enc = fardDados.filter(r => r.estado === 'Encomendado'), feitos = fardDados.filter(r => !['Pendente', 'Encomendado'].includes(r.estado)), T = fardTotais(), semCod = T.filter(t => !t.cod).length;
   const data = d => d ? new Date(d).toLocaleDateString('pt-PT') : '', edita = isChefe() && !['demo', 'convidado'].includes(currentUser.role);
@@ -19077,6 +19077,7 @@ function rhAbrir(id, manter){
   d.style.display = 'block'; d.style.marginTop = '0'; ov.querySelector('#rh-ov-corpo').appendChild(d);
   if(id === 'cart' && typeof cartDesenhar === 'function') cartDesenhar();
   if(id === 'fer') ferDesenhar();
+  if(id === 'fard') renderFardamentoScreen();
 }
 // ===== Cartões RH por secção — contas do ano a partir dos horários mensais (folhas «Plano» e «Horário») =====
 let cartDados = null, cartSec = null;
@@ -19433,7 +19434,9 @@ async function renderFormacoesScreen(){
     const fP = (formSecoes && window.__formPess) || {total: nForm + nMarc + dForm.n, pend: nForm + nMarc};
     let afd = null; try{ afd = await afdDados(); }catch(e){ console.error('alertas de folgas e descanso', e); }
     const nAfd = afd ? new Set([...afd.d11, ...afd.seg, ...Object.values(afd.ANO).flatMap(o => [...o.fds, ...o.dom])].map(p => String(p.num).replace(/^0+/, ''))).size : 0;
+    let nFard = null; try{ nFard = new Set((await sb('loja_pedidos_fardamento?estado=eq.Pendente&select=colaborador_numero,colaborador_nome') || []).map(x => horNum(x.colaborador_numero) || x.colaborador_nome)).size; }catch(e){ console.error('fardamento', e); }
     const T = [
+      {id: 'fard', html: '<div id="fard-rh"><div class="card">A carregar…</div></div>'},
       {id: 'afd', ic: '🚨', t: 'Alertas de folgas e descanso', html: afd ? afdHtml(afd) : '<div class="card" style="color:#B4231A;">⚠️ Não consegui ler os horários. Volte a abrir este ecrã.</div>'},
       {id: 'equipa', ic: '👥', t: 'Pessoas que trabalham comigo', v: eqH.length || '—', ok: true, s: eqQ.length ? 'no quadro de pessoal' : 'colaboradores na app', html: eqHtml},
       {id: 'pic', ic: '🖐️', t: 'Picagens manuais', v: nPic, ok: !nPic, s: mP ? 'em ' + mesN(mP) : 'sem dados', html: pic},
@@ -19449,6 +19452,7 @@ async function renderFormacoesScreen(){
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;background:#12506B;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
       <button type="button" onclick="rhAbrir('afd')" id="rh-t-afd" data-tit="🚨 Alertas de folgas e descanso" style="width:100%;text-align:left;margin:0 0 8px;background:${afd && !nAfd ? '#fff' : '#FDECEA'};border:1.5px solid ${afd && !nAfd ? '#CFE3D4' : '#B4231A'};border-radius:14px;padding:12px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:12px;"><span style="font-size:26px;font-weight:800;color:${afd && !nAfd ? '#12506B' : '#B4231A'};">${afd ? nAfd : '—'}</span><span style="min-width:0;"><b style="font-size:14px;color:var(--ink);">🚨 Alertas de folgas e descanso</b><span style="display:block;font-size:11.5px;color:var(--ink-soft);">${afd ? (nAfd ? (nAfd === 1 ? 'pessoa com alerta' : 'pessoas com alerta') : 'tudo cumprido') : 'não consegui ler os horários'} · ${IND_MIN_FDS} fins de semana, ${IND_MIN_DOM} domingos, 11 horas, 2 folgas seguidas</span></span></button>
+      <button type="button" onclick="rhAbrir('fard')" id="rh-t-fard" data-tit="👕 Fardamento" style="width:100%;text-align:left;margin:0 0 8px;background:#fff;border:1.5px solid #CFE3D4;border-radius:14px;padding:12px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:12px;"><span style="font-size:26px;font-weight:800;color:#12506B;">${nFard == null ? '—' : nFard}</span><span style="min-width:0;"><b style="font-size:14px;color:var(--ink);">👕 Fardamento</b><span style="display:block;font-size:11.5px;color:var(--ink-soft);">${nFard == null ? 'não consegui ler os pedidos' : nFard === 1 ? 'pessoa com pedido por encomendar' : 'pessoas com pedidos por encomendar'} · enviar formulário e exportar Excel</span></span></button>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${['form', 'pic', 'ass', 'fer', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="text-align:left;background:#fff;border:1.5px solid ${x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;">
         <div style="font-size:12px;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:26px;font-weight:800;line-height:1.15;color:${x.ok ? '#12506B' : '#B4231A'};">${x.v}</div>
