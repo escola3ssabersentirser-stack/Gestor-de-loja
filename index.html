@@ -25565,7 +25565,7 @@ function hsMenuVer(ops, cs, w, igual){
   let best = null; ops.forEach((o, io) => { const f = o.slice(), sobra = []; let q6 = 0, c = io && w && !igual ? 150 : 0;
     cs.filter(x => x !== 'Q6').concat(cs.filter(x => x === 'Q6')).forEach(x => { let i = f.indexOf(x); if(i < 0 && x === 'Q6'){ i = f.indexOf('M90'); if(i >= 0) q6++; } if(i >= 0) f.splice(i, 1); else sobra.push(x); });
     f.forEach(x => { const k = RPL_COD[x]; c += k[0] >= 21 ? 3500 : hsHorasCod(x) <= 5 && !igual ? 300 : HS_MENU_FALTA[k[0] <= 7 ? 'A' : k[1] >= 22 ? 'F' : 'M']; });
-    c += 60 * sobra.length * sobra.length + 25 * q6 + 2500 * sobra.filter(x => RPL_COD[x][0] >= 21).length;   // nunca duas pessoas de noite onde só se pede uma if(!best || c < best.c) best = {c, falta: f, sobra, op: o}; });
+    c += 60 * sobra.length * sobra.length + 25 * q6 + 2500 * sobra.filter(x => RPL_COD[x][0] >= 21).length; /* nunca duas pessoas de noite onde só se pede uma */ if(!best || c < best.c) best = {c, falta: f, sobra, op: o}; });
   return best; }
 function hsMenuNec(o){ const n = {A: 0, M: 0, F: 0, N: 0}; o.forEach(c => { const k = RPL_COD[c]; n[k[0] >= 21 ? 'N' : k[0] <= 8 ? 'A' : k[1] >= 21 ? 'F' : 'M']++; }); return n; }
 function hsMenuHtml(sec){
