@@ -23,7 +23,7 @@ details{background:#fff;border:1px solid var(--l);border-radius:14px;margin-bott
 <section class="c"><h2>1. Quem pede</h2><label for="nome">Nome completo</label><input id="nome" autocomplete="name" maxlength="80"><label for="num">Número de colaborador</label><input id="num" inputmode="numeric" maxlength="12"></section>
 <section class="c"><h2>2. O que lhe falta</h2><p class="n" style="margin:0">Abra o grupo e toque no tamanho. Pode escolher várias peças.</p>
 <div class="f" role="group" aria-label="Mostrar peças de"><button data-g="" aria-pressed="true">Tudo</button><button data-g="Senhora" aria-pressed="false">Senhora</button><button data-g="Homem" aria-pressed="false">Homem</button></div>
-<label for="bus">Procurar</label><input id="bus" type="search" placeholder="Ex.: sapato, polo, bata"></section>
+<label for="bus">Procurar</label><input id="bus" type="search" placeholder="Ex.: sapato, polo, avental"></section>
 <div id="l"><p class="c">A carregar as peças…</p></div>
 <section class="c" id="res" tabindex="-1"><h2>3. O seu pedido</h2><div id="ped"></div><label for="obs">Observações (opcional)</label><textarea id="obs" rows="3" maxlength="300" placeholder="Ex.: tamanho especial, as medidas são…"></textarea></section>
 </main>
@@ -31,15 +31,18 @@ details{background:#fff;border:1px solid var(--l);border-radius:14px;margin-bott
 <script>
 const U='https://hspekqrhttxeckghtryi.supabase.co',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzcGVrcXJodHR4ZWNrZ2h0cnlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgyNTc2OTQsImV4cCI6MjEwMzgzMzY5NH0.2MKWYnUYWbxJqogSzpsfbkVHD_J0QqqMse-duNtj_GI';
 const $=i=>document.getElementById(i),h=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),nm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+// só estes grupos aparecem no formulário, por esta ordem; cada peça é escolhida pelo nome que tem em fardamento-artigos.json
+const GER=/^(sapato gerente|calça cinza|camisa branca gerente|top gerente|túnica gerente|gravata|lenço de gerente|cinto)$/i;
+const GR=[['Sapato preto',/^(sapato preto|sapato reposição|soca preta)/i],['Sapato branco',/^(calçado branco|sapato perecíveis|soca branca)/i],['Calças pretas',/^calça preta/i],['Calças brancas',/^calça branca/i],['Polos',/^polo /i],['Casacos',/^(casaco|cardigan)/i],['Colete',/^colete/i],['Avental verde',/^avental verde/i],['Avental branco',/^avental pvc/i],['Toucas',/^toucas? /i],['Boinas',/^boina/i],['Roupa de Gerente',GER],['Roupa de Gestor de Área',GER]];
 let A=[],P=new Map(),g='',ab=new Set();
 try{$('nome').value=localStorage.fardNome||'';$('num').value=localStorage.fardNum||''}catch(e){}
 function lista(){const q=nm($('bus').value.trim()).split(/\s+/).filter(Boolean),C={};
- A.forEach((a,i)=>{if((!g||!a.g||a.g===g)&&q.every(w=>nm(a.n+' '+a.g+' '+a.c).includes(w.replace(/s$/,''))))(C[a.c]=C[a.c]||[]).push(i)});
+ GR.forEach(([c,re])=>A.forEach((a,i)=>{if(re.test(a.n)&&(!g||!a.g||a.g===g)&&q.every(w=>nm(a.n+' '+a.g+' '+c).includes(w.replace(/s$/,''))))(C[c]=C[c]||[]).push(i)}));
  $('l').innerHTML=Object.entries(C).map(([c,L])=>`<details data-c="${h(c)}" ${q.length||ab.has(c)?'open':''}><summary>${h(c)} <small>· ${L.length}</small></summary>${L.map(i=>{const a=A[i];return `<div class="a"><b>${h(a.n)}</b>${a.g?` <em>· ${a.g}</em>`:''}<div class="z">${a.t.map((t,j)=>`<button data-i="${i}" data-j="${j}" class="${P.has(t[1])?'on':''}" aria-pressed="${P.has(t[1])}" aria-label="${h(a.n+' '+a.g+', tamanho '+t[0])}">${t[0]==='Único'?(P.has(t[1])?'✓ Escolhido':'Escolher'):h(t[0])}</button>`).join('')}</div></div>`}).join('')}</details>`).join('')||'<p class="c">Não encontrei essa peça. Tente outra palavra.</p>';
  document.querySelectorAll('details').forEach(d=>d.ontoggle=()=>{if(!$('bus').value)d.open?ab.add(d.dataset.c):ab.delete(d.dataset.c)})}
 function pedido(){$('ped').innerHTML=[...P.values()].map(p=>`<div class="p"><div>${h(p.n)}<small>${p.t==='Único'?'Tamanho único':'Tamanho '+h(p.t)}</small></div><div class="q"><button data-k="${p.k}" data-d="-1" aria-label="Menos">−</button><span>${p.q}</span><button data-k="${p.k}" data-d="1" aria-label="Mais">+</button></div></div>`).join('')||'<p class="n">Ainda não escolheu nenhuma peça.</p>';
  const n=[...P.values()].reduce((t,p)=>t+p.q,0);$('env').textContent=n?`Enviar pedido · ${n} ${n===1?'peça':'peças'}`:'Enviar pedido';$('e').textContent=''}
-$('l').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=A[b.dataset.i],t=a.t[b.dataset.j];P.has(t[1])?P.delete(t[1]):P.set(t[1],{k:t[1],d:t[2],t:t[0],n:a.n+(a.g?' · '+a.g:''),q:1});const on=P.has(t[1]);b.className=on?'on':'';b.setAttribute('aria-pressed',on);if(t[0]==='Único')b.textContent=on?'✓ Escolhido':'Escolher';pedido()};
+$('l').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=A[b.dataset.i],t=a.t[b.dataset.j];P.has(t[1])?P.delete(t[1]):P.set(t[1],{k:t[1],d:t[2],t:t[0],n:a.n+(a.g?' · '+a.g:''),q:1});const on=P.has(t[1]);document.querySelectorAll(`#l button[data-i="${b.dataset.i}"][data-j="${b.dataset.j}"]`).forEach(b=>{b.className=on?'on':'';b.setAttribute('aria-pressed',on);if(t[0]==='Único')b.textContent=on?'✓ Escolhido':'Escolher'});pedido()};
 $('ped').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.k,p=P.get(k);p.q=Math.min(20,p.q+ +b.dataset.d);if(p.q<1){P.delete(k);lista()}pedido()};
 document.querySelector('.f').onclick=e=>{const b=e.target.closest('button');if(!b)return;g=b.dataset.g;document.querySelectorAll('.f button').forEach(x=>x.setAttribute('aria-pressed',x===b));lista()};
 $('bus').oninput=lista;
