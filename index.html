@@ -25850,8 +25850,8 @@ function hsVistaBotoes(fn){ return `<div class="rpl-seg">${[['dia','Dia'], ['sem
 function hsMesRecolhido(ym, dentro, nAl){ return `<details class="card" ${hsMesAberto ? 'open' : ''} ontoggle="hsMesAberto=this.open"><summary style="cursor:pointer;"><b>🗓️ Horário do mês — ${rplE(rplNomeMes(ym))}</b> <small>${nAl ? '⚠️ ' + nAl + (nAl === 1 ? ' alerta' : ' alertas') + ' · ' : ''}tocar para ver ou esconder</small></summary>${dentro}</details>`; }
 // quadro da semana: cada pessoa nos 7 dias, com o turno e os números das tarefas pela ordem em que as faz. L[i] = [{nome, c, ini, fim, t:[…]}]
 function hsSemanaQuadro(dias, L, codDe, abrir){
-  const nomes = []; L.forEach(x => x.forEach(p => { if(!nomes.includes(p.nome)) nomes.push(p.nome); }));
-  if(!nomes.length) return '';
+  let nomes = []; L.forEach(x => x.forEach(p => { if(!nomes.includes(p.nome)) nomes.push(p.nome); }));
+  if(!nomes.length) return ''; nomes = hsOrdenar(nomes);
   const cel = (nm, i) => { const p = L[i].find(x => x.nome === nm);
     if(!p){ const c = codDe(nm, dias[i]); return `<td class="hs-sem-f">${rplE(c || '—')}</td>`; }
     const o = []; for(let k = 0; k < p.t.length; k += 3) o.push(p.t.slice(k, k + 3).map(rplE).join(' · '));
@@ -26085,6 +26085,11 @@ function hsFora(sec, nome){ const L = HS_SEM[sec] || []; return L.includes(hsNom
 function hsSaiAntes(menos, c){ return menos && hsHorasCod(c) > 6.01 ? menos : 0; }
 function hsNaoFecha(p, c){ return !!p.menos && !!RPL_COD[c] && RPL_COD[c][1] >= 21 && hsHorasCod(c) > 6.01; }   // só fecha num turno de 6 h (Q6)
 function hsMenos(sec, nome){ return +((((HS_SEC_DEF[sec] || {}).pessoas || {})[hsChave(nome)] || {}).menos || 0); }
+// ordem das pessoas nos horários (ecrã, semana e Excel): a dos ficheiros da loja; quem não está na lista fica no fim
+const HS_ORDEM = {
+  'Livre Serviço': ['Teresa Bastos', 'Patrícia Gomes', 'Daniel Barreiras', 'Nilo Neto', 'Elisabete Alves', 'Rita Ferreira', 'Elisabete Mariz'],
+  'Talho': ['Alan Leal', 'Nilo Junior', 'Claudia Gomes', 'Secelmo Manuel', 'Patrício Torres', 'Catarina Parreiras']};
+function hsOrdenar(nomes){ const O = Object.values(HS_ORDEM).flat().map(hsNomeN), pos = nm => { const i = O.indexOf(hsNomeN(nm)); return i < 0 ? 999 : i; }; return nomes.slice().sort((a, b) => pos(a) - pos(b)); }
 function hsPessoas(sec){ return hsPessoas0(sec).filter(p => !hsFora(sec, p.nome)); }
 function hsPessoas0(sec){
   const R = (HS_SEC_DEF[sec] || {}).pessoas || {}, E = (hsDados().equipa || {})[sec];
@@ -26193,7 +26198,7 @@ function hsDesenhar(){
   const n = rplDiasMes(hsMes), dias = []; for(let d = 1; d <= n; d++){ const iso = hsMes + '-' + String(d).padStart(2,'0'); dias.push({iso, w: rplDiaSem(iso)}); }
   const cls = c => c === 'FO' ? 'fo' : ['F','A','LP','FE'].includes(c) ? 'fe' : (rplTipo(c) || '').replace(/[^A-Za-z]/g,'').toLowerCase();
   const turno = c => { const k = RPL_COD[c]; if(!k) return null; return k[0] >= 21 && (HS_SEC_DEF[hsSec] || {}).noite ? 'N' : k[0] <= 8 ? 'A' : k[1] >= 21 ? 'F' : 'M'; };
-  const nomes = ps.map(p => p.nome).filter(nm => hor[nm]).concat(Object.keys(hor).filter(nm => !ps.some(p => p.nome === nm) && !hsFora(hsSec, nm)));
+  const nomes = hsOrdenar(ps.map(p => p.nome).filter(nm => hor[nm]).concat(Object.keys(hor).filter(nm => !ps.some(p => p.nome === nm) && !hsFora(hsSec, nm))));
   let t = `<div class="rpl-scroll" style="margin-top:8px;"><table class="rpl-t rpl-hor"><tr><th class="rpl-fix">Pessoa</th>${dias.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}<th>h</th><th>FDS</th></tr>`;
   nomes.forEach(nm => {
     const a = hor[nm] || []; const mn = hsMenos(hsSec, nm), horas = a.reduce((s, c) => s + (RPL_COD[c] ? hsHorasCod(c) - hsSaiAntes(mn, c) : hsHorasCod(c)), 0);
@@ -26490,7 +26495,7 @@ function hsExportar(){
   const ym = hsMes, hor = hsHor(hsSec, ym), n = rplDiasMes(ym), L = ['S','T','Q','Q','S','S','D'], ps = hsPessoas(hsSec);
   const cab = []; for(let d = 1; d <= n; d++) cab.push(L[rplDiaSem(ym + '-' + String(d).padStart(2,'0'))] + '\n' + d);
   const aoa = [[rplNomeMes(ym) + ' — ' + hsSec], [], ['Subárea RH', '0324 - VCast-Portuzelo'], [], ['Nº Colaborador', 'Nome Colaborador'].concat(cab)];
-  Object.keys(hor).forEach(nm => { const p = ps.find(x => x.nome === nm); aoa.push([p ? p.num : '', nm].concat(hor[nm])); });
+  hsOrdenar(Object.keys(hor)).forEach(nm => { const p = ps.find(x => x.nome === nm); aoa.push([p ? p.num : '', nm].concat(hor[nm])); });
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{wch:14}, {wch:22}].concat(new Array(n).fill({wch:6}));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Horário');
   XLSX.writeFile(wb, 'Horarios ' + rplNomeMes(ym) + ' ' + hsSec.replace(/[^A-Za-zÀ-ú ]/g, ' ').trim() + '.xlsx');
