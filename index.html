@@ -848,6 +848,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-pes th,.rpl-pes td{color:var(--ink-soft);font-style:italic;}
   .rpl-neg{color:var(--red);font-weight:700;}
   .rpl-pos{color:var(--green);font-weight:700;}
+  .hs-sem td{vertical-align:top;min-width:74px;font-size:11.5px;line-height:1.45;} .hs-sem .hs-sem-f{color:#8A949C;vertical-align:middle;} .hs-sem small{display:block;font-weight:400;opacity:.75;} .hs-sem tr th.rpl-fix{color:var(--ink);} .hs-sem th.rpl-fix{position:sticky;left:0;background:var(--paper);z-index:1;min-width:76px;max-width:76px;white-space:normal;} .hs-nav{display:flex;gap:6px;align-items:center;}
   .rpl-nota{font-size:11.5px;color:var(--ink-soft);margin-top:8px;line-height:1.4;}
   .rpl-graf{display:flex;align-items:flex-end;gap:6px;height:112px;margin-top:12px;padding:0 4px;}
   .rpl-gc{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ink-soft);}
@@ -24823,12 +24824,20 @@ async function rplTrocaOk(iso, sec, i, hr, auto){
   rplDesenhar();
   const ok = await rplGuardar(); if(!ok) alert('Guardado neste aparelho. Não foi possível guardar na base de dados da loja.');
 }
+function rplDiaIr(iso){ rplDia = iso; if(rplSep === 'hor' && rplMesesDisp().includes(iso.slice(0,7))) rplMes = iso.slice(0,7); rplDesenhar(); }
 function rplPlano(){
   const iso = rplDia;
   const secs = [['noite','🌙 Noite'], ['dia','☀️ Dia']];
   if(rplSecPlano === 'fv') rplSecPlano = 'noite';
-  let h = `<div class="rpl-barra"><input type="date" class="rpl-sel" value="${iso}" onchange="rplDia=this.value;rplDesenhar()">
+  const passo = hsVista === 'semana' ? 7 : 1;
+  let h = `<div class="rpl-barra">${hsVistaBotoes('rplDesenhar')}<div class="hs-nav"><button class="rpl-btn sec" aria-label="Anterior" onclick="rplDiaIr(hsSomaDias(rplDia,${-passo}))">‹</button><input type="date" class="rpl-sel" aria-label="Dia" value="${iso}" onchange="if(this.value)rplDiaIr(this.value)"><button class="rpl-btn sec" aria-label="Seguinte" onclick="rplDiaIr(hsSomaDias(rplDia,${passo}))">›</button></div>
     <div class="rpl-seg">${secs.map(([k, t]) => `<button class="${rplSecPlano === k ? 'on' : ''}" onclick="rplSecPlano='${k}';rplDesenhar()">${t}</button>`).join('')}</div></div>`;
+  if(hsVista === 'semana'){
+    const dias = hsSemanaDe(iso), S = rplSemanaLS(rplSecPlano, dias), q = hsSemanaQuadro(dias, S.L, S.codDe, d => `hsVista='dia';rplDiaIr('${d}')`);
+    h += `<div class="rpl-dia-tit">${rplE(hsSemanaTit(dias))} · ${rplSecPlano === 'noite' ? 'noite' : 'dia'}</div>`;
+    if(!q) return h + '<div class="card rpl-nota">Ainda sem horário para esta semana.</div>';
+    return h + `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplSemanaLSPDF()">📄 Semana em PDF (1 folha)</button><button class="rpl-btn sec" onclick="rplMapaPDF(hsSemanaDe(rplDia), rplSecPlano)">🗂️ Uma folha por dia</button></div><div class="card"><div class="rpl-scroll">${q.replace('</table>', `<tr><th class="rpl-fix nm">Saldo (h)</th>${S.dif.map(x => `<td>${x == null ? '—' : rplDif(x)}</td>`).join('')}</tr></table>`)}</div><div class="rpl-nota">${S.leg.join(' &nbsp;·&nbsp; ')}</div><div class="rpl-nota">Tarefas pela ordem em que cada pessoa as faz. Toque num dia para ver hora a hora e trocar tarefas.</div></div>`;
+  }
   const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, rplDiaSem(iso), rplCam(iso));
   const hn = {noite: n.hNoite, dia: n.hLSTar}[rplSecPlano];
   h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : 'Livre Serviço de dia'}</div>
@@ -25058,6 +25067,7 @@ function rplHor(){
   <div class="rpl-nota" id="rpl-gerar-msg">Usa a média de paletes por dia da semana (a do ficheiro de necessidades; as reais, quando houver 4 ou mais registos desse dia da semana), as férias já marcadas e as regras: 2 folgas por semana, máximo 5 dias seguidos, 11 h de descanso, alguém a abrir e a fechar, mínimo 2 de noite.</div></div>`;
   h += `<div class="rpl-barra">${rplSelMes('rpl-mes-h', ym, 'rplMes=this.value;rplDesenhar()', meses)}${hor ? `<button class="rpl-btn sec" onclick="rplExportar('${ym}')">⬇️ Excel</button>` : ''}</div>`;
   if(!hor) return h + '<div class="card rpl-nota">Sem horário para este mês.</div>';
+  if(rplDia.slice(0,7) !== ym) rplDia = ym === rplHoje().slice(0,7) ? rplHoje() : ym + '-01';
   const n = rplDiasMes(ym), {v, al} = rplAlertas(ym, hor);
   const cabH = `<tr><th class="rpl-fix">Pessoa</th>${v.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}</tr>`;
   const pessoa = e => `<tr><th class="rpl-fix">${rplE(e.nome)}</th>` + (hor[e.nome] || []).map((c, i) => `<td class="rpl-c rpl-${c === 'FO' ? 'fo' : ['F','A','LP','FE'].includes(c) ? 'fe' : (rplTipo(c) || '').replace(/[^A-Za-z]/g,'').toLowerCase()}" onclick="rplEditar('${ym}','${rplE(e.nome)}',${i})">${rplE(c)}</td>`).join('') + '</tr>';
@@ -25072,7 +25082,8 @@ function rplHor(){
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
     + lin('Pessoas de dia', x => x.pd) + lin('Abre / fecha', x => x.ab + '/' + x.fe) + lin('Horas necessárias', x => rplN(x.nl, 0)) + lin('Diferença (h)', x => rplDif(x.hl - x.nl))
     + '</table><div class="rpl-nota">Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
-  h += t;
+  h += hsMesRecolhido(ym, t, al.length);
+  h += '<div class="section-title">🕐 Plano de tarefas</div>' + rplPlano();
   h += `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
   return h;
 }
@@ -25737,6 +25748,54 @@ const HS_JANELA = {A:[0, 8], M:[8, 14], T:[14, 21], F:[21, 24], N:[21, 32]};
   if(HS_TAR['FRENTE LOJA'] && !HS_TAR['FRENTE LOJA'].some(x => x.n === '21')) HS_TAR['FRENTE LOJA'].push({n: '21', d: 'Verificação de Validades', p: 'T', m: sete(60)});
 })();
 let hsPlanoData = null;
+// plano de tarefas por dia ou por semana; o horário do mês fica recolhido até se tocar
+let hsVista = 'dia', hsMesAberto = false; try{ if(localStorage.getItem('hs_vista') === 'semana') hsVista = 'semana'; }catch(e){}
+function hsVistaMudar(v, redesenhar){ hsVista = v; try{ localStorage.setItem('hs_vista', v); }catch(e){} redesenhar(); }
+function hsSomaDias(iso, n){ const d = rplData(iso); d.setDate(d.getDate() + n); return rplISO(d); }
+function hsSemanaDe(iso){ const s = hsSomaDias(iso, -rplDiaSem(iso)); return [0,1,2,3,4,5,6].map(i => hsSomaDias(s, i)); }
+function hsVistaBotoes(fn){ return `<div class="rpl-seg">${[['dia','Dia'], ['semana','Semana']].map(([k, t]) => `<button class="${hsVista === k ? 'on' : ''}" onclick="hsVistaMudar('${k}',${fn})">${t}</button>`).join('')}</div>`; }
+function hsMesRecolhido(ym, dentro, nAl){ return `<details class="card" ${hsMesAberto ? 'open' : ''} ontoggle="hsMesAberto=this.open"><summary style="cursor:pointer;"><b>🗓️ Horário do mês — ${rplE(rplNomeMes(ym))}</b> <small>${nAl ? '⚠️ ' + nAl + (nAl === 1 ? ' alerta' : ' alertas') + ' · ' : ''}tocar para ver ou esconder</small></summary>${dentro}</details>`; }
+// quadro da semana: cada pessoa nos 7 dias, com o turno e os números das tarefas pela ordem em que as faz. L[i] = [{nome, c, ini, fim, t:[…]}]
+function hsSemanaQuadro(dias, L, codDe, abrir){
+  const nomes = []; L.forEach(x => x.forEach(p => { if(!nomes.includes(p.nome)) nomes.push(p.nome); }));
+  if(!nomes.length) return '';
+  const cel = (nm, i) => { const p = L[i].find(x => x.nome === nm);
+    if(!p){ const c = codDe(nm, dias[i]); return `<td class="hs-sem-f">${rplE(c || '—')}</td>`; }
+    const o = []; for(let k = 0; k < p.t.length; k += 3) o.push(p.t.slice(k, k + 3).map(rplE).join(' · '));
+    return `<td class="hs-sem-d"><b>${rplE(p.c)}</b><small>${rplHM(p.ini)}–${rplHM(p.fim)}</small>${o.map(x => `<div>${x}</div>`).join('')}</td>`; };
+  return `<table class="rpl-t hs-sem"><tr><th class="rpl-fix nm">NOME</th>${dias.map(d => `<th${abrir ? ` onclick="${abrir(d)}" style="cursor:pointer;text-decoration:underline;"` : ''}>${rplE(rplDataTxt(d))}</th>`).join('')}</tr>`
+    + nomes.map(nm => `<tr><th class="rpl-fix nm">${rplE(nm.split(' ').filter((x, i, a) => i === 0 || (i === a.length - 1 && nomes.some(o => o !== nm && o.split(' ')[0] === a[0]))).join(' '))}</th>${dias.map((d, i) => cel(nm, i)).join('')}</tr>`).join('')
+    + `<tr><th class="rpl-fix nm">Pessoas</th>${L.map(x => `<td><b>${x.length || '—'}</b></td>`).join('')}</tr></table>`;
+}
+function hsSemanaTit(dias){ return rplDataTxt(dias[0]) + ' a ' + rplDataTxt(dias[6]); }
+function hsSemanaA4(titulo, dias, quadro, leg){ return `<section><div class="top">PLANO DE TAREFAS – SEMANA <span>${rplE(titulo)} · ${rplE(hsSemanaTit(dias))} · Loja 747 Portuzelo</span></div>${quadro}<div class="leg">${leg.map(x => `<div>${x}</div>`).join('')}</div></section>`; }
+// secções: dados da semana a partir do plano de cada dia
+function hsSemanaSec(sec, dias){
+  const P = HS_PLANO_SEC[sec], usados = new Set(); let banco = {}; const falta = [];
+  const L = dias.map(iso => { const R = hsPlanoDia(sec, iso); if(!R || !R.pessoas.length) return []; banco = R.banco || banco; if(R.falta.length) falta.push(rplDataTxt(iso) + ': ' + R.falta.join(', '));
+    return R.pessoas.slice().sort((a, b) => a.k[0] - b.k[0]).map(p => { const t = []; Object.keys(p.g).map(Number).sort((a, b) => a - b).forEach(k => String(p.g[k.toFixed(2)]).split(' · ').forEach(n => { if(n && n !== 'null' && n !== P.livre && n !== 'AT' && !t.includes(n)){ t.push(n); usados.add(n); } }));
+      return {nome: p.nome, c: p.c.split(' ')[0], ini: p.k[0], fim: p.k[1], t}; }); });
+  const codDe = (nm, iso) => { for(const s of (P.equipa || [sec])){ const h = hsHor(s, iso.slice(0,7)); if(h && h[nm]) return h[nm][+iso.slice(8) - 1]; } return ''; };
+  const leg = Object.keys(banco).filter(k => usados.has(k)).sort((a, b) => (parseInt(a) || 999) - (parseInt(b) || 999) || a.localeCompare(b)).map(k => `<b>${rplE(k)}</b> ${rplE(banco[k])}`);
+  return {L, codDe, leg, falta, livre: banco[P.livre] || P.livre};
+}
+function hsSemanaPDF(sec){ const dias = hsSemanaDe(hsPlanoData), S = hsSemanaSec(sec, dias), nm = HS_PLANO_SEC[sec].equipa ? 'Equipa única' : sec;
+  hsPlanoA4Abrir('Plano da semana ' + nm + ' ' + dias[0], hsSemanaA4(nm, dias, hsSemanaQuadro(dias, S.L, S.codDe), S.leg)); }
+function hsSemanaDiasPDF(sec){ const dias = hsSemanaDe(hsPlanoData); hsPlanoA4Abrir('Planos dia a dia ' + sec + ' ' + dias[0], dias.map(d => hsPlanoA4Corpo(sec, d)).join('') || '<p>Sem horário nesta semana.</p>'); }
+function hsPlanoIr(iso, vista){ if(vista) hsVista = vista; hsPlanoData = iso; hsMes = iso.slice(0,7); hsDesenhar(); }
+// Livre Serviço: a mesma semana, com o plano da noite ou do dia da Reposição
+function rplSemanaLS(turno, dias){
+  const usados = new Set(), banco = RPL_BANCO_LS, dif = [];
+  const L = dias.map(iso => { const pes = rplPlanoPessoas(iso, turno); if(!pes || !pes.length){ dif.push(null); return []; }
+    const n = rplNecessidades(rplPaletesDia(iso, rplDados.paletes), rplDiaSem(iso), rplCam(iso)); dif.push(pes.hEsc - (turno === 'noite' ? n.hNoite : n.hLSTar));
+    return pes.map(x => { const t = []; x.bl.forEach(b => { if(b.pausa) return; b.txt.replace(' (½ pausa)', '').split(' · ').forEach(k => { if((/^\d+$/.test(k) || RPL_EXTRA[k]) && !t.includes(k)){ t.push(k); usados.add(k); } }); });
+      return {nome: x.e.nome, c: x.c, ini: x.ini, fim: x.fim, t}; }); });
+  const codDe = (nm, iso) => { const h = rplHorario(iso.slice(0,7)); return (h && h[nm] && h[nm][+iso.slice(8) - 1]) || ''; };
+  const leg = [...usados].sort((a, b) => (parseInt(a) || 999) - (parseInt(b) || 999) || a.localeCompare(b)).map(k => `<b>${rplE(k)}</b> ${rplE(banco[k] || RPL_EXTRA[k] || '')}`);
+  return {L, codDe, leg, dif};
+}
+function rplSemanaLSPDF(){ const dias = hsSemanaDe(rplDia), S = rplSemanaLS(rplSecPlano, dias), nm = 'Livre Serviço ' + (rplSecPlano === 'noite' ? 'noite' : 'dia');
+  hsPlanoA4Abrir('Plano da semana ' + nm + ' ' + dias[0], hsSemanaA4(nm, dias, hsSemanaQuadro(dias, S.L, S.codDe), S.leg)); }
 // horas de tarefas por período (para as necessidades)
 function hsSimHoras(sec, w){
   const P = HS_PLANO_SEC[sec]; if(!P) return null; const o = {A:0, M:0, T:0, F:0, N:0};
@@ -25836,7 +25895,15 @@ function hsPlanoHtml(sec){
   if(!hsPlanoData || hsPlanoData.slice(0,7) !== hsMes){ hsPlanoData = hsMes === rplHoje().slice(0,7) ? rplHoje() : hsMes + '-01';
     for(let k = 0; k < 7; k++){ const R0 = hsPlanoDia(sec, hsPlanoData); if(R0 && R0.pessoas.length) break; const d0 = rplData(hsPlanoData); d0.setDate(d0.getDate() + 1); const n0 = rplISO(d0); if(n0.slice(0,7) !== hsMes) break; hsPlanoData = n0; } }
   const R = hsPlanoDia(sec, hsPlanoData), nm = P.equipa ? 'Equipa única (Pronto a Comer, Charcutaria e Padaria)' : sec;
-  let h = `<div class="section-title">🕐 Mapa de tarefas do dia — ${rplE(nm)}</div><div class="card"><div class="rpl-form"><label>Dia<input type="date" value="${hsPlanoData}" onchange="hsPlanoData=this.value;hsMes=this.value.slice(0,7);hsDesenhar()"></label></div>`;
+  let h = `<div class="section-title">🕐 Plano de tarefas — ${rplE(nm)}</div><div class="card"><div class="rpl-barra">${hsVistaBotoes('hsDesenhar')}<div class="hs-nav"><button class="rpl-btn sec" aria-label="Anterior" onclick="hsPlanoIr(hsSomaDias(hsPlanoData,${hsVista === 'semana' ? -7 : -1}))">‹</button><input type="date" class="rpl-sel" aria-label="Dia" value="${hsPlanoData}" onchange="if(this.value)hsPlanoIr(this.value)"><button class="rpl-btn sec" aria-label="Seguinte" onclick="hsPlanoIr(hsSomaDias(hsPlanoData,${hsVista === 'semana' ? 7 : 1}))">›</button></div></div>`;
+  if(hsVista === 'semana'){
+    const dias = hsSemanaDe(hsPlanoData), S = hsSemanaSec(sec, dias), q = hsSemanaQuadro(dias, S.L, S.codDe, d => `hsPlanoIr('${d}','dia')`);
+    h += `<div class="rpl-dia-tit">${rplE(hsSemanaTit(dias))}</div>`;
+    if(!q) return h + '<div class="rpl-nota">Ainda sem horário para esta semana.</div></div>';
+    return h + `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsSemanaPDF('${rplE(sec)}')">📄 Semana em PDF (1 folha)</button><button class="rpl-btn sec" onclick="hsSemanaDiasPDF('${rplE(sec)}')">🗂️ Uma folha por dia</button></div><div class="rpl-scroll" style="margin-top:8px;">${q}</div>`
+      + (S.falta.length ? `<div class="rpl-nota" style="color:var(--red);">Não couberam — ${rplE(S.falta.join(' | '))}</div>` : '')
+      + `<div class="rpl-nota">${S.leg.join(' &nbsp;·&nbsp; ')}</div><div class="rpl-nota">Tarefas pela ordem em que cada pessoa as faz; no resto do tempo: ${rplE(S.livre)}. Toque num dia para ver hora a hora.</div></div>`;
+  }
   if(!R || !R.pessoas.length) return h + '<div class="rpl-nota">Ninguém a trabalhar neste dia (ou ainda sem horário para este mês).</div></div>';
   h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">📄 Dia em PDF (A4)</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em PDF (uma folha por dia)</button></div>`;
   h += hsPlanoTabela(R.dia, 'NOME') + (R.noite.rows.length ? '<div style="margin-top:8px;font-weight:700;">🌙 Noite</div>' + hsPlanoTabela(R.noite, 'NOME') : '');
@@ -25874,7 +25941,7 @@ function hsPlanoA4Abrir(titulo, corpo){
   .top span{font-size:14px;font-weight:600;} table{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed;}
   th{background:#BFBFBF;border:1px solid #000;font-size:13px;padding:4px 2px;-webkit-print-color-adjust:exact;print-color-adjust:exact;} td{border:1px solid #000;height:30px;text-align:center;font-size:12px;font-weight:700;padding:1px;}
   td.nm,th.nm{width:110px;text-align:left;padding-left:4px;font-weight:400;} tr.cz td{background:#D9D9D9;} i{font-weight:400;color:#666;}
-  .leg{margin-top:6px;font-size:9.5px;column-count:3;column-gap:14px;} .leg div{break-inside:avoid;} .bt{margin:10px;} @media print{.bt{display:none;}}
+  .hs-sem td{font-weight:400;font-size:11px;vertical-align:top;} .hs-sem small{display:block;font-size:9.5px;} .leg{margin-top:6px;font-size:9.5px;column-count:3;column-gap:14px;} .leg div{break-inside:avoid;} .bt{margin:10px;} @media print{.bt{display:none;}}
   </style></head><body><div class="bt"><button onclick="print()">🖨️ Imprimir / guardar PDF</button></div>${corpo}
   <script>setTimeout(()=>print(),500)<\/script></body></html>`;
   hsPdfDeHtml(html.replace(/<div class="bt">[\s\S]*?<\/div>/, '').replace(/<script>setTimeout\(\(\)=>print\(\),500\)<\\?\/script>/, ''), titulo).catch(e => {
@@ -26011,9 +26078,10 @@ function hsDesenhar(){
   }
   const ps = hsPessoas(hsSec), cfg = hsCfg(hsSec, hsMes), hor = hsHor(hsSec, hsMes);
   h += `<div class="card"><div class="rpl-form"><label>Mês${rplSelMes('hs-mes', hsMes, 'hsMes=this.value;hsDesenhar()', meses)}</label></div>
-    <div class="rpl-botoes"><button class="rpl-btn" onclick="hsGerarClick()">⚙️ Gerar horário</button>${hor ? `<button class="rpl-btn sec" onclick="hsGarantirClick()">🛡️ Garantir turnos</button><button class="rpl-btn sec" onclick="hsExportar()">⬇️ Excel</button>` : ''}${hor && HS_PLANO_SEC[hsSec] ? `<button class="rpl-btn sec" onclick="(document.getElementById('hs-mapa')||{}).scrollIntoView&&document.getElementById('hs-mapa').scrollIntoView({behavior:'smooth'})">🕐 Mapa de tarefas do dia</button>` : ''}</div>
+    <div class="rpl-botoes"><button class="rpl-btn" onclick="hsGerarClick()">⚙️ Gerar horário</button>${hor ? `<button class="rpl-btn sec" onclick="hsGarantirClick()">🛡️ Garantir turnos</button><button class="rpl-btn sec" onclick="hsExportar()">⬇️ Excel</button>` : ''}</div>
     <div class="rpl-nota" id="hs-msg">${ps.length} pessoas (${ps.map(p => rplE(p.nome.split(' ')[0]) + ' ' + p.h + 'h' + (p.nota ? ' — ' + rplE(p.nota) : '')).join(', ')}). Regras: primeiro, gente em todos os turnos de todos os dias; 2 folgas por semana (seguidas só quando dá), máximo 5 dias seguidos, 11 h de descanso, 2 fins de semana de folga por mês quando a equipa deixa, semanas alternadas de abertura e de fecho; férias e ausências já marcadas mantêm-se.Com 2 ou mais no meio, podem ter o mesmo horário.${(HS_SEC_DEF[hsSec] || {}).regras ? " " + rplE(HS_SEC_DEF[hsSec].regras) : ""}</div></div>`;
-  // necessidades
+  const hTopo = h; h = '';
+  // necessidades (aparecem depois do horário do mês e do plano de tarefas)
   h += `<div class="card"><b>${HS_SIM[hsSec] ? '📐 Necessidades do simulador' : '👥 Necessidades'} (pessoas por turno)</b>${cfg.manual ? ' <small>(alteradas à mão)</small>' : ''}${(() => { const SS = hsSemanas(hsMes), NS = ((hsDados().cfg[hsSec] || {}).necSem || {})[hsMes] || {}, at = window._hsSem; return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px;"><button type="button" class="rpl-btn${at == null ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=null;hsDesenhar()">Todas as semanas</button>${SS.map(x => `<button type="button" class="rpl-btn${at === x.s ? '' : ' sec'}" style="margin:0;padding:6px 10px;" onclick="window._hsSem=${x.s};hsDesenhar()">${x.de}–${x.ate}${NS[x.s] ? ' ✏️' : ''}</button>`).join('')}</div>${at != null ? `<div class="rpl-nota" style="margin:0 0 4px;">A alterar só a semana de ${SS[at] ? SS[at].de + ' a ' + SS[at].ate : ''}. ${NS[at] ? `<a href="#" onclick="hsSemRepor();return false;">↺ Voltar a ser igual às outras semanas</a>` : 'Mude um número para esta semana ficar diferente.'}</div>` : Object.keys(NS).length ? `<div class="rpl-nota" style="margin:0 0 4px;">As semanas com ✏️ têm números próprios: o que mudar aqui não as altera. <a href="#" onclick="hsSemTodas();return false;">Usar estes números em todas as semanas</a></div>` : ''}`; })()}<div class="rpl-scroll" id="hs-nec-t"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr>`
     + HS_TURNOS.map(([t, l], ti) => t === 'N' && !(HS_SEC_DEF[hsSec] || {}).noite ? '' : `<tr><th class="rpl-fix">${l}</th>${hsNecVer(cfg).map((x, w) => `<td><input type="number" min="0" max="9" value="${t === 'N' ? hsNecNoite(HS_SEC_DEF[hsSec].noite, w, [0,1,2,3,4,5,6].map(() => x), cfg.nec) : x[ti]}" style="width:42px;text-align:center;" onchange="hsNec(${w},${ti},this.value)"></td>`).join('')}</tr>${HS_PT[t] ? hsLinhaPT(cfg, t, ti) : ''}`).join('')
     + `</table></div><div class="rpl-nota" style="margin:4px 0 0;"><b>TI</b> = tempo inteiro · <b>PT</b> = part-time · <b>–</b> = tanto faz. Depois de guardar, toque em «Gerar horário».</div>${(() => { const extra = t => { const ti = HS_TURNOS.findIndex(x => x[0] === t), l = HS_TURNOS[ti][1], mx = Math.max(0, ...cfg.nec.map(x => +x[ti] || 0)), o = []; for(let i = 2; i <= mx; i++) o.push([t + '_' + i, `${l} — ${i}.ª pessoa`]); return o; };
@@ -26024,12 +26092,12 @@ function hsDesenhar(){
       return `<div class="hs-cols">${cols.map(([t, fs]) => `<div class="hs-col"><div class="hs-col-t">${t}</div>${fs.map(campo).join('')}</div>`).join('')}</div>`; })()}
     <div class="rpl-botoes" style="align-items:center;"><button class="rpl-btn" onclick="hsGuardarClick(this)">💾 Guardar</button><span id="hs-estado" class="rpl-nota" style="margin:0;flex:1;${hsErroG ? 'color:#B3261E;' : ''}">${hsEstadoTxt()}</span></div>
     ${cfg.manual ? `<div class="rpl-botoes"><button class="rpl-btn sec" onclick="hsNecRepor()">↺ Repor ${HS_SIM[hsSec] ? 'simulador' : 'valores por defeito'}</button></div>` : ''}</div>`;
-  if(!hor){ el.innerHTML = h + '<div class="card rpl-nota">Sem horário para este mês. Toque em «Gerar horário».</div>' + hsSimHtml(hsSec); return; }
+  if(!hor){ el.innerHTML = hTopo + h + '<div class="card rpl-nota">Sem horário para este mês. Toque em «Gerar horário».</div>' + hsSimHtml(hsSec); return; }
   const n = rplDiasMes(hsMes), dias = []; for(let d = 1; d <= n; d++){ const iso = hsMes + '-' + String(d).padStart(2,'0'); dias.push({iso, w: rplDiaSem(iso)}); }
   const cls = c => c === 'FO' ? 'fo' : ['F','A','LP','FE'].includes(c) ? 'fe' : (rplTipo(c) || '').replace(/[^A-Za-z]/g,'').toLowerCase();
   const turno = c => { const k = RPL_COD[c]; if(!k) return null; return k[0] >= 21 && (HS_SEC_DEF[hsSec] || {}).noite ? 'N' : k[0] <= 8 ? 'A' : k[1] >= 21 ? 'F' : 'M'; };
   const nomes = ps.map(p => p.nome).filter(nm => hor[nm]).concat(Object.keys(hor).filter(nm => !ps.some(p => p.nome === nm) && !hsFora(hsSec, nm)));
-  let t = `<div class="card rpl-scroll"><table class="rpl-t rpl-hor"><tr><th class="rpl-fix">Pessoa</th>${dias.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}<th>h</th><th>FDS</th></tr>`;
+  let t = `<div class="rpl-scroll" style="margin-top:8px;"><table class="rpl-t rpl-hor"><tr><th class="rpl-fix">Pessoa</th>${dias.map(x => `<th class="${x.w >= 5 ? 'rpl-fds' : ''}">${RPL_DIAS[x.w].slice(0,3)}<br>${Number(x.iso.slice(8))}</th>`).join('')}<th>h</th><th>FDS</th></tr>`;
   nomes.forEach(nm => {
     const a = hor[nm] || []; const horas = a.reduce((s, c) => s + hsHorasCod(c), 0);
     let f = 0; dias.forEach((x, i) => { if(x.w === 5 && i + 1 < n && !RPL_COD[a[i]] && !RPL_COD[a[i+1]]) f++; });
@@ -26066,7 +26134,7 @@ function hsDesenhar(){
       if(!fdsLivre && !a.every(c => !RPL_COD[c])) al.push(`${nm}: nenhum fim de semana de folga no mês`); });
   }catch(e){ console.error(e); }
   let mapa = ''; try{ mapa = hsPlanoHtml(hsSec); }catch(e){ console.error(e); mapa = `<div class="card">Mapa de tarefas: ${rplE(e.message)}</div>`; }
-  h += t + `<div id="hs-mapa"></div>` + mapa + `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
+  h = hTopo + hsMesRecolhido(hsMes, t, al.length) + mapa + h + `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
   try{ h += hsDimHtml(hsSec) + hsSimHtml(hsSec); }catch(e){ console.error(e); }
   el.innerHTML = h;
 }
