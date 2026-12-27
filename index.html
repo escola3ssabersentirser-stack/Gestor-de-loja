@@ -24821,6 +24821,7 @@ function rplPlanoPessoas(iso, sec, prof = 0){
   if(sec === 'dia') fim.passa = out.passa || 0;
   // horas de trabalho escaladas (sem pausas) no turno
   fim.hEsc = fim.reduce((a, x) => a + x.bl.reduce((s2, b) => s2 + (b.pausa ? 0 : b.txt.includes('(½ pausa)') ? 0.5 : 1), 0), 0);
+  { const ordN = hsOrdenar(fim.map(x => x.e.nome)); fim.sort((a, b) => ordN.indexOf(a.e.nome) - ordN.indexOf(b.e.nome)); }   // sempre pela ordem dos ficheiros da loja
   return fim;
 }
 function rplCam(iso){ return !(rplDados && rplDados.semCamiao && rplDados.semCamiao[iso]); }
@@ -26023,7 +26024,7 @@ function hsPlanoDia(sec, iso){
     if(!lst.length) return {horas: [], rows: []};
     const h0 = Math.floor(Math.min(...lst.map(p => p.k[0]))), h1 = Math.ceil(Math.max(...lst.map(p => p.k[1])));
     const horas = []; for(let h = h0; h < h1; h++) horas.push(h);
-    const rows = lst.sort((a, b) => a.k[0] - b.k[0] || a.nome.localeCompare(b.nome)).map(p => ({nome: p.nome, c: p.c, cel: horas.map(h => { const v = []; for(let i = 0; i < 4; i++){ const k = (h + i * S).toFixed(2); if(k in p.g) String(p.g[k]).split(' · ').forEach(n => { if(!v.includes(n)) v.push(n); }); } const fora = !Object.keys(p.g).some(k => +k >= h && +k < h + 1) ? (h >= p.k[0] && h < p.k[1] ? 'P' : '') : null; return fora != null ? fora : v.join(' · '); })}));
+    const ordN = hsOrdenar(pessoas.map(p => p.nome)), rows = lst.sort((a, b) => ordN.indexOf(a.nome) - ordN.indexOf(b.nome)).map(p => ({nome: p.nome, c: p.c, cel: horas.map(h => { const v = []; for(let i = 0; i < 4; i++){ const k = (h + i * S).toFixed(2); if(k in p.g) String(p.g[k]).split(' · ').forEach(n => { if(!v.includes(n)) v.push(n); }); } const fora = !Object.keys(p.g).some(k => +k >= h && +k < h + 1) ? (h >= p.k[0] && h < p.k[1] ? 'P' : '') : null; return fora != null ? fora : v.join(' · '); })}));
     return {horas, rows};
   };
   return {pessoas, dia: linhas(dia), noite: linhas(noite), falta, banco: HS_BANCO[P.banco] || {}, tar};
@@ -26155,7 +26156,13 @@ function hsMenos(sec, nome){ return +((((HS_SEC_DEF[sec] || {}).pessoas || {})[h
 const HS_ORDEM = {
   'Livre Serviço': ['Teresa Bastos', 'Patrícia Gomes', 'Daniel Barreiras', 'Nilo Neto', 'Elisabete Alves', 'Rita Ferreira', 'Elisabete Mariz'],
   'Talho': ['Alan Leal', 'Nilo Junior', 'Claudia Gomes', 'Secelmo Manuel', 'Patrício Torres', 'Catarina Parreiras']};
-function hsOrdenar(nomes){ const O = Object.values(HS_ORDEM).flat().map(hsNomeN), pos = nm => { const i = O.indexOf(hsNomeN(nm)); return i < 0 ? 999 : i; }; return nomes.slice().sort((a, b) => pos(a) - pos(b)); }
+// nas outras secções vale a ordem da equipa carregada do ficheiro; quem entrou depois fica no fim. A lista com mais nomes em comum vem primeiro
+function hsOrdenar(nomes){
+  const E = (rplDados && hsDados().equipa) || {}, uma = ['Pronto a Comer', 'Charcut. Lactic. e Take-Away', 'Padaria'], de = s => (HS_ORDEM[s] || (E[s] || []).map(x => x.nome).concat((HS_MAIS[s] || []).map(x => x.nome))).map(hsNomeN);
+  const L = [...new Set(Object.keys(HS_ORDEM).concat(Object.keys(E)))].filter(s => !uma.includes(s)).map(de); L.push(uma.flatMap(de));
+  const tem = new Set(nomes.map(hsNomeN)), n = l => l.filter(x => tem.has(x)).length, O = L.sort((a, b) => n(b) - n(a)).flat();
+  const pos = nm => { const i = O.indexOf(hsNomeN(nm)); return i < 0 ? 9999 : i; };
+  return nomes.slice().sort((a, b) => pos(a) - pos(b)); }
 // pessoas que mudaram de secção: contam já na nova
 const HS_MAIS = {'Pronto a Comer': [{nome: 'Nilo Neto', num: '62339239', h: 40, desde: '2027-02'}]};
 function hsPessoas(sec){ return hsPessoas0(sec).filter(p => !hsFora(sec, p.nome)); }
