@@ -2777,8 +2777,8 @@ function rpTabelaSecoes(r){
   r = r || resumoPainel; if(!r || !(r.secoes||[]).length) return '';
   const anoP = r.ano_ant || ((Number(r.ano) || new Date().getFullYear()) - 1);
   let h = '';
-    h += `<div class="rp-bloco-tit">Mês em curso por secção</div><div class="h3s-card rp-tabela-box" style="overflow-x:auto;"><table class="rp-tab"><thead><tr><th>Secção</th><th>Budget acum.</th><th>Real acum.</th><th>vs budget</th><th>vs ${anoP}</th><th>Quebra %</th><th>Quebra % ${anoP}</th><th>Diferença</th></tr></thead><tbody>`;
-    const linha = (s, tot) => `<tr${tot ? ' class="rp-tot"' : ''}><td>${rpEsc(s.sec)}</td><td>${rpEur(s.bdg)}</td><td>${rpEur(s.real)}</td><td>${rpChip(rpVarPct(s.vsb), s.vsb >= 0)}</td><td>${rpChip(rpVarPct(s.vsaa), s.vsaa >= 0)}</td><td>${rpPct(s.qp,2)}</td><td>${rpPct(s.qp_aa,2)}</td><td>${(s.qp == null || s.qp_aa == null) ? '–' : rpChip(rpVarPP((s.qp - s.qp_aa)*100), (s.qp - s.qp_aa) <= 0)}</td></tr>`;
+    h += `<div class="rp-bloco-tit">Mês em curso por secção</div><div class="h3s-card rp-tabela-box" style="overflow-x:auto;"><table class="rp-tab"><thead><tr><th>Secção</th><th>Budget acum.</th><th>Real acum.</th><th>vs budget</th><th>vs ${anoP}</th></tr></thead><tbody>`;
+    const linha = (s, tot) => `<tr${tot ? ' class="rp-tot"' : ''}><td>${rpEsc(s.sec)}</td><td>${rpEur(s.bdg)}</td><td>${rpEur(s.real)}</td><td>${rpChip(rpVarPct(s.vsb), s.vsb >= 0)}</td><td>${rpChip(rpVarPct(s.vsaa), s.vsaa >= 0)}</td></tr>`;
     r.secoes.forEach(s => h += linha(s, false));
     if(r.secoes_total) h += linha(r.secoes_total, true);
     h += `</tbody></table></div>`;
@@ -16001,7 +16001,6 @@ async function blocoSazonal(){
       <div style="font-weight:800;font-size:13.5px;">${a.ic} ${rpEsc(a.k)}</div>
       <div style="font-size:18px;font-weight:900;color:var(--navy);margin-top:2px;">${eur(a.vendas)}</div>
       <div style="font-size:12px;font-weight:800;color:${c};">${a.var == null ? '' : (a.var >= 0 ? '▲ ' : '▼ ') + pct(a.var) + ' vs 2025'}</div>
-      ${a.qp != null ? `<div style="font-size:11.5px;color:${a.qpAA != null && a.qp > a.qpAA ? VERM : 'var(--ink-soft)'};">quebra ${(a.qp * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1})}%${a.qpAA != null ? ` (2025: ${(a.qpAA * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1})}%)` : ''}</div>` : ''}
       ${a.sem.length ? `<div style="display:flex;align-items:flex-end;gap:3px;height:34px;margin-top:6px;">${a.sem.map(s => `<div title="S${s.s}: ${eur(s.v)}" style="flex:1;height:${Math.max(3, s.v / mx * 34)}px;background:${c === 'var(--ink-soft)' ? '#9AA8B8' : c};opacity:.75;border-radius:3px 3px 0 0;"></div>`).join('')}</div><div style="display:flex;gap:3px;font-size:9.5px;color:var(--ink-soft);">${a.sem.map(s => `<div style="flex:1;text-align:center;">S${s.s}</div>`).join('')}</div>` : ''}
       ${a.obj ? `<div style="margin-top:6px;font-size:11px;">Objetivo ${eur(a.obj)}${a.dez != null ? ` · ${Math.round(a.dez / a.obj * 100)}%` : ''}</div><div style="height:6px;background:#EEF1F4;border-radius:4px;overflow:hidden;"><div style="width:${a.dez != null ? Math.min(100, a.dez / a.obj * 100) : 0}%;height:100%;background:${VERDE};"></div></div>` : ''}
       <div style="font-size:11px;color:var(--ink-soft);margin-top:5px;">✔ ${feitas}/${a.tar.length} tarefas${a.stock.length ? ` · ⚠ ${a.stock.length} artigos a escoar` : ''}</div></button>`; }).join('')}</div>`;
@@ -16016,7 +16015,7 @@ async function blocoSazonal(){
         <input type="checkbox" ${t.feito ? 'checked' : ''} ${dona ? `onclick="event.stopPropagation();sazFeito(${t.id},this.checked)"` : 'disabled'} style="margin-top:2px;width:18px;height:18px;">
         <div style="flex:1;${t.feito ? 'text-decoration:line-through;color:var(--ink-soft);' : ''}">${rpEsc(t.tarefa)}<div style="font-size:11px;color:${!t.feito && t.data && t.data < impISO(hojeD) ? VERM : 'var(--ink-soft)'};">${t.data ? 'até ' + impDDMM(t.data) : ''}${t.responsavel ? ' · ' + rpEsc(t.responsavel) : ''}${dona ? ` · <a href="#" onclick="event.preventDefault();event.stopPropagation();sazResponsavel(${t.id})">${t.responsavel ? 'mudar' : 'pôr'} responsável</a>` : ''}</div></div></div>`).join('') || '<div style="font-size:12px;color:var(--ink-soft);">Sem tarefas.</div>'}
       ${dona ? `<button class="econ-btn" style="margin-top:6px;" onclick="event.stopPropagation();sazNovaTarefa('${a.k}')">+ Nova tarefa</button>` : ''}
-      <div style="font-size:12px;font-weight:800;margin-top:10px;">⚠ Stock e quebra a vigiar</div>
+      <div style="font-size:12px;font-weight:800;margin-top:10px;">⚠ Stock a escoar</div>
       ${a.stock.length ? a.stock.slice(0, 12).map(s => `<div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;padding:3px 0;border-bottom:1px solid #EEF1F4;"><span>${s.cod ? `<b style="color:var(--ink-soft);font-size:11px;">${rpEsc(s.cod)}</b> ` : ''}${rpEsc(String(s.artigo).toLowerCase())} <small style="color:var(--ink-soft);">${rpEsc(s.tipo)}</small></span><b style="white-space:nowrap;">${rpEsc(s.info)}</b></div>`).join('') : '<div style="font-size:12px;color:var(--ink-soft);">Nada nas listas de validades e artigos sem vendas.</div>'}
     </div>`; }
   else h += `<div style="font-size:11.5px;color:var(--ink-soft);margin:6px 2px 0;">Toque numa área para ver o plano, as tarefas, o objetivo e o stock a escoar.</div>`;
@@ -16090,23 +16089,21 @@ async function blocoVQAno(){
   const tk = TK ? {ac: Number(TK.venda_ac), aa: Number(TK.venda_aa)} : null;
   const kpi = (r, v, s, c) => `<div style="flex:1;min-width:96px;text-align:center;background:#F6F8FA;border-radius:12px;padding:8px 4px;"><div style="font-size:11px;color:var(--ink-soft);font-weight:700;">${r}</div><div style="font-size:18px;font-weight:900;color:var(--navy);">${v}</div>${s ? `<div style="font-size:11.5px;font-weight:800;color:${c || 'var(--ink-soft)'};">${s}</div>` : ''}</div>`;
   let h = `<div class="section-title">📅 Ano até agora · ${dref ? dref.slice(0, 4) : ''} vs ano anterior</div><div class="card">
-    <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;">Ficheiro «Venda & Quebra YTD» · até ${dref ? impDDMM(dref) : '—'}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">${kpi('Vendas', rpEur(T.v), sin(T.dv) + ' · LFL ' + sin(T.lfl), cV(T.dv))}${kpi('Quebra', rpEur(T.q), pc(T.qp, 2) + ' · ' + ppQ(T.qp, T.qpa), cQ(T.qp, T.qpa))}${tk && tk.ac ? kpi('Clientes', tk.ac.toLocaleString('pt-PT'), sin(tk.aa ? tk.ac / tk.aa - 1 : null) + ' · ticket ' + (T.v / tk.ac).toLocaleString('pt-PT', {style: 'currency', currency: 'EUR'}), cV(tk.aa ? tk.ac / tk.aa - 1 : null)) : ''}</div>
-    <div style="font-size:12px;margin-top:8px;">Quebra: identificada <b>${rpEur(T.qid)}</b> · inventário <b>${rpEur(T.qin)}</b> · donativos <b>${rpEur(T.qdo)}</b></div>`;
+    <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;">Até ${dref ? impDDMM(dref) : '—'}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">${kpi('Vendas', rpEur(T.v), sin(T.dv) + ' · LFL ' + sin(T.lfl), cV(T.dv))}${tk && tk.ac ? kpi('Clientes', tk.ac.toLocaleString('pt-PT'), sin(tk.aa ? tk.ac / tk.aa - 1 : null) + ' · ticket ' + (T.v / tk.ac).toLocaleString('pt-PT', {style: 'currency', currency: 'EUR'}), cV(tk.aa ? tk.ac / tk.aa - 1 : null)) : ''}</div>`;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;${vqaVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="vqaVista='${id}';vqaRedesenhar()">${t}</button>`;
-  h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;">${tab('divisoes', 'Divisões')}${tab('quebra', 'Artigos com mais quebra')}${tab('vendas', 'Artigos que mais perderam vendas')}</div>`;
+  h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;">${tab('divisoes', 'Divisões')}${tab('vendas', 'Artigos que mais perderam vendas')}</div>`;
   if(vqaVista === 'divisoes'){
     const D = L.filter(x => x.nivel === 'divisao').sort((a, b) => (Number(b.venda_ac) || 0) - (Number(a.venda_ac) || 0));
-    h += D.map(d => { const a = ag([d]), cats = L.filter(x => x.nivel === 'categoria' && impNorm(x.divisao) === impNorm(d.divisao)).sort((x, y) => q(y) - q(x));
+    h += D.map(d => { const a = ag([d]), cats = L.filter(x => x.nivel === 'categoria' && impNorm(x.divisao) === impNorm(d.divisao)).sort((x, y) => (Number(y.venda_ac) || 0) - (Number(x.venda_ac) || 0));
       return `<details style="border-top:1px solid #EEF1F4;padding:6px 0;"><summary style="cursor:pointer;list-style:none;"><div style="display:flex;justify-content:space-between;gap:6px;font-size:13px;"><b>${rpEsc(d.divisao)}</b><span>${rpEur(a.v)}</span></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;"><span style="color:${cV(a.dv)};font-weight:700;">vendas ${sin(a.dv)}</span><span style="color:${cV(a.lfl)};">LFL ${sin(a.lfl)}</span><span>quebra ${pc(a.qp, 2)}</span><span style="color:${cQ(a.qp, a.qpa)};font-weight:700;">${ppQ(a.qp, a.qpa)}</span></div></summary>
-        <div style="font-size:11.5px;color:var(--ink-soft);margin:4px 0;">Quebra ${rpEur(a.q)} · identificada ${rpEur(a.qid)} · inventário ${rpEur(a.qin)} · donativos ${rpEur(a.qdo)}</div>
-        ${cats.map(c => { const b = ag([c]); return `<div style="display:flex;justify-content:space-between;gap:6px;padding:4px 0 4px 8px;border-top:1px dashed #EEF1F4;font-size:12px;"><span>${rpEsc(c.categoria)}<div style="font-size:10.5px;color:var(--ink-soft);">${rpEur(b.v)} · <span style="color:${cV(b.dv)};">${sin(b.dv)}</span></div></span><span style="text-align:right;white-space:nowrap;">${rpEur(b.q)}<div style="font-size:10.5px;color:${cQ(b.qp, b.qpa)};">${pc(b.qp, 1)} · ${ppQ(b.qp, b.qpa)}</div></span></div>`; }).join('')}</details>`; }).join('');
+        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;"><span style="color:${cV(a.dv)};font-weight:700;">vendas ${sin(a.dv)}</span><span style="color:${cV(a.lfl)};">LFL ${sin(a.lfl)}</span></div></summary>
+        ${cats.map(c => { const b = ag([c]); return `<div style="display:flex;justify-content:space-between;gap:6px;padding:4px 0 4px 8px;border-top:1px dashed #EEF1F4;font-size:12px;"><span>${rpEsc(c.categoria)}</span><span style="text-align:right;white-space:nowrap;">${rpEur(b.v)}<div style="font-size:10.5px;color:${cV(b.dv)};">${sin(b.dv)}</div></span></div>`; }).join('')}</details>`; }).join('');
   } else {
     const A = L.filter(x => x.nivel === 'artigo');
-    const lista = vqaVista === 'quebra' ? A.sort((a, b) => q(b) - q(a)).slice(0, 40) : A.sort((a, b) => ((Number(a.venda_ac) || 0) - (Number(a.venda_aa) || 0)) - ((Number(b.venda_ac) || 0) - (Number(b.venda_aa) || 0))).slice(0, 40);
+    const lista = A.sort((a, b) => ((Number(a.venda_ac) || 0) - (Number(a.venda_aa) || 0)) - ((Number(b.venda_ac) || 0) - (Number(b.venda_aa) || 0))).slice(0, 40);
     h += lista.map(x => { const dv = (Number(x.venda_ac) || 0) - (Number(x.venda_aa) || 0);
-      const dir = vqaVista === 'quebra' ? `<b>${rpEur(q(x))}</b><div style="font-size:10.5px;color:var(--ink-soft);">${[-(Number(x.q_ident) || 0) > 0 ? 'ident. ' + rpEur(-(Number(x.q_ident) || 0)) : '', -(Number(x.q_inv) || 0) > 0 ? 'inv. ' + rpEur(-(Number(x.q_inv) || 0)) : '', -(Number(x.q_don) || 0) > 0 ? 'don. ' + rpEur(-(Number(x.q_don) || 0)) : ''].filter(Boolean).join(' · ')}</div>` : `<b style="color:${VERM};">${rpEur(dv)}</b><div style="font-size:10.5px;color:var(--ink-soft);">${rpEur(Number(x.venda_ac) || 0)} vs ${rpEur(Number(x.venda_aa) || 0)}</div>`;
+      const dir = `<b style="color:${VERM};">${rpEur(dv)}</b><div style="font-size:10.5px;color:var(--ink-soft);">${rpEur(Number(x.venda_ac) || 0)} vs ${rpEur(Number(x.venda_aa) || 0)}</div>`;
       return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #EEF1F4;font-size:12px;"><span style="min-width:0;"><b style="color:var(--ink-soft);font-size:11px;">${rpEsc(x.cod || '')}</b> ${rpEsc(String(x.artigo || '').toLowerCase())}<div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(x.divisao || '')} · ${rpEsc(x.categoria || '')}</div></span><span style="text-align:right;white-space:nowrap;">${dir}</span></div>`; }).join('');
   }
   return h + `</div>`;
@@ -17323,8 +17320,8 @@ async function vendasPerdemTopo(cats){
   // LFL do ficheiro: compara só os mesmos dias; sem LFL usa a venda total do ano passado
   A = A.map(a => { const ac = Number(a.venda_ac) || 0, l = a.lfl != null && a.lfl > -1 ? Number(a.lfl) : null, base = l != null ? ac / (1 + l) : Number(a.venda_aa) || 0; return {...a, ac, base, v: base ? ac / base - 1 : null}; }).filter(a => a.base > a.ac).sort((a, b) => (b.base - b.ac) - (a.base - a.ac)).slice(0, 15);
   let h = '';
-  if(C.length) h += `<div class="section-title">📉 Categorias que mais perdem · ${impTitulo(IMP_MESES[Number(String(C[0].data_referencia || '').slice(5, 7)) - 1] || 'mês')}</div><div class="card" style="padding:8px 12px;"><div style="font-size:11px;color:var(--ink-soft);">Mês até ${impDDMM(C[0].data_referencia)}, comparado com os mesmos dias do ano passado</div>${lista('vd-mais-c', C.map((c, i) => lin(i, c.categoria, rpEsc(c.divisao || '') + ' · ' + e(c.ac) + ' este ano', c.aa - c.ac, c.ac / c.aa - 1)))}</div>`;
-  if(A.length) h += `<div class="section-title">📉 Artigos que mais perdem · ano</div><div class="card" style="padding:8px 12px;"><div style="font-size:11px;color:var(--ink-soft);">Ano até ${impDDMM(A[0].data_ref)}, só dias comparáveis (LFL). Atualiza ao carregar o «Vendas e quebras do ano».</div>${lista('vd-mais-a', A.map((a, i) => lin(i, impTitulo(a.artigo), rpEsc(a.cod || '') + ' · ' + rpEsc(a.divisao || '') + ' · ' + e(a.ac) + ' este ano', a.base - a.ac, a.v)))}</div>`;
+  if(C.length) h += `<div class="section-title">📉 Categorias que mais perdem vendas · ${impTitulo(IMP_MESES[Number(String(C[0].data_referencia || '').slice(5, 7)) - 1] || 'mês')}</div><div class="card" style="padding:8px 12px;"><div style="font-size:11px;color:var(--ink-soft);">Mês até ${impDDMM(C[0].data_referencia)}, comparado com os mesmos dias do ano passado</div>${lista('vd-mais-c', C.map((c, i) => lin(i, c.categoria, rpEsc(c.divisao || '') + ' · ' + e(c.ac) + ' este ano', c.aa - c.ac, c.ac / c.aa - 1)))}</div>`;
+  if(A.length) h += `<div class="section-title">📉 Artigos que mais perdem vendas · ano</div><div class="card" style="padding:8px 12px;"><div style="font-size:11px;color:var(--ink-soft);">Ano até ${impDDMM(A[0].data_ref)}, comparado com os mesmos dias do ano passado</div>${lista('vd-mais-a', A.map((a, i) => lin(i, impTitulo(a.artigo), rpEsc(a.cod || '') + ' · ' + rpEsc(a.divisao || '') + ' · ' + e(a.ac) + ' este ano', a.base - a.ac, a.v)))}</div>`;
   return h;
 }
 async function vendasVistaLimpa(r, cats){
@@ -17463,7 +17460,7 @@ function vendasPerdaPorDivisao(cats){
       <div style="height:6px;border-radius:4px;background:var(--line);margin-top:4px;overflow:hidden;"><div style="height:100%;width:${(d.perda / max * 100).toFixed(1)}%;background:var(--red);"></div></div>
       <div style="font-size:10.5px;color:var(--ink-soft);margin-top:2px;">${cs.length} categoria${cs.length > 1 ? 's' : ''} a perder · pior: ${rpEsc(cs[0].categoria)}</div></summary>
       ${cs.slice(0, 5).map(linha).join('')}${cs.length > 5 ? `<details><summary style="cursor:pointer;font-size:11.5px;padding:4px 10px;color:var(--ink-soft);">mais ${cs.length - 5}</summary>${cs.slice(5).map(linha).join('')}</details>` : ''}</details>`; }).join('');
-  return h + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Perda = venda do ano passado − venda deste ano. Atualiza ao carregar o relatório "Vendas e Quebras".</div></div>`;
+  return h + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Perda = venda do ano passado − venda deste ano.</div></div>`;
 }
 
 // categorias que mais crescem (€), agrupadas por divisão
@@ -17545,7 +17542,7 @@ function vendasComparacoesBalcao(cats){
       <details style="margin-top:4px;"><summary style="cursor:pointer;font-size:11px;color:var(--ink-soft);">ver categorias</summary>${det}</details></div>`;
   });
   if(!mostrados) h += `<div style="font-size:12.5px;color:var(--ink-soft);">Sem dados destas categorias.</div>`;
-  return h + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Saldo = vendas do balcão + alternativas este ano − o mesmo no ano passado. Atualiza ao carregar o relatório "Vendas e Quebras".</div></div>`;
+  return h + `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Saldo = vendas do balcão + alternativas este ano − o mesmo no ano passado.</div></div>`;
 }
 
 // ===================== CUSTOS DA LOJA (luz, água, pessoal, economato) =====================
