@@ -17751,7 +17751,7 @@ async function renderFardamentoScreen(){
     <div class="section-title">📦 Para encomendar <span class="count">· ${T.length} ${T.length === 1 ? 'código' : 'códigos'}</span></div>
     ${T.length ? `<div class="card" style="padding:10px 12px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="text-align:left;"><th style="padding:4px 6px 4px 0;">Código</th><th>Artigo</th><th style="text-align:right;">Qtd.</th></tr></thead><tbody>${T.map(t => `<tr style="border-top:1px solid var(--line);"><td style="padding:6px 8px 6px 0;font-weight:700;">${t.cod || '<span style="color:#B4231A;">falta</span>'}</td><td>${rpEsc(t.desc)}</td><td style="text-align:right;font-weight:800;">${t.q}</td></tr>`).join('')}</tbody></table>
       ${semCod ? `<div style="font-size:11.5px;color:#B4231A;margin-top:6px;">⚠ ${semCod} sem código: foram pedidos à mão na ficha. Vão no Excel com o código em branco.</div>` : ''}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">${b('fardExcel()', '📊 Exportar Excel', '#1B4D3E')}${b('fardImprimir()', '🖨️ Imprimir')}${b(`fardCopiarCol('cod')`, '📋 Copiar códigos')}${b(`fardCopiarCol('q')`, '📋 Copiar quantidades')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">${b('fardExcel(this)', '📊 Exportar Excel', '#1B4D3E')}${b('fardImprimir()', '🖨️ Imprimir')}${b(`fardCopiarCol('cod')`, '📋 Copiar códigos')}${b(`fardCopiarCol('q')`, '📋 Copiar quantidades')}</div>
       ${edita ? `<div style="margin-top:8px;display:grid;">${b('fardEncomendado()', '✓ Já encomendei tudo')}</div>` : ''}</div>
       <div class="section-title">👤 Pedidos por pessoa</div>${pessoas(pend, r => `<button type="button" class="econ-btn" style="margin:0;padding:5px 9px;color:#B4231A;" title="Tirar do pedido" aria-label="Tirar do pedido" onclick="fardEstado(${Number(r.id)}, 'Recusado', 'Tirar esta peça do pedido?')">✕</button>`)}` : '<div class="card" style="font-size:12.5px;color:var(--ink-soft);">Sem pedidos por encomendar.</div>'}
     ${enc.length ? `<div class="section-title">🚚 Encomendado, por entregar <span class="count">· ${enc.length}</span></div>${pessoas(enc, r => `<button type="button" class="econ-btn filled" style="margin:0;padding:5px 9px;" onclick="fardEstado(${Number(r.id)}, 'Entregue')">✓ Entregue</button>`)}` : ''}
@@ -17767,8 +17767,9 @@ async function fardEncomendado(){
   try{ await sb(`loja_pedidos_fardamento?id=in.(${L.map(r => Number(r.id)).join(',')})&estado=eq.Pendente`, {method: 'PATCH', body: JSON.stringify({estado: 'Encomendado'})}); showToast(); renderFardamentoScreen(); }catch(e){ console.error(e); alert('Não consegui guardar. Tente de novo.'); }
 }
 // Excel com as mesmas colunas do ficheiro «Pedidos de Fardamento e EPI», pronto a imprimir em A4
-async function fardExcel(){
+async function fardExcel(btn){
   const T = fardTotais(); if(!T.length) return;
+  const t0 = btn ? btn.textContent : ''; if(btn){ btn.disabled = true; btn.textContent = '⏳ A preparar…'; }
   try{
     await mcCarregarExcelJS();
     const wb = new ExcelJS.Workbook(), borda = {style: 'thin', color: {argb: 'FFB9C9D1'}}, cx = {top: borda, left: borda, bottom: borda, right: borda};
@@ -17776,15 +17777,29 @@ async function fardExcel(){
       const ws = wb.addWorksheet(nome, {views: [{state: 'frozen', ySplit: 3}], pageSetup: {paperSize: 9, orientation: deitada ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:3', margins: {left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2}}});
       ws.columns = cols.map(([, w]) => ({width: w})); ws.getCell('A1').value = tit; ws.getCell('A1').font = {name: 'Calibri', size: 14, bold: true};
       const H = ws.getRow(3); H.values = cols.map(c => c[0]); H.height = 32;
-      H.eachCell(c => { c.font = {name: 'Calibri', size: 11, bold: true, color: {argb: 'FFFFFFFF'}}; c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF12506B'}}; c.alignment = {vertical: 'middle', horizontal: 'center', wrapText: true}; c.border = cx; });
+      H.eachCell(c => { c.font = {name: 'Calibri', size: 11, bold: true, color: {argb: 'FFFFFFFF'}}; c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF1B4D3E'}}; c.alignment = {vertical: 'middle', horizontal: 'center', wrapText: true}; c.border = cx; });
       linhas.forEach(l => { const r = ws.addRow(l); for(let i = 1; i <= cols.length; i++){ const c = r.getCell(i); c.font = {name: 'Calibri', size: 11}; c.border = cx; c.alignment = {vertical: 'middle', wrapText: true, horizontal: typeof c.value === 'number' ? 'center' : 'left'}; } });
     };
     const d = new Date().toLocaleDateString('pt-PT');
     folha('Encomenda', `Pedidos de Fardamento e EPI · ${d}`, [['Código Loja', 13], ['Loja', 30], ['Código Artigo', 16], ['Descrição Artigo', 48], ['Quantidade Pretendida\n(Unidades individuais)', 23]], T.map(t => [FARD_LOJA, FARD_LOJA_NOME, t.cod || '', t.desc, t.q]), true);
     folha('Por colaborador', `Fardamento por colaborador · ${d}`, [['Nº', 13], ['Colaborador', 32], ['Código Artigo', 16], ['Descrição Artigo', 46], ['Qtd.', 8], ['Observações', 32], ['Recebi (assinatura)', 28]], fardGrupos(fardPend()).flatMap(g => g.L.map(r => { const p = fardPeca(r); return [String(g.num || ''), g.nome, p.cod || '', p.desc + (!p.cod && r.tamanho ? ' - ' + r.tamanho : ''), Number(r.quantidade) || 1, r.motivo || '', '']; })), true);
-    const u = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), a = document.createElement('a');
-    a.href = u; a.download = `Pedido_Fardamento_747_${dataLocalISO(new Date())}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); showToast();
-  }catch(e){ console.error(e); alert('Não consegui preparar o Excel. Veja a internet e tente de novo.'); }
+    const nomeF = `Pedido_Fardamento_747_${dataLocalISO(new Date())}.xlsx`;
+    fardFicheiro(new File([await wb.xlsx.writeBuffer()], nomeF, {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  }catch(e){ console.error('fardExcel', e); alert('Não consegui preparar o Excel. Veja a internet e tente de novo.'); }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = t0; } }
+}
+// o telemóvel só deixa guardar ou partilhar logo a seguir a um toque: mostra-se o ficheiro pronto, com os botões.
+// O endereço do ficheiro fica válido enquanto a barra está aberta (antes era apagado ao fim de 5 s, a meio da transferência).
+let fardUrl = null;
+function fardFechar(){ const b = document.getElementById('fard-barra'); if(b) b.remove(); if(fardUrl){ const u = fardUrl; fardUrl = null; setTimeout(() => URL.revokeObjectURL(u), 120000); } }
+function fardFicheiro(file){
+  fardFechar(); fardUrl = URL.createObjectURL(file);
+  const pode = !!(navigator.canShare && navigator.canShare({files: [file]})), est = 'display:block;box-sizing:border-box;border:0;border-radius:10px;padding:13px 10px;font:800 15px/1.2 inherit;font-family:inherit;text-align:center;text-decoration:none;cursor:pointer;';
+  const bar = document.createElement('div'); bar.id = 'fard-barra'; bar.setAttribute('role', 'status'); bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:100000;background:#1B4D3E;color:#fff;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.25);';
+  bar.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><div style="flex:1;min-width:0;font-size:14px;font-weight:700;">✅ Excel pronto<br><span style="font-weight:400;font-size:12px;overflow-wrap:anywhere;">${rpEsc(file.name)}</span></div><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:22px;padding:8px 12px;" onclick="fardFechar()">✕</button></div>
+    <div style="display:grid;grid-template-columns:${pode ? '1fr 1fr' : '1fr'};gap:8px;"><a href="${fardUrl}" download="${rpEsc(file.name)}" style="${est}background:#fff;color:#1B4D3E;">⬇️ Guardar</a>${pode ? `<button type="button" id="fard-partilhar" style="${est}background:#1F7A4D;color:#fff;border:1.5px solid #fff;">📤 Enviar</button>` : ''}</div>`;
+  document.body.appendChild(bar);
+  if(pode) document.getElementById('fard-partilhar').onclick = () => navigator.share({files: [file], title: 'Pedido de fardamento 747'}).catch(e => { if(!e || e.name !== 'AbortError') alert('Não foi possível enviar daqui. Carregue em «Guardar» e envie o ficheiro a partir das Transferências.'); });
 }
 function fardImprimir(){
   const T = fardTotais(); if(!T.length) return;
@@ -22169,7 +22184,7 @@ async function mcExportarExcel(btn){
 }
 function mcCarregarExcelJS(){
   if(window.ExcelJS) return Promise.resolve();
-  return new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; sc.onload = () => window.ExcelJS ? ok() : falha(new Error('ExcelJS')); sc.onerror = falha; document.head.appendChild(sc); });
+  return new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; sc.onload = () => window.ExcelJS ? ok() : falha(new Error('ExcelJS')); sc.onerror = () => { const s2 = document.createElement('script'); s2.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; s2.onload = sc.onload; s2.onerror = falha; document.head.appendChild(s2); }; document.head.appendChild(sc); });
 }
 // Excel com cores, cabeçalhos fixos, filtros e uma folha de resumo — fácil de ler
 // Excel só com uma tabela: cada artigo de cada palete e o que lhe aconteceu a seguir (sem informação repetida)
