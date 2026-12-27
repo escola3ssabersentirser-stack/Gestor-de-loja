@@ -4736,6 +4736,9 @@ async function renderArea(qual){
 const CMP_ID = 31;
 const CMP_RUB = [{k:'v', n:'Vendas', ic:'💶', maisBom:true}, {k:'q', n:'Quebra', ic:'📉'}, {k:'p', n:'Pessoal', ic:'👥'}, {k:'ls', n:'Limpeza, segurança e transporte', ic:'🧹'}, {k:'al', n:'Água e luz', ic:'💡'}, {k:'eco', n:'Economato', ic:'📦'}, {k:'man', n:'Manutenções', ic:'🔧'}];
 let cmpDados = null, cmpSel = 'v';
+const cmpDifE = x => (Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : '') + rpEur(Math.abs(x));
+// diferença em euros e, por baixo, em percentagem
+const cmpVar = (a, b, bom) => { const dif = (+a || 0) - (+b || 0), ok = bom ? dif >= 0 : dif <= 0; return `<div style="font-weight:800;margin-bottom:3px;color:${ok ? '#165C26' : '#9B1C14'};">${cmpDifE(dif)}</div>${+b ? rpChip(rpVarPct(a / b - 1), ok) : ''}`; };
 function cmpEscolher(k){ cmpSel = k; const el = document.getElementById('cmp-mes'); if(el && cmpDados) el.outerHTML = cmpMesHtml(cmpDados); }
 function cmpMesHtml(d){
   const r = CMP_RUB.find(x => x.k === cmpSel) || CMP_RUB[0], a = r.k + 'a', M = d.meses, mx = Math.max(1, ...M.map(m => Math.max(+m[r.k] || 0, +m[a] || 0)));
@@ -4745,8 +4748,8 @@ function cmpMesHtml(d){
     <div style="display:flex;align-items:flex-end;gap:4px;height:120px;border-bottom:1px solid var(--line);">${M.map(m => `<div style="flex:1;display:flex;gap:1px;align-items:flex-end;height:100%;"><div style="flex:1;background:#C9D2DC;height:${((+m[a] || 0) / mx * 100).toFixed(1)}%;border-radius:3px 3px 0 0;"></div><div style="flex:1;background:#12506B;height:${((+m[r.k] || 0) / mx * 100).toFixed(1)}%;border-radius:3px 3px 0 0;"></div></div>`).join('')}</div>
     <div style="display:flex;gap:4px;">${M.map(m => `<div style="flex:1;text-align:center;font-size:9.5px;color:var(--ink-soft);">${RP_MESES_CURTOS[m.mes] || ''}</div>`).join('')}</div>
     <div style="display:flex;gap:12px;font-size:11px;color:var(--ink-soft);margin:6px 0 4px;"><span><i style="display:inline-block;width:10px;height:10px;background:#C9D2DC;border-radius:2px;"></i> ${d.ano_ant}</span><span><i style="display:inline-block;width:10px;height:10px;background:#12506B;border-radius:2px;"></i> ${d.ano}</span></div>
-    <table style="width:100%;border-collapse:collapse;font-size:12.5px;"><tr style="font-size:11px;color:var(--ink-soft);"><th style="text-align:left;padding:4px 3px;">Mês</th><th style="text-align:right;padding:4px 3px;">${d.ano_ant}</th><th style="text-align:right;padding:4px 3px;">${d.ano}</th><th style="text-align:right;padding:4px 3px;">Variação</th></tr>
-    ${M.map(m => { const v = +m[a] ? m[r.k] / m[a] - 1 : null; return `<tr><td style="${td}text-align:left;">${m.mes}</td><td style="${td}color:var(--ink-soft);">${rpEur(m[a])}</td><td style="${td}font-weight:700;">${rpEur(m[r.k])}</td><td style="${td}">${rpChip(rpVarPct(v), r.maisBom ? v >= 0 : v <= 0)}</td></tr>`; }).join('')}</table></div></div>`;
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;"><tr style="font-size:11px;color:var(--ink-soft);"><th style="text-align:left;padding:4px 3px;">Mês</th><th style="text-align:right;padding:4px 3px;">${d.ano_ant}</th><th style="text-align:right;padding:4px 3px;">${d.ano}</th><th style="text-align:right;padding:4px 3px;">Diferença<br>€ e %</th></tr>
+    ${M.map(m => { return `<tr><td style="${td}text-align:left;">${m.mes}</td><td style="${td}color:var(--ink-soft);">${rpEur(m[a])}</td><td style="${td}font-weight:700;">${rpEur(m[r.k])}</td><td style="${td}">${cmpVar(m[r.k], m[a], r.maisBom)}</td></tr>`; }).join('')}</table></div></div>`;
 }
 async function areaCompararHtml(){
   if(!souDona()) return '<div class="card">🔒 Só o gestor de loja pode ver esta comparação.</div>';
@@ -4756,13 +4759,13 @@ async function areaCompararHtml(){
   const v = soma('v'), va = soma('va'), custos = CMP_RUB.filter(r => !['v', 'q'].includes(r.k)), c = custos.reduce((t, r) => t + soma(r.k), 0), ca = custos.reduce((t, r) => t + soma(r.k + 'a'), 0);
   const per = `${M[0].mes.toLowerCase()} a ${M[M.length - 1].mes.toLowerCase()}`, bda = ((bd || [])[0] || {}).dados || {};
   const cx = (t, a, b, bom, sub) => { const x = b ? a / b - 1 : null, ok = bom ? x >= 0 : x <= 0; return `<div style="background:${ok ? '#E3F1DD' : '#FBE4E1'};border-radius:14px;padding:12px 8px;text-align:center;"><div style="font-size:12px;font-weight:700;color:var(--ink);">${t}</div><div style="font-size:23px;font-weight:800;color:${ok ? '#165C26' : '#9B1C14'};">${x >= 0 ? '▲' : '▼'} ${rpVarPct(x)}</div><div style="font-size:11px;color:var(--ink-soft);">${sub}</div></div>`; };
-  const difE = x => (x > 0 ? '+' : x < 0 ? '−' : '') + rpEur(Math.abs(x));
+  const difE = cmpDifE;
   const td = 'padding:8px 3px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);', th = 'text-align:right;padding:4px 3px;';
-  const linha = (n, a, b, bom, f) => { const x = b ? a / b - 1 : null; return `<tr${f ? ' style="font-weight:800;background:#F6F7F9;"' : ''}><td style="${td}text-align:left;white-space:normal;">${n}</td><td style="${td}color:var(--ink-soft);">${rpEur(b)}</td><td style="${td}font-weight:700;">${rpEur(a)}</td><td style="${td}">${rpChip(rpVarPct(x), bom ? x >= 0 : x <= 0)}</td></tr>`; };
+  const linha = (n, a, b, bom, f) => { return `<tr${f ? ' style="font-weight:800;background:#F6F7F9;"' : ''}><td style="${td}text-align:left;white-space:normal;">${n}</td><td style="${td}color:var(--ink-soft);">${rpEur(b)}</td><td style="${td}font-weight:700;">${rpEur(a)}</td><td style="${td}">${cmpVar(a, b, bom)}</td></tr>`; };
   const pct = (n, k) => { const a = soma(k) / v, b = soma(k + 'a') / va; return `<tr><td style="${td}text-align:left;white-space:normal;">${n}</td><td style="${td}color:var(--ink-soft);">${rpPct(b, 2)}</td><td style="${td}font-weight:700;">${rpPct(a, 2)}</td><td style="${td}">${rpChip(rpVarPP((a - b) * 100), a <= b)}</td></tr>`; };
   return `<div class="section-title">🆚 ${d.ano_ant} vs ${d.ano} · ${per}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">${cx('Vendas', v, va, true, difE(v - va))}${cx('Custos', c, ca, false, difE(c - ca))}${cx('Quebra', soma('q'), soma('qa'), false, difE(soma('q') - soma('qa')))}${cx('Pessoal', soma('p'), soma('pa'), false, difE(soma('p') - soma('pa')))}</div>
-    <div class="card" style="padding:8px 8px;"><table class="cmp-tab" style="width:100%;border-collapse:collapse;"><tr style="font-size:11px;color:var(--ink-soft);"><th style="text-align:left;padding:4px 3px;">Rubrica</th><th style="${th}">${d.ano_ant}</th><th style="${th}">${d.ano}</th><th style="${th}">Variação</th></tr>
+    <div class="card" style="padding:8px 8px;"><table class="cmp-tab" style="width:100%;border-collapse:collapse;"><tr style="font-size:11px;color:var(--ink-soft);"><th style="text-align:left;padding:4px 3px;">Rubrica</th><th style="${th}">${d.ano_ant}</th><th style="${th}">${d.ano}</th><th style="${th}">Diferença<br>€ e %</th></tr>
       ${linha('Vendas', v, va, true, true)}${linha('Quebra', soma('q'), soma('qa'))}${pct('Quebra, % das vendas', 'q')}${custos.map(r => linha(r.n, soma(r.k), soma(r.k + 'a'))).join('')}${pct('Pessoal, % das vendas', 'p')}${linha('Total destes custos', c, ca, false, true)}</table>
       <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">${bda.ano && bda.ano.vsaa != null ? `Vendas em LFL (só dias comparáveis), ano até ${impDDMM(bda.data)}: <b>${rpVarPct(bda.ano.vsaa)}</b>. ` : ''}${rpEsc(d.nota || '')}</div></div>
     <div class="section-title">📅 Mês a mês</div>${cmpMesHtml(d)}`;
