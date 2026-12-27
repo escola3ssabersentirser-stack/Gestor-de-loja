@@ -999,6 +999,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn" onclick="rpAbrirAuditorias()" aria-expanded="false" id="rp-btn-aud"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>HACCP, SHT, RH, Ambiente, Controlo</small></span></button>
           <div id="rp-aud-lista" class="rp-pills" style="display:none;grid-column:1 / -1;flex-wrap:wrap;gap:8px;padding:10px;border:2px solid #12506B;border-radius:14px;background:#F2F7EC;">
           <button class="h3s-pill" onclick="selectMenu('area:relatorios','Relatórios das auditorias')">📄 Todos os relatórios</button>
+          <button class="h3s-pill hidden" id="aud-pic-pill" onclick="audPicarMenu()">❓ Questões para picar</button>
           <button class="h3s-pill claro" onclick="selectMenu('auditoria:HACCP','Auditoria HACCP')">🧪 HACCP</button>
           <button class="h3s-pill claro" onclick="selectMenu('auditoria:SHT','Auditoria SHT')">🦺 SHT</button>
           <button class="h3s-pill claro" onclick="selectMenu('auditoria:RH','Auditoria RH')">👤 RH</button>
@@ -4078,6 +4079,7 @@ function rpAbrirAuditorias(){
   l.style.display = abrir ? 'flex' : 'none';
   if(b) b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
   if(abrir){
+    const pp = document.getElementById('aud-pic-pill'); if(pp) pp.classList.toggle('hidden', !isChefe());
     const audits = (storeData && storeData.audits) || [];
     l.querySelectorAll('button[onclick*="auditoria:"]').forEach(btn => {
       const m = btn.getAttribute('onclick').match(/auditoria:([^']+)'/); const a = m && audits.find(x => String(x.name) === m[1]);
@@ -4718,7 +4720,7 @@ async function areaRelatoriosHtml(){
   const dets = await sb(`loja_auditoria_detalhe?data_auditoria=gte.${anoA}-01-01&resultado_final=not.is.null&select=tipo,resultado_final`).catch(()=>[]) || [];
   const mediaDe = n => { const r = dets.filter(x => x.tipo === n); return r.length ? (r.reduce((a,x) => a + Number(x.resultado_final), 0) / r.length) : null; };
   const nomes = {Ambiental:'Ambiente', Controlo:'Controlo Operacional'};
-  let h = audBotaoAuto() + `<p class="com-ajuda" style="margin:0 4px 10px;">Ou escolha a auditoria para ver os relatórios guardados.</p><div class="card">`;
+  let h = audBotaoAuto() + audPicarBotao() + `<p class="com-ajuda" style="margin:0 4px 10px;">Ou escolha a auditoria para ver os relatórios guardados.</p><div class="card">`;
   (auds||[]).forEach(a => { const n = (rels||[]).filter(r => r.auditoria === a.nome).length; const nj = String(a.nome).replace(/'/g,"\\'");
     h += `<div class="rel-linha"><span class="rel-ic">📄</span><div class="rel-info"><b>${rpEsc(nomes[a.nome] || a.nome)}</b><small>${n ? n + (n === 1 ? ' relatório' : ' relatórios') : 'sem relatórios ainda'}${a.percentagem != null ? ' · última nota ' + String(a.percentagem).replace('.', ',') + '%' : ''}${mediaDe(a.nome) != null ? ' · média ' + anoA + ': ' + mediaDe(a.nome).toLocaleString('pt-PT',{maximumFractionDigits:1}) + '%' : ''}</small></div><button class="lem-w" style="background:#12506B" onclick="selectMenu('auditoria:${nj}','Auditoria ${rpEsc(nomes[a.nome] || a.nome)}')">Abrir</button></div>`; });
   return h + `</div>`;
@@ -5816,7 +5818,7 @@ function abrirSubHome(qual){
   const box = document.getElementById('h3s-sub-auditorias');
   if(box.style.display === 'block'){ box.style.display = 'none'; return; }
   const audits = (storeData && storeData.audits) || [];
-  let html = `<div style="font-size:17px;font-weight:700;color:var(--ink);">✅ Auditorias</div>` + audBotaoAuto() + `<div class="h3s-sub-lista">`;
+  let html = `<div style="font-size:17px;font-weight:700;color:var(--ink);">✅ Auditorias</div>` + audBotaoAuto() + audPicarBotao() + `<div class="h3s-sub-lista">`;
   audits.forEach(a=>{
     const semDados = a.pct === null || a.pct === undefined;
     const nomeJs = String(a.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
@@ -11598,6 +11600,67 @@ function audBotaoAuto(){
     <div id="aud-auto-estado" style="font-size:12.5px;margin-top:6px;"></div></div>`;
 }
 
+// ===== Auditorias → Questões: pop-up com o relatório de cada auditoria, por área, para picar =====
+let audPic = null;
+const AUD_CHECK = {SHT: 'SHT (Segurança e Higiene no Trabalho)', RH: 'RH', Ambiental: 'Ambiente', Controlo: 'Controlo operacional', Marketing: 'Marketing'};
+function audPicarBotao(nome){
+  if(!isChefe()) return '';
+  return `<button type="button" class="btn-primary" style="margin:10px 0;" onclick="${nome ? `audPicar('${String(nome).replace(/'/g, "\\'")}')` : 'audPicarMenu()'}">❓ Picar questões${nome ? ' do relatório' : ' por auditoria'}</button>`;
+}
+function audPicarFolha(titulo, corpo, voltar){
+  let ov = document.getElementById('aud-pic'); if(!ov){ ov = document.createElement('div'); ov.id = 'aud-pic'; ov.style.cssText = 'position:fixed;inset:0;z-index:9997;background:rgba(15,25,35,.5);display:flex;align-items:flex-end;justify-content:center;'; ov.onclick = e => { if(e.target === ov) audPicarFechar(); }; document.body.appendChild(ov); }
+  ov.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;box-sizing:border-box;border-radius:20px 20px 0 0;padding:16px 16px 24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">${voltar ? `<button type="button" class="econ-btn" style="margin:0;" onclick="audPicarMenu()">‹ Auditorias</button>` : ''}<b style="font-size:17px;flex:1;color:var(--ink);">${titulo}</b><button type="button" onclick="audPicarFechar()" aria-label="Fechar" style="border:0;background:#F1F3F5;border-radius:50%;width:36px;height:36px;font-size:15px;cursor:pointer;">✕</button></div>${corpo}</div>`;
+}
+function audPicarFechar(){ audPic = null; const ov = document.getElementById('aud-pic'); if(ov) ov.remove(); }
+function audPicarMenu(){
+  if(!isChefe()) return alert('As questões das auditorias estão disponíveis para gestores e responsáveis de secção.');
+  audPic = null;
+  audPicarFolha('❓ Questões das auditorias', `<div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;">Escolha a auditoria para ver o relatório por área e picar as questões.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${Object.entries({HACCP: '🧪', SHT: '🦺', RH: '👤', Ambiental: '🌱', Controlo: '🎯', Distrito: '🗺️', Marketing: '📢'}).map(([n, ic]) => `<button type="button" onclick="audPicar('${n}')" style="text-align:left;border:2px solid #E4E9EE;background:#fff;color:var(--ink);border-radius:12px;padding:13px 10px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;">${ic} ${rpEsc(AUD_NOMES[n])}</button>`).join('')}</div>`);
+}
+// ponto do relatório → questão (no guião do Distrito separa a pergunta da nota do auditor)
+function audPicarQuestao(n, sec){
+  const d = String(n.descricao || '').replace(/^NÃO — /, ''), k = d.indexOf(' → '), perg = k > 0;
+  const nota = [perg ? 'Nota do auditor: ' + d.slice(k + 3) : 'Já está corrigido?', n.requisito, n.correcao ? 'Correção: ' + n.correcao : ''].filter(Boolean).join(' · ');
+  return {rel: true, sec, id: 'nc' + n.id, t: perg ? d.slice(0, k) : d, como: nota};
+}
+async function audPicar(nome){
+  if(!isChefe()) return alert('As questões das auditorias estão disponíveis para gestores e responsáveis de secção.');
+  const pedido = audPic = {nome, grupos: []}, tit = rpEsc(AUD_NOMES[nome] || nome);
+  if(!document.getElementById('aud-pic')) audPicarFolha(tit, '<div style="padding:20px 0;color:var(--ink-soft);">A carregar…</div>', true);
+  supData = supHoje();
+  let auds, pts = [], fich, D;
+  try{
+    [auds, fich, D] = await Promise.all([
+      sb(`loja_auditoria_detalhe?tipo=eq.${encodeURIComponent(nome)}&select=id,data_auditoria,resultado_final,resumo&order=data_auditoria.desc`),
+      sb(`loja_auditoria_relatorios?auditoria=eq.${encodeURIComponent(nome)}&select=id,data_auditoria,caminho&order=data_auditoria.desc.nullslast`),
+      supCarregar('questoes', supData, true).then(r => r.dados || {})]);
+    if(auds && auds.length) pts = await sb(`loja_nao_conformidades?auditoria_id=in.(${auds.map(a => a.id).join(',')})&select=*&order=id.asc`) || [];
+  }catch(e){ if(audPic === pedido) audPicarFolha(tit, '<div style="padding:20px 0;color:var(--red);">Não consegui carregar o relatório. Tente novamente.</div>', true); return; }
+  if(audPic !== pedido) return;
+  // o relatório mais recente que tem pontos por área
+  const ult = (auds || [])[0], rel = (auds || []).find(a => pts.some(p => p.auditoria_id === a.id)) || ult;
+  const dd = iso => iso ? iso.split('-').reverse().join('/') : 'sem data', G = {};
+  pts.filter(p => rel && p.auditoria_id === rel.id && !p.resolvida).forEach(p => { const a = String(p.secao || 'Geral').replace(/^Atenção · /, ''); (G[a] = G[a] || []).push(audPicarQuestao(p, (AUD_NOMES[nome] || nome) + ' · ' + a)); });
+  const grupos = Object.entries(G).map(([a, L]) => ({a, L, rel: true}));
+  const chaves = nome === 'HACCP' ? SUP_CHECK_HACCP.map(([k, a]) => [k, a]) : nome === 'Distrito' ? Object.keys(SUP_QUESTOES).filter(k => k.endsWith(' · Melhoria Contínua')).map(k => [k, k.replace(' · Melhoria Contínua', '')]) : AUD_CHECK[nome] ? [[AUD_CHECK[nome], AUD_NOMES[nome]]] : [];
+  chaves.forEach(([k, a]) => { const L = (SUP_QUESTOES[k] || []).map(([id, t, como]) => ({sec: k, id, t, como})); if(L.length) grupos.push({a, L}); });
+  pedido.grupos = grupos;
+  const btn = (g, i) => { const f = g.L.filter(q => D[q.id] && D[q.id].r).length, m = g.L.filter(q => D[q.id] && ['p', 'l', 'g'].includes(D[q.id].r)).length, cor = m ? '#B4231A' : f === g.L.length ? '#12506B' : 'var(--ink-soft)';
+    return `<button type="button" onclick="audPicarAbrir(${i})" style="text-align:left;border:2px solid ${m ? '#B4231A' : f === g.L.length ? '#12506B' : '#E4E9EE'};background:#fff;border-radius:12px;padding:10px;font-family:inherit;cursor:pointer;min-width:0;overflow-wrap:anywhere;"><div style="font-size:13.5px;font-weight:800;color:var(--ink);">${rpEsc(g.a)}</div><div style="font-size:11.5px;font-weight:700;color:${cor};margin-top:2px;">${f}/${g.L.length} picadas${m ? ' · ' + m + ' ❌' : f === g.L.length ? ' ✓' : ''}</div></button>`; };
+  const lista = r => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">${grupos.map((g, i) => !!g.rel === r ? btn(g, i) : '').join('')}</div>`;
+  const orig = rel && (fich || []).find(f => f.caminho && f.data_auditoria === rel.data_auditoria);
+  let h = rel ? `<div style="background:#F2F6F8;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px;color:var(--ink);"><b>📄 Relatório de ${dd(rel.data_auditoria)}${rel.resultado_final != null ? ' · ' + String(rel.resultado_final).replace('.', ',') + '%' : ''}</b>${rel.resumo ? `<div style="margin-top:4px;line-height:1.4;">${rpEsc(rel.resumo)}</div>` : ''}${ult !== rel ? `<div style="margin-top:6px;color:#8A5A00;">O relatório de ${dd(ult.data_auditoria)}${ult.resultado_final != null ? ' (' + String(ult.resultado_final).replace('.', ',') + '%)' : ''} não tem pontos por área guardados; por isso aparece o anterior.</div>` : ''}${orig ? `<button type="button" class="econ-btn" style="margin:8px 0 0;" onclick="abrirRelatorioAuditoria(${orig.id})">Abrir relatório original</button>` : ''}</div>` : '';
+  h += `<div style="font-size:13px;font-weight:800;color:var(--navy);margin-top:16px;">📌 Pontos do relatório, por área</div>` + (Object.keys(G).length ? lista(true) : `<div style="font-size:13px;color:var(--ink-soft);margin-top:6px;">${rel ? 'Este relatório não tem pontos por resolver.' : 'Ainda não há relatório lido desta auditoria.'}</div>`);
+  if(grupos.some(g => !g.rel)) h += `<div style="font-size:13px;font-weight:800;color:var(--navy);margin-top:16px;">✅ Questões de verificação</div>` + lista(false);
+  audPicarFolha(tit, h + `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:14px;">As respostas são de hoje e as falhas entram no relatório do dia.</div>`, true);
+}
+// abre as questões da área, uma a uma, a começar na primeira por picar
+function audPicarAbrir(i){ const g = audPic && audPic.grupos[i]; if(!g) return;
+  const D = (supRow['questoes' + supData] || {}).dados || {};
+  supPop = {lista: g.L, i: Math.max(0, g.L.findIndex(q => !(D[q.id] && D[q.id].r)))}; supPopDesenhar(); }
+
 // pontos a melhorar das auditorias: marcar resolvido e passar para os planos de ação
 async function audPontoResolvido(id, valor, nome){
   if(!soDona('marcar pontos como resolvidos')) return;
@@ -11655,6 +11718,7 @@ async function abrirDetalheAuditoria(nome){
       ${currentUser && souDona() ? `<button class="econ-btn" style="margin-top:10px;" onclick="editarNotaAuditoria('${nome.replace(/'/g,"\\'")}')">✏️ Editar nota</button>` : ''}
     </div>`;
 
+    html += audPicarBotao(nome);
     try{ html += audMediaHtml(await audMediaAno(nome)); }catch(e){}
     html += `<div class="section-title">📄 Relatórios da auditoria</div><div id="aud-relatorios" class="card"><div style="font-size:13px;color:var(--ink-soft);">A carregar…</div></div>`;
     if(nome === 'HACCP'){ html += await blocoAnalisesAlerta(); html += await blocoHaccpQuadro(); html += await blocoZaragatoas(); html += await blocoControloAnalitico(); }
@@ -16864,7 +16928,10 @@ const SUP_RESP = [['c', '✅', 'Conforme', '#12506B', '#E7F3EA'], ['p', '🟠', 
 let supQSec = null;
 function supQResumo(D, sec){ const L = SUP_QUESTOES[sec] || []; let c = 0, nc = 0, na = 0; L.forEach(([id]) => { const r = D[id] && D[id].r; if(r === 'c') c++; else if(r === 'na') na++; else if(r) nc++; });
   return {c, nc, na, feitas: c + nc + na, total: L.length, pct: c + nc ? Math.round(c / (c + nc) * 100) : null}; }
-function supQNaoConf(D){ const out = []; Object.entries(SUP_QUESTOES).forEach(([sec, L]) => L.forEach(([id, t]) => { const x = D[id]; if(x && ['p', 'l', 'g'].includes(x.r)) out.push({sec, t, r: x.r, obs: x.obs || '', nome: x.nome || ''}); })); return out; }
+function supQNaoConf(D){ const out = []; Object.entries(SUP_QUESTOES).forEach(([sec, L]) => L.forEach(([id, t]) => { const x = D[id]; if(x && ['p', 'l', 'g'].includes(x.r)) out.push({sec, t, r: x.r, obs: x.obs || '', nome: x.nome || ''}); }));
+  // pontos dos relatórios de auditoria picados em Auditorias → Questões
+  Object.entries(D).forEach(([id, x]) => { if(/^nc\d+$/.test(id) && x && ['p', 'l', 'g'].includes(x.r)) out.push({sec: x.sec || 'Auditoria', t: x.t || '', r: x.r, obs: x.obs || '', nome: x.nome || ''}); });
+  return out; }
 async function supBlocoQuestoes(){
   const row = await supCarregar('questoes', supData, true), D = row.dados || {}, dt = new Date(supData + 'T12:00:00');
   const secs = Object.keys(SUP_QUESTOES); if(!supQSec || !SUP_QUESTOES[supQSec]) supQSec = secs[0];
@@ -17079,7 +17146,7 @@ async function supPopDesenhar(){
 }
 async function supPopGravar(mud){
   const q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
-  const x = Object.assign({}, row.dados[q.id] || {}, mud, supQuem()); if(!['p', 'l', 'g'].includes(x.r)){ x.obs = ''; delete x.foto; }
+  const x = Object.assign({}, row.dados[q.id] || {}, mud, supQuem(), q.rel ? {t: q.t, sec: q.sec} : {}); if(!['p', 'l', 'g'].includes(x.r)){ x.obs = ''; delete x.foto; }
   row.dados[q.id] = x; try{ await supGravar(row); }catch(e){ alert('Não consegui guardar.'); }
 }
 async function supPopResp(k){
@@ -17100,7 +17167,7 @@ async function supPopTerminar(){
   try{ const obs = document.getElementById('sup-pop-obs'), q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id];
     if(obs && x && ['p', 'l', 'g'].includes(x.r) && obs.value.trim() !== (x.obs || '')) await supPopGravar({obs: obs.value.trim()}); }catch(e){}
   supPopFechar(true); }
-function supPopFechar(fim){ const ov = document.getElementById('sup-pop'); if(ov) ov.remove(); supPop = null; if(fim) showToast && showToast(); renderSupervisao(); }
+function supPopFechar(fim){ const ov = document.getElementById('sup-pop'); if(ov) ov.remove(); supPop = null; if(fim) showToast && showToast(); renderSupervisao(); if(audPic) audPicar(audPic.nome); }
 // pontos das auditorias por resolver, também em pop-up: «já está resolvido?»
 async function supNCPopup(){
   let L = []; try{ L = await sb('loja_nao_conformidades?resolvida=eq.false&select=id,secao,requisito,descricao,correcao,loja_auditoria_detalhe(tipo,data_auditoria)&order=id.asc') || []; }catch(e){}
