@@ -25503,6 +25503,9 @@ const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1,0]), cod: {A
       ['Sáb', 'Ricardo às 5h (F89) · 1 às 9h · 1 ao fecho — 2,5 pessoas; se houver gente, mais 1 às 7h'], ['Dom', 'Ricardo às 4h (E82) · 1 às 7h (H96) · 1 às 9h · 1 ao fecho — 3,5 pessoas']],
     menuNota: 'Às 9h: J92 ou, com part-time, J3. Ao fecho: M90 ou, com part-time, S104. O part-time vai variando entre as 9h e o fecho; quando está de folga, vai uma pessoa a tempo inteiro.',
     regras: 'De dia: 2,5 pessoas (3,5 à segunda e ao domingo). Noite: Nilo Neto, de segunda a sexta.'},
+  // Fruta: Filipa abre (G3) e Tatiana fecha (S104); a tempo inteiro, um meio (J94) ou, com 2 pessoas, G201 e M90; na folga da Filipa ou da Tatiana, G201 abre e M90 fecha
+  'Frutas/Vegetais': {menuIgual: true, menu: [0,1,2,3,4,5,6].map(() => [['G3','J94','S104'], ['G3','G201','M90','S104'], ['G201','S104'], ['G201','M90','S104'], ['G3','M90'], ['G3','G201','M90'], ['G201','M90']]),
+    menuTxt: [['Todos os dias', 'G3 (Filipa) · J94 · S104 (Tatiana)'], ['Com 2 pessoas a tempo inteiro', 'G3 (Filipa) · G201 · M90 · S104 (Tatiana)'], ['Folga da Filipa ou da Tatiana', 'G201 no lugar do G3 · M90 no lugar do S104']]},
   // Padaria e Charcutaria fazem parte da equipa única: sem mínimos próprios (o plano é o do Pronto a Comer)
   'Padaria': {nec: [0,1,2,3,4,5,6].map(() => [0,0,0])}, 'Charcut. Lactic. e Take-Away': {nec: [0,1,2,3,4,5,6].map(() => [0,0,0])}};
 // Frente de Loja: horários fixos de algumas pessoas (nos dias em que trabalham)
