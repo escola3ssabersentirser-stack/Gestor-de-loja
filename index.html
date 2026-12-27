@@ -4009,6 +4009,9 @@ async function importarFicheirosDia(input){
         let texto = '';
         try{ texto = /\.(txt|eml)$/i.test(f.name) ? await f.text() : await infoLerTexto(f); }catch(e){}
         const tt = impTipoTexto(texto, f.name);
+        if(!tt && /\.docx$/i.test(f.name) && (/picage/i.test(f.name) || !texto.trim())){
+          l.tipo = 'Mapa de controlo de picagens → Recursos Humanos'; l.k = 'picagens';
+          try{ const n = await picLerDocx(f, t => { l.msg = t; mostrar(false); }); if(n !== null){ l.ok = true; l.msg = n ? `${n} linhas lidas — confira na janela e carregue em Guardar` : 'preencha as linhas ao lado da imagem'; continue; } }catch(e){ console.error(e); l.ok = false; l.msg = 'Não consegui ler o Word.'; continue; } }
         if(!tt){ l.ok = false; l.tipo = 'Ficheiro não reconhecido'; l.msg = 'Não percebi que relatório é. Carregue-o no cartão certo.'; continue; }
         if(tt !== 'infoneg' && tt !== 'vozcliente'){ const lojasTxt = [...String(texto).matchAll(/loja\s*(?:n\.?\s*[ºo°]?\s*)?[:\-]?\s*(\d{3,4})\b/gi)].map(m => Number(m[1]));
           if(lojasTxt.length && !lojasTxt.includes(747) && !/portuzelo/i.test(texto)){ l.ok = false; l.tipo = IMP_NOMES[tt]; l.k = tt; l.msg = `Este documento não é da loja ${IMP_LOJA} (fala da loja ${lojasTxt[0]}). Não foi gravado.`; continue; } }
@@ -18588,6 +18591,71 @@ async function picEndireitar(img){
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height / 2); g.rotate(-best * Math.PI / 180); g.drawImage(img, -img.width / 2, -img.height / 2);
   return await createImageBitmap(c);
 }
+// captura nítida do mapa (Word ou imagem do computador, sem ser foto ao monitor): as linhas da tabela são riscas pretas certas, lê-se célula a célula
+async function picOcrTabelaNitida(f, aviso){
+  const img = await createImageBitmap(f), w = img.width, h = img.height; if(w < 700 || w * h > 12e6) return '';
+  const G = picCinza(img, 0, 0, w, h, w, h), esc = (x, y) => G[y * w + x] < 120, meio = L => { const o = []; L.forEach(v => { if(o.length && v - o[o.length - 1][1] <= 2) o[o.length - 1][1] = v; else o.push([v, v]); }); return o; };
+  const ys = []; for(let y = 0; y < h; y++){ let run = 0, best = 0; for(let x = 0; x < w; x++){ if(esc(x, y)){ if(++run > best) best = run; } else run = 0; } if(best > w * 0.6) ys.push(y); }
+  const Y = meio(ys), F = [];
+  for(let i = 0; i + 1 < Y.length; i++){ const t = Y[i][1] + 1, b = Y[i + 1][0]; if(b - t < 12) continue; const xs = [];
+    for(let x = 0; x < w; x++){ let c = 0; for(let y = t; y < b; y++) if(esc(x, y)) c++; if(c > (b - t) * 0.92) xs.push(x); }
+    const X = meio(xs); if(X.length === 16) F.push({t, b, X}); } // Data, Nº SAP, Nome, Secção, 8 horas, 2 assinaturas e Observações
+  if(F.length < 2) return '';
+  await infoCarregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+  const wk = await window.Tesseract.createWorker('por'); let txt = '';
+  // cada linha de texto da célula, recortada e com os espaços entre letras encurtados (o SAP escreve «0 4 . 1 2 . 2 0 2 6»)
+  const cel = (r, j, K, gap) => { const x0 = r.X[j][1] + 2, x1 = r.X[j + 1][0] - 1, L = []; let a = -1;
+    for(let y = r.t + 1; y <= r.b - 1; y++){ let k = false; if(y < r.b - 1) for(let x = x0; x < x1 && !k; x++) k = G[y * w + x] < 150; if(k && a < 0) a = y; if(!k && a >= 0){ if(y - a >= 4) L.push([a, y]); a = -1; } }
+    return L.map(([ya, yb]) => { const S = []; let c = -1; for(let x = x0; x <= x1; x++){ let k = false; if(x < x1) for(let y = ya; y < yb && !k; y++) k = G[y * w + x] < 170; if(k && c < 0) c = x; if(!k && c >= 0){ S.push([c, x]); c = -1; } }
+      let W = 0; const P = []; S.forEach(([p, q], i) => { if(i) W += gap(p - S[i - 1][1]); P.push(W); W += q - p; });
+      const cv = document.createElement('canvas'); cv.width = (W + 16) * K; cv.height = (yb - ya + 12) * K; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = 'high';
+      S.forEach(([p, q], i) => g.drawImage(img, p - 0.5, ya - 1, q - p + 1, yb - ya + 2, (P[i] + 7.5) * K, 5 * K, (q - p + 1) * K, (yb - ya + 2) * K)); return cv; }); };
+  const ler = async (r, j, K, gap) => { let t = ''; for(const c of cel(r, j, K, gap)){ const x = await wk.recognize(c); t += ' ' + ((x && x.data && x.data.text) || ''); } return t.replace(/[\s¦§]+/g, ' ').trim(); };
+  // lê os algarismos de três maneiras e fica com o resultado válido que mais aparece
+  const lerNum = async (r, j, val) => { const V = {}; for(const [K, e] of [[4, 2], [5, 2], [4, 1], [3, 2], [6, 2]]){ const v = val((await ler(r, j, K, () => e)).replace(/\D/g, '')); if(v){ V[v] = (V[v] || 0) + 1; if(V[v] === 2) return v; } } return Object.keys(V)[0] || ''; };
+  const vData = d => { const m = d.match(/^(\d{2})(\d{2})(20\d{2})$/); return m && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12 ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+  const vHora = d => { const m = d.match(/^([01]\d|2[0-3])([0-5]\d)[0-5]\d$/); return m ? m[1] + ':' + m[2] : ''; }, vSap = d => d.length === 8 ? d : '';
+  const temTexto = (r, j) => cel(r, j, 1, () => 1).length > 0, cols = window.__picCols || [];
+  try{
+    await wk.setParameters({tessedit_char_whitelist: '0123456789.:', tessedit_pageseg_mode: '7'});
+    for(let i = 0; i < F.length; i++){ const r = F[i]; if(aviso) aviso(`A ler as datas e as horas… ${i + 1}/${F.length}`);
+      r.dt = await lerNum(r, 0, vData); r.sap = await lerNum(r, 1, vSap); r.hs = []; r.n = 0; if(!r.dt && !r.sap) continue; // cabeçalho
+      for(let j = 4; j < 12; j++) if(temTexto(r, j)){ r.n++; const v = await lerNum(r, j, vHora); if(v) r.hs.push(v); } }
+    await wk.setParameters({tessedit_char_whitelist: '', tessedit_pageseg_mode: '7'}); const esp = x => x > 4 ? 5 : Math.min(x, 2);
+    for(const r of F.filter(r => r.dt || r.sap)){ const c = cols.find(c => horNum(c.numero_pessoal) === r.sap); if(!c && aviso) aviso('A ler os nomes…');
+      txt += `§ ${r.dt} ¦ ${c ? c.nome : await ler(r, 2, 6, esp)} ¦ ${await ler(r, 3, 6, esp)} ¦ ${r.hs.join(' ')} ¦ ${r.n} ¦ ${r.sap}\n`; }
+  } finally { try{ await wk.terminate(); }catch(e){} }
+  return txt;
+}
+// Word com o mapa de picagens em imagens coladas: devolve as imagens, pela ordem do documento
+async function picImagensDocx(f){
+  await infoCarregarScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  const z = await window.JSZip.loadAsync(await f.arrayBuffer()), rel = z.file('word/_rels/document.xml.rels'), doc = z.file('word/document.xml'); if(!rel || !doc) return [];
+  const R = {}; [...new DOMParser().parseFromString(await rel.async('string'), 'application/xml').getElementsByTagName('Relationship')].forEach(x => { if(/\/image$/.test(x.getAttribute('Type') || '')) R[x.getAttribute('Id')] = x.getAttribute('Target').replace(/^\/?(word\/)?/, 'word/'); });
+  const ids = [...new Set([...(await doc.async('string')).matchAll(/r:(?:embed|id)="([^"]+)"/g)].map(m => m[1]))].filter(i => R[i]), out = [];
+  for(const i of ids){ const a = z.file(R[i]), ext = (R[i].match(/\.(png|jpe?g|webp|gif|bmp)$/i) || [])[1]; if(a && ext) out.push(new File([await a.async('blob')], R[i].split('/').pop(), {type: 'image/' + ext.toLowerCase().replace('jpg', 'jpeg')})); }
+  return out;
+}
+// junta as imagens numa só, por baixo umas das outras, para conferir ao lado das linhas
+async function picJuntarImagens(L){
+  if(L.length === 1) return L[0];
+  const B = await Promise.all(L.map(x => createImageBitmap(x))), c = document.createElement('canvas'); c.width = Math.max(...B.map(b => b.width)); c.height = B.reduce((t, b) => t + b.height + 12, 0);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); let y = 0; B.forEach(b => { g.drawImage(b, 0, y); y += b.height + 12; });
+  return await new Promise(r => c.toBlob(r, 'image/png'));
+}
+// lê o Word: se o mapa vier em texto segue o caminho normal (devolve null); se vier em imagens, abre a janela para conferir
+async function picLerDocx(f, msg){
+  const imgs = await picImagensDocx(f); if(!imgs.length) return null;
+  await picManual(await picJuntarImagens(imgs), []); window.__picMan = []; picManDesenhar();
+  const ov = document.getElementById('pic-man'), aberta = () => document.getElementById('pic-man') === ov, av = t => { const e = ov.querySelector('#pic-man-aviso'); if(e) e.textContent = t; if(msg) msg(t); };
+  let l = [], falhou = 0;
+  for(let i = 0; i < imgs.length && aberta(); i++){ const a = t => av(`⏳ ${imgs.length > 1 ? `Imagem ${i + 1} de ${imgs.length}: ` : ''}${t}`); a('A abrir…');
+    let x = []; try{ x = picLerFotoTexto((await picOcrTabelaNitida(imgs[i], a)) || (await picOcrTabelaFoto(imgs[i], a))); }catch(e){ console.warn('picagens docx', e); } if(!x.length) falhou++; l = l.concat(x); }
+  if(!aberta()) return 0;
+  picManAplicar(l);
+  av((l.length ? `✓ ${l.length} linhas lidas — confira com a imagem e carregue em Guardar.` : 'Não deu para ler sozinho — preencha as linhas a olhar para a imagem.') + (falhou && l.length ? ` ⚠ ${falhou} imagem(ns) sem linhas lidas.` : ''));
+  return l.length;
+}
 async function picOcrTabelaFoto(f, aviso){
   await infoCarregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
   const img = await picEndireitar(await createImageBitmap(f));
@@ -18742,6 +18810,9 @@ async function picCarregarFicheiro(input){
   // fotografia tirada na hora ao ecrã: a leitura automática não funciona bem, por isso abre logo a foto com as linhas para preencher
   const est = document.getElementById('pic-estado'); const msg = t => { if(est) est.textContent = t; };
   if(input.id === 'pic-foto'){ await picManual(fs[0], []); picLerFotoAtrasado(fs[0], msg); return; }
+  // Word: o mapa costuma vir em imagens coladas (um ficheiro de cada vez, para conferir ao lado)
+  const docx = fs.find(f => /\.docx$/i.test(f.name));
+  if(docx) try{ msg('A abrir o Word…'); if(await picLerDocx(docx, msg) !== null){ if(fs.length > 1) alert('Li só o ficheiro Word. Depois de guardar, carregue os outros à parte.'); return; } }catch(e){ console.error(e); msg('✕ Não consegui ler o Word.'); return; }
   try{ let todas = [];
     for(const f of fs){ let texto = '';
       if(/^image\//.test(f.type) || /\.(png|jpe?g|webp|heic)$/i.test(f.name)){ texto = await valOcrImagem(f, msg); let l = picLerTexto(texto); const l2 = picLerTexto(await valOcrImagem(f, msg, true)); if(l2.length > l.length) l = l2; todas = todas.concat(l); continue; }
@@ -18764,7 +18835,7 @@ async function picManual(foto, lidas){
   const porNome = nome => { const T = tok(nome); if(!T.length) return null; let best = null, bs = 0;
     cols.forEach(c => { const C = tok(c.nome); const sc = T.filter(w => C.some(x => x === w || (w.length >= 5 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5)))))).length; if(sc > bs){ bs = sc; best = c; } });
     return bs >= 2 || (bs === 1 && T.length === 1) ? best : null; };
-  window.__picMan = (lidas.length ? lidas : [{}]).map(x => { const c = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)) || porNome(x.nome); return {data: x.data || hoje, numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || ''}; });
+  window.__picMan = (lidas.length ? lidas : [{}]).map(x => { const c = cols.find(c => x.numero && k0(c.numero_pessoal) === k0(x.numero)) || porNome(x.nome); return {data: x.data || (x.nome || x.horas ? '' : hoje), numero: c ? c.numero_pessoal : '', n: x.n || 1, horas: x.horas || ''}; });
   const url = URL.createObjectURL(foto);
   let ov = document.getElementById('pic-man'); if(ov) ov.remove();
   ov = document.createElement('div'); ov.id = 'pic-man';
@@ -18781,8 +18852,8 @@ async function picManual(foto, lidas){
 async function picLerFotoAtrasado(f, msg, ja){
   const av = t => { const e = document.getElementById('pic-man-aviso'); if(e) e.textContent = '⏳ ' + t; if(msg) msg(t); };
   let l = ja || [];
-  try{ if(!l.some(x => x.numero)){ const l2 = picLerFotoTexto(await picOcrTabelaFoto(f, t => av(t)));
-    if(l2.length){ const datas = l.map(x => x.data).filter(Boolean); l2.forEach((x, k) => { x.data = x.data || datas[k] || datas[0] || impISO(new Date(Date.now() - 86400000)); }); l = l2; } } }catch(e){ console.warn('picagens tabela', e); }
+  try{ if(!l.some(x => x.numero)){ const l2 = picLerFotoTexto((await picOcrTabelaNitida(f, t => av(t)).catch(() => '')) || (await picOcrTabelaFoto(f, t => av(t))));
+    if(l2.length){ const datas = l.map(x => x.data).filter(Boolean); l2.forEach((x, k) => { x.data = x.data || datas[k] || ''; }); l = l2; } } }catch(e){ console.warn('picagens tabela', e); }
   if(!l.length && !ja) try{ av('A ler a fotografia de outra forma… (cerca de 1 minuto)'); l = picLerTexto(await valOcrImagem(f, t => av(t), true)); }catch(e){ console.warn('picagens foto', e); }
   if(!document.getElementById('pic-man')) return;
   if(l.length) picManAplicar(l);
@@ -18817,6 +18888,8 @@ async function picManGuardar(btn){
   const por = {}; (window.__picMan || []).filter(x => x.data && x.numero).forEach(x => { const c = cols.find(c => c.numero_pessoal === x.numero) || {}; const k = x.data + '|' + x.numero;
     if(por[k]) por[k].n += Number(x.n) || 1; else por[k] = {data: x.data, numero: String(x.numero).padStart(8, '0'), nome: c.nome || '', secao: c.secao || null, horas: x.horas || null, n: Number(x.n) || 1}; });
   const l = Object.values(por);
+  const incompletas = (window.__picMan || []).filter(x => (x.numero && !x.data) || (x.foto && !x.numero)).length;
+  if(incompletas){ alert(`⚠ ${incompletas} linha${incompletas === 1 ? ' está' : 's estão'} sem data ou sem pessoa. Preencha a olhar para a imagem, ou tire a linha no ✕, antes de guardar.`); return; }
   if(!l.length){ alert('Escolha pelo menos uma pessoa.'); return; }
   // datas que ainda não chegaram são leituras erradas da foto
   const hojeP = impISO(new Date()), fut = l.filter(x => x.data > hojeP);
@@ -18853,7 +18926,7 @@ async function blocoPicagens(){
   const mesNome = m => impTitulo(IMP_MESES[Number(m.slice(5, 7)) - 1]) + ' ' + m.slice(0, 4);
   let h = `<div class="section-title">🖐️ Picagens manuais</div><div class="card" id="pic-card">`;
   if(dona) h += `<input type="file" id="pic-foto" class="hidden" accept="image/*" capture="environment" onchange="picCarregarFicheiro(this)"><button class="btn-primary" style="margin:0 0 6px;background:var(--navy);" onclick="document.getElementById('pic-foto').click()">📷 Tirar fotografia ao mapa de picagens</button>`;
-  if(dona) h += `<input type="file" id="pic-fich" class="hidden" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" onchange="picCarregarFicheiro(this)"><button class="btn-primary" style="margin:0 0 4px;background:#12506B;" onclick="document.getElementById('pic-fich').click()">📥 Carregar mapa de controlo de picagens (PDF ou imagens)</button><div id="pic-estado" style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;"></div>`;
+  if(dona) h += `<input type="file" id="pic-fich" class="hidden" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.txt" onchange="picCarregarFicheiro(this)"><button class="btn-primary" style="margin:0 0 4px;background:#12506B;" onclick="document.getElementById('pic-fich').click()">📥 Carregar mapa de controlo de picagens (Word, PDF ou imagens)</button><div id="pic-estado" style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;"></div>`;
   if(!rows.length) return h + `<div style="font-size:12.5px;color:var(--ink-soft);">Ainda sem picagens manuais carregadas.</div></div>`;
   h += `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;">${meses.slice(-4).map(m => `<button class="econ-btn" style="margin:0;flex:1;white-space:nowrap;${m === picMesSel ? 'background:var(--navy);color:#fff;' : ''}" onclick="picMesSel='${m}';renderFormacoesScreen()">${mesNome(m)}</button>`).join('')}</div>`;
   const R = rows.filter(r => r.data.slice(0, 7) === picMesSel);
