@@ -5624,7 +5624,7 @@ async function carregarLembretes(){
   (pedidos||[]).forEach(r => { if(!/conclu|recus|aprovad/i.test(r.estado||'')) formacao.push({numero: r.colaborador_numero, nome: r.colaborador_nome, curso: r.curso_desejado, estado: 'pedido por responder', data: null}); });
   formacao.sort((a, b) => String(a.data || '9999').localeCompare(String(b.data || '9999')) || String(a.nome||'').localeCompare(String(b.nome||'')));
   // dias de formação marcados: do mais próximo para o mais distante; no dia seguinte já não aparecem
-  const diasForm = (await sb(`loja_formacao_agendada?feita=eq.false&curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${hoje}&select=sap,nome,data_inicio&order=data_inicio.asc,nome.asc`).catch(()=>[]) || [])
+  const diasForm = (await sb(`loja_formacao_agendada?feita=eq.false&curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${hoje}&data_inicio=lte.${formDiaLim()}&select=sap,nome,data_inicio&order=data_inicio.asc,nome.asc`).catch(()=>[]) || [])
     .map(r => ({numero: horNum(r.sap), nome: r.nome, data: r.data_inicio, chave: (horNum(r.sap) || r.nome) + ':' + r.data_inicio}));
   const enviados = new Set((logs||[]).map(l => l.tipo + '|' + (l.chave||'')));
   (fixos||[]).filter(l => l.tipo === 'dia-formacao').forEach(l => enviados.add('dia-formacao|' + l.chave));
@@ -18081,7 +18081,7 @@ async function painelFolhas(btn){
   if(!soDona('imprimir')) return; const t0 = btn.textContent; btn.disabled = true; btn.textContent = '⏳ A preparar…';
   try{
     const hoje = impISO(new Date()), k = n => String(n || '').replace(/\D/g, '').replace(/^0+/, ''), ym = hoje.slice(0, 7), m0 = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)) - 3, 1, 12), ini = impISO(m0);
-    const [C, H, AG, CO, PE, FE, AL, CD, PI] = await Promise.all([sb('loja_colaboradores?select=numero_pessoal,nome,bh_positivo,no_quadro'), impTodos('loja_horario_mes?select=id,numero,nome'), sb(`loja_formacao_agendada?feita=eq.false&select=sap,nome,curso,data_inicio,data_fim`),
+    const [C, H, AG, CO, PE, FE, AL, CD, PI] = await Promise.all([sb('loja_colaboradores?select=numero_pessoal,nome,bh_positivo,no_quadro'), impTodos('loja_horario_mes?select=id,mes,numero,nome,dias'), sb(`loja_formacao_agendada?feita=eq.false&select=sap,nome,curso,data_inicio,data_fim`),
       sb('loja_formacao_compliance?select=numero_pessoal,nome,codigo_conduta,data_privacy,politica_anticorrupcao,seguranca_protecao'), sb('loja_formacoes_percurso?select=*'), sb('loja_ferias?select=numero,periodos'),
       sb('loja_alteracoes_horario?assinado=eq.false&select=colaborador_numero,colaborador_nome,descricao&order=colaborador_nome.asc,data_alteracao.asc'), sb('loja_horario_codigos?select=codigo,entrada,saida'), impTodos(`loja_picagens_manuais?data=gte.${ini}&select=id,data,secao,n`)]);
     const curto = {}; (H || []).forEach(h => { curto[k(h.numero)] = h.nome; }); const nm = (n, x) => curto[k(n)] || perCurto((((C || []).find(c => k(c.numero_pessoal) === k(n))) || {}).nome || x);
@@ -18090,7 +18090,8 @@ async function painelFolhas(btn){
     const fol = (tit, intro, corpo) => `<section><header><div><b>Pingo Doce</b><span>Loja 747 Portuzelo</span></div><div class="d">Recursos Humanos<br>${new Date().toLocaleDateString('pt-PT')}</div></header><h1>${tit}</h1><p>${intro}</p>${corpo}</section>`;
     // 1. dias de formação (quem está de férias nesse dia fica «a remarcar»)
     const fer = {}; (FE || []).forEach(f => { fer[k(f.numero)] = (fer[k(f.numero)] || []).concat(f.periodos || []); });
-    const dias = {}, rem = []; (AG || []).filter(r => r.curso === FORM_DIA && r.data_inicio >= hoje).forEach(r => { const n = nm(r.sap, r.nome); if((fer[k(r.sap)] || []).some(p => p[0] <= r.data_inicio && r.data_inicio <= p[1])) rem.push(n); else (dias[r.data_inicio] = dias[r.data_inicio] || []).push(n); });
+    const dias = {}, rem = [], folga = r => { const h = (H || []).find(x => x.mes === r.data_inicio.slice(0, 7) && k(x.numero) === k(r.sap)); return !!h && ['FO', 'F', 'A', 'LP'].includes(String((h.dias || {})[Number(r.data_inicio.slice(8))] || '').toUpperCase()); };
+    (AG || []).filter(r => r.curso === FORM_DIA && r.data_inicio >= hoje && r.data_inicio <= formDiaLim()).forEach(r => { const n = nm(r.sap, r.nome); if(folga(r) || (fer[k(r.sap)] || []).some(p => p[0] <= r.data_inicio && r.data_inicio <= p[1])) rem.push(n); else (dias[r.data_inicio] = dias[r.data_inicio] || []).push(n); });
     const L1 = Object.keys(dias).sort().map(d => [dl(d), dias[d].sort(por).join(' · ')]); if(rem.length) L1.push(['Dia a remarcar', rem.sort(por).join(' · ')]);
     // 2. formação por fazer
     const F = {}, poe = (n, x, t) => { const c = k(n) || x; F[c] = F[c] || {n: nm(n, x), t: []}; if(!F[c].t.some(y => impNorm(y) === impNorm(t))) F[c].t.push(t); }, CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
@@ -19574,7 +19575,7 @@ async function rhFolhaDados(){
   (C || []).filter(c => c.no_quadro !== false).forEach(c => pes[k(c.numero_pessoal)] = {nome: c.nome, secao: c.secao || 'Outros', pic: 0, picDias: [], form: [], bh: Math.max(0, Number(c.bh_positivo) || 0) - Math.max(0, Number(c.bh_negativo) || 0), ass: 0});
   const por = (n, nome) => pes[k(n)] || Object.values(pes).find(p => impNorm(p.nome) === impNorm(nome || ''));
   (P || []).forEach(r => { const p = por(r.numero, r.nome); if(p){ p.pic += Number(r.n) || 1; p.picDias.push(impDDMM(r.data)); } });
-  (AG || []).filter(r => r.curso !== FORM_DIA || r.data_fim >= hoje).forEach(r => { const p = por(r.sap, r.nome); if(p) p.form.push(r.curso + (r.data_fim < hoje ? ' (prazo acabou)' : ' (até ' + impDDMM(r.data_fim) + ')')); });
+  (AG || []).filter(r => r.curso !== FORM_DIA || (r.data_fim >= hoje && r.data_fim <= formDiaLim())).forEach(r => { const p = por(r.sap, r.nome); if(p) p.form.push(r.curso + (r.data_fim < hoje ? ' (prazo acabou)' : ' (até ' + impDDMM(r.data_fim) + ')')); });
   const CN = [['codigo_conduta', 'Código de Conduta'], ['data_privacy', 'Data Privacy'], ['politica_anticorrupcao', 'Política Anticorrupção'], ['seguranca_protecao', 'Segurança e Proteção']];
   (CO || []).forEach(r => { const p = por(r.numero_pessoal, r.nome); if(p) CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) p.form.push(t + ' (compliance)'); }); });
   (AL || []).forEach(r => { const p = por(r.colaborador_numero, r.colaborador_nome); if(p) p.ass++; });
@@ -20402,7 +20403,7 @@ async function formGuardarLidas(semAviso){
 async function formLimparLista(){
   if(!soDona('limpar a lista de formações')) return;
   if(!confirm('Apagar a lista de formações marcadas? Depois carregue a foto ou o Excel com a lista nova.')) return;
-  try{ await sb('loja_formacao_agendada?id=not.is.null', {method: 'DELETE'}); }catch(e){ return alert('Não consegui apagar. Tente outra vez.'); }
+  try{ await sb(`loja_formacao_agendada?curso=neq.${encodeURIComponent(FORM_DIA)}`, {method: 'DELETE'}); }catch(e){ return alert('Não consegui apagar. Tente outra vez.'); }
   alert('✓ Lista apagada. Já pode carregar a foto da formação pendente.'); renderFormacoesScreen();
 }
 async function formMarcarFeita(id, v){
@@ -20412,6 +20413,26 @@ async function formMarcarFeita(id, v){
 }
 const FORM_EH_AAF = c => /percurso\s+formativo|\baaf\b/i.test(c || '');
 const FORM_DIA = 'Dia de formação';
+// nos avisos e nas folhas do painel só entram os dias até ao fim do mês (nos últimos 7 dias do mês, também os do mês seguinte)
+function formDiaLim(){ const d = new Date(Date.now() + 7 * 864e5); return impISO(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12)); }
+async function formMudarDia(id, v){
+  if(!soDona('mudar o dia de formação') || !v) return;
+  try{ await sb('loja_formacao_agendada?id=eq.' + id, {method: 'PATCH', body: JSON.stringify({data_inicio: v, data_fim: v, atualizado_em: new Date().toISOString()})}); }catch(e){ return alert(/duplicate|23505/.test(String(e)) ? 'Essa pessoa já tem formação marcada nesse dia.' : 'Não consegui guardar.'); }
+  renderFormacoesScreen();
+}
+// plano do ano numa folha: uma linha por pessoa e uma coluna por mês
+async function formAnoFolha(btn, ano){
+  const t0 = btn.textContent; btn.disabled = true; btn.textContent = '⏳ A preparar…';
+  try{
+    const [R, H] = await Promise.all([impTodos(`loja_formacao_agendada?curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${ano}-01-01&data_inicio=lte.${ano}-12-31&select=id,sap,nome,data_inicio,feita`), impTodos('loja_horario_mes?select=id,mes,numero,nome,secao')]);
+    const k = n => String(n || '').replace(/\D/g, '').replace(/^0+/, ''), info = {}; (H || []).sort((a, b) => a.mes.localeCompare(b.mes)).forEach(h => info[k(h.numero)] = h);
+    const P = {}; (R || []).forEach(x => { const q = k(x.sap) || x.nome, i = info[q] || {}; P[q] = P[q] || {nome: i.nome || perCurto(x.nome), sec: i.secao || 'Outros', m: {}}; const d = new Date(x.data_inicio + 'T12:00:00'); (P[q].m[d.getMonth()] = P[q].m[d.getMonth()] || []).push(`${d.toLocaleDateString('pt-PT', {weekday: 'short'}).replace('.', '').slice(0, 3)} ${d.getDate()}${x.feita ? ' ✓' : ''}`); });
+    const S = {}; Object.values(P).forEach(p => (S[p.sec] = S[p.sec] || []).push(p));
+    const corpo = Object.keys(S).sort((a, b) => a.localeCompare(b, 'pt')).map(q => `<tr class="s"><td>${rpEsc(q)}</td>${IMP_MESES.map(m => `<td>${m.slice(0, 3)}</td>`).join('')}</tr>` + S[q].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<tr><td>${rpEsc(p.nome)}</td>${Array.from({length: 12}, (_, i) => `<td>${(p.m[i] || ['—']).join('<br>')}</td>`).join('')}</tr>`).join('')).join('');
+    impAbrir(`<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Dias de formação ${ano}</title><style>@page{size:A4 landscape;margin:10mm}body{font:12.5px/1.25 Arial,sans-serif;color:#1d2522;margin:0}header{background:#1B4D3E;color:#fff;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;-webkit-print-color-adjust:exact;print-color-adjust:exact}header b{font-size:19px}h1{font-size:20px;margin:10px 0 3px}p{margin:0 0 8px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #9FB3AA;padding:4px 3px;text-align:center}th:first-child,td:first-child{width:140px;text-align:left;font-weight:700;padding-left:6px}th{background:#E4EDE8;-webkit-print-color-adjust:exact;print-color-adjust:exact}.s td{background:#F1F5F3;color:#1B4D3E;font-weight:800}tr{break-inside:avoid}</style></head><body><section><header><b>Pingo Doce · Loja 747 Portuzelo</b><span>Recursos Humanos · ${new Date().toLocaleDateString('pt-PT')}</span></header><h1>Dias de formação ${ano}</h1><p>Um dia por mês para cada colaborador. Se o horário mudar, o dia pode ser alterado pela gerência.</p><table><thead><tr><th>Nome</th>${IMP_MESES.map(m => `<th>${m.slice(0, 3)}</th>`).join('')}</tr></thead><tbody>${corpo}</tbody></table></section></body></html>`);
+  }catch(e){ console.error('plano de formação', e); alert('Não consegui preparar a folha. Veja a internet e tente de novo.'); }
+  finally{ btn.disabled = false; btn.textContent = t0; }
+}
 // dias de formação marcados (um dia por pessoa), agrupados por dia
 async function blocoDiasFormacao(){
   await rhTelCarregar();
@@ -20423,13 +20444,18 @@ async function blocoDiasFormacao(){
   const diaTxt = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'});
   const dona = currentUser && souDona();
   const n = R.filter(r => !r.feita).length;
+  const cartao = d => { const L = D[d];
+    return `<div class="card" style="padding:10px 12px;margin-bottom:8px;"><div style="font-weight:800;font-size:14px;color:var(--navy);">📅 ${diaTxt(d).replace(/^./, c => c.toUpperCase())} <small style="font-weight:500;color:var(--ink-soft);">· ${L.length} ${L.length === 1 ? 'pessoa' : 'pessoas'}</small></div>
+      ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);flex-wrap:wrap;">
+        ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} title="Feita" aria-label="Formação feita" onchange="formMarcarFeita(${r.id}, this.checked)" style="width:20px;height:20px;flex:none;">` : ''}
+        <div style="min-width:0;flex:1;"><b style="font-size:13.5px;${r.feita ? 'text-decoration:line-through;color:var(--ink-soft);' : ''}">${rpEsc(curto(r.nome))}</b>${r.feita ? '<div style="font-size:11px;color:#1B4D3E;font-weight:700;">✓ feita</div>' : ''}${secDe[r.sap] ? `<div style="font-size:11px;color:var(--ink-soft);">${rpEsc(secDe[r.sap])}</div>` : ''}</div>
+        ${dona ? `<input type="date" value="${d}" min="${hoje}" title="Mudar o dia" aria-label="Mudar o dia de ${rpEsc(curto(r.nome))}" onchange="formMudarDia(${r.id}, this.value)" style="font:inherit;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:8px;width:128px;">` : ''}
+        ${rhZap(r.sap, r.nome, `Olá ${String(r.nome).split(' ')[0]}, o seu dia de formação está marcado para ${diaTxt(d)}. Obrigada!`)}</div>`).join('')}</div>`; };
+  const M = {}; Object.keys(D).forEach(d => (M[d.slice(0, 7)] = M[d.slice(0, 7)] || []).push(d));
+  const anoP = (R[R.length - 1] || {data_inicio: hoje}).data_inicio.slice(0, 4);
   const h = !R.length ? '<div class="card" style="font-size:13px;">Ainda não há dias de formação marcados.</div>'
-    : Object.keys(D).map(d => { const L = D[d], passou = d < hoje;
-      return `<div class="card" style="padding:10px 12px;margin-bottom:8px;${passou ? 'opacity:.6;' : ''}"><div style="font-weight:800;font-size:14px;color:var(--navy);">📅 ${diaTxt(d).replace(/^./, c => c.toUpperCase())} <small style="font-weight:500;color:var(--ink-soft);">· ${L.length} ${L.length === 1 ? 'pessoa' : 'pessoas'}</small></div>
-        ${L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);">
-          ${dona ? `<input type="checkbox" ${r.feita ? 'checked' : ''} title="Feita" onchange="formMarcarFeita(${r.id}, this.checked)" style="width:20px;height:20px;flex:none;">` : ''}
-          <div style="min-width:0;"><b style="font-size:13.5px;${r.feita ? 'text-decoration:line-through;color:var(--ink-soft);' : ''}">${rpEsc(curto(r.nome))}</b>${secDe[r.sap] ? `<div style="font-size:11px;color:var(--ink-soft);">${rpEsc(secDe[r.sap])}</div>` : ''}</div>
-          <span style="margin-left:auto;">${rhZap(r.sap, r.nome, `Olá ${String(r.nome).split(' ')[0]}, o seu dia de formação está marcado para ${diaTxt(d)}. Obrigada!`)}</span></div>`).join('')}</div>`; }).join('');
+    : `<button type="button" class="btn-primary" style="margin:0 0 8px;padding:10px;" onclick="formAnoFolha(this, ${anoP})">🖨️ Plano de ${anoP} numa folha</button>` + Object.keys(M).sort().map((m, i) => { const np = M[m].reduce((t, d) => t + D[d].length, 0);
+      return `<details ${i ? '' : 'open'} style="margin-bottom:8px;"><summary style="cursor:pointer;font-weight:800;font-size:14.5px;padding:11px 12px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;">${IMP_MESES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)} <small style="font-weight:500;color:var(--ink-soft);">· ${np} ${np === 1 ? 'pessoa' : 'pessoas'}</small></summary>${M[m].map(cartao).join('')}</details>`; }).join('');
   return {n, total: R.length, html: h};
 }
 async function blocoFormacoesMarcadas(tipo){
@@ -20476,7 +20502,7 @@ async function blocoFormacaoPorPessoa(){
   (co || []).forEach(r => CN.forEach(([c, t]) => { if(/a formar|renovar|pendente/i.test(r[c] || '')) add(r.numero_pessoal, r.nome, {t}, 'Compliance'); }));
   (pe || []).filter(r => !r.concluida && !r.concluido && !/conclu/i.test(r.estado || '') && !/^convocat|retirad|conclu/i.test(r.observacoes || '')).forEach(r => { const kk = k(r.numero_pessoal, r.nome), t = formCursoLimpo(r.curso); if(!(P[kk] && P[kk].itens.some(i => impNorm(formCursoLimpo(i.t)) === impNorm(t)))) add(r.numero_pessoal, r.nome, {t, ate: r.data_prevista}, FORM_EH_AAF(r.curso) ? 'AAF' : 'Educação'); }); // todos os cursos, não só os AAF
   // primeiro quem tem formação por fazer; depois quem só tem o dia marcado, do mais próximo para o mais distante
-  const L = Object.values(P); L.forEach(p => p.dias = [...new Set(p.dias)].sort());
+  const L = Object.values(P); L.forEach(p => p.dias = [...new Set(p.dias)].sort().slice(0, 1)); // só o próximo dia; o ano inteiro está em «Dias de formação»
   L.sort((a, b) => b.itens.length - a.itens.length || String(a.dias[0] || '9').localeCompare(String(b.dias[0] || '9')) || String(a.nome).localeCompare(String(b.nome)));
   window.__formPess = {total: L.length, pend: L.filter(p => p.itens.length).length};
   if(!L.length) return `<div class="card" style="font-size:13px;color:#1B4D3E;">✓ Ninguém tem formação por fazer nem dia marcado.</div>`;
