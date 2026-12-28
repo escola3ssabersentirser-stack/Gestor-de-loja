@@ -16215,7 +16215,7 @@ async function horImportarPlano(wb){
 function horInfo(code, C){
   const c = String(code || '').toUpperCase(), x = C[c];
   if(!c) return {t: '—', folga: true};
-  if(!x) return {t: c === 'FO' ? 'Folga' : /^FE|^FER/.test(c) ? 'Férias' : c === 'F' ? 'Feriado/Falta' : c === 'A' ? 'Ausente' : c, folga: true, cod: c};
+  if(!x) return {t: c === 'FO' ? 'Folga' : /^FE|^FER/.test(c) ? 'Férias' : c === 'F' ? 'Férias' : c === 'A' ? 'Ausente' : c, folga: true, cod: c};
   return {t: `${x.entrada}–${x.saida}`, ent: x.entrada, sai: x.saida, pausa: x.pausa_ini ? `${x.pausa_ini}–${x.pausa_fim}` : '', ab: x.entrada <= '07:00', fe: x.saida >= '20:00', cod: c};
 }
 
@@ -19383,12 +19383,13 @@ async function cartBlocoAno(){
   L.filter(x => String(x.mes).startsWith(ano)).forEach(x => { nomes[x.numero] = x.nome; const D = dia[x.numero] = dia[x.numero] || {};
     Object.entries(x.dias || {}).forEach(([d, c]) => { const iso = `${x.mes}-${String(d).padStart(2, '0')}`; D[iso] = [String(c).toUpperCase(), (x.secao_dias || {})[d] || x.secao || 'Sem secção']; }); });
   const K = ['dias','horas','abertura','meio','fecho','noite','folga','ferias','ausencia','lp','sab_trab','sab_folga','dom_trab','dom_folga','fds_nao','fds_folga'];
-  const R = {}, isoMais = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return impISO(d); };
+  const FER = ferFeriados(Number(ano)), R = {}, isoMais = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return impISO(d); };
   Object.entries(dia).forEach(([num, D]) => Object.entries(D).forEach(([iso, [c, sec]]) => {
     const k = sec + '|' + num, o = R[k] = R[k] || Object.assign({sec, num, nome: nomes[num], meses: new Set()}, Object.fromEntries(K.map(x => [x, 0])));
     o.meses.add(Number(iso.slice(5, 7))); let ct = tipo(c);
-    if(ct === 'trab'){ const t = turno(c, sec); if(t){ o[t.t]++; o.dias++; o.horas += t.horas; } else ct = 'outro'; } else o[ct]++;
+    if(ct === 'trab'){ const t = turno(c, sec); if(t){ o[t.t]++; o.dias++; o.horas += t.horas; } else ct = 'outro'; }
     const wd = new Date(iso + 'T12:00:00').getDay();
+    if(ct !== 'trab' && ct !== 'outro' && !(ct === 'ferias' && (wd === 0 || wd === 6 || FER[iso]))) o[ct]++;   // férias: só dias úteis
     if(wd === 6){ if(ct === 'trab') o.sab_trab++; if(ct === 'folga') o.sab_folga++;
       const dom = D[isoMais(iso, 1)]; if(dom){ const cd = tipo(dom[0]); if(ct !== 'trab' && ct !== 'outro' && cd !== 'trab') o.fds_nao++; if(ct === 'folga' && cd === 'folga') o.fds_folga++; } }
     if(wd === 0){ if(ct === 'trab') o.dom_trab++; if(ct === 'folga') o.dom_folga++; } }));
@@ -24508,7 +24509,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
   }
   for(let m = 0; m < meses; m++){
     const ym = rplSomaMes(inicioYM, m); res[ym] = {};
-    RPL_EQUIPA.filter(p => !rplSaiu(p.nome, ym)).forEach(p => { res[ym][p.nome] = dias.map((iso, i) => iso.startsWith(ym) ? cod[p.nome][i] : null).filter(x => x !== null); });
+    RPL_EQUIPA.filter(p => !rplSaiu(p.nome, ym)).forEach(p => { res[ym][p.nome] = dias.map((iso, i) => iso.startsWith(ym) ? cod[p.nome][i] : null).filter(x => x !== null); if(typeof hsFdsFer === 'function') res[ym][p.nome] = hsFdsFer(p.num, ym, res[ym][p.nome]); });
   }
   return res;
 }
@@ -25277,7 +25278,7 @@ function rplHor(){
     + RPL_EQUIPA.filter(e => e.eq === 'dia').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
     + lin('Pessoas de dia', x => x.pd) + lin('Abre / fecha', x => x.ab + '/' + x.fe) + lin('Horas necessárias', x => rplN(x.nl, 0)) + lin('Diferença (h)', x => rplDif(x.hl - x.nl))
-    + '</table><div class="rpl-nota">Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
+    + '</table><div class="rpl-nota">Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás). Os fins de semana das férias ficam F, mas não contam como dias gozados.</div></div>';
   h += hsMesRecolhido(ym, t, al.length);
   h += '<div class="section-title">🕐 Plano de tarefas</div>' + rplPlano();
   h += `<div class="section-title">⚠️ Alertas (${al.length})</div><div class="card">${al.length ? '<ul class="rpl-al">' + al.map(a => `<li>${rplE(a)}</li>`).join('') + '</ul>' : '✅ Sem alertas.'}</div>`;
@@ -26266,9 +26267,16 @@ function hsHMMes(sec){ const ks = Object.keys(hsHMSec(sec)).sort(), m = hsMes ||
 // férias marcadas em Recursos Humanos › Férias (loja_ferias): {número: [[de, até]…]} por ano. Quem tem férias marcadas nesse ano segue só este mapa
 let hsFer = {};
 async function hsFerCarregar(){ try{ const L = await sb('loja_ferias?select=ano,numero,periodos'), o = {}; (L || []).forEach(x => { if((x.periodos || []).length) (o[x.ano] = o[x.ano] || {})[x.numero] = x.periodos; }); hsFer = o; }catch(e){ console.warn('férias', e); } }
-// F nos dias de semana do período e FO nos fins de semana lá dentro; null = sem férias marcadas nesse ano
+// F nos dias de semana do período e FO nos fins de semana das férias (os de dentro e o que vem logo a seguir, quando a semana foi toda de férias); null = sem férias marcadas nesse ano.
+// O FO daqui serve só para os geradores contarem as folgas da semana: no horário esses fins de semana ficam F (hsFdsFer) e não contam como dias gozados
 function hsFerMes(num, ym){ const P = (hsFer[+ym.slice(0, 4)] || {})[num]; if(!P) return null;
-  return Array.from({length: rplDiasMes(ym)}, (_, i) => { const d = ym + '-' + String(i + 1).padStart(2, '0'); return P.some(([a, b]) => d >= a && d <= b) ? (rplDiaSem(d) < 5 ? 'F' : 'FO') : null; }); }
+  return Array.from({length: rplDiasMes(ym)}, (_, i) => { const d = ym + '-' + String(i + 1).padStart(2, '0'); return P.some(([a, b]) => d >= a && d <= (rplDiaSem(b) === 4 && a <= hsSomaDias(b, -4) ? hsSomaDias(b, 2) : b)) ? (rplDiaSem(d) < 5 ? 'F' : 'FO') : null; }); }
+// horário com os fins de semana das férias em F
+function hsFdsFer(num, ym, a){ const f = num ? hsFerMes(num, ym) : null; return f ? a.map((c, i) => c === 'FO' && f[i] === 'FO' ? 'F' : c) : a; }
+// para contas de folgas: fim de semana em F vale como folga
+function hsFdsFO(ym, a){ return (a || []).map((c, i) => c === 'F' && rplDiaSem(ym + '-' + String(i + 1).padStart(2, '0')) > 4 ? 'FO' : c); }
+// dias de férias gozados: só dias úteis, sem fins de semana nem feriados
+function hsDiasFer(ym, a){ const F = ferFeriados(+ym.slice(0, 4)); return a.filter((c, i) => { const d = ym + '-' + String(i + 1).padStart(2, '0'); return c === 'F' && rplDiaSem(d) < 5 && !F[d]; }).length; }
 async function hsHMCarregar(){
   await hsFerCarregar();
   let L = []; try{ L = await impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e){ try{ L = await sb('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e2){ L = []; } }
@@ -26383,7 +26391,7 @@ function hsDesenhar(){
     if(k === 'N' && !(HS_SEC_DEF[hsSec] || {}).noite) return;
     t += `<tr class="rpl-chk"><th class="rpl-fix" style="color:var(--ink);">${l}</th>${dias.map((x, i) => { const q = nomes.filter(nm => turno((hor[nm] || [])[i]) === k).length, NW = (() => { const NS = ((hsDados().cfg[hsSec] || {}).necSem || {})[hsMes] || {}, sw = Math.floor((i + rplDiaSem(hsMes + '-01')) / 7); return NS[sw] ? hsNec4(NS[sw]) : cfg.nec; })(), nd = k === 'N' ? hsNecNoite(HS_SEC_DEF[hsSec].noite, x.w, NW, cfg.nec) : hsMenu(hsSec) ? hsMenuNec(hsMenuVer(hsMenu(hsSec)[x.w], nomes.map(nm => (hor[nm] || [])[i]).filter(c => RPL_COD[c]), x.w, HS_SEC_DEF[hsSec].menuIgual).op)[k] : NW[x.w][ti] + (k === 'M' ? NW[x.w][3] : 0); const fe = nomes.some(nm => (hor[nm] || [])[i] === 'FE'); if(!fe && q < nd && k !== 'M' && !hsMenu(hsSec)) al.push(`${rplDataTxt(x.iso)}: ${l.toLowerCase()} ${q} de ${nd}`); return `<td>${fe ? '—' : `<span class="${q < nd ? 'rpl-neg' : ''}">${q}/${nd}</span>`}</td>`; }).join('')}<td></td><td></td></tr>`;
   });
-  t += '</table><div class="rpl-nota">Linhas de verificação: pessoas no turno / necessárias. Toque num código para o alterar. Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás).</div></div>';
+  t += '</table><div class="rpl-nota">Linhas de verificação: pessoas no turno / necessárias. Toque num código para o alterar. Cores: abertura (verde), meio (amarelo), fecho (laranja), folga (cinzento), férias (lilás). Os fins de semana das férias ficam F, mas não contam como dias gozados.</div></div>';
   nomes.forEach(nm => { const a = hor[nm] || []; let r = 0; a.forEach((c, i) => { r = RPL_COD[c] ? r + 1 : 0; if(r === 6) al.push(`${nm}: mais de 5 dias seguidos (até ${i+1})`); if(i && RPL_COD[a[i-1]] && RPL_COD[c] && RPL_COD[c][0] + 24 - (RPL_COD[a[i-1]][1] - hsSaiAntes(hsMenos(hsSec, nm), a[i-1])) < HS_DESC - 0.01) al.push(`${nm}: menos de ${HS_DESC} h de descanso entre ${i} e ${i+1}`); }); });
   if(hsMenu(hsSec)){ const L = []; dias.forEach((x, i) => { const cs = nomes.map(nm => (hor[nm] || [])[i]); if(cs.includes('FE')) return; const m = hsMenuVer(hsMenu(hsSec)[x.w], cs.filter(c => RPL_COD[c]), x.w, HS_SEC_DEF[hsSec].menuIgual), dela = hsMenu(hsSec).flat(2); m.sobra = m.sobra.filter(c => !dela.includes(c));
       if(m.falta.length || m.sobra.length) L.push(`${rplDataTxt(x.iso)}: ` + [m.falta.length ? 'falta ' + m.falta.join(', ') : '', m.sobra.length ? 'a mais ' + m.sobra.join(', ') : ''].filter(Boolean).join(' · ')); });
@@ -26404,7 +26412,7 @@ function hsDesenhar(){
         const q = nomes.filter(nm => turno((hor[nm] || [])[i]) === t), pt = q.filter(nm => hsMeia(pH[nm])).length, inteiro = q.length - pt;
         if(pt < v) al.push(`${rplDataTxt(x.iso)}: ${l} com ${pt} part-time (pediu ${v})`);
         if(inteiro < nd[ti] - v) al.push(`${rplDataTxt(x.iso)}: ${l} com ${inteiro} a tempo inteiro (pediu ${nd[ti] - v})`); }); });
-    nomes.forEach(nm => { const a = hor[nm] || []; if((pH[nm] || 40) < 30 || ps.some(p => p.nome === nm && p.esquema)) return; const padroes = [];
+    nomes.forEach(nm => { const a = hsFdsFO(hsMes, hor[nm]); if((pH[nm] || 40) < 30 || ps.some(p => p.nome === nm && p.esquema)) return; const padroes = [];
       let fdsLivre = 0; dias.forEach((x, i) => { if(x.w === 5 && i + 1 < n && a[i] === 'FO' && a[i+1] === 'FO') fdsLivre++; });
       for(let i0 = dias.findIndex(x => x.w === 0); i0 >= 0 && i0 + 6 < n; i0 += 7){ const fo = []; for(let k = 0; k < 7; k++) if(a[i0+k] === 'FO') fo.push(k);
         if(fo.length >= 2 && !fo.some((k, z) => z && fo[z-1] === k - 1) && !(fo.includes(0) && fo.includes(6))) al.push(`${nm}: folgas separadas na semana de ${i0+1} (deviam ser 2 seguidas)`);
@@ -26580,7 +26588,7 @@ function hsNecTurnos(sec, ym){ const M = hsMenu(sec); if(M) return i => { const 
 // gera um mês de uma secção (mantém férias/ausências; quem esteve ausente o mês inteiro continua ausente)
 function hsGerarMes(sec, ym, reparar){
   hsDefMes(ym);
-  const ps = hsPessoas(sec), cfg = hsCfg(sec, ym), atual = hsHor(sec, ym), ant = hsHor(sec, rplSomaMes(ym, -1)) || {};
+  const ps = hsPessoas(sec), cfg = hsCfg(sec, ym), atual = hsHor(sec, ym), mAnt = rplSomaMes(ym, -1), ant = Object.fromEntries(Object.entries(hsHor(sec, mAnt) || {}).map(([nm, a]) => [nm, hsFdsFO(mAnt, a)]));
   if(!ps.length) return null;
   const n = rplDiasMes(ym), fixos = {};
   if(atual) Object.entries(atual).forEach(([nm, a]) => { fixos[nm] = a.map(c => ['F','A','LP'].includes(c) ? c : null); });
@@ -26598,7 +26606,7 @@ function hsGerarMes(sec, ym, reparar){
   // reparar: parte do horário que já existe e muda o mínimo; senão parte do que foi gerado agora
   const menu = hsMenu(sec);
   const c = hsCobrir({ym, menu, pessoas: menu ? ps.map(p => Object.assign({}, p, {abre: null})) : ps, hor: reparar && atual ? atual : r.hor, fixos, ant, cod: cfg.cod, nec: hsNecTurnos(sec, ym), def: HS_SEC_DEF[sec] || {}, fechados: RPL_FECHADO, semRepetir: (HS_SEC_DEF[sec] || {}).semRepetir !== false, mudar: reparar && atual ? (typeof reparar === 'number' ? reparar : 40) : 0, passos: window._hsPassos, voltas: window._hsVoltas, semente: window._hsSemente});
-  r.hor = c.hor; r.alertas = c.alertas;
+  r.hor = c.hor; r.alertas = c.alertas; ps.forEach(p => { if(r.hor[p.nome]) r.hor[p.nome] = hsFdsFer(p.num, ym, r.hor[p.nome]); });
   const D = hsDados(); D.hor[sec] = D.hor[sec] || {}; D.hor[sec][ym] = r.hor;
   return r;
 }
@@ -26676,7 +26684,7 @@ async function hsEditar(nm, i){
     D.hor[hsSec][hsMes][nm][i] = c; await hsGravar(); hsDesenhar(); if(hsErroG) alert('A alteração não ficou guardada na base de dados. Verifique a internet e toque em «Guardar».'); });
 }
 // férias do mapa por cima do horário guardado (mesmo que tenham sido marcadas depois de o gerar)
-function hsComFerias(num, ym, a){ const f = num ? hsFerMes(num, ym) : null; return f ? a.map((c, i) => c === 'FE' || c === 'F' ? c : f[i] || c) : a; }
+function hsComFerias(num, ym, a){ const f = num ? hsFerMes(num, ym) : null; return f ? a.map((c, i) => c === 'FE' || c === 'F' ? c : f[i] ? 'F' : c) : a; }
 // ---------- Excel de todas as secções: uma folha por mês ----------
 const HS_XL = [['Direcção Loja', '0324 Direcção Loja'], ['Frutas/Vegetais', '0324 Frutas e Vegetais'], ['Livre Serviço', '0324 Livre Serviço'], ['Peixaria', '0324 Peixaria'], ['Talho', '0324 Talho'], ['Frente de Loja', '0324 Frente de Loja'],
   ['Charcut. Lactic. e Take-Away', '0324 Charcut. Lactic. e Take-Away'], ['Padaria', '0324 Padaria'], ['Pronto a Comer', '0324 Pronto a Comer']];
@@ -26698,11 +26706,11 @@ function hsXlLivro(X, meses, cores){
     hsXlMes(ym).forEach(S => { for(let c = 0; c < n + 5; c++) por(r, c, cel(c ? '' : S.tit, est({font: {bold: true, sz: 11}, fill: {fgColor: {rgb: 'FF6600'}}}))); r++;
       S.P.forEach(p => { por(r, 0, cel(p.num, est({alignment: {horizontal: 'center'}, font: {sz: 10}}))); por(r, 1, cel(p.nome, est({font: {sz: 10}})));
         let fds = 0; p.cod.forEach((c, i) => { usados.add(c); const k = cor(c); por(r, 2 + i, cel(c, est(Object.assign({alignment: {horizontal: 'center'}, font: {sz: 9}}, k ? {fill: {fgColor: {rgb: k}}} : {})))); if(W(i) === 5 && i + 1 < n && !RPL_COD[c] && !RPL_COD[p.cod[i + 1]]) fds++; });
-        [p.cod.filter(c => c === 'FO').length, p.cod.filter(c => c === 'F').length, fds].forEach((v, j) => por(r, n + 2 + j, cel(v, est({alignment: {horizontal: 'center'}, font: {sz: 10}})))); r++; }); });
+        [p.cod.filter(c => c === 'FO').length, hsDiasFer(ym, p.cod), fds].forEach((v, j) => por(r, n + 2 + j, cel(v, est({alignment: {horizontal: 'center'}, font: {sz: 10}})))); r++; }); });
     ws['!ref'] = X.utils.encode_range({s: {r: 0, c: 0}, e: {r: r - 1, c: n + 4}}); ws['!cols'] = [{wch: 13}, {wch: 20}].concat(new Array(n).fill({wch: 5.5}), [{wch: 7}, {wch: 7}, {wch: 12}]); ws['!rows'] = [, , , , {hpt: 40}];
     X.utils.book_append_sheet(wb, ws, rplNomeMes(ym).slice(0, 31)); });
   const hm = h => { const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, '0') + ':' + String(Math.round((x % 1) * 60)).padStart(2, '0'); };
-  const T = [['Código', 'Entrada', 'Início da pausa', 'Fim da pausa', 'Saída', 'Horas']].concat([...usados].filter(c => RPL_COD[c]).sort((a, b) => RPL_COD[a][0] - RPL_COD[b][0] || (a < b ? -1 : 1)).map(c => { const k = RPL_COD[c], p = k[2] !== k[3]; return [c, hm(k[0]), p ? hm(k[2]) : '', p ? hm(k[3]) : '', hm(k[1]), hsHorasCod(c)]; }), [[], ['FO', 'Folga'], ['F', 'Férias'], ['A', 'Ausência'], ['FE', 'Loja fechada'], [], ['A Cláudia Gomes faz 6 horas: sai 2 horas antes do fim do turno (o Q6 já é de 6 horas).']]);
+  const T = [['Código', 'Entrada', 'Início da pausa', 'Fim da pausa', 'Saída', 'Horas']].concat([...usados].filter(c => RPL_COD[c]).sort((a, b) => RPL_COD[a][0] - RPL_COD[b][0] || (a < b ? -1 : 1)).map(c => { const k = RPL_COD[c], p = k[2] !== k[3]; return [c, hm(k[0]), p ? hm(k[2]) : '', p ? hm(k[3]) : '', hm(k[1]), hsHorasCod(c)]; }), [[], ['FO', 'Folga'], ['F', 'Férias (ao fim de semana não conta como dia gozado)'], ['A', 'Ausência'], ['FE', 'Loja fechada'], [], ['A Cláudia Gomes faz 6 horas: sai 2 horas antes do fim do turno (o Q6 já é de 6 horas).']]);
   const wc = X.utils.aoa_to_sheet(T); wc['!cols'] = [{wch: 12}, {wch: 12}, {wch: 15}, {wch: 13}, {wch: 10}, {wch: 8}]; X.utils.book_append_sheet(wb, wc, 'Códigos'); return wb; }
 async function hsExportarTudo(b){
   const txt = b && b.textContent; if(b){ b.disabled = true; b.textContent = 'A preparar…'; }
