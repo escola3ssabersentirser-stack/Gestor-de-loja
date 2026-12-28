@@ -2820,7 +2820,7 @@ function renderPainelResumo(){
   if(!box) return;
   if(!resumoPainel) resumoPainel = RESUMO_PADRAO;
   resumoPainel = rpSincronizarMesAtual(resumoPainel);
-  const r = resumoPainel;
+  let r = resumoPainel;
   const anoA = r.ano || '', anoP = r.ano_ant || '';
   const legenda = `<div class="rp-legenda"><span><i class="rp-dot rp-s-ant"></i>${anoP}</span><span><i class="rp-dot rp-s-atual"></i>${anoA}</span>`;
 
@@ -2869,6 +2869,9 @@ function renderPainelResumo(){
   </div>`;
 
   // ---- Período de comparação
+  // o período usa as mesmas contas do resto da app: meses fechados mais o mês em curso, até ao último Bom Dia
+  { const A = rpAnoAcumulado(r); if(A && A.va && (r.periodo || []).length){ const dm = A.ate.slice(8, 10) + '/' + A.ate.slice(5, 7), qp = A.q / A.v, qa = A.qa ? A.qa / A.va : null;
+      r = {...r, periodo_titulo: String(r.periodo_titulo || '').replace(/ a \d{2}\/\d{2} /, ' a ' + dm + ' '), periodo: r.periodo.map(l => l.rub === 'Vendas' ? {...l, atual: A.v, ant: A.va, dif: A.v - A.va, vari: A.v / A.va - 1, ate: dm} : l.rub === 'Quebra (€)' && A.qa ? {...l, atual: A.q, ant: A.qa, dif: A.q - A.qa, vari: A.q / A.qa - 1} : l.rub === 'Quebra em % das vendas' && qa ? {...l, atual: qp, ant: qa, dif: (qp - qa) * 100} : l)}; } }
   const periodoVQ = (r.periodo||[]).filter(l => /^(Vendas|Quebra em|Absentismo)/i.test(l.rub));
   if(periodoVQ.length){
     // LFL oficial (dias comparáveis): Bom Dia; se faltar, mapa «Vendas LFL». O valor de 2025 comparável só se calcula quando a data do Bom Dia é a mesma das vendas
@@ -24991,7 +24994,7 @@ function rplGerar(inicioYM, meses, reais, fixos){
   // aplicar férias e cortar pelos meses pedidos
   for(let i = 0; i < N; i++){
     const iso = dias[i];
-    RPL_EQUIPA.filter(p => cod[p.nome]).forEach(p => { const f = fixo(p.nome, i); if(f && f !== 'FO' && RPL_LIVRES.includes(f)) cod[p.nome][i] = f; if(need[i].fechado) cod[p.nome][i] = 'FE'; });
+    RPL_EQUIPA.filter(p => cod[p.nome]).forEach(p => { const f = fixo(p.nome, i); if(f && f !== 'FO' && RPL_LIVRES.includes(f)) cod[p.nome][i] = f; if(need[i].fechado) cod[p.nome][i] = 'FE'; else if(p.eq === 'noite' && need[i].noite === 0 && RPL_COD[cod[p.nome][i]] && RPL_COD[cod[p.nome][i]][1] > 24) cod[p.nome][i] = 'FO'; });   // véspera de loja fechada ou domingo sem noite
   }
   // primeiro dia: se quem abre às 4h/6h saiu tarde na véspera (mês já guardado), entra às 7h
   { const i1 = dias.indexOf(inicioYM + '-01'), v = new Date(rplData(inicioYM + '-01')); v.setDate(v.getDate() - 1); const x = rplISO(v), g = (rplDados && rplDados.horarios[x.slice(0, 7)]) || {};
