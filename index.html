@@ -17810,6 +17810,38 @@ function fardImprimir(){
   w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
 }
 
+// ---------- KIT DE HIGIENIZAÇÃO: pedidos de luvas, máscara e óculos feitos no link (kit-higienizacao.html) ----------
+let kitDados = [];
+const KIT_ART = {luvas: ['🧤', 'Luvas', t => ({7: 1000789, 8: 1000790, 9: 1000791, 10: 960204})[t]], mascara: ['😷', 'Máscara', () => 960177], oculos: ['🥽', 'Óculos', () => 712697]};
+const kitNome = r => { const a = KIT_ART[r.artigo] || ['', r.artigo]; return `${a[0]} ${a[1]}${r.tamanho ? ' · tam. ' + r.tamanho : ''}`; };
+function kitLink(){ return new URL('kit-higienizacao.html', location.href.split(/[?#]/)[0]).href; }
+function kitEnviarLink(){ lemWhats('', `Olá a todos 😊 Para fazer as higienizações em segurança, cada um deve ter o seu kit: luvas, máscara e óculos.\n\nVeja aqui o kit e peça o que lhe falta:\n${kitLink()}\n\nObrigada!`); }
+async function kitDesenhar(){
+  const el = document.getElementById('kit-rh'); if(!el) return;
+  try{ kitDados = await sb('loja_pedidos_kit?select=*&order=criado_em.desc&limit=1000') || []; }catch(e){ console.error('kit', e); el.innerHTML = '<div class="card">Não consegui carregar os pedidos. Tente de novo.</div>'; return; }
+  const pend = kitDados.filter(r => r.estado === 'Pendente'), feitos = kitDados.filter(r => r.estado !== 'Pendente'), edita = isChefe() && !['demo', 'convidado'].includes(currentUser.role), data = d => d ? new Date(d).toLocaleDateString('pt-PT') : '';
+  const T = {}; pend.forEach(r => { const k = r.artigo + '|' + (r.tamanho || ''); (T[k] = T[k] || {r, q: 0}).q += Number(r.quantidade) || 1; }); const tot = Object.values(T).sort((a, b) => (a.r.artigo + (a.r.tamanho || '').padStart(2, '0')).localeCompare(b.r.artigo + (b.r.tamanho || '').padStart(2, '0')));
+  const b = (f, t, cor) => `<button type="button" class="econ-btn" style="margin:0;${cor ? `background:${cor};border-color:${cor};color:#fff;font-weight:800;` : ''}" onclick="${f}">${t}</button>`;
+  el.innerHTML = `<div class="card"><b style="font-size:14px;">Link para os colaboradores</b><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px;">Cada um vê o kit (luvas, máscara e óculos) e pede o que lhe falta. Não precisa de entrar na app.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${souDona() ? b('kitEnviarLink()', '📲 Enviar no WhatsApp', '#1F7A4D') : ''}${b(`fardCopiar(kitLink(), 'Link copiado.')`, '🔗 Copiar link')}${b(`window.open(kitLink(), '_blank')`, '👁 Ver o kit')}</div></div>
+    <div class="section-title">📦 O que falta entregar</div>
+    ${tot.length ? `<div class="card" style="padding:10px 12px;">${tot.map(t => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;"><span style="flex:1;">${rpEsc(kitNome(t.r))}<br><small style="color:var(--ink-soft);">código ${KIT_ART[t.r.artigo][2](t.r.tamanho)}</small></span><b style="font-size:16px;">${t.q}</b></div>`).join('')}<div style="font-size:11.5px;color:var(--ink-soft);margin:8px 0;">São unidades pedidas (luvas em pares). Ao encomendar, conte com as embalagens: as máscaras vêm em caixa de 30 e as luvas em pacotes.</div><div style="display:grid;">${b('kitImprimir()', '🖨️ Imprimir folha de entrega')}</div></div>
+      <div class="section-title">👤 Pedidos por pessoa</div>${fardGrupos(pend).map(g => { const obs = [...new Set(g.L.map(r => r.obs).filter(Boolean))]; return `<div class="card" style="padding:10px 12px;margin-bottom:8px;"><b style="font-size:13.5px;">${rpEsc(g.nome)}</b> <span style="font-size:11.5px;color:var(--ink-soft);">· nº ${rpEsc(g.num)} · ${data(g.L[0].criado_em)}</span>
+        ${g.L.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);margin-top:6px;font-size:13px;"><span style="flex:1;min-width:0;">${rpEsc(kitNome(r))}</span><b>${Number(r.quantidade) || 1}×</b>${edita ? `<button type="button" class="econ-btn filled" style="margin:0;padding:6px 9px;" onclick="kitEstado(${Number(r.id)}, 'Entregue')">✓ Entregue</button><button type="button" class="econ-btn" style="margin:0;padding:6px 9px;color:#B4231A;" aria-label="Tirar do pedido" onclick="kitEstado(${Number(r.id)}, 'Recusado', 'Tirar este artigo do pedido?')">✕</button>` : ''}</div>`).join('')}
+        ${obs.length ? `<div style="font-size:12px;background:#FFF8E6;border-radius:8px;padding:6px 8px;margin-top:4px;">📝 ${obs.map(rpEsc).join('<br>')}</div>` : ''}</div>`; }).join('')}` : '<div class="card" style="font-size:12.5px;color:var(--ink-soft);">Sem pedidos por entregar.</div>'}
+    ${feitos.length ? `<details class="card" style="padding:4px 12px;"><summary style="padding:8px 0;cursor:pointer;font-size:13px;"><b>Histórico · ${feitos.length}</b></summary>${feitos.slice(0, 80).map(r => `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft);">${rpEsc(r.colaborador_nome)} — ${rpEsc(kitNome(r))} (${Number(r.quantidade) || 1}×) · ${r.estado === 'Entregue' ? 'Entregue' : 'Retirado'} a ${data(r.tratado_em || r.criado_em)}</div>`).join('')}</details>` : ''}`;
+}
+async function kitEstado(id, estado, pergunta){
+  if(pergunta && !confirm(pergunta)) return;
+  try{ await sb(`loja_pedidos_kit?id=eq.${id}`, {method: 'PATCH', body: JSON.stringify({estado, tratado_em: new Date().toISOString()})}); showToast(); kitDesenhar(); }catch(e){ console.error(e); alert('Não consegui guardar. Tente de novo.'); }
+}
+function kitImprimir(){
+  const G = fardGrupos(kitDados.filter(r => r.estado === 'Pendente')); if(!G.length) return;
+  const w = window.open('', '_blank'); if(!w){ alert('O telemóvel bloqueou a janela. Autorize as janelas para esta página.'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Entrega de kits de higienização 747</title><style>@page{size:A4;margin:12mm}body{font:13px Arial,sans-serif;color:#000}h1{font-size:19px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #888;padding:9px 7px;text-align:left}th{background:#E3EFE8}tr{break-inside:avoid}</style></head><body><h1>Entrega de kits de higienização</h1>Loja ${FARD_LOJA} · ${FARD_LOJA_NOME} · ${new Date().toLocaleDateString('pt-PT')}<table><thead><tr><th>Colaborador</th><th>Recebe</th><th style="width:20mm">Data</th><th style="width:52mm">Assinatura</th></tr></thead><tbody>${G.map(g => `<tr><td><b>${rpEsc(g.nome)}</b><br>nº ${rpEsc(g.num)}</td><td>${g.L.map(r => `${Number(r.quantidade) || 1}× ${rpEsc(KIT_ART[r.artigo][1])}${r.tamanho ? ' tam. ' + rpEsc(r.tamanho) : ''}`).join('<br>')}</td><td></td><td></td></tr>`).join('')}</tbody></table></body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
+}
+
 // uma folha A4 por colaborador, para entregar com o fardamento e assinar; k = só um colaborador
 function fardChave(r){ return String(horNum(r.colaborador_numero) || r.colaborador_nome); }
 function fardFolhas(estado, k){
@@ -19230,6 +19262,7 @@ function rhAbrir(id, manter){
   if(id === 'cart' && typeof cartDesenhar === 'function') cartDesenhar();
   if(id === 'fer') ferDesenhar();
   if(id === 'fard') renderFardamentoScreen();
+  if(id === 'kit') kitDesenhar();
 }
 // ===== Cartões RH por secção — contas do ano a partir dos horários mensais (folhas «Plano» e «Horário») =====
 let cartDados = null, cartSec = null;
@@ -19588,7 +19621,9 @@ async function renderFormacoesScreen(){
     let afd = null; try{ afd = await afdDados(); }catch(e){ console.error('alertas de folgas e descanso', e); }
     const nAfd = afd ? new Set([...afd.d11, ...afd.seg, ...Object.values(afd.ANO).flatMap(o => [...o.fds, ...o.dom])].map(p => String(p.num).replace(/^0+/, ''))).size : 0;
     let nFard = null; try{ nFard = new Set((await sb('loja_pedidos_fardamento?estado=eq.Pendente&select=colaborador_numero,colaborador_nome') || []).map(x => horNum(x.colaborador_numero) || x.colaborador_nome)).size; }catch(e){ console.error('fardamento', e); }
+    let nKit = null; try{ nKit = new Set((await sb('loja_pedidos_kit?estado=eq.Pendente&select=colaborador_numero') || []).map(x => horNum(x.colaborador_numero))).size; }catch(e){ console.error('kit', e); }
     const T = [
+      {id: 'kit', ic: '🧤', t: 'Kits de higienização', v: nKit == null ? '—' : nKit, ok: true, s: nKit == null ? 'não consegui ler os pedidos' : nKit === 1 ? 'pessoa à espera' : 'pessoas à espera', html: '<div id="kit-rh"><div class="card">A carregar…</div></div>'},
       {id: 'fard', ic: '👕', t: 'Fardamento', v: nFard == null ? '—' : nFard, ok: true, s: nFard == null ? 'não consegui ler os pedidos' : nFard === 1 ? 'pessoa com pedido por encomendar' : 'pessoas com pedidos por encomendar', html: '<div id="fard-rh"><div class="card">A carregar…</div></div>'},
       {id: 'afd', ic: '🚨', t: 'Alertas de folgas e descanso', v: afd ? nAfd : '—', ok: !!afd && !nAfd, alerta: !afd || !!nAfd, s: !afd ? 'não consegui ler os horários' : nAfd === 1 ? 'pessoa com alerta' : nAfd ? 'pessoas com alerta' : 'tudo cumprido', html: afd ? afdHtml(afd) : '<div class="card" style="color:#B4231A;">⚠️ Não consegui ler os horários. Volte a abrir este ecrã.</div>'},
       {id: 'equipa', ic: '👥', t: 'Pessoas que trabalham comigo', v: eqH.length || '—', ok: true, s: eqQ.length ? 'no quadro de pessoal' : 'colaboradores na app', html: eqHtml},
@@ -19604,7 +19639,7 @@ async function renderFormacoesScreen(){
       {id: 'cart', ic: '🗂️', t: 'Histórico por pessoa', v: cartDados ? new Set(cartDados.lista.map(o => o.num)).size : '—', ok: true, s: cartDados ? `pessoas · ${cartDados.ano}${cartDados.fonte ? '' : ' · ' + cartMeses(cartDados.mesesCarregados)}` : 'carregue o horário do mês', html: cart}];
     const dona = currentUser && souDona();
     let h = `<div class="section-title">👥 Recursos Humanos</div>${currentUser && souDona() ? `<button type="button" class="btn-primary" style="margin:0 0 8px;padding:9px 12px;font-size:12.5px;background:#1B4D3E;" onclick="rhFolhaEscolher()">📄 Folha para cada responsável (PDF ou WhatsApp)</button>` : ''}<div style="font-size:11.5px;color:var(--ink-soft);margin:-4px 0 8px;">Toque num quadrado para ver os detalhes.${I ? ' Descanso e trocas: dados do SAP de ' + impDDMM(I.data_extracao) + '.' : ''}</div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:6px;">${['afd', 'fard', 'form', 'pic', 'ass', 'fer', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;min-width:0;height:100%;box-sizing:border-box;margin:0;text-align:left;background:${x.alerta ? '#FDECEA' : '#fff'};border:1.5px solid ${x.alerta ? '#B4231A' : x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:11px;padding:8px;cursor:pointer;font-family:inherit;">
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:6px;">${['afd', 'fard', 'kit', 'form', 'pic', 'ass', 'fer', 'cart'].map(id => T.find(x => x.id === id)).filter(Boolean).map(x => `<button type="button" onclick="rhAbrir('${x.id}')" id="rh-t-${x.id}" data-tit="${rpEsc(x.ic + ' ' + x.t)}" style="display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;min-width:0;height:100%;box-sizing:border-box;margin:0;text-align:left;background:${x.alerta ? '#FDECEA' : '#fff'};border:1.5px solid ${x.alerta ? '#B4231A' : x.ok ? '#CFE3D4' : '#F1C8C1'};border-radius:11px;padding:8px;cursor:pointer;font-family:inherit;">
         <div style="font-size:11px;line-height:1.25;font-weight:700;color:var(--ink);">${x.ic} ${x.t}</div>
         <div style="font-size:18px;font-weight:800;line-height:1.15;color:${x.ok ? '#1B4D3E' : '#B4231A'};">${x.v}</div>
         <div style="font-size:10px;line-height:1.25;color:var(--ink-soft);">${x.s}</div></button>`).join('')}</div>`;
