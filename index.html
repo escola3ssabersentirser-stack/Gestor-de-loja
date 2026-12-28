@@ -25561,7 +25561,7 @@ const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1,0]), cod: {A
   // Pronto a Comer: de dia um entra às 7h (H96), um às 9h (part-time J3 ou full-time J92) e um fecha (L194); mínimo 2,5 pessoas de dia
   // uma pessoa de noite (W183) de segunda a sábado; ao domingo não há noite, por isso à segunda um entra às 5h (F89), um às 9h e um fecha
   // na última segunda do mês (inventário) entram 2 cedo: um às 5h (F89) e um às 6h (G96)
-  'Pronto a Comer': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), codFixo: {A:'H96', M:'J92', M4:'J3', F:'L194', F4:'S104', meia:'M'},
+  'Pronto a Comer': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1]), codFixo: {A:'H96', M:'J92', M4:'J3', F:'L194', F4:'R202', meia:'M'},
     // esquema = o que a pessoa faz em cada dia da semana (2.ª … domingo), sempre igual
     pessoas: {ricardo: {h: 16, esquema: ['FO','FO','FO','FO','FO','F89','E82'], fixo: [null,null,null,null,null,'F89','E82'], nota: 'só fim de semana: sábado às 5h (F89), domingo às 4h (E82)'},
       nilo: {esquema: ['W183','W183','W183','W183','W183','FO','FO'], fixo: ['W183','W183','W183','W183','W183',null,null], nota: 'noite (W183) de segunda a sexta; folga ao sábado e ao domingo'},
@@ -25569,11 +25569,11 @@ const HS_SEC_DEF = {'Talho': {nec: [0,1,2,3,4,5,6].map(() => [1,1,1,0]), cod: {A
     noite: {cod: 'W183', dias: [0,1,2,3,4], sub: ['renata']}, minDia: 2.5,
     dia: w => w === 0 ? {cod: {A:'E82'}, A2:'H96'} : null,
     // horários a praticar: de dia 2,5 pessoas (3,5 à segunda e ao domingo); às 9h ou ao fecho pode ser part-time
-    menuIgual: true, menu: (() => { const v = b => [['J92','S104'], ['J3','L194'], ['J92','L194']].map(x => b.concat(x));
+    menuIgual: true, menu: (() => { const v = b => [['J92','R202'], ['J3','L194'], ['J92','L194']].map(x => b.concat(x));
       return [v(['E82','H96']).map(x => x.concat('W183')), ...[1,2,3,4].map(() => v(['H96']).map(x => x.concat('W183'))), v(['F89']).concat(v(['F89','H96'])), v(['E82','H96'])]; })(),
     menuTxt: [['2ª', '1 às 4h (E82) · 1 às 7h (H96) · 1 às 9h · 1 ao fecho · 1 de noite (W183) — 3,5 pessoas de dia'], ['3ª, 4ª, 5ª, 6ª', '1 às 7h (H96) · 1 às 9h · 1 ao fecho · 1 de noite (W183) — 2,5 pessoas de dia'],
       ['Sáb', 'Ricardo às 5h (F89) · 1 às 9h · 1 ao fecho — 2,5 pessoas; se houver gente, mais 1 às 7h'], ['Dom', 'Ricardo às 4h (E82) · 1 às 7h (H96) · 1 às 9h · 1 ao fecho — 3,5 pessoas']],
-    menuNota: 'Às 9h: J92 ou, com part-time, J3. Ao fecho: L194 (11h30–21h30) ou, com part-time, S104. O part-time vai variando entre as 9h e o fecho; quando está de folga, vai uma pessoa a tempo inteiro.',
+    menuNota: 'Às 9h: J92 ou, com part-time, J3. Ao fecho: L194 (11h30–21h30) ou, com part-time, R202 (17h30–21h30). O part-time vai variando entre as 9h e o fecho; quando está de folga, vai uma pessoa a tempo inteiro.',
     regras: 'De dia: 2,5 pessoas (3,5 à segunda e ao domingo). Noite: Nilo Neto, de segunda a sexta.'},
   // Fruta: Filipa abre (G3) e Tatiana fecha (S104); a tempo inteiro, um meio (J94) ou, com 2 pessoas, G201 e M90; na folga da Filipa ou da Tatiana, G201 abre e M90 fecha
   'Frutas/Vegetais': {menuIgual: true, menu: [0,1,2,3,4,5,6].map(() => [['G3','J94','S104'], ['G3','G201','M90','S104'], ['G201','S104'], ['G201','M90','S104'], ['G3','M90'], ['G3','G201','M90'], ['G201','M90']]),
