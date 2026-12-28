@@ -19354,6 +19354,15 @@ function ferFeriados(ano){
 // dias úteis de férias de um período (sem fins de semana nem feriados)
 function ferDias(de, ate, F){ const L = []; if(!de || !ate || ate < de) return L; const d = new Date(de + 'T12:00:00'), fim = new Date(ate + 'T12:00:00');
   while(d <= fim){ const iso = impISO(d), wd = d.getDay(); if(wd && wd !== 6 && !F[iso]) L.push(iso); d.setDate(d.getDate() + 1); } return L; }
+// férias corridas: todos os dias do período, com fins de semana e feriados (e o fim de semana a seguir a uma semana inteira de férias). Só para mostrar; o total usa ferDias
+function ferCorrido(de, ate){ const L = []; if(!de || !ate || ate < de) return L; const d = new Date(de + 'T12:00:00'), fim = new Date(ate + 'T12:00:00');
+  if(fim.getDay() === 5 && fim - d >= 4 * 864e5 - 36e5) fim.setDate(fim.getDate() + 2);
+  while(d <= fim){ L.push(impISO(d)); d.setDate(d.getDate() + 1); } return L; }
+function ferPerTxt(a, b, F){ const n = ferDias(a, b, F).length, x = ferCorrido(a, b).length - n; return `${n} ${n === 1 ? 'dia' : 'dias'} de férias${x ? ` · ${x} de fim de semana ou feriado, não ${x === 1 ? 'conta' : 'contam'}` : ''}`; }
+// contagem à medida que se escolhem as datas
+function ferConta(){ const F = ferFeriados(Number(ferAno)), T = new Set(); for(let i = 0; i < 6; i++){ const v = k => (document.getElementById(k + i) || {}).value || '', a = v('fer-de'), b = v('fer-ate'), el = document.getElementById('fer-n' + i); if(!el) continue;
+    el.textContent = a && b && b >= a ? ' — ' + ferPerTxt(a, b, F) : ''; ferDias(a, b, F).forEach(d => T.add(d)); }
+  const t = document.getElementById('fer-tot'), q = k => Number((document.getElementById(k) || {}).value) || 0; if(t){ const dir = q('fer-dir') + q('fer-atr'); t.innerHTML = `Total marcado: <b>${T.size}</b> de ${dir} dias${T.size > dir ? ' <b style="color:#B4231A;">(a mais)</b>' : ''}`; } }
 async function ferCarregar(){
   const [C, R] = await Promise.all([sb('loja_colaboradores?select=numero_pessoal,nome,secao,no_quadro&order=nome').catch(() => []), sb(`loja_ferias?ano=eq.${ferAno}&select=*`).catch(() => [])]);
   const temQ = (C || []).some(c => c.no_quadro), pes = (C || []).filter(c => c.numero_pessoal && (temQ ? c.no_quadro : c.no_quadro !== false));
@@ -19361,12 +19370,13 @@ async function ferCarregar(){
   const P = pes.map(c => { const r = M[c.numero_pessoal] || {periodos: [], direito: 22, atraso: 0}; const dias = (r.periodos || []).flatMap(([a, b]) => ferDias(a, b, F));
     return {num: c.numero_pessoal, nome: c.nome, sec: c.secao || 'Sem secção', periodos: r.periodos || [], direito: r.direito != null ? Number(r.direito) : 22, atraso: Number(r.atraso) || 0, dias: [...new Set(dias)].sort()}; });
   const porDia = {}; P.forEach(p => p.dias.forEach(d => (porDia[d] = porDia[d] || []).push(p)));
-  ferCache = {P, porDia, F, lim: Math.max(1, Math.floor(P.length * 0.10))}; return ferCache;
+  const porDiaC = {}; P.forEach(p => new Set(p.periodos.flatMap(([a, b]) => ferCorrido(a, b))).forEach(d => (porDiaC[d] = porDiaC[d] || []).push(p)));   // dias corridos, só para o mapa
+  ferCache = {P, porDia, porDiaC, F, lim: Math.max(1, Math.floor(P.length * 0.10))}; return ferCache;
 }
 async function ferDesenhar(tent){
   const w = document.getElementById('fer-wrap'); if(!w){ if((tent || 0) < 60) setTimeout(() => ferDesenhar((tent || 0) + 1), 250); return; }
   w.innerHTML = '<div class="card">A carregar…</div>';
-  const {P, porDia, F, lim} = await ferCarregar(), dona = souDona(), ano = Number(ferAno);
+  const {P, porDia, porDiaC, F, lim} = await ferCarregar(), dona = souDona(), ano = Number(ferAno);
   const anos = [String(new Date().getFullYear()), String(new Date().getFullYear() + 1)];
   const pastas = `<div style="display:flex;gap:8px;margin-bottom:10px;">${anos.map(a => `<button type="button" onclick="ferAno='${a}';ferAberto='';ferDesenhar()" style="flex:1;cursor:pointer;font-family:inherit;border-radius:12px;padding:10px 8px;border:1.5px solid ${a === ferAno ? '#1B4D3E' : 'var(--line)'};background:${a === ferAno ? '#1B4D3E' : '#fff'};color:${a === ferAno ? '#fff' : 'var(--ink)'};font-weight:800;font-size:15px;">${a === ferAno ? '📂' : '📁'} Férias ${a}</button>`).join('')}</div>`;
   const marc = P.reduce((t, p) => t + p.dias.length, 0), dir = P.reduce((t, p) => t + p.direito + p.atraso, 0), semNada = P.filter(p => !p.dias.length).length;
@@ -19376,15 +19386,15 @@ async function ferDesenhar(tent){
   // calendário do ano: um quadradinho por dia, cor pela quantidade de pessoas de férias
   const cal = MES.map((m, mi) => { const nd = new Date(ano, mi + 1, 0).getDate();
     return `<div style="display:flex;align-items:center;gap:4px;margin-bottom:3px;"><span style="width:28px;font-size:10.5px;font-weight:700;color:var(--ink-soft);">${m}</span><div style="display:grid;grid-template-columns:repeat(31,1fr);gap:1px;flex:1;">${Array.from({length: 31}, (_, d) => { if(d >= nd) return '<span></span>';
-      const iso = `${ano}-${String(mi + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`, wd = new Date(iso + 'T12:00:00').getDay(), n = (porDia[iso] || []).length;
-      const bg = F[iso] ? '#F2B36B' : (wd === 0 || wd === 6) ? '#E9ECEF' : n > lim ? '#C62828' : n === lim ? '#E8A33D' : n ? '#7FB38A' : '#fff';
-      return `<span title="${iso}${F[iso] ? ' · ' + F[iso] : ''}${n ? ' · ' + n + ' de férias' : ''}" onclick="${n ? `ferVerDia('${iso}')` : ''}" style="height:14px;border-radius:2px;border:1px solid #E3E6EA;background:${bg};${n ? 'cursor:pointer;' : ''}font-size:8px;color:#fff;text-align:center;line-height:13px;">${n > lim ? n : ''}</span>`; }).join('')}</div></div>`; }).join('');
+      const iso = `${ano}-${String(mi + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`, wd = new Date(iso + 'T12:00:00').getDay(), n = (porDia[iso] || []).length, nc = (porDiaC[iso] || []).length;
+      const bg = F[iso] ? '#F2B36B' : (wd === 0 || wd === 6) ? (nc ? '#C5DECB' : '#E9ECEF') : n > lim ? '#C62828' : n === lim ? '#E8A33D' : n ? '#7FB38A' : '#fff';
+      return `<span title="${iso}${F[iso] ? ' · ' + F[iso] : ''}${nc ? ' · ' + nc + ' de férias' : ''}" onclick="${nc ? `ferVerDia('${iso}')` : ''}" style="height:14px;border-radius:2px;border:1px solid #E3E6EA;background:${bg};${nc ? 'cursor:pointer;' : ''}font-size:8px;color:#fff;text-align:center;line-height:13px;">${n > lim ? n : ''}</span>`; }).join('')}</div></div>`; }).join('');
   const G = {}; P.forEach(p => (G[p.sec] = G[p.sec] || []).push(p));
   const secs = Object.keys(G).sort((x, y) => ((CART_ORD.indexOf(x) + 1) || 99) - ((CART_ORD.indexOf(y) + 1) || 99) || x.localeCompare(y));
   const linha = p => { const tot = p.direito + p.atraso, falta = tot - p.dias.length, ab = ferAberto === p.num;
     return `<div style="border-top:1px solid var(--line);padding:7px 0;"><div onclick="ferAberto=${ab ? "''" : `'${p.num}'`};ferDesenhar()" style="display:flex;align-items:center;gap:8px;cursor:pointer;"><b style="flex:1;font-size:13.5px;">${rpEsc(p.nome)}</b>
       <span style="font-size:12px;font-weight:800;color:${falta > 0 ? '#B4231A' : falta < 0 ? '#C77F12' : '#2E7D46'};">${p.dias.length}/${tot}</span><span style="font-size:12px;color:var(--ink-soft);">${ab ? '▲' : '▼'}</span></div>
-      ${p.periodos.length ? `<div style="font-size:11.5px;color:var(--ink-soft);">${p.periodos.map(([a, b]) => `${a.slice(8)}/${a.slice(5, 7)} a ${b.slice(8)}/${b.slice(5, 7)}`).join(' · ')}${p.atraso ? ` · ${p.atraso} dias de ${ano - 1} em atraso` : ''}</div>` : `<div style="font-size:11.5px;color:#B4231A;">Sem férias marcadas${p.atraso ? ` · ${p.atraso} dias de ${ano - 1} em atraso` : ''}</div>`}
+      ${p.periodos.length ? `<div style="font-size:11.5px;color:var(--ink-soft);">${p.periodos.map(([a, b]) => `${a.slice(8)}/${a.slice(5, 7)} a ${b.slice(8)}/${b.slice(5, 7)} (${ferDias(a, b, F).length})`).join(' · ')}${p.atraso ? ` · ${p.atraso} dias de ${ano - 1} em atraso` : ''}</div>` : `<div style="font-size:11.5px;color:#B4231A;">Sem férias marcadas${p.atraso ? ` · ${p.atraso} dias de ${ano - 1} em atraso` : ''}</div>`}
       ${ab ? (dona ? ferEditorHtml(p) : '') : ''}</div>`; };
   w.innerHTML = pastas + `<div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
       <div><div style="font-size:22px;font-weight:800;">${marc}</div><div style="font-size:11px;color:var(--ink-soft);">dias marcados de ${dir}</div></div>
@@ -19392,17 +19402,18 @@ async function ferDesenhar(tent){
       <div><div style="font-size:22px;font-weight:800;color:${acima.length ? '#B4231A' : '#2E7D46'};">${acima.length}</div><div style="font-size:11px;color:var(--ink-soft);">dias acima de 10% (máx. ${lim})</div></div></div></div>
     ${acima.length ? `<div class="card" style="border-left:5px solid #C62828;"><b>⚠️ Dias com mais de ${lim} pessoas de férias</b>${acima.slice(0, 20).map(([d, L]) => `<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--line);"><b>${d.slice(8)}/${d.slice(5, 7)}</b> · ${L.length}: ${L.map(p => rpEsc(String(p.nome).split(' ')[0])).join(', ')}</div>`).join('')}</div>` : ''}
     ${atrasoAviso.length ? `<div class="card" style="border-left:5px solid #C77F12;"><b>⏰ Férias de ${ano - 1} em atraso por marcar até 30/04</b>${atrasoAviso.map(p => `<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--line);">${rpEsc(p.nome)} · ${p.atraso} dias</div>`).join('')}</div>` : ''}
-    <div class="card"><b style="font-size:14px;">📅 Mapa do ano</b><div style="font-size:11px;color:var(--ink-soft);margin:2px 0 8px;">🟩 há férias · 🟧 no limite · 🟥 acima de 10% · laranja-claro feriado · cinzento fim de semana. Toque num dia com férias para ver quem.</div>${cal}<div id="fer-dia"></div></div>
+    <div class="card"><b style="font-size:14px;">📅 Mapa do ano</b><div style="font-size:11px;color:var(--ink-soft);margin:2px 0 8px;">🟩 há férias · 🟧 no limite · 🟥 acima de 10% · laranja-claro feriado · cinzento fim de semana · verde-claro fim de semana de férias (não conta). Toque num dia com férias para ver quem.</div>${cal}<div id="fer-dia"></div></div>
     ${secs.map(sec => { const L = G[sec].sort((a, b) => String(a.nome).localeCompare(String(b.nome))), sm = L.filter(p => !p.dias.length).length;
       return `<details class="card" style="padding:4px 12px;margin-bottom:8px;" ${ferAberto && L.some(p => p.num === ferAberto) ? 'open' : ''}><summary style="padding:10px 0;cursor:pointer;font-size:14.5px;"><b>${rpEsc(sec)}</b> <span style="color:var(--ink-soft);font-size:12.5px;">· ${L.length}${sm ? ` · <span style="color:#B4231A;">${sm} sem férias</span>` : ''}</span></summary>${L.map(linha).join('')}</details>`; }).join('')}
     ${dona ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">Toque num nome para marcar as férias (até 6 períodos, com os dias em atraso). Os horários leem estas férias quando os gera. Fins de semana e feriados (os do calendário Pingo Doce) não contam.</div>' : ''}`;
 }
-function ferVerDia(iso){ const L = (ferCache.porDia[iso] || []), el = document.getElementById('fer-dia'); if(!el) return;
-  el.innerHTML = `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#EEF2F7;font-size:12.5px;"><b>${new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b> · ${L.length} de férias${L.length > ferCache.lim ? ' <b style="color:#C62828;">(acima de 10%)</b>' : ''}<br>${L.map(p => rpEsc(p.nome) + ' <span style="color:var(--ink-soft);">(' + rpEsc(p.sec) + ')</span>').join('<br>')}</div>`; }
+function ferVerDia(iso){ const conta = !!ferCache.porDia[iso], L = (ferCache.porDiaC[iso] || []), el = document.getElementById('fer-dia'); if(!el) return;
+  el.innerHTML = `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#EEF2F7;font-size:12.5px;"><b>${new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: 'long'})}</b> · ${L.length} de férias${!conta ? ' <span style="color:var(--ink-soft);">(não conta no total)</span>' : ''}${conta && L.length > ferCache.lim ? ' <b style="color:#C62828;">(acima de 10%)</b>' : ''}<br>${L.map(p => rpEsc(p.nome) + ' <span style="color:var(--ink-soft);">(' + rpEsc(p.sec) + ')</span>').join('<br>')}</div>`; }
 function ferEditorHtml(p){
   const per = [0, 1, 2, 3, 4, 5].map(i => p.periodos[i] || ['', '']), st = 'flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;';
-  return `<div style="background:#F6F8FA;border-radius:12px;padding:10px;margin-top:8px;">${per.map(([a, b], i) => `<div style="font-size:11px;color:var(--ink-soft);margin-top:${i ? 6 : 0}px;">${i + 1}.º período</div><div style="display:flex;gap:6px;align-items:center;"><input type="date" id="fer-de${i}" value="${a}" style="${st}"><span>a</span><input type="date" id="fer-ate${i}" value="${b}" style="${st}"></div>`).join('')}
-    <div style="display:flex;gap:6px;margin-top:8px;"><label style="flex:1;font-size:11px;color:var(--ink-soft);">Direito (dias)<input type="number" id="fer-dir" value="${p.direito}" style="${st}width:100%;"></label><label style="flex:1;font-size:11px;color:var(--ink-soft);">Em atraso ${Number(ferAno) - 1}<input type="number" id="fer-atr" value="${p.atraso}" style="${st}width:100%;"></label></div>
+  return `<div style="background:#F6F8FA;border-radius:12px;padding:10px;margin-top:8px;"><div style="font-size:12px;margin-bottom:6px;">Marque as férias seguidas, com os fins de semana pelo meio. Só os dias úteis somam no total.</div>${per.map(([a, b], i) => `<div style="font-size:11px;color:var(--ink-soft);margin-top:${i ? 6 : 0}px;">${i + 1}.º período<span id="fer-n${i}">${a && b ? ' — ' + ferPerTxt(a, b, ferFeriados(Number(ferAno))) : ''}</span></div><div style="display:flex;gap:6px;align-items:center;"><input type="date" id="fer-de${i}" onchange="ferConta()" value="${a}" style="${st}"><span>a</span><input type="date" id="fer-ate${i}" onchange="ferConta()" value="${b}" style="${st}"></div>`).join('')}
+    <div style="display:flex;gap:6px;margin-top:8px;"><label style="flex:1;font-size:11px;color:var(--ink-soft);">Direito (dias)<input type="number" id="fer-dir" oninput="ferConta()" value="${p.direito}" style="${st}width:100%;"></label><label style="flex:1;font-size:11px;color:var(--ink-soft);">Em atraso ${Number(ferAno) - 1}<input type="number" id="fer-atr" oninput="ferConta()" value="${p.atraso}" style="${st}width:100%;"></label></div>
+    <div id="fer-tot" style="font-size:13px;margin-top:8px;">Total marcado: <b>${p.dias.length}</b> de ${p.direito + p.atraso} dias</div>
     <button class="btn-primary" style="margin:10px 0 0;" onclick="ferGuardar('${p.num}')">💾 Guardar férias</button></div>`;
 }
 async function ferGuardar(num){
