@@ -696,7 +696,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .mc-sep-painel > .section-title:first-child{margin-top:6px;}
 .mc-mais > summary{cursor:pointer;list-style:none;text-align:center;font-size:12.5px;font-weight:700;color:var(--navy);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px;margin:8px 0;}
 .mc-mais[open] > summary{background:#EEF3EF;}
-.hp-botoes{margin:4px 0 12px;}.rp-nav.hp-botoes{grid-auto-rows:1fr;}.rp-nav-btn.hp-menus{background:#1B4D3E;border-color:#1B4D3E;color:#fff;}.rp-nav-btn.hp-menus b{color:#fff;}.rp-nav-btn.hp-menus small{color:#D6E4DE;}
+.hp-botoes{margin:4px 0 12px;}.rp-nav.hp-botoes{grid-auto-rows:1fr;gap:10px;}.hp-botoes .rp-nav-btn{min-height:80px;padding:10px 12px;gap:4px 10px;border-radius:16px;}.hp-botoes .rp-nav-ic{font-size:20px;line-height:1.15;}.hp-botoes .rp-nav-btn b{font-size:14px;}.hp-botoes .rp-nav-btn small{margin-top:1px;}
+.hp-botoes .rp-nav-btn.hp-menus{align-self:center;justify-self:center;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border-radius:999px;background:#1B4D3E;border-color:#1B4D3E;color:#fff;}.hp-botoes .hp-menus .rp-nav-ic{font-size:17px;line-height:1;}.hp-botoes .rp-nav-btn.hp-menus b{color:#fff;font-size:15px;}
 .hs-so-mapa .rpl-imp{display:none;}
 .rp-menus-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;background:#1B4D3E;color:#fff;border-radius:18px;padding:14px 18px;margin:4px 0 14px;font-size:22px;box-shadow:0 6px 18px rgba(12,46,36,.25);}
 .rp-menus-btn span{font-size:17px;font-weight:800;}
@@ -991,14 +992,14 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
         <!-- botões principais escolhidos pela gestora -->
         <div class="rp-nav hp-botoes" id="hp-botoes">
-          <button type="button" class="rp-nav-btn" onclick="selectMenu('area:vq','Vendas e Quebras')"><span class="rp-nav-ic">💶</span><span><b>Vendas e Quebras</b><small>juntas, por dia, mês, ano e secção</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('area:vq','Vendas e Quebras')"><span class="rp-nav-ic">💶</span><span><b>Vendas e Quebras</b><small>dia, mês, ano e secção</small></span></button>
           <button type="button" class="rp-nav-btn" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-nav-ic">🗓️</span><span><b>Horários</b><small>por secção e por mês</small></span></button>
-          <button type="button" class="rp-nav-btn" onclick="selectMenu('mapa-tarefas','Mapa de Tarefas')"><span class="rp-nav-ic">🗺️</span><span><b>Mapa de Tarefas</b><small>dia, semana e mês, para imprimir</small></span></button>
-          <button type="button" class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>banco de horas, férias, formação</small></span></button>
-          <button type="button" class="rp-nav-btn" onclick="selectMenu('area:auditorias','Auditorias')"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>notas, perguntas e relatórios</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('mapa-tarefas','Mapa de Tarefas')"><span class="rp-nav-ic">🗺️</span><span><b>Mapa de Tarefas</b><small>dia, semana e mês</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>horas, férias, formação</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('area:auditorias','Auditorias')"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>notas e relatórios</small></span></button>
           <button type="button" class="rp-nav-btn hidden" id="hp-comparar" onclick="selectMenu('area:comparar','Comparação com o ano passado')"><span class="rp-nav-ic">🆚</span><span><b>2025 vs 2026</b><small>vendas, quebra e custos</small></span></button>
-          <button type="button" class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>paletes, listas automáticas, visíveis e massiva</small></span></button>
-          <button type="button" class="rp-nav-btn hp-menus" onclick="rpMenus(true)"><span class="rp-nav-ic">☰</span><span><b>Menus</b><small>todas as outras áreas</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>paletes, listas, massiva</small></span></button>
+          <button type="button" class="rp-nav-btn hp-menus" onclick="rpMenus(true)"><span class="rp-nav-ic">☰</span><span><b>Menus</b></span></button>
         </div>
         <!-- botão «Resumo da semana» retirado a pedido da gestora -->
         <div id="painel-resumo"></div>
