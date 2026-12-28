@@ -1997,7 +1997,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612220145';
+const APP_V='202612280545';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -5934,6 +5934,80 @@ function renderHome3S(){
 
 let currentLabel = 'Dashboard';
 function rpMenus(abrir){ const el = document.getElementById('rp-areas'); if(!el) return; el.classList.toggle('aberto', !!abrir); document.body.style.overflow = abrir ? 'hidden' : ''; }
+// ---------- imprimir, exportar e abrir documentos sem sair da app ----------
+// Na app instalada no telemóvel, uma janela nova toma o lugar da app e, ao voltar atrás, a app fecha.
+// Por isso, no telemóvel, window.open('') devolve uma «janela» que é um ecrã dentro da própria app.
+const NO_TELEMOVEL = /Android|iPhone|iPad/i.test(navigator.userAgent) || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+let impHtml = '';
+function impFechar(){ const o = document.getElementById('imp-ov'); if(o) o.remove(); const c = document.getElementById('imp-css'); if(c) c.remove(); impHtml = ''; }
+function impAbrir(html){
+  impFechar(); impHtml = html;
+  const doc = new DOMParser().parseFromString(html, 'text/html'); doc.querySelectorAll('script,.imp,.bt').forEach(x => x.remove());
+  let css = [...doc.querySelectorAll('style')].map(x => x.textContent).join('\n'); doc.querySelectorAll('style').forEach(x => x.remove());
+  const pag = (css.match(/@page\s*\{[^}]*\}/g) || ['@page{size:A4;margin:12mm}']).join('');
+  css = css.replace(/@page\s*\{[^}]*\}/g, '').replace(/(^|[\s,{}])(?:html|body)(?=[\s,{.>])/g, '$1.imp-corpo');
+  const g = document.createElement('style'); g.id = 'imp-css';
+  g.textContent = `@media print{${pag} html,body{background:#fff!important;margin:0!important;padding:0!important;overflow:visible!important;height:auto!important;} body>*:not(#imp-ov){display:none!important;} #imp-ov{position:static!important;overflow:visible!important;background:#fff!important;} #imp-topo{display:none!important;}}`;
+  document.head.appendChild(g);
+  const o = document.createElement('div'); o.id = 'imp-ov'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#fff;overflow:auto;';
+  const bt = 'flex:1;min-height:46px;border-radius:10px;font:800 15px/1.2 system-ui,Roboto,Arial,sans-serif;cursor:pointer;';
+  o.innerHTML = `<div id="imp-topo" style="position:sticky;top:0;left:0;z-index:2;background:#1B4D3E;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 12px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><button type="button" onclick="impFechar()" style="border:0;background:none;color:#fff;font:700 16px system-ui,Roboto,Arial,sans-serif;padding:8px 8px 8px 0;">‹ Voltar</button><b style="flex:1;min-width:0;text-align:right;font-size:13px;">${rpEsc(doc.title || '')}</b></div>
+    <div style="display:flex;gap:8px;"><button type="button" onclick="impPdf(this)" style="${bt}border:0;background:#fff;color:#1B4D3E;">📄 PDF</button><button type="button" onclick="window.print()" style="${bt}border:1.5px solid #fff;background:transparent;color:#fff;">🖨️ Imprimir</button></div></div><div id="imp-folha"></div>`;
+  document.body.appendChild(o);
+  const raiz = document.getElementById('imp-folha').attachShadow({mode: 'open'});
+  raiz.innerHTML = `<style>:host{all:initial;display:block}.imp-corpo{display:block;background:#fff}@media screen{.imp-corpo{padding:14px;overflow-x:auto}}${css}</style><div class="imp-corpo">${doc.body.innerHTML}</div>`;
+}
+// PDF feito na própria app: uma página por folha; o que não cabe continua na página seguinte, sem cortar linhas de tabelas
+async function impPdf(btn){
+  const html = impHtml; if(!html) return; const t0 = btn.textContent; btn.disabled = true; btn.textContent = '⏳ A preparar…';
+  const fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true');
+  try{
+    await libCarregar(LIB_H2C, () => window.html2canvas); await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
+    const dt = /@page\s*\{[^}]*landscape/.test(html), PW = dt ? 297 : 210, PH = dt ? 210 : 297, M = 10, larg = dt ? 1050 : 720;
+    fr.style.cssText = `position:fixed;left:-20000px;top:0;width:${larg}px;height:1000px;border:0;`; document.body.appendChild(fr);
+    const d = fr.contentDocument; d.open(); d.write(html.replace(/<script[\s\S]*?<\/script>/gi, '')); d.close(); d.querySelectorAll('.imp,.bt').forEach(x => x.remove()); d.body.style.cssText += ';margin:0;padding:0;max-width:none;background:#fff;';
+    await new Promise(ok => setTimeout(ok, 250));
+    const fol = [...d.querySelectorAll('section')]; if(!fol.length) fol.push(d.body);
+    const pdf = new window.jspdf.jsPDF({orientation: dt ? 'landscape' : 'portrait', unit: 'mm', format: 'a4'}); let n = 0;
+    for(const f of fol){
+      const cv = await window.html2canvas(f, {scale: 2, backgroundColor: '#fff', windowWidth: larg, logging: false}), topo = f.getBoundingClientRect().top, k = cv.height / f.getBoundingClientRect().height;
+      const max = Math.floor(cv.width * (PH - 2 * M) / (PW - 2 * M)), cortes = [...f.querySelectorAll('tr,h1,h2,h3,p,li')].map(x => Math.ceil((x.getBoundingClientRect().bottom - topo) * k));
+      for(let y = 0; y < cv.height - 4;){
+        let fim = Math.min(cv.height, y + max); if(fim < cv.height){ const c = cortes.filter(v => v > y + max * .4 && v <= fim); if(c.length) fim = Math.max(...c); }
+        const t = document.createElement('canvas'); t.width = cv.width; t.height = fim - y; const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(cv, 0, -y);
+        if(n++) pdf.addPage(); pdf.addImage(t.toDataURL('image/jpeg', .9), 'JPEG', M, M, PW - 2 * M, t.height * (PW - 2 * M) / cv.width); y = fim;
+      }
+    }
+    const nome = (String(d.title || 'Folha').replace(/[^A-Za-zÀ-ú0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Folha') + '.pdf';
+    fardFicheiro(new File([pdf.output('blob')], nome, {type: 'application/pdf'}));
+  }catch(e){ console.error('impPdf', e); alert('Não consegui criar o PDF. Veja a internet e tente de novo.'); }
+  finally{ fr.remove(); btn.disabled = false; btn.textContent = t0; }
+}
+async function impDocumento(url){
+  try{
+    const b = await (await fetch(url)).blob(), ext = {'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'text/html': 'html', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx'}[b.type.split(';')[0]];
+    fardFicheiro(new File([b], 'Documento 747' + (ext ? '.' + ext : ''), {type: b.type}));
+  }catch(e){ console.error('impDocumento', e); alert('Não consegui abrir o documento.'); }
+}
+if(NO_TELEMOVEL){
+  const abrirReal = window.open.bind(window);
+  window.open = function(url, alvo, op){
+    if(url) return abrirReal(url, alvo, op);
+    let h = '', fechada = false; const abre = u => { if(!fechada) impDocumento(String(u)); };
+    return {document: {open(){ h = ''; }, write(x){ h += x; }, close(){ if(!fechada) impAbrir(h); }}, focus(){}, print(){}, close(){ fechada = true; }, location: {set href(u){ abre(u); }, replace: abre, assign: abre}};
+  };
+}
+// botão «voltar» do telemóvel com uma folha ou janela aberta por cima: fecha só essa e fica na app
+const CAMADAS = ['rh-ov', 'pic-rev', 'folha-ov', 'fard-barra', 'imp-ov'];
+const camadaAberta = () => [...document.body.children].filter(x => CAMADAS.includes(x.id)).pop();
+function camadaGuarda(){ try{ const st = history.state || {}; if(camadaAberta() && !st.camada) history.pushState({menu: st.menu || currentScreen || 'dashboard', label: st.label || currentLabel || '', camada: true}, ''); }catch(e){} }
+function camadaFechar(){
+  const c = camadaAberta(); if(!c) return false;
+  if(c.id === 'fard-barra') fardFechar(); else if(c.id === 'imp-ov') impFechar();
+  else { c.remove(); if(c.id === 'folha-ov') document.body.classList.remove('folha-print'); if(c.id === 'rh-ov') rhAberto = null; if(!camadaAberta()) document.body.style.overflow = ''; }
+  setTimeout(camadaGuarda, 0); return true;
+}
+new MutationObserver(camadaGuarda).observe(document.body, {childList: true});
 // botão «voltar» do telemóvel: volta ao ecrã anterior da app em vez de sair da app
 (function(){
   let navPop = false;
@@ -5949,7 +6023,7 @@ function rpMenus(abrir){ const el = document.getElementById('rp-areas'); if(!el)
   };
   window.addEventListener('popstate', e => {
     if(typeof currentUser === 'undefined' || !currentUser) return;
-    const ov = document.getElementById('pic-rev'); if(ov){ ov.remove(); }
+    if(camadaFechar()) return;
     const ar = document.getElementById('rp-areas'); if(ar && ar.classList.contains('aberto')){ rpMenus(false); }
     navPop = true;
     try{ const st = e.state; if(st && st.menu) selectMenu(st.menu, st.label); else selectMenu('dashboard', 'Dashboard'); }
@@ -17796,11 +17870,11 @@ function fardFechar(){ const b = document.getElementById('fard-barra'); if(b) b.
 function fardFicheiro(file){
   fardFechar(); fardUrl = URL.createObjectURL(file);
   const pode = !!(navigator.canShare && navigator.canShare({files: [file]})), est = 'display:block;box-sizing:border-box;border:0;border-radius:10px;padding:13px 10px;font:800 15px/1.2 inherit;font-family:inherit;text-align:center;text-decoration:none;cursor:pointer;';
-  const bar = document.createElement('div'); bar.id = 'fard-barra'; bar.setAttribute('role', 'status'); bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:100000;background:#1B4D3E;color:#fff;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.25);';
-  bar.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><div style="flex:1;min-width:0;font-size:14px;font-weight:700;">✅ Excel pronto<br><span style="font-weight:400;font-size:12px;overflow-wrap:anywhere;">${rpEsc(file.name)}</span></div><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:22px;padding:8px 12px;" onclick="fardFechar()">✕</button></div>
+  const bar = document.createElement('div'); bar.id = 'fard-barra'; bar.setAttribute('role', 'status'); bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:100001;background:#1B4D3E;color:#fff;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.25);';
+  bar.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><div style="flex:1;min-width:0;font-size:14px;font-weight:700;">✅ ${/\.xlsx$/i.test(file.name) ? 'Excel' : /\.pdf$/i.test(file.name) ? 'PDF' : 'Ficheiro'} pronto<br><span style="font-weight:400;font-size:12px;overflow-wrap:anywhere;">${rpEsc(file.name)}</span></div><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:22px;padding:8px 12px;" onclick="fardFechar()">✕</button></div>
     <div style="display:grid;grid-template-columns:${pode ? '1fr 1fr' : '1fr'};gap:8px;"><a href="${fardUrl}" download="${rpEsc(file.name)}" style="${est}background:#fff;color:#1B4D3E;">⬇️ Guardar</a>${pode ? `<button type="button" id="fard-partilhar" style="${est}background:#1F7A4D;color:#fff;border:1.5px solid #fff;">📤 Enviar</button>` : ''}</div>`;
   document.body.appendChild(bar);
-  if(pode) document.getElementById('fard-partilhar').onclick = () => navigator.share({files: [file], title: 'Pedido de fardamento 747'}).catch(e => { if(!e || e.name !== 'AbortError') alert('Não foi possível enviar daqui. Carregue em «Guardar» e envie o ficheiro a partir das Transferências.'); });
+  if(pode) document.getElementById('fard-partilhar').onclick = () => navigator.share({files: [file], title: file.name}).catch(e => { if(!e || e.name !== 'AbortError') alert('Não foi possível enviar daqui. Carregue em «Guardar» e envie o ficheiro a partir das Transferências.'); });
 }
 function fardImprimir(){
   const T = fardTotais(); if(!T.length) return;
@@ -26204,7 +26278,7 @@ async function hsPdfDeHtml(html, titulo){
     }
     const nome = String(titulo).replace(/[^A-Za-zÀ-ú0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf', blob = pdf.output('blob');
     const f = new File([blob], nome, {type: 'application/pdf'});
-    if(/Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({files: [f]})){ try{ await navigator.share({files: [f], title: nome}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+    if(NO_TELEMOVEL){ fardFicheiro(f); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
   } finally { fr.remove(); aviso.remove(); }
 }
