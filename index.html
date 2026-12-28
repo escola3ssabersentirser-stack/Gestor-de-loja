@@ -696,6 +696,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .mc-sep-painel > .section-title:first-child{margin-top:6px;}
 .mc-mais > summary{cursor:pointer;list-style:none;text-align:center;font-size:12.5px;font-weight:700;color:var(--navy);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px;margin:8px 0;}
 .mc-mais[open] > summary{background:#EEF3EF;}
+.hp-botoes{margin:4px 0 12px;}@media(max-width:640px){.hp-botoes .hp-larga{grid-column:1 / -1;min-height:0;flex-direction:row;align-items:center;gap:14px;}}
+.hs-so-mapa .rpl-imp{display:none;}
 .rp-menus-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;background:#1B4D3E;color:#fff;border-radius:18px;padding:14px 18px;margin:4px 0 14px;font-size:22px;box-shadow:0 6px 18px rgba(12,46,36,.25);}
 .rp-menus-btn span{font-size:17px;font-weight:800;}
 .rp-menus-btn small{font-size:12.5px;opacity:.85;margin-left:auto;}
@@ -987,7 +989,17 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           </div>
         </div>
 
-        <button type="button" class="rp-menus-btn" onclick="rpMenus(true)">☰ <span>Menus</span><small>escolher a área da loja</small></button>
+        <!-- botões principais escolhidos pela gestora -->
+        <div class="rp-nav hp-botoes" id="hp-botoes">
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('area:vq','Vendas e Quebras')"><span class="rp-nav-ic">💶</span><span><b>Vendas e Quebras</b><small>juntas, por dia, mês, ano e secção</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-nav-ic">🗓️</span><span><b>Horários</b><small>por secção e por mês</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('mapa-tarefas','Mapa de Tarefas')"><span class="rp-nav-ic">🗺️</span><span><b>Mapa de Tarefas</b><small>dia, semana e mês, para imprimir</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>banco de horas, férias, formação</small></span></button>
+          <button type="button" class="rp-nav-btn" onclick="selectMenu('area:auditorias','Auditorias')"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>notas, perguntas e relatórios</small></span></button>
+          <button type="button" class="rp-nav-btn hidden" id="hp-comparar" onclick="selectMenu('area:comparar','Comparação com o ano passado')"><span class="rp-nav-ic">🆚</span><span><b>2025 vs 2026</b><small>vendas, quebra e custos</small></span></button>
+          <button type="button" class="rp-nav-btn hp-larga" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>paletes, listas automáticas, visíveis e massiva</small></span></button>
+        </div>
+        <button type="button" class="rp-menus-btn" onclick="rpMenus(true)">☰ <span>Menus</span><small>todas as outras áreas</small></button>
         <!-- botão «Resumo da semana» retirado a pedido da gestora -->
         <div id="painel-resumo"></div>
 
@@ -1649,8 +1661,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
       <div class="topbar-left">
         <button class="menu-btn" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
         <div>
-          <div class="who">Todas as secções</div>
-          <div class="name">Horários</div>
+          <div class="who" id="hs-topo-sub">Todas as secções</div>
+          <div class="name" id="hs-topo-nome">Horários</div>
         </div>
       </div>
       <button class="logout" onclick="logout()">Sair</button>
@@ -4435,7 +4447,7 @@ async function comDesenharHistorico(p){
 
 
 // ===================== ÁREAS: VALIDADES, NOTAS DE CRÉDITO, VENDA SUGESTIVA =====================
-const AREA_TITULOS = {comparar:'Comparação com o ano passado', posicao:'Posição na Área', lflarea:'Loja vs Área', validades:'Gestão de Validades', notas:'Notas de Crédito', vendasugestiva:'Venda Sugestiva', relatorios:'Relatórios das auditorias'};
+const AREA_TITULOS = {vq:'Vendas e Quebras', auditorias:'Auditorias', comparar:'Comparação com o ano passado', posicao:'Posição na Área', lflarea:'Loja vs Área', validades:'Gestão de Validades', notas:'Notas de Crédito', vendasugestiva:'Venda Sugestiva', relatorios:'Relatórios das auditorias'};
 let areaAtual = null;
 // ===== Loja vs Área — mapa "Vendas LFL e Quebra Dia" (todas as lojas PD) =====
 const LFL_ID = 10;   // linha em loja_resumo_painel
@@ -4726,6 +4738,8 @@ async function renderArea(qual){
     if(qual === 'posicao') box.innerHTML = await blocoPosicaoArea();
     else if(qual === 'lflarea') box.innerHTML = await areaLflHtml();
     else if(qual === 'comparar') box.innerHTML = await areaCompararHtml();
+    else if(qual === 'vq') box.innerHTML = await areaVQHtml();
+    else if(qual === 'auditorias') box.innerHTML = await areaAuditoriasHtml();
     else if(qual === 'validades') box.innerHTML = await areaValidadesHtml();
     else if(qual === 'notas') box.innerHTML = (souDona() ? `<div class="card" style="margin-bottom:10px;"><input type="file" id="nc-fich" class="hidden" accept=".xlsx,.xls" onchange="ncCarregar(this)"><button class="btn-primary" style="margin:0;background:#1B4D3E;" onclick="((this.closest('.card')||this.parentElement).querySelector('#nc-fich')||document.getElementById('nc-fich')).click()">📎 Carregar ficheiro Notas de Crédito (Excel)</button><div id="nc-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '') + `<p class="com-ajuda" style="margin:0 4px 10px;">A app fica só com as notas da loja 747. Valide cada uma aqui.</p><div class="card">${await blocoNotasCredito('area', true)}</div>`;
     else if(qual === 'relatorios') box.innerHTML = await areaRelatoriosHtml();
@@ -4769,6 +4783,44 @@ async function areaCompararHtml(){
       ${linha('Vendas', v, va, true, true)}${linha('Quebra', soma('q'), soma('qa'))}${pct('Quebra, % das vendas', 'q')}${custos.map(r => linha(r.n, soma(r.k), soma(r.k + 'a'))).join('')}${pct('Pessoal, % das vendas', 'p')}${linha('Total destes custos', c, ca, false, true)}</table>
       <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">${bda.ano && bda.ano.vsaa != null ? `Vendas em LFL (só dias comparáveis), ano até ${impDDMM(bda.data)}: <b>${rpVarPct(bda.ano.vsaa)}</b>. ` : ''}${rpEsc(d.nota || '')}</div></div>
     <div class="section-title">📅 Mês a mês</div>${cmpMesHtml(d)}`;
+}
+// ===== Vendas e quebras juntas: dia, mês e ano lado a lado e uma linha por secção =====
+let vqOrdem = 'v', vqSecs = null;
+function vqOrdenar(k){ vqOrdem = k; const el = document.getElementById('vq-sec'); if(el && vqSecs) el.outerHTML = vqSecHtml(vqSecs); }
+function vqSecHtml(P){
+  const L = (P.secoes || []).filter(x => x.real > 100).slice().sort((a, b) => vqOrdem === 'q' ? (+b.q || 0) - (+a.q || 0) : vqOrdem === 'p' ? (+b.qp || 0) - (+a.qp || 0) : b.real - a.real), T = P.secoes_total || {};
+  const e = v => v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-PT') + ' €', td = 'padding:8px 3px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);', th = 'text-align:right;padding:4px 3px;font-size:11px;color:var(--ink-soft);';
+  const lin = (x, tot) => `<tr${tot ? ' style="font-weight:800;background:#F6F7F9;"' : ''}><td style="${td}text-align:left;white-space:normal;font-weight:700;">${rpEsc(x.sec)}</td><td style="${td}">${e(x.real)}<div style="font-size:11px;font-weight:700;color:${x.vsaa >= 0 ? '#165C26' : '#9B1C14'};">${x.vsaa == null ? '' : rpVarPct(x.vsaa)}</div></td><td style="${td}">${x.q == null ? '—' : e(x.q)}<div style="font-size:11px;font-weight:700;color:${x.qp == null || x.qp_aa == null ? 'var(--ink-soft)' : x.qp > x.qp_aa ? '#9B1C14' : '#165C26'};">${x.q == null || x.qp == null ? '' : (x.qp_aa == null ? '' : x.qp > x.qp_aa ? '▲ ' : '▼ ') + rpPct(x.qp, 1)}</div></td></tr>`;
+  const bt = (k, t) => `<button type="button" class="econ-btn" style="margin:0;padding:6px 10px;font-size:12px;${vqOrdem === k ? 'background:#0C2E24;color:#fff;' : ''}" onclick="vqOrdenar('${k}')">${t}</button>`;
+  return `<div id="vq-sec"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 10px;font-size:12px;color:var(--ink-soft);">Ordenar por ${bt('v', 'Vendas')}${bt('q', 'Quebra €')}${bt('p', 'Quebra %')}</div>
+    <div class="card" style="padding:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr><th style="${th}text-align:left;">Secção</th><th style="${th}">Vendas<br>vs ano passado</th><th style="${th}">Quebra<br>% das vendas</th></tr>${lin({...T, sec: 'Total da loja'}, true)}${L.map(x => lin(x)).join('')}</table>
+    <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">▲ a vermelho = a quebra pesa mais nas vendas do que no ano passado; ▼ a verde = pesa menos.</div></div></div>`;
+}
+async function areaVQHtml(){
+  try{ await carregarResumoPainel(); }catch(e){}
+  const P = resumoPainel || {}, ate = P.dados_ate; if(!ate) return '<div class="card">Ainda não há dados do mês. Carregue o Bom Dia.</div>';
+  const [kvR, snap, ytR] = await Promise.all([sb('loja_resumo_painel?id=eq.3&select=dados').catch(() => []), sb(`loja_quebra_snap?sec=eq.Total&data=lte.${ate}&select=data,q,v&order=data.desc&limit=2`).catch(() => []), sb('loja_vq_ano?nivel=eq.total&select=data_ref,venda_ac,venda_aa,quebra_ac,quebra_aa&order=data_ref.desc&limit=1').catch(() => [])]);
+  const kv = ((kvR || [])[0] || {}).dados || {}, D = kv.dia || {}, M = kv.mes || {}, T = P.secoes_total || {}, [s0, s1] = snap || [], y = (ytR || [])[0];
+  // quebra do dia = acumulado do último Bom Dia − acumulado da véspera
+  let dq = null, dv = null; if(s0){ if(s0.data.slice(8) === '01'){ dq = +s0.q; dv = +s0.v; } else if(s1 && s1.data.slice(0, 7) === s0.data.slice(0, 7) && (new Date(s0.data) - new Date(s1.data)) <= 864e5 * 1.5){ dq = s0.q - s1.q; dv = s0.v - s1.v; } }
+  const mesmoDia = s0 && kv.data === s0.data, vDia = dv != null ? dv : D.real;
+  const e = v => v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-PT') + ' €', ab = v => v == null ? null : Math.abs(v);
+  const cx = (t, sub, v, notas, q, qp, qpa) => `<div class="card" style="padding:12px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;"><b style="font-size:15px;">${t}</b><small style="color:var(--ink-soft);">${sub}</small></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div style="background:#EEF4EA;border-radius:12px;padding:10px;"><div style="font-size:12px;font-weight:700;">💶 Vendas</div><div style="font-size:20px;font-weight:800;color:var(--navy);white-space:nowrap;">${e(v)}</div>${notas.filter(x => x[1] != null && !isNaN(x[1])).map(([n, x]) => `<div style="font-size:11.5px;">${n} <b style="color:${x >= 0 ? '#165C26' : '#9B1C14'};">${rpVarPct(x)}</b></div>`).join('')}</div>
+    <div style="background:#FBEFEC;border-radius:12px;padding:10px;"><div style="font-size:12px;font-weight:700;">📉 Quebra</div><div style="font-size:20px;font-weight:800;color:#B4231A;white-space:nowrap;">${e(q)}</div>${qp != null && isFinite(qp) ? `<div style="font-size:11.5px;"><b>${rpPct(qp, 2)}</b> das vendas</div>` : ''}${qpa != null && qp != null ? `<div style="font-size:11.5px;color:${qp > qpa ? '#9B1C14' : '#165C26'};">${qp > qpa ? '▲' : '▼'} ano passado ${rpPct(qpa, 2)}</div>` : ''}</div></div></div>`;
+  let h = `<div class="section-title">💶 Vendas e quebras</div>`;
+  h += cx('Dia ' + impDDMM(s0 ? s0.data : ate), 'dia anterior', vDia, mesmoDia ? [['orçamento', D.vsb], ['ano passado', D.vsaa]] : [], dq, dv > 0 ? dq / dv : null);
+  h += cx(impTitulo(IMP_MESES[Number(ate.slice(5, 7)) - 1]), 'até ' + impDDMM(ate), T.real != null ? T.real : M.real, [['orçamento', T.vsb], ['ano passado', T.vsaa]], ab(T.q), ab(T.qp), ab(T.qp_aa));
+  if(y) h += cx('Ano', 'até ' + impDDMM(y.data_ref), +y.venda_ac, [['ano passado', +y.venda_aa ? y.venda_ac / y.venda_aa - 1 : null], ['dias comparáveis', kv.ano ? kv.ano.vsaa : null]], ab(+y.quebra_ac), Math.abs(y.quebra_ac) / y.venda_ac, +y.venda_aa ? Math.abs(y.quebra_aa) / y.venda_aa : null);
+  vqSecs = P;
+  return h + `<div class="section-title">🏬 Por secção · mês até ${impDDMM(ate)}</div>` + vqSecHtml(P)
+    + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;"><button type="button" class="btn-primary" style="margin:0;" onclick="selectMenu('painel-vendas','Vendas')">💶 Mais sobre vendas</button><button type="button" class="btn-primary" style="margin:0;" onclick="selectMenu('controlo-quebra','Controlo de Quebra')">📉 Mais sobre quebras</button></div>`;
+}
+// ===== Auditorias: todas no mesmo ecrã, com a última nota =====
+async function areaAuditoriasHtml(){
+  const A = await sb('loja_auditorias?select=nome,percentagem&order=id.asc').catch(() => []) || [], nota = n => { const x = A.find(a => a.nome === n); return x && x.percentagem != null ? String(x.percentagem).replace('.', ',') + '%' : ''; };
+  const L = [['aud-melhoria', '🔁', 'Melhoria Contínua', 'perguntas por secção'], ['auditoria:HACCP', '🧪', 'HACCP'], ['auditoria:SHT', '🦺', 'SHT'], ['auditoria:RH', '👤', 'RH'], ['auditoria:Ambiental', '🌱', 'Ambiente'], ['auditoria:Controlo', '🎯', 'Controlo Operacional'], ['auditoria:Distrito', '🗺️', 'Distrito'], ['auditoria:Marketing', '📢', 'Marketing'], ['area:relatorios', '📄', 'Todos os relatórios', 'ver os ficheiros guardados']];
+  return audBotaoAuto() + audPicarBotao() + `<div class="rp-nav" style="margin-top:10px;">` + L.map(([id, ic, t, sub]) => { const n = id.startsWith('auditoria:') ? nota(id.slice(10)) : ''; return `<button type="button" class="rp-nav-btn" onclick="selectMenu('${id}','${/^auditoria:/.test(id) ? 'Auditoria ' + t : t}')"><span class="rp-nav-ic">${ic}</span><span><b>${t}</b><small>${sub || (n ? 'última nota ' + n : 'sem nota ainda')}</small></span></button>`; }).join('') + `</div>`;
 }
 async function areaRelatoriosHtml(){
   const auds = await sb('loja_auditorias?select=nome,percentagem&order=id.asc').catch(()=>[]);
@@ -5910,7 +5962,7 @@ function renderHome3S(){
   set('h3s-nome', currentUser ? String(currentUser.name || '').trim().split(/\s+/)[0] + ' 👋' : '—');
   fotoMostrar();
   set('h3s-semana', [currentUser && ROLE_LABELS[currentUser.role], storeData.week].filter(Boolean).join(' · '));
-  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); ['rp-btn-relat','rp-btn-colar','rp-btn-comparar'].forEach(x => { const b = document.getElementById(x); if(b) b.classList.toggle('hidden', !souDona()); }); }
+  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); ['rp-btn-relat','rp-btn-colar','rp-btn-comparar','hp-comparar'].forEach(x => { const b = document.getElementById(x); if(b) b.classList.toggle('hidden', !souDona()); }); }
   const [vendas, vendasNota] = separarValorNota(storeData.sales);
   set('h3s-vendas', vendas);
   set('h3s-vendas-sub', vendasNota || 'Mês');
@@ -6127,7 +6179,10 @@ function selectMenu(id, label){
     renderManuais();
   } else if(id === 'horarios-sec'){
     document.getElementById('horsec-screen').classList.remove('hidden');
-    renderHorariosSec();
+    hsModoMapa(false); renderHorariosSec();
+  } else if(id === 'mapa-tarefas'){
+    document.getElementById('horsec-screen').classList.remove('hidden');
+    hsModoMapa(true); renderHorariosSec();
   } else if(id === 'planogramas'){
     document.getElementById('planogramas-screen').classList.remove('hidden');
     renderPlanogramas();
@@ -21901,7 +21956,7 @@ async function blocoNewsletter(){
 async function mcReposicaoHtml(){
   let html = '';
   try{ html += await blocoAutomaticas(); }catch(e){ console.error('automáticas', e); }
-  try{ const RD = await reposDados();
+  try{ const RD = await reposDados(); window.__mcRD = RD;
     try{ const M = mcMesIntervalo(); const ag = await impTodos(`loja_automaticas_agg?data=gte.${M.ini}&data=lte.${M.fim}&select=linhas`); const esp = (ag || []).reduce((a, x) => a + (Number(x.linhas) || 0), 0);
       if(esp && !mcColSel && RD.l.length < esp * 0.98) html = `<div class="card" style="border:2px solid var(--red);background:#FBEAEA;"><b style="color:var(--red);">⚠️ Dados de ${M.nome} incompletos</b><div style="font-size:12.5px;margin-top:4px;">Só ficaram gravadas <b>${RD.l.length.toLocaleString('pt-PT')}</b> de <b>${esp.toLocaleString('pt-PT')}</b> linhas de reposição, por isso os números por dia, hora, colaborador e ruturas estão abaixo do real. Carregue outra vez o ficheiro do mês em «📥 Carregar relatórios» (com boa rede e sem sair da app até aparecer ✓).</div></div>` + html; }catch(e){}
     try{ html += blocoTabelasMesSemana(RD); }catch(e){ console.error('tabelas mês/semana', e); }
@@ -21921,6 +21976,15 @@ async function renderMelhoriaContinua(){
   try{ html += `<div class="section-title">🏅 Score da rotina de validades</div>` + await blocoScoreMC(); }catch(e){ console.error('score', e); }
   try{ html += `<div class="section-title">📰 Newsletter semanal</div>` + await blocoNewsletter(); }catch(e){ console.error('newsletter', e); }
   content.innerHTML = html; mcOrganizarSeparadores(content);
+  try{ content.insertAdjacentHTML('afterbegin', mcQuadrados(window.__mcRD)); }catch(e){ console.error('quadrados', e); }
+}
+// os quatro números que a gestora quer ver primeiro; tocar abre o separador
+function mcQuadrados(RD){
+  const l = (RD && RD.l) || [], n = v => v.toLocaleString('pt-PT'), M = mcMesIntervalo(); if(!l.length) return `<div class="card" style="font-size:13px;color:var(--ink-soft);">Sem listas nem paletes carregadas em ${rpEsc(M.nome)}.</div>`;
+  const de = re => l.filter(x => re.test(x.tipo || '')), au = de(/autom/i), vi = de(/vis[ií]vel/i), ma = de(/massiva/i), rep = L => L.filter(x => Number(x.reposicao) > 0).length, dias = l.map(x => x.data).sort();
+  const listas = new Set(au.map(x => x.data + '|' + String(x.hora || '').slice(0, 2))).size, pal = new Set(l.filter(x => x.palete).map(x => x.palete)).size;
+  const q = (sep, ic, t, v, sub, cor) => `<button type="button" onclick="mcMudarSep('${sep}')" style="all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid var(--line);border-left:5px solid ${cor};border-radius:14px;padding:10px 12px;"><div style="font-size:12.5px;font-weight:700;color:var(--ink);">${ic} ${t}</div><div style="font-size:24px;font-weight:800;color:${cor};line-height:1.25;">${v}</div><div style="font-size:11px;color:var(--ink-soft);">${sub}</div></button>`;
+  return `<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 6px;">${rpEsc(impTitulo(M.nome))} · dados de ${impDDMM(dias[0])} a ${impDDMM(dias[dias.length - 1])}${mcColSel && RD.nome ? ' · ' + rpEsc(RD.nome(mcColSel)) : ''}</div><div id="mc-quadrados" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">${q('massiva', '🟫', 'Paletes repostas', n(pal), 'paletes diferentes', '#7A4E2D')}${q('massiva', '🚚', 'Reposição massiva', n(rep(ma)), 'artigos repostos', '#1E4E8C')}${q('auto', '🔁', 'Listas automáticas', n(rep(au)), 'artigos repostos · ' + n(listas) + ' horas com lista', '#1B4D3E')}${q('visivel', '👀', 'Listas visíveis', n(vi.length), 'artigos picados', '#8A5A00')}</div>`;
 }
 
 function buildSparkline(rows){
@@ -24947,6 +25011,7 @@ async function renderReposicaoPlan(){
 }
 function rplIr(sep){ rplSep = sep; rplDesenhar(); window.scrollTo(0,0); }
 function rplDesenhar(){
+  if(hsSoMapa && !document.getElementById('horsec-screen').classList.contains('hidden')) return hsDesenhar();   // no Mapa de tarefas, é esse ecrã que se redesenha
   const el = document.getElementById('rpl-content');
   // cartões pequenos: ao tocar abre a página; dentro, «Voltar» regressa aos cartões
   const tabs = [['dash','📊','Dashboard'], ['pal','📦','Paletes do dia'], ['plano','🕐','Plano de trabalho'], ['equipa','👥','Quem repôs'], ['hor','🗓️','Horários'], ['banco','🔢','Tarefas']];
@@ -25412,13 +25477,13 @@ function rplPlano(){
     const dias = hsSemanaDe(iso), S = rplSemanaLS(rplSecPlano, dias), q = hsSemanaQuadro(dias, S.L, S.codDe, d => `hsVista='dia';rplDiaIr('${d}')`);
     h += `<div class="rpl-dia-tit">${rplE(hsSemanaTit(dias))} · ${rplSecPlano === 'noite' ? 'noite' : 'dia'}</div>`;
     if(!q) return h + '<div class="card rpl-nota">Ainda sem horário para esta semana.</div>';
-    return h + `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplSemanaLSPDF()">📄 Semana em PDF (1 folha)</button><button class="rpl-btn sec" onclick="rplMapaPDF(hsSemanaDe(rplDia), rplSecPlano)">🗂️ Uma folha por dia</button></div><div class="card"><div class="rpl-scroll">${q.replace('</table>', `<tr><th class="rpl-fix nm">Saldo (h)</th>${S.dif.map(x => `<td>${x == null ? '—' : rplDif(x)}</td>`).join('')}</tr></table>`)}</div><div class="rpl-nota">${S.leg.join(' &nbsp;·&nbsp; ')}</div><div class="rpl-nota">Tarefas pela ordem em que cada pessoa as faz. Toque num dia para ver hora a hora e trocar tarefas.</div></div>`;
+    return h + `<div class="rpl-botoes rpl-imp" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplSemanaLSPDF()">📄 Semana em PDF (1 folha)</button><button class="rpl-btn sec" onclick="rplMapaPDF(hsSemanaDe(rplDia), rplSecPlano)">🗂️ Uma folha por dia</button></div><div class="card"><div class="rpl-scroll">${q.replace('</table>', `<tr><th class="rpl-fix nm">Saldo (h)</th>${S.dif.map(x => `<td>${x == null ? '—' : rplDif(x)}</td>`).join('')}</tr></table>`)}</div><div class="rpl-nota">${S.leg.join(' &nbsp;·&nbsp; ')}</div><div class="rpl-nota">Tarefas pela ordem em que cada pessoa as faz. Toque num dia para ver hora a hora e trocar tarefas.</div></div>`;
   }
   const p = rplPaletesDia(iso, rplDados.paletes), n = rplNecessidades(p, rplDiaSem(iso), rplCam(iso));
   const hn = {noite: n.hNoite, dia: n.hLSTar}[rplSecPlano];
   h += `<div class="rpl-dia-tit">${rplDataTxt(iso)} · ${rplSecPlano === 'noite' ? 'noite que começa neste dia' : 'Livre Serviço de dia'}</div>
     <div class="rpl-nota" style="margin:0 2px 8px">Paletes ${p.fonte === 'real' ? 'reais' : p.fonte === 'previsão' ? '(previsão do mapa)' : '(média)'}: ${rplSecPlano === 'noite' ? `NP mistas ${rplN(p.np,0)} · NP inteiras ${rplN(p.npi||0,0)} · OPLS do dia que sobrar` : `CG ${rplN(p.cg,0)} · OPLS ${rplN(p.op,0)}`} → ${rplN(hn)} h de tarefas (${rplN(hn/8)} pessoas)${rplSecPlano === 'dia' ? ' + reposição seletiva no resto do tempo' : ''}</div>`;
-  h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn" onclick="rplMapaPDF(rplDia, rplSecPlano)">🗺️ Plano de trabalho ${rplSecPlano === 'noite' ? 'noturno' : 'diurno'} (PDF)</button><button class="rpl-btn sec" onclick="rplMapaPDF(rplSemana(rplDia), rplSecPlano)">🗺️ 7 dias</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplDia, rplSecPlano)">📄 Folha de tarefas</button>${rplSecPlano === 'dia' ? `<button class="rpl-btn ${rplCam(iso) ? '' : 'sec'}" onclick="rplCamToggle(rplDia)">🚚 Receber camião: ${rplCam(iso) ? 'sim' : 'não'}</button>` : ''}</div>`;
+  h += `<div class="rpl-botoes" style="margin:0 0 10px"><button class="rpl-btn rpl-imp" onclick="rplMapaPDF(rplDia, rplSecPlano)">🗺️ Plano de trabalho ${rplSecPlano === 'noite' ? 'noturno' : 'diurno'} (PDF)</button><button class="rpl-btn sec rpl-imp" onclick="rplMapaPDF(rplSemana(rplDia), rplSecPlano)">🗺️ 7 dias</button><button class="rpl-btn sec rpl-imp" onclick="rplMesPDF()">🗓️ Mês inteiro</button><button class="rpl-btn sec" onclick="rplFolhaPDF(rplDia, rplSecPlano)">📄 Folha de tarefas</button>${rplSecPlano === 'dia' ? `<button class="rpl-btn ${rplCam(iso) ? '' : 'sec'}" onclick="rplCamToggle(rplDia)">🚚 Receber camião: ${rplCam(iso) ? 'sim' : 'não'}</button>` : ''}</div>`;
   if(rplSecPlano === 'dia') h += `<div class="rpl-nota" style="margin:0 2px 8px">${rplCam(iso) ? 'Receção de camião (14) de dia: congelados 10h, frescos 18h, não perecíveis 20h30.' : 'Sem receção de camião neste dia.'}</div>`;
   h += rplPlanoTabela(iso, rplSecPlano);
   return h;
@@ -25518,6 +25583,7 @@ function rplSemana(iso){ const d = rplData(iso), a = []; for(let i = 0; i < 7; i
 
 
 // ---------- MAPA «PLANO DE TRABALHO» (PDF A4 deitado: horas em cima, nomes de lado) ----------
+function rplMesPDF(){ const ym = rplDia.slice(0, 7); return rplMapaPDF(Array.from({length: rplDiasMes(ym)}, (_, i) => ym + '-' + String(i + 1).padStart(2, '0')), rplSecPlano); }
 async function rplMapaPDF(dias, sec){
   if(!Array.isArray(dias)) dias = [dias];
   try{
@@ -26522,12 +26588,12 @@ function hsPlanoHtml(sec){
     const dias = hsSemanaDe(hsPlanoData), S = hsSemanaSec(sec, dias), q = hsSemanaQuadro(dias, S.L, S.codDe, d => `hsPlanoIr('${d}','dia')`);
     h += `<div class="rpl-dia-tit">${rplE(hsSemanaTit(dias))}</div>`;
     if(!q) return h + '<div class="rpl-nota">Ainda sem horário para esta semana.</div></div>';
-    return h + `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsSemanaPDF('${rplE(sec)}')">📄 Semana em PDF (1 folha)</button><button class="rpl-btn sec" onclick="hsSemanaDiasPDF('${rplE(sec)}')">🗂️ Uma folha por dia</button></div><div class="rpl-scroll" style="margin-top:8px;">${q}</div>`
+    return h + `<div class="rpl-botoes rpl-imp"><button class="rpl-btn" onclick="hsSemanaPDF('${rplE(sec)}')">📄 Semana em PDF (1 folha)</button><button class="rpl-btn sec" onclick="hsSemanaDiasPDF('${rplE(sec)}')">🗂️ Uma folha por dia</button></div><div class="rpl-scroll" style="margin-top:8px;">${q}</div>`
       + (S.falta.length ? `<div class="rpl-nota" style="color:var(--red);">Não couberam — ${rplE(S.falta.join(' | '))}</div>` : '')
       + `<div class="rpl-nota">${S.leg.join(' &nbsp;·&nbsp; ')}</div><div class="rpl-nota">Tarefas pela ordem em que cada pessoa as faz; no resto do tempo: ${rplE(S.livre)}. Toque num dia para ver hora a hora.</div></div>`;
   }
   if(!R || !R.pessoas.length) return h + '<div class="rpl-nota">Ninguém a trabalhar neste dia (ou ainda sem horário para este mês).</div></div>';
-  h += `<div class="rpl-botoes"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">📄 Dia em PDF (A4)</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em PDF (uma folha por dia)</button></div>`;
+  h += `<div class="rpl-botoes rpl-imp"><button class="rpl-btn" onclick="hsPlanoA4('${rplE(sec)}')">📄 Dia em PDF (A4)</button><button class="rpl-btn sec" onclick="hsPlanoMesA4('${rplE(sec)}')">🗂️ Mês inteiro em PDF (uma folha por dia)</button></div>`;
   h += hsPlanoTabela(R.dia, 'NOME') + (R.noite.rows.length ? '<div style="margin-top:8px;font-weight:700;">🌙 Noite</div>' + hsPlanoTabela(R.noite, 'NOME') : '');
   if(R.falta.length) h += `<div class="rpl-nota" style="color:var(--red);">Não couberam: ${rplE(R.falta.join(', '))}</div>`;
   if(HS_HORA[P.banco]) h += `<div style="margin-top:10px;font-size:13px;color:var(--ink);"><b>🕐 Plano da secção por hora</b><div style="columns:2;column-gap:14px;margin-top:4px;line-height:1.6;">${hsHoraTxt(sec, '100%')}</div></div>`;
@@ -26723,9 +26789,32 @@ let hsDefYm = null; const HS_PAC_NOVO = HS_SEC_DEF['Pronto a Comer'], HS_PAC_ANT
   menuTxt: [HS_PAC_NOVO.menuTxt[0], ['3ª a Sáb', '1 às 7h (H96) · 1 às 9h · 1 ao fecho · 1 de noite (W183) — 2,5 pessoas de dia'], ['Dom', '1 às 7h (H96) · 1 às 9h · 1 ao fecho; sem noite'], ['A partir de fevereiro de 2027', 'Teresa nas noites, de segunda a sexta, e Ricardo só ao fim de semana']],
   regras: 'De dia: 2,5 pessoas (3,5 à segunda). Noite: Ricardo ou Renata, de segunda a sábado.'});
 function hsDefMes(ym){ hsDefYm = ym; HS_SEC_DEF['Pronto a Comer'] = ym && ym < '2027-02' ? HS_PAC_ANTES : HS_PAC_NOVO; }
+// ===== Mapa de tarefas: o mesmo plano de cada secção, sozinho num ecrã, com os botões de imprimir dia, semana e mês =====
+let hsSoMapa = false, hsMapaSec = 'Livre Serviço', hsMesGuardado = null;
+function hsModoMapa(sim){
+  if(sim && !hsSoMapa){ hsMesGuardado = hsMes; hsMes = rplHoje().slice(0, 7); hsPlanoData = null; if(!rplDia) rplDia = rplHoje(); }
+  if(!sim && hsSoMapa) hsMes = hsMesGuardado;
+  hsSoMapa = sim; const t = document.getElementById('hs-topo-nome'), u = document.getElementById('hs-topo-sub'); if(t) t.textContent = sim ? 'Mapa de Tarefas' : 'Horários'; if(u) u.textContent = sim ? 'Dia, semana e mês' : 'Todas as secções';
+  const c = document.getElementById('hs-content'); if(c) c.classList.toggle('hs-so-mapa', sim);
+}
+function hsMapaImprimir(q){
+  if(hsMapaSec === 'Livre Serviço'){ if(q === 'dia') return rplMapaPDF(rplDia, rplSecPlano); if(q === 'semana') return rplSemanaLSPDF(); if(q === 'sdias') return rplMapaPDF(hsSemanaDe(rplDia), rplSecPlano); return rplMesPDF(); }
+  if(q === 'dia') return hsPlanoA4(hsMapaSec); if(q === 'semana') return hsSemanaPDF(hsMapaSec); if(q === 'sdias') return hsSemanaDiasPDF(hsMapaSec); return hsPlanoMesA4(hsMapaSec);
+}
+function hsMapaDesenhar(el){
+  const S = [['Livre Serviço', '📦', 'Livre Serviço'], ['Talho', '🥩', 'Talho'], ['Peixaria', '🐟', 'Peixaria'], ['Frutas/Vegetais', '🥦', 'Fruta'], ['Pronto a Comer', '🍱', 'Pronto a Comer, Charcutaria e Padaria'], ['Frente de Loja', '🛒', 'Frente de Loja']];
+  let m = ''; try{ m = hsMapaSec === 'Livre Serviço' ? '<div class="section-title">🕐 Plano de tarefas — Livre Serviço</div>' + rplPlano() : hsPlanoHtml(hsMapaSec); }catch(e){ console.error(e); m = `<div class="card">Mapa de tarefas: ${rplE(e.message)}</div>`; }
+  // secção ainda sem horário neste mês: diz e leva ao primeiro mês que o tenha
+  const tem = ym => hsMapaSec === 'Livre Serviço' ? !!rplHorario(ym) : (HS_PLANO_SEC[hsMapaSec].equipa || [hsMapaSec]).some(x => hsHor(x, ym)), mm = hsMapaSec === 'Livre Serviço' ? rplDia.slice(0, 7) : hsMes;
+  let aviso = ''; if(!tem(mm)){ let pr = null; for(let k = 1; k <= 12 && !pr; k++) if(tem(rplSomaMes(mm, k))) pr = rplSomaMes(mm, k); aviso = `<div class="card"><b>⚠️ Sem horário de ${rplE(rplNomeMes(mm))}</b><div class="rpl-nota">O mapa de tarefas sai do horário da secção.</div>${pr ? `<div class="rpl-botoes"><button type="button" class="rpl-btn" onclick="${hsMapaSec === 'Livre Serviço' ? 'rplDiaIr' : 'hsPlanoIr'}('${pr}-01')">Ver ${rplE(rplNomeMes(pr))}</button></div>` : ''}</div>`; }
+  const bt = (q, t) => `<button type="button" class="rpl-btn" style="margin:0;" onclick="hsMapaImprimir('${q}')">${t}</button>`;
+  el.innerHTML = '<div class="rpl-cards">' + S.map(([k, ic, t]) => `<button class="rpl-cardbtn${k === hsMapaSec ? ' on' : ''}" style="${k === hsMapaSec ? 'border-color:#1B4D3E;background:#E6F2EC;' : ''}" onclick="hsMapaSec='${k}';hsDesenhar()"><span class="ic">${ic}</span><span>${t}</span></button>`).join('') + '</div>'
+    + (aviso || `<div class="card"><b>🖨️ Imprimir${hsMapaSec === 'Livre Serviço' ? ' — ' + (rplSecPlano === 'dia' ? 'dia' : 'noite') : ''}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">${bt('dia', '📄 Dia')}${bt('semana', '📅 Semana numa folha')}${bt('sdias', '🗂️ Semana, folha por dia')}${bt('mes', '🗓️ Mês inteiro')}</div><div class="rpl-nota">Imprime o dia, a semana ou o mês da data escolhida em baixo.</div></div>`) + m;
+}
 function hsDesenhar(){
   hsDefMes(hsMes);
   const el = document.getElementById('hs-content'); if(!el) return;
+  if(hsSoMapa) return hsMapaDesenhar(el);
   const secs = hsSecoes();
   let h = `<div class="card"><div class="rpl-botoes" style="margin:0;"><label class="rpl-btn sec" style="cursor:pointer;">📥 Carregar horários da loja (Excel)<input type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="hsCarregarExcel(this)"></label></div><div class="rpl-nota" id="hs-imp-msg">O ficheiro do plano mensal com todas as secções (folhas «Plano» e «Horário»). Cada secção fica com o seu horário e a sua equipa; o Livre Serviço vai para os horários da Reposição.</div></div>`;
   h += `<div class="card"><div class="rpl-botoes" style="margin:0;"><button class="rpl-btn" onclick="hsMes=hsMes||rplSomaMes(rplHoje().slice(0,7),1);hsGerarTodas()">⚙️ Gerar todas as secções</button><button class="rpl-btn sec" onclick="hsExportarTudo(this)">⬇️ Excel de todas as secções</button></div><div class="rpl-nota">O Excel traz uma folha por mês, com todas as secções e as férias marcadas.</div><div class="rpl-nota">Pelo simulador: pessoas por hora (atendimento + tarefas), FTE do dia e regras de cada equipa.</div></div>`;
