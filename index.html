@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Conceição</title>
 <link rel="manifest" href="manifest.webmanifest?v=10">
-<link rel="icon" type="image/png" href="favicon.png?v=10">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=10">
+<link rel="icon" type="image/png" href="favicon.png?v=11">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=11">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Conceição">
 <meta name="theme-color" content="#1B4D3E">
@@ -959,7 +959,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
     <div class="topbar">
       <div class="topbar-left">
         <button class="menu-btn btn-topo-home" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
-        <img id="header-logo" src="icon-512.png?v=10" alt="Liderança 3S" style="width:40px;height:40px;border-radius:10px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.25);">
+        <img id="header-logo" src="icon-512.png?v=11" alt="Liderança 3S" style="width:40px;height:40px;border-radius:10px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.25);">
         <div>
           <div class="who">Bem-vinda</div>
           <div class="name" id="header-name">—</div>
@@ -1997,7 +1997,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612280545';
+const APP_V='202612280730';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -7762,7 +7762,7 @@ function renderEscolha(){
   if(t) t.textContent = 'Início';
   const h = new Date().getHours(), ola = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
   const C = [['priv:pessoal', '👤', 'Pessoal', 'Agenda, finanças, objetivos e ferramentas'], ['dashboard', '🏪', 'Loja 747', 'Vendas, quebras, RH, formação e supervisão'], ['priv:filhos', '👦', 'Filhos', 'BI de cada um, evolução, escala e despesas']];
-  w.innerHTML = `<div style="text-align:center;margin:8px 0 16px;"><img src="icon-512.png?v=10" alt="" width="64" height="64" style="border-radius:18px;"><div style="font-size:22px;font-weight:900;color:var(--navy);margin-top:8px;">${ola}, Conceição</div><div style="font-size:13px;color:var(--ink-soft);">O que quer abrir?</div></div>
+  w.innerHTML = `<div style="text-align:center;margin:8px 0 16px;"><img src="icon-512.png?v=11" alt="" width="64" height="64" style="border-radius:18px;"><div style="font-size:22px;font-weight:900;color:var(--navy);margin-top:8px;">${ola}, Conceição</div><div style="font-size:13px;color:var(--ink-soft);">O que quer abrir?</div></div>
 `
     + `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">${C.map(([id, ic, l]) => `<button type="button" onclick="selectMenu('${id}','${l}')" style="all:unset;box-sizing:border-box;cursor:pointer;height:96px;border-radius:16px;background:var(--paper);border:1px solid var(--line);box-shadow:0 2px 6px rgba(12,46,36,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;"><span style="font-size:30px;line-height:1;">${ic}</span><span style="font-size:13px;font-weight:800;color:var(--navy);">${l}</span></button>`).join('')}</div><div id="priv-alertas">${privAlertasHtml()}</div>`;
 }
@@ -11952,6 +11952,13 @@ async function comunicacaoEquipa(){
   { const df = (d.diasForm||[]).filter(f => f.data <= dataLocalISO(new Date(Date.now() + 7*864e5))); if(df.length) L.push(`📅 Dias de formação: ${df.map(f => `${lemPrimeiroNome(f.nome)} (${lemFmtData(f.data).slice(0,5)})`).join(', ')}.`); }
   L.push(d.bh.length ? `🕐 Banco de horas: ${d.bh.map(c => `${lemPrimeiroNome(c.nome)} ${Number(c.bh_negativo) < 0 ? Number(c.bh_negativo).toLocaleString('pt-PT') + 'h' : (Number(c.bh_positivo)||0).toLocaleString('pt-PT') + 'h'}`).slice(0,10).join(', ')}.` : '🕐 Banco de horas: sem pendentes.');
   L.push(d.alteracoes.length ? `🔄 Trocas de horário por assinar no Hello: ${d.alteracoes.length} — ${nomes(d.alteracoes.map(a => a.colaborador_nome))}.` : '🔄 Trocas de horário: tudo assinado.');
+  { const h0 = dataLocalISO(new Date()), h14 = dataLocalISO(new Date(Date.now() + 14*864e5)), gz = [];   // dias marcados para gozar nas próximas 2 semanas
+    (d.colabs||[]).forEach(c => { const g = (Array.isArray(c.bh_gozo) ? c.bh_gozo : []).map(x => x && x.data).filter(Boolean); [...new Set(g.length ? g : [c.data_prevista_gozar_horas])].forEach(x => { if(x && x >= h0 && x <= h14) gz.push({nome: c.nome, data: x}); }); });
+    if(gz.length) L.push(`🏖️ Dias para gozar: ${gz.sort((a, b) => a.data.localeCompare(b.data)).map(x => `${lemPrimeiroNome(x.nome)} (${lemFmtData(x.data).slice(0,5)})`).join(', ')}.`); }
+  // sem nomes, porque esta mensagem é lida por toda a equipa; os nomes estão em Recursos Humanos
+  { const p = d.picagens||[], n = p.reduce((t, x) => t + x.n, 0); L.push(n ? `✋ Picagens manuais em ${impTitulo(IMP_MESES[Number(d.picMes.slice(5,7)) - 1]).toLowerCase()}: ${n}, de ${p.length} ${p.length === 1 ? 'pessoa' : 'pessoas'}. Não se esqueçam de picar à entrada e à saída.` : '✋ Picagens manuais: nenhuma este mês.'); }
+  { const m = dataLocalISO(new Date()).slice(0, 7), dd = await sb(`loja_descanso_11h?data=gte.${m}-01&select=numero`).catch(() => []) || [];
+    L.push(`🌙 Entre a saída e a entrada seguinte tem de haver pelo menos 11 horas de descanso.${dd.length ? ` Este mês houve ${dd.length} ${dd.length === 1 ? 'situação' : 'situações'} abaixo das 11 horas.` : ''}`); }
   const anos = (d.anos||[]).filter(a => a.faltam <= 7); if(anos.length) L.push(`🎂 Aniversários: ${anos.map(a => `${lemPrimeiroNome(a.nome)} (${String(a.dia_aniversario).padStart(2,'0')}/${String(a.mes_aniversario).padStart(2,'0')})`).join(', ')}.`);
   if((d.ausencias||[]).length) L.push(`💙 Ausentes: ${d.ausencias.length}.`);
   return L.join('\n');
@@ -15710,6 +15717,33 @@ function imprimirFolhas(){ document.body.classList.add('folha-print'); setTimeou
 function fecharFolhas(){ const ov = document.getElementById('folha-ov'); if(ov) ov.remove(); }
 // valores de quebra da loja e de cada secção: dia anterior, mês e ano
 // Quebras: dia anterior, mês e ano em grande e, logo por baixo, os artigos com mais quebra do mês e do ano
+// média por dia e por secção: quanto se tem de vender ('v') ou quanto se pode dar de quebra ('q') para chegar ao objetivo do mês
+function diasLojaAberta(ano, mes, de, ate){ let n = 0; for(let d = de; d <= ate; d++) if(!(mes === 1 && d === 1) && !(mes === 12 && d === 25)) n++; return n; }   // fecha a 1 de janeiro e a 25 de dezembro
+async function blocoRitmoSecoes(tipo){
+  try{ await carregarResumoPainel(); }catch(x){}
+  const P = resumoPainel || {}, T = P.secoes_total || {}, ate = P.dados_ate, S = (P.secoes || []).filter(x => x.sec && x.real > 100 && x.bdg > 0); if(!ate || !T.real || !S.length) return '';
+  const [ano, mes, dia] = ate.split('-').map(Number), fim = new Date(ano, mes, 0).getDate(), nd = diasLojaAberta(ano, mes, 1, dia), nr = diasLojaAberta(ano, mes, dia + 1, fim); if(!nd) return '';
+  const e = v => v == null || !isFinite(v) ? '—' : Math.round(v).toLocaleString('pt-PT') + ' €', mesN = impTitulo(IMP_MESES[mes - 1]), VERM = '#B4231A', VERDE = '#1B4D3E';
+  const th = 'padding:5px 3px;font-size:10.5px;color:var(--ink-soft);text-align:right;vertical-align:bottom;', td = 'padding:7px 3px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);';
+  const tab = (H, L) => `<table style="width:100%;border-collapse:collapse;font-size:12.5px;"><tr>${H.map((x, i) => `<th style="${th}${i ? '' : 'text-align:left;'}">${x}</th>`).join('')}</tr>${L.map(l => `<tr style="${l.loja ? 'font-weight:800;background:#F1F7F1;' : ''}"><td style="${td}text-align:left;white-space:normal;">${rpEsc(l.n)}${l.sub ? `<div style="font-size:10px;font-weight:400;color:var(--ink-soft);">${l.sub}</div>` : ''}</td>${l.c.map(([v, c]) => `<td style="${td}font-weight:700;${c ? `color:${c};` : ''}">${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  const cab = (t, sub) => `<div class="section-title">${t}</div><div class="card" style="padding:8px 10px;"><div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">${sub}</div>`;
+  const falta = nr ? `faltam ${nr} dia${nr === 1 ? '' : 's'} de loja aberta` : 'mês fechado', nota = t => `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">${t}</div></div>`;
+  if(tipo === 'v'){
+    const bM = Number(((P.meses || []).find(m => m.mes === mesN) || {}).budget) || 0, k = nr && bM > T.bdg ? bM / T.bdg : null;   // orçamento do mês inteiro, repartido pelas secções como no Bom Dia
+    const lin = (n, real, bdg, loja) => { const pr = k ? Math.max(0, bdg * k - real) / nr : null; return {n, loja, c: [[e(real / nd), real >= bdg ? VERDE : VERM], [e(bdg / nd)]].concat(k ? [[e(pr), 'var(--navy)']] : [])}; };
+    return cab(`🎯 Média por dia e por secção · ${mesN}`, `Até ${impDDMM(ate)}, em ${nd} dias · ${falta}.`)
+      + tab(['Secção', 'Vende<br>por dia', 'Orçamento<br>por dia'].concat(k ? ['Tem de vender<br>daqui ao fim'] : []), [lin('Loja', T.real, T.bdg, true)].concat(S.slice().sort((a, b) => (a.real - a.bdg) - (b.real - b.bdg)).map(x => lin(x.sec, x.real, x.bdg))))
+      + nota(`Verde = no caminho do objetivo; vermelho = abaixo.${k ? ` Última coluna: média por dia para fechar ${mesN.toLowerCase()} no orçamento da loja (${e(bM)}), repartido pelas secções como no Bom Dia.` : ''}`);
+  }
+  const [ob, rs] = await Promise.all([sb(`loja_objetivos?ano=eq.${ano}&select=dados`).catch(() => []), sb('loja_resumo?id=eq.1&select=quebra_objetivo_pct').catch(() => [])]);
+  const obj = (Number(((ob || [])[0] || {}).dados && ob[0].dados.quebra_obj) || Number(((rs || [])[0] || {}).quebra_objetivo_pct) || 0) / 100; if(!obj) return '';
+  const Q = S.filter(x => x.qp_aa != null && Math.abs(x.qp_aa) > 0), esc = obj * Q.reduce((t, x) => t + x.real, 0) / Q.reduce((t, x) => t + Math.abs(x.qp_aa) * x.real, 0);
+  const lin = (n, real, q, a, loja) => { q = Math.abs(q || 0); const pode = a * real / nd, resto = nr ? (a * real * (nd + nr) / nd - q) / nr : null;
+    return {n, loja, ord: q / nd - pode, sub: `${rpPct(q / real, 1)} das vendas · limite ${rpPct(a, 1)}`, c: [[e(q / nd), q / nd > pode ? VERM : VERDE], [e(pode)]].concat(nr ? [resto > 0 ? [e(resto), 'var(--navy)'] : ['esgotado', VERM]] : [])}; };
+  return cab(`🎯 Quanto pode dar de quebra por dia · ${mesN}`, `Até ${impDDMM(ate)}, em ${nd} dias · ${falta}. Objetivo da loja: <b>${rpPct(obj, 2)}</b> das vendas.`)
+    + tab(['Secção', 'Quebra<br>por dia', 'Limite<br>por dia'].concat(nr ? ['Pode dar<br>daqui ao fim'] : []), [lin('Loja', T.real, T.q, obj, true)].concat(Q.map(x => lin(x.sec, x.real, x.q, Math.abs(x.qp_aa) * esc)).sort((a, b) => b.ord - a.ord)))
+    + nota('«Esgotado» = a quebra já passou o limite do mês inteiro, ao ritmo de vendas atual. O limite de cada secção é uma estimativa: a quebra dela no ano passado, ajustada para a loja toda chegar ao objetivo.');
+}
 async function quebraTopo(){
   try{ await carregarResumoPainel(); }catch(x){}
   const P = resumoPainel || {}, T = P.secoes_total || {}, ate = P.dados_ate; if(!ate) return '';
@@ -17449,6 +17483,7 @@ async function vendasVistaLimpa(r, cats){
   const dd = kv.data ? impDDMM(kv.data) : '';
   let h = `<div class="section-title">💶 Vendas</div><div style="display:flex;gap:6px;">
     ${big(dd ? 'Dia ' + dd : 'Dia', kv.data ? new Date(kv.data + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long'}) : '', dia.real, dia.vsb, dia.vsaa)}${big(kv.data ? impTitulo(IMP_MESES[Number(kv.data.slice(5, 7)) - 1]) : 'Mês', dd ? 'até ' + dd : '', mes.real, mes.vsb, mes.vsaa)}${big('Ano', yt ? 'até ' + impDDMM(yt.data_ref) : '', anoV, ano.vsb, anoAA)}</div>`;
+  h += await pega(() => blocoRitmoSecoes('v'), 'média por secção');
   h += await vendasPerdemTopo(cats);
   // números-chave para os quadrados
   const secs = (P.secoes || []).filter(x => x.real > 100), abaixo = secs.filter(x => x.vsaa != null && x.vsaa < 0).length;
@@ -23010,7 +23045,7 @@ function logo3SDataURL(nome, tam, maskable){ const cv = document.createElement('
 function aplicarIconePessoal(nomeCompleto){
   // o ícone da app é sempre o logótipo «Liderança 3S · Conceição Alves» dos ficheiros icon-*.png (manifest.webmanifest):
   // o Android só instala o ícone a partir do manifesto em ficheiro, por isso já não se troca por imagens geradas.
-  try{ const hl = document.getElementById('header-logo'); if(hl && !/icon-512/.test(hl.getAttribute('src') || '')) hl.src = 'icon-512.png?v=10';
+  try{ const hl = document.getElementById('header-logo'); if(hl && !/icon-512/.test(hl.getAttribute('src') || '')) hl.src = 'icon-512.png?v=11';
     let mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(!mt){ mt = document.createElement('meta'); mt.name = 'apple-mobile-web-app-title'; document.head.appendChild(mt); } mt.content = 'Conceição'; }catch(e){}
 }
 
@@ -23292,7 +23327,15 @@ async function segDados(){
     const falta = (fd[d] || []).concat(dPrev && dPrev !== d ? [] : []);
     return {data: d, total: hoje.size, temAnt: !!prev, novas: novas.map(c => ({...hoje.get(c), causas: causaDe(d, c)})), elim: elimInfo, pers: persInfo, falta: (fd[d] || []).map(f => ({...f, causas: causaDe(d, f.mat)}))};
   });
-  return {dias, fd};
+  // em rutura no último KPI antes desse dia, repostos na massiva e picados na visível no próprio dia: possíveis faltas à descarga
+  const faltasRut = Object.keys(fd).sort().reverse().map(D => { const dK = datas.filter(x => x < D).pop(); return {data: D, kpi: dK, l: dK ? fd[D].filter(f => porData[dK].has(f.mat)) : []}; }).filter(x => x.l.length);
+  return {dias, fd, faltasRut};
+}
+function blocoFaltasDescarga(F){
+  const lim = impISO(new Date(Date.now() - 14 * 864e5)), G = (F || []).filter(x => x.data >= lim), n = G.reduce((t, x) => t + x.l.length, 0);
+  window.__faltasDesc = G.map(x => `*${impDDMM(x.data)}*\n` + x.l.map(f => `• ${f.mat} ${f.artigo} (massiva ${f.massiva.slice(11)}, visível ${f.visivel.slice(11)})`).join('\n')).join('\n\n');
+  return `<div class="section-title">🚚 Possíveis faltas à descarga <span class="count">· ${n}</span></div><div class="card"><div style="font-size:11.5px;color:var(--ink-soft);">Últimos 14 dias: em rutura no relatório anterior, repostos na massiva dessa noite e picados na visível no mesmo dia.</div>
+    ${n ? G.map(x => `<div style="font-weight:800;font-size:12.5px;margin-top:10px;">${impDDMM(x.data)} <span style="font-weight:400;font-size:11px;color:var(--ink-soft);">· ruturas de ${impDDMM(x.kpi)}</span></div>${x.l.map(f => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;"><span style="min-width:0;"><b>${rpEsc(f.artigo)}</b><div style="font-size:10.5px;color:var(--ink-soft);">${rpEsc(f.mat)}</div></span><span style="white-space:nowrap;text-align:right;font-size:11.5px;">massiva ${f.massiva.slice(11)} · ${Math.round(f.rep)} un<br>visível ${f.visivel.slice(11)}</span></div>`).join('')}`).join('') + `<button type="button" class="econ-btn" style="margin:10px 0 0;width:100%;" onclick="fardCopiar('Possíveis faltas à descarga · Loja 747\\n\\n' + window.__faltasDesc, 'Lista copiada.')">📋 Copiar lista</button>` : '<div style="font-size:12.5px;color:#1B4D3E;margin-top:6px;">✓ Nenhuma encontrada nos dias com relatórios carregados.</div>'}</div>`;
 }
 function segAgrupar(dias, chave){
   const g = {}; dias.forEach(d => { const k = chave(d.data); const o = g[k] = g[k] || {k, n: 0, soma: 0, novas: 0, elim: 0, elimRep: 0, falta: 0, comAnt: 0};
@@ -23300,8 +23343,8 @@ function segAgrupar(dias, chave){
   return Object.values(g).sort((a, b) => a.k < b.k ? 1 : -1);
 }
 async function blocoSeguimentoRuturas(){
-  const {dias} = await segDados();
-  let h = `<div class="section-title">📈 Seguimento das ruturas</div>`;
+  const {dias, faltasRut} = await segDados();
+  let h = blocoFaltasDescarga(faltasRut) + `<div class="section-title">📈 Seguimento das ruturas</div>`;
   if(dias.length < 2) return h + `<div class="card" style="font-size:13px;color:var(--ink-soft);">Precisa de pelo menos 2 dias de ruturas carregados.</div>`;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;${segVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="segVista='${id}';segRedesenhar()">${t}</button>`;
   h += `<div class="card"><div style="display:flex;gap:6px;margin-bottom:10px;">${tab('dia', 'Dia')}${tab('semana', 'Semana')}${tab('mes', 'Mês')}</div>`;
@@ -23683,7 +23726,7 @@ async function renderControloQuebra(){
 
   let html = '';
   // a pedido da gestora: o Controlo de Quebra mostra só a quebra do dia anterior, do mês e do ano, e (dez 2026) os mapas de produção
-  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>`; try{ html += await quebraTopo(); }catch(e){ console.error('quebra topo', e); } html += blocoRegrasMapaProducao(); try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } try{ html += `<div id="mp-bloco">${await blocoMapasProducao()}</div>`; }catch(e){ console.error('mapas produção', e); } html += await blocoAlertasQuebraArtigo(null, {semDiaMes: true}); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } html += `<div class="sec-aa" data-tipo="q"></div>`; content.innerHTML = html; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
+  if(CQ_SO_DIA_MES_ANO){ try{ html = `<button class="btn-primary" style="margin:0 0 12px;background:var(--navy);" onclick="abrirFolhasSecao()">📄 Folhas para os responsáveis de secção</button>`; try{ html += await quebraTopo(); }catch(e){ console.error('quebra topo', e); } try{ html += await blocoRitmoSecoes('q'); }catch(e){ console.error('limite de quebra', e); } html += blocoRegrasMapaProducao(); try{ html += await blocoQuebraValores(); }catch(e){ console.error('valores quebra', e); } try{ html += `<div id="mp-bloco">${await blocoMapasProducao()}</div>`; }catch(e){ console.error('mapas produção', e); } html += await blocoAlertasQuebraArtigo(null, {semDiaMes: true}); }catch(e){ console.error('quebra dia/mês/ano', e); html = '<div class="card">Não consegui carregar a quebra.</div>'; } html += `<div class="sec-aa" data-tipo="q"></div>`; content.innerHTML = html; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80); return; }
 
   html += `<div class="sec-aa" data-tipo="q"></div>`; setTimeout(() => secAAPreencher(0, true).catch(() => {}), 80);
   try{ html += await blocoTopQuebraVQ(); }catch(e){ console.error('top quebra VQ', e); }
