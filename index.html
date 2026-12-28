@@ -25623,7 +25623,7 @@ function rplAlertas(ym, hor){
     if(x.fechado) return;
     const d = rplDataTxt(x.iso);
     if(x.ab === 0) al.push(`${d}: Livre Serviço sem ninguém a abrir`);
-    if(x.fe === 0){ const ap = hsElenaApoia(x.iso); al.push(ap ? `${d}: fecho do Livre Serviço com a Elena da Peixaria (S104, 18h–22h)` : `${d}: Livre Serviço sem fecho (pedir apoio)`); }
+    if(x.fe === 0){ const ap = hsElenaApoia(x.iso), ou = ap ? null : hsFechoOutro(x.iso), hh = c => RPL_COD[c] ? rplHM(RPL_COD[c][0]) + '–' + rplHM(RPL_COD[c][1]) : ''; al.push(ap ? `${d}: fecho do Livre Serviço com a Elena da Peixaria (S104, 18h–22h)` : ou ? `${d}: fecho do Livre Serviço com apoio: ${ou.nome}, ${ou.de} (${ou.cod}, ${hh(ou.cod)})` : `${d}: Livre Serviço sem fecho (pedir apoio)`); }
     const tb = ((hsHor('Pronto a Comer', ym) || {})['Teresa Bastos'] || [])[+x.iso.slice(8) - 1] === 'W80' ? 1 : 0;
     if(x.nn > 0 && x.pn + tb < 2) al.push(`${d}: só ${x.pn} pessoa(s) de noite` + (((hsHor('Talho', ym) || {})['Catarina Parreiras'] || [])[+x.iso.slice(8) - 1] === 'W3' ? ', mais a Catarina das 22h às 02h' : ''));
   });
@@ -26991,6 +26991,12 @@ const hsSemNoite = o => o.map(l => l.filter(c => !(RPL_COD[c] && RPL_COD[c][0] >
 // ---------- polivalência: quem trabalha fora do seu lugar habitual ----------
 // Elena: com duas pessoas ao fecho na Peixaria (M90 e S104), faz reposição ou caixa
 function hsElenaApoia(iso){ const h = hsHor('Peixaria', iso.slice(0, 7)), i = +iso.slice(8) - 1; return !!h && !!h['Elena Villa'] && h['Elena Villa'][i] === 'S104' && (Object.keys(h).some(nm => nm !== 'Elena Villa' && h[nm][i] === 'M90') || hsLsSemFecho(iso)); }
+// Reposição sem fecho e sem a Elena: vai quem já está ao fecho noutra secção e tem lá um colega a fechar. Ordem: Catarina (Talho), quem sobra em M90 na Peixaria, part-time da Frente de Loja (R202) quando há L194
+function hsFechoOutro(iso){ if(!hsLsSemFecho(iso) || hsElenaApoia(iso)) return null; const ym = iso.slice(0, 7), i = +iso.slice(8) - 1, h = s => hsHor(s, ym) || {}, tem = (o, f) => Object.keys(o).filter(n => f(o[n][i], n));
+  const T = h('Talho'), c = 'Catarina Parreiras'; if(T[c] && T[c][i] === 'S104' && tem(T, (x, n) => n !== c && RPL_COD[x] && RPL_COD[x][1] >= 22 && RPL_COD[x][0] < 21).length) return {nome: c, de: 'Talho', cod: 'S104'};
+  const P = tem(h('Peixaria'), x => x === 'M90'); if(P.length > 1) return {nome: P[P.length - 1], de: 'Peixaria', cod: 'M90'};
+  const F = h('Frente de Loja'), R = tem(F, x => x === 'R202'); if(R.length && tem(F, x => x === 'L194').length) return {nome: R[R.length - 1], de: 'Frente de Loja', cod: 'R202'};
+  return null; }
 function hsLsSemFecho(iso){ const h = rplHorario(iso.slice(0, 7)), i = +iso.slice(8) - 1; return !!h && !RPL_FECHADO.includes(iso) && !RPL_EQUIPA.some(e => e.sec === 'LS' && h[e.nome] && RPL_COD[h[e.nome][i]] && (rplTipo(h[e.nome][i]) === 'Fecho' || h[e.nome][i] === 'R65')); }
 // Catarina (part-time do Talho): faz 22h–02h (W3) em vez do fecho quando há férias na noite. Primeiro as noites do Pronto a Comer sem ninguém; depois, as noites da Reposição com menos de 2 pessoas; o resto até 2 noites por semana.
 // Só troca dias em que ela já ia fechar (S104) e o Talho tem outra pessoa ao fecho; e nunca na véspera de abrir
@@ -27013,6 +27019,7 @@ function hsApoios(ym){
     if((pc['Teresa Bastos'] || [])[i] === 'W80') L.push({iso, nome: 'Teresa Bastos', de: 'Pronto a Comer (noite)', para: 'Reposição (noite)', cod: 'W80', porque: 'só há uma pessoa na noite da Reposição; folga a ' + rplDataTxt(ym + '-' + String((hsTeresaSab(ym)[i] ?? Math.max(0, i - 5)) + 1).padStart(2, '0'))});
     if(((hsHor('Talho', ym) || {})['Catarina Parreiras'] || [])[i] === 'W3'){ const cob = Object.keys(pc).some(p => { const k = RPL_COD[pc[p][i]]; return k && k[0] >= 21; });
       L.push({iso, nome: 'Catarina Parreiras', de: 'Talho', para: cob ? 'Reposição (22h–02h)' : 'Pronto a Comer (22h–02h)', cod: 'W3', porque: cob ? 'férias na noite: ' + (rplApoioNoite(iso) || []).join(', ') : 'não há ninguém na noite do Pronto a Comer'}); }
+    { const ou = hsFechoOutro(iso); if(ou) L.push({iso, nome: ou.nome, de: ou.de, para: 'Reposição (fecho)', cod: ou.cod, porque: 'a Reposição não tem fecho e a Elena não está'}); }
     if(hsElenaApoia(iso)){ const x = v.find(y => y.iso === iso); L.push({iso, nome: 'Elena Villa', de: 'Peixaria', para: x && !x.fechado && x.fe === 0 ? 'Reposição (fecho)' : 'Reposição ou caixa', cod: 'S104', porque: x && !x.fechado && x.fe === 0 ? 'a Reposição não tem fecho' : 'duas pessoas ao fecho na Peixaria'}); } }
   return L; }
 function hsApoiosHtml(ym){ const g = {}; hsApoios(ym).forEach(x => { const k = x.nome + '|' + x.para; (g[k] = g[k] || {x, d: []}).d.push(+x.iso.slice(8)); }); const V = Object.values(g); if(!V.length) return '';
