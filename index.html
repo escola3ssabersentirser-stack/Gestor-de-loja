@@ -1997,7 +1997,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612280730';
+const APP_V='202612280745';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15719,6 +15719,24 @@ function fecharFolhas(){ const ov = document.getElementById('folha-ov'); if(ov) 
 // Quebras: dia anterior, mês e ano em grande e, logo por baixo, os artigos com mais quebra do mês e do ano
 // média por dia e por secção: quanto se tem de vender ('v') ou quanto se pode dar de quebra ('q') para chegar ao objetivo do mês
 function diasLojaAberta(ano, mes, de, ate){ let n = 0; for(let d = de; d <= ate; d++) if(!(mes === 1 && d === 1) && !(mes === 12 && d === 25)) n++; return n; }   // fecha a 1 de janeiro e a 25 de dezembro
+// previsão de fecho do mês e do ano, ao ritmo atual, e quanto fica abaixo do orçamento
+async function blocoPrevisaoFecho(r){
+  try{ await carregarResumoPainel(); }catch(x){}
+  const P = resumoPainel || {}, T = P.secoes_total || {}, ate = P.dados_ate; if(!ate || !T.real) return '';
+  const [ano, mes, dia] = ate.split('-').map(Number), im = mes - 1, M = P.meses || [], fim = new Date(ano, mes, 0).getDate(), nd = diasLojaAberta(ano, mes, 1, dia), nr = diasLojaAberta(ano, mes, dia + 1, fim); if(!nd) return '';
+  // vendido no ano: ficheiro «Vendas e quebras do ano» mais o que se vendeu depois dele; sem ele, a soma guardada
+  let feito = Number(r.vendas_ano) || 0;
+  const y = ((await sb('loja_vq_ano?nivel=eq.total&select=data_ref,venda_ac&order=data_ref.desc&limit=1').catch(() => [])) || [])[0], ref = y && String(y.data_ref);
+  if(ref && ref.slice(0, 4) === String(ano) && ref <= ate){ const mR = Number(ref.slice(5, 7)) - 1, s = await sb(`loja_quebra_snap?sec=eq.Total&data=gte.${ref}&data=lte.${ref.slice(0, 7)}-${new Date(ano, mR + 1, 0).getDate()}&select=data,v&order=data.asc`).catch(() => []) || [];
+    if(s.length && s[0].data === ref){ let v = +y.venda_ac; if(mR === im) v += T.real - s[0].v; else { v += s[s.length - 1].v - s[0].v; for(let i = mR + 1; i < im; i++) v += Number((M[i] || {}).v) || 0; v += T.real; } feito = v; } }
+  const fMes = T.real / nd * (nd + nr); let fAno = feito + T.real / nd * nr; for(let i = im + 1; i < 12; i++) fAno += (Number((M[i] || {}).v_ant) || 0) * (1 + (Number(T.vsaa_ano) || 0));
+  const e = v => Math.round(v).toLocaleString('pt-PT') + ' €', bM = Number((M[im] || {}).budget) || 0, bA = Number(r.ano) === ano ? Number(r.budget_ano_vendas) || 0 : 0, aa = M.length === 12 && M.every(m => Number(m.v_ant) > 0) ? M.reduce((t, m) => t + Number(m.v_ant), 0) : 0;
+  const mesN = impTitulo(IMP_MESES[im]);
+  const cx = (t, f, b) => { const d = f - b, mau = d < 0; return `<div style="flex:1;min-width:0;background:${mau ? '#FBE9E6' : '#E7F3EA'};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;font-weight:700;">${t}</div><div style="font-size:11px;margin-top:4px;">${mau ? 'Vamos perder' : 'Vamos ganhar'}</div><div style="font-size:20px;font-weight:800;white-space:nowrap;color:${mau ? '#B4231A' : '#1B4D3E'};">${e(Math.abs(d))}</div><div style="font-size:11px;">${(d / b * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1})}% do orçamento</div><div style="font-size:11px;color:var(--ink-soft);margin-top:6px;line-height:1.5;">Fecha em cerca de <b style="white-space:nowrap;">${e(f)}</b><br>Orçamento <b>${e(b)}</b></div></div>`; };
+  const C = [bM ? cx(mesN, fMes, bM) : '', bA ? cx('Ano ' + ano, fAno, bA) : ''].filter(Boolean); if(!C.length) return '';
+  return `<div class="section-title">🔮 Quanto vamos perder face ao orçamento</div><div class="card" style="padding:10px;"><div style="display:flex;gap:8px;">${C.join('')}</div>
+    <div style="font-size:11.5px;color:var(--ink-soft);margin-top:8px;">Vendido no ano até ${impDDMM(ate)}: <b>${e(feito)}</b>.${aa ? ` Em ${ano - 1} o ano fechou em ${e(aa)}: ficamos ${e(Math.abs(fAno - aa))} ${fAno < aa ? 'abaixo' : 'acima'}.` : ''} Previsão${nr ? ` para os ${nr} dias que faltam no mês, à média de ${e(T.real / nd)} por dia` : ' com o mês fechado'}.</div></div>`;
+}
 async function blocoRitmoSecoes(tipo){
   try{ await carregarResumoPainel(); }catch(x){}
   const P = resumoPainel || {}, T = P.secoes_total || {}, ate = P.dados_ate, S = (P.secoes || []).filter(x => x.sec && x.real > 100 && x.bdg > 0); if(!ate || !T.real || !S.length) return '';
@@ -17483,6 +17501,7 @@ async function vendasVistaLimpa(r, cats){
   const dd = kv.data ? impDDMM(kv.data) : '';
   let h = `<div class="section-title">💶 Vendas</div><div style="display:flex;gap:6px;">
     ${big(dd ? 'Dia ' + dd : 'Dia', kv.data ? new Date(kv.data + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long'}) : '', dia.real, dia.vsb, dia.vsaa)}${big(kv.data ? impTitulo(IMP_MESES[Number(kv.data.slice(5, 7)) - 1]) : 'Mês', dd ? 'até ' + dd : '', mes.real, mes.vsb, mes.vsaa)}${big('Ano', yt ? 'até ' + impDDMM(yt.data_ref) : '', anoV, ano.vsb, anoAA)}</div>`;
+  h += await pega(() => blocoPrevisaoFecho(r), 'previsão de fecho');
   h += await pega(() => blocoRitmoSecoes('v'), 'média por secção');
   h += await vendasPerdemTopo(cats);
   // números-chave para os quadrados
