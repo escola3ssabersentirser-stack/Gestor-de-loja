@@ -16729,11 +16729,16 @@ async function renderSupervisao(){
     });
     if(!ecraMC){ const btn = ([k, nm, ic]) => { const L = SUP_QUESTOES[k] || [], f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length, cor = m ? VERM : f === L.length && L.length ? VERDE : 'var(--ink-soft)';
         return `<button type="button" onclick="supQPopupAud('${q(k)}')" style="text-align:left;border:2px solid ${m ? VERM : f === L.length && L.length ? VERDE : '#E4E9EE'};background:#fff;border-radius:12px;padding:9px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13.5px;font-weight:800;">${ic} ${rpEsc(nm)}</div><div style="font-size:11.5px;font-weight:700;color:${cor};">${f}/${L.length}${m ? ' · ' + m + ' ❌' : f === L.length && L.length ? ' ✓' : ''}</div></button>`; };
+      let nAss = 0; try{ nAss = (await sb(`loja_relatorio_fotos?dia=eq.${supData}&acont_id=eq.${distChave('assinado')}&select=id`) || []).length; }catch(e){}
       const LD = SUP_GUIAO_DIST.flatMap(([k]) => SUP_QUESTOES[k] || []), fD = LD.filter(([id]) => DQ[id] && DQ[id].r).length, mD = LD.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length;
       h += `<div class="card" style="margin-top:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:15px;">🗺️ Guião distrital</b><span style="font-size:12.5px;font-weight:800;color:${mD ? VERM : fD === LD.length ? VERDE : 'var(--ink-soft)'};">${fD}/${LD.length}${mD ? ' · ' + mD + ' ❌' : ''}</span></div>
         <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Perguntas da visita do District Manager. Toque numa área: abrem uma de cada vez.</div>
         <button type="button" class="btn-primary" style="margin:10px 0 0;padding:11px;" onclick="supQPopup(SUP_GUIAO_DIST.map(x => x[0]), ${fD < LD.length ? "'falta'" : 'null'})">${fD === LD.length ? '↻ Rever as respostas' : fD ? '▶ Continuar a supervisão' : '▶ Começar a supervisão'}</button>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${SUP_GUIAO_DIST.map(btn).join('')}</div></div>`; }
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${SUP_GUIAO_DIST.map(btn).join('')}</div>
+        <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px;"><b style="font-size:13.5px;">📄 Relatório deste dia</b>
+        <button type="button" class="btn-primary" style="margin:8px 0 0;padding:11px;" onclick="distRelatorio(this)">🖨️ Ver e imprimir para assinar</button>
+        <div style="font-size:11.5px;color:var(--ink-soft);margin-top:10px;">Depois de assinado, fotografe a folha para ficar guardada neste dia.${nAss ? ' <b style="color:' + VERDE + ';">✓ ' + nAss + (nAss === 1 ? ' foto guardada' : ' fotos guardadas') + '</b>' : ''}</div>${distFotoBotoes('assinado').replace('📷 Tirar foto', '📷 Fotografar assinado')}
+        ${nAss ? '<button type="button" class="econ-btn" style="margin:8px 0 0;width:100%;" onclick="distVerAssinado()">👁️ Ver o relatório assinado</button>' : ''}</div></div>`; }
   } else {
     const semana = semanaAtualLabel(), row = await supCarregar('semana', semana), D = row.dados || {};
     // planeamento da semana: só planear (as tarefas do dia estão na volta à loja → Gerência); cada ponto tem «quem faz» e o plano escrito
@@ -17377,36 +17382,72 @@ Object.assign(SUP_QUESTOES, {
     ['dm21', "A apresentação dos colaboradores está adequada (fardamento, EPI's, identificadores)?", 'Os identificadores são obrigatórios e têm de estar visíveis (25/10 e 13/11).']]
 });
 const SUP_GUIAO_DIST = [['Distrito · Entrada de Loja', 'Entrada de Loja', '🚪'], ['Distrito · Frente de Loja', 'Frente de Loja', '🛒'], ['Distrito · Perecíveis', 'Perecíveis', '🥩'], ['Distrito · Livre Serviço', 'Livre Serviço', '🥫'], ['Distrito · Marketing', 'Marketing', '📣'], ['Distrito · Aspetos gerais', 'Aspetos gerais', '🏪']];
+// ---------- relatório diário do guião distrital: respostas Sim / Não / Não aplicável, observações, fotografias e folha para assinar ----------
+const DIST_RESP = [['c', '✅', 'Sim', '#1B4D3E', '#E7F3EA'], ['g', '❌', 'Não', '#B4231A', '#FBE9E7'], ['na', 'N/A', 'Não aplicável', '#5B6570', '#F1F3F5']];
+const supEhDist = id => /^dm\d+$/.test(String(id)), distChave = id => 'aaf:dist:' + id;
+function distFotoBotoes(id){ const b = (t, a) => `<label class="econ-btn" style="margin:0;flex:1;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;font-weight:800;">${t}<input type="file" accept="image/*" ${a} class="hidden" onchange="distFotoJuntar('${id}', this)"></label>`;
+  return `<div style="display:flex;gap:8px;margin-top:8px;">${b('📷 Tirar foto', 'capture="environment"')}${b('🖼️ Da galeria', 'multiple')}</div>`; }
+async function distFotos(id, dia){ return await sb(`loja_relatorio_fotos?dia=eq.${dia || supData}&acont_id=${id ? 'eq.' + distChave(id) : 'like.aaf:dist:*'}&select=id,acont_id,foto&order=criado_em.asc`) || []; }
+async function distFotosMostrar(id){
+  let F = []; try{ F = await distFotos(id); }catch(e){} const el = document.getElementById('dist-fotos'); if(!el || (supPop && supPop.lista[supPop.i].id !== id && id !== 'assinado')) return;
+  el.innerHTML = F.map(f => `<span style="position:relative;display:inline-block;"><img src="${f.foto}" alt="Fotografia" onclick="supFotoVer(this.src)" style="width:84px;height:84px;object-fit:cover;border-radius:10px;cursor:pointer;"><button type="button" aria-label="Apagar foto" onclick="distFotoApagar('${f.id}','${id}')" style="position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:28px;height:28px;background:#B4231A;color:#fff;font-size:13px;cursor:pointer;">✕</button></span>`).join('');
+}
+async function distFotoJuntar(id, input){
+  const fs = [...(input.files || [])], dia = supData; input.value = ''; if(!fs.length) return; const el = document.getElementById('dist-fotos'); if(el) el.insertAdjacentHTML('beforeend', '<span style="font-size:12.5px;align-self:center;">⏳ A guardar…</span>');
+  try{ for(let i = 0; i < fs.length; i++){ const foto = await supFotoReduzir(fs[i], id === 'assinado' ? 1600 : 1100); await sb('loja_relatorio_fotos', {method: 'POST', prefer: 'return=minimal', body: JSON.stringify({id: `${distChave(id)}-${Date.now().toString(36)}${i}`, dia, acont_id: distChave(id), foto})}); } }
+  catch(e){ console.error('foto do guião', e); alert('Não consegui guardar a foto. Veja a internet e tente de novo.'); }
+  if(supPop) distFotosMostrar(id); else renderSupervisao();
+}
+async function distFotoApagar(id, q){ if(!confirm('Apagar esta foto?')) return; try{ await sb(`loja_relatorio_fotos?id=eq.${encodeURIComponent(id)}`, {method: 'DELETE', prefer: 'return=minimal'}); }catch(e){ return alert('Não consegui apagar.'); } if(supPop) distFotosMostrar(q); else renderSupervisao(); }
+async function distVerAssinado(){ let F = []; try{ F = await distFotos('assinado'); }catch(e){} if(!F.length) return alert('Não há fotografia do relatório assinado neste dia.'); F.slice().reverse().forEach(f => supFotoVer(f.foto)); }
+// folha do dia: todas as perguntas por área, com resposta, observações e fotografias, e espaço para assinar
+async function distRelatorio(btn){
+  const t0 = btn.textContent; btn.disabled = true; btn.textContent = '⏳ A preparar…'; const dia = supData;
+  try{
+    const [row, volta, F] = await Promise.all([supCarregar('questoes', dia, true), supCarregar('volta', dia), distFotos('', dia)]), D = row.dados || {}, resp = volta.responsavel || '';
+    const T = SUP_GUIAO_DIST.flatMap(([k]) => SUP_QUESTOES[k] || []), q = v => T.filter(([id]) => D[id] && v.includes(D[id].r)).length, sim = q(['c']), nao = q(['p', 'l', 'g']), na = q(['na']), falta = T.length - sim - nao - na;
+    const quem = [...new Set(T.map(([id]) => D[id] && D[id].nome).filter(Boolean))], dt = new Date(dia + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'}).replace(/^./, c => c.toUpperCase());
+    const rs = x => !x || !x.r ? '<b>—</b>' : x.r === 'c' ? '<b class="s">Sim</b>' : x.r === 'na' ? '<b>N/A</b>' : '<b class="n">Não</b>';
+    const corpo = SUP_GUIAO_DIST.map(([k, nm]) => `<h2>${rpEsc(nm)}</h2><table><tbody>${(SUP_QUESTOES[k] || []).map(([id, t]) => { const x = D[id], f = F.filter(y => y.acont_id === distChave(id));
+      return `<tr><td>${rpEsc(t)}${x && x.obs ? `<div class="o">Obs.: ${rpEsc(x.obs)}</div>` : ''}${f.length ? `<div class="f">${f.map(y => `<img src="${y.foto}" alt="">`).join('')}</div>` : ''}</td><td class="r">${rs(x)}</td></tr>`; }).join('')}</tbody></table>`).join('');
+    impAbrir(`<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Guião distrital 747 ${dia}</title><style>@page{size:A4;margin:10mm}body{font:13.5px/1.35 Arial,sans-serif;color:#1d2522;margin:0}header{background:#1B4D3E;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;-webkit-print-color-adjust:exact;print-color-adjust:exact}header b{display:block;font-size:22px;line-height:1.1}header span{font-size:14px}.d{text-align:right;font-size:13px}h1{font-size:22px;margin:14px 0 4px}h2{font-size:15.5px;margin:16px 0 5px;color:#1B4D3E}p{margin:0 0 6px}table{width:100%;border-collapse:collapse}td{border:1px solid #9FB3AA;padding:6px 8px;vertical-align:top}tr{break-inside:avoid}.r{width:58px;text-align:center}.s{color:#1B4D3E}.n{color:#B4231A}.o{margin-top:4px;font-style:italic}.f{margin-top:6px}.f img{height:150px;max-width:100%;margin:0 6px 6px 0;border-radius:4px}.as{margin-top:22px;break-inside:avoid}.as td{border:0;padding:44px 14px 0;width:50%}.as div{border-top:1px solid #1d2522;padding-top:4px;font-size:12.5px}</style></head><body><section>
+      <header><div><b>Pingo Doce</b><span>Loja 747 Portuzelo</span></div><div class="d">Relatório diário<br>${dt}</div></header><h1>Guião distrital</h1>
+      <p><b>Responsável:</b> ${rpEsc(resp || quem.join(', ') || '________________________')}</p><p><b>Resultado:</b> ${sim + nao ? Math.round(sim / (sim + nao) * 100) + '%' : '—'} · ${sim} Sim · ${nao} Não · ${na} Não aplicável${falta ? ` · ${falta} por responder` : ''}</p>
+      ${corpo}<table class="as"><tbody><tr><td><div>Responsável do dia · Data</div></td><td><div>Gestora de loja · Data</div></td></tr></tbody></table></section></body></html>`);
+  }catch(e){ console.error('relatório do guião', e); alert('Não consegui preparar o relatório. Veja a internet e tente de novo.'); }
+  finally{ btn.disabled = false; btn.textContent = t0; }
+}
 let supPop = null;
 async function supQPopup(secs, so){
   const row = await supCarregar('questoes', supData, true), D = row.dados || {};
   let lista = []; (secs || Object.keys(SUP_QUESTOES)).forEach(sec => (SUP_QUESTOES[sec] || []).forEach(([id, t, como]) => lista.push({sec, id, t, como})));
-  if(so === 'falta') lista = lista.filter(q => !D[q.id]);
+  if(so === 'falta') lista = lista.filter(q => !(D[q.id] && D[q.id].r));
   if(!lista.length) return alert('Já estão todas respondidas neste dia. 👍');
   supPop = {lista, i: 0}; supPopDesenhar();
 }
 async function supPopDesenhar(){
   let ov = document.getElementById('sup-pop'); if(!ov){ ov = document.createElement('div'); ov.id = 'sup-pop'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(15,25,35,.5);display:flex;align-items:flex-end;justify-content:center;'; document.body.appendChild(ov); }
   const P = supPop, q = P.lista[P.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id] || {};
-  const nc = ['p', 'l', 'g'].includes(x.r);
+  const dist = supEhDist(q.id), nc = dist || ['p', 'l', 'g'].includes(x.r), opc = dist ? DIST_RESP : SUP_RESP;
   ov.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 20px;box-shadow:0 -6px 24px rgba(0,0,0,.18);">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-size:12px;font-weight:800;color:#1B4D3E;">${rpEsc(q.sec.replace(/ \(.*\)$/, ''))} · ${P.i + 1} de ${P.lista.length}</div><button type="button" onclick="supPopFechar()" style="border:0;background:#F1F3F5;border-radius:50%;width:32px;height:32px;font-size:15px;cursor:pointer;">✕</button></div>
     <div style="height:5px;background:#EEF1EC;border-radius:3px;margin:8px 0 12px;"><div style="height:5px;width:${Math.round((P.i + 1) / P.lista.length * 100)}%;background:#1B4D3E;border-radius:3px;"></div></div>
     <div style="font-size:17px;font-weight:800;line-height:1.3;">${rpEsc(q.t)}</div>
     <div style="font-size:13px;color:var(--ink-soft);margin-top:6px;">🔎 ${rpEsc(q.como)}</div>
-    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:14px;">${SUP_RESP.map(([k, ic, nm, cor, fundo]) => `<button type="button" onclick="supPopResp('${k}')" style="border:2px solid ${x.r === k ? cor : '#E4E9EE'};background:${x.r === k ? fundo : '#fff'};color:${x.r === k ? cor : 'var(--ink)'};border-radius:12px;padding:10px 0;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.15;">${ic}<br><span style="font-size:10px;font-weight:700;">${nm}</span></button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(${opc.length},1fr);gap:6px;margin-top:14px;">${opc.map(([k, ic, nm, cor, fundo]) => `<button type="button" aria-pressed="${x.r === k}" onclick="supPopResp('${k}')" style="border:2px solid ${x.r === k ? cor : '#E4E9EE'};background:${x.r === k ? fundo : '#fff'};color:${x.r === k ? cor : 'var(--ink)'};border-radius:12px;padding:10px 0;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.15;">${ic}<br><span style="font-size:10px;font-weight:700;">${nm}</span></button>`).join('')}</div>
     <div id="sup-pop-nc" style="display:${nc ? 'block' : 'none'};margin-top:12px;">
-      <textarea id="sup-pop-obs" rows="3" placeholder="O que está mal? (fica no relatório do dia)" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #C9D2DC;border-radius:12px;font-family:inherit;font-size:14px;">${rpEsc(x.obs || '')}</textarea>
-      <label class="econ-btn" style="margin:6px 0 0;cursor:pointer;display:inline-block;">📷 Juntar foto<input type="file" accept="image/*" class="hidden" onchange="supPopFoto(this)"></label> <span id="sup-pop-foto" style="font-size:12px;color:#1B4D3E;">${x.foto ? '✔ foto junta' : ''}</span></div>
+      <textarea id="sup-pop-obs" rows="3" placeholder="${dist ? 'Observações (saem no relatório)' : 'O que está mal? (fica no relatório do dia)'}" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #C9D2DC;border-radius:12px;font-family:inherit;font-size:14px;">${rpEsc(x.obs || '')}</textarea>
+      ${dist ? distFotoBotoes(q.id) + '<div id="dist-fotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>' : `<label class="econ-btn" style="margin:6px 0 0;cursor:pointer;display:inline-block;">📷 Juntar foto<input type="file" accept="image/*" class="hidden" onchange="supPopFoto(this)"></label> <span id="sup-pop-foto" style="font-size:12px;color:#1B4D3E;">${x.foto ? '✔ foto junta' : ''}</span>`}</div>
     <div style="display:flex;gap:8px;margin-top:16px;">
       <button type="button" class="econ-btn" style="margin:0;flex:1;" ${P.i ? '' : 'disabled'} onclick="supPopIr(-1)">‹ Anterior</button>
       <button type="button" class="btn-primary" style="margin:0;flex:2;padding:11px;" onclick="supPopIr(1)">${P.i + 1 < P.lista.length ? 'Seguinte ›' : '✔ Terminar'}</button></div>
     ${P.i + 1 < P.lista.length ? `<button type="button" class="econ-btn" style="margin:8px 0 0;width:100%;padding:11px;font-weight:800;" onclick="supPopTerminar()">⏹ Terminar e guardar</button>` : ''}
     <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;text-align:center;">Pode saltar uma pergunta e voltar a ela mais tarde. O que já respondeu fica guardado.</div></div>`;
+  if(dist) distFotosMostrar(q.id);
 }
 async function supPopGravar(mud){
   const q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData, true); row.dados = row.dados || {};
-  const x = Object.assign({}, row.dados[q.id] || {}, mud, supQuem(), q.rel ? {t: q.t, sec: q.sec} : {}); if(!['p', 'l', 'g'].includes(x.r)){ x.obs = ''; delete x.foto; }
+  const x = Object.assign({}, row.dados[q.id] || {}, mud, supQuem(), q.rel ? {t: q.t, sec: q.sec} : {}); if(!supEhDist(q.id) && !['p', 'l', 'g'].includes(x.r)){ x.obs = ''; delete x.foto; }
   row.dados[q.id] = x; try{ await supGravar(row); }catch(e){ alert('Não consegui guardar.'); }
 }
 async function supPopResp(k){
@@ -17420,12 +17461,12 @@ async function supPopFoto(input){
   try{ const url = await supFotoReduzir(f, 1024); const obs = document.getElementById('sup-pop-obs'); await supPopGravar({foto: url, obs: obs ? obs.value.trim() : ''}); const e = document.getElementById('sup-pop-foto'); if(e) e.textContent = '✔ foto junta'; }catch(e){ alert('Não consegui juntar a foto.'); } }
 async function supPopIr(d){
   const obs = document.getElementById('sup-pop-obs'), q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id];
-  if(obs && x && ['p', 'l', 'g'].includes(x.r) && obs.value.trim() !== (x.obs || '')) await supPopGravar({obs: obs.value.trim()});
+  if(obs && (supEhDist(q.id) || (x && ['p', 'l', 'g'].includes(x.r))) && obs.value.trim() !== ((x || {}).obs || '')) await supPopGravar({obs: obs.value.trim()});
   const n = supPop.i + d; if(n >= supPop.lista.length) return supPopFechar(true); if(n < 0) return; supPop.i = n; supPopDesenhar(); }
 // terminar a meio: guarda a observação da pergunta atual e fecha
 async function supPopTerminar(){
   try{ const obs = document.getElementById('sup-pop-obs'), q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id];
-    if(obs && x && ['p', 'l', 'g'].includes(x.r) && obs.value.trim() !== (x.obs || '')) await supPopGravar({obs: obs.value.trim()}); }catch(e){}
+    if(obs && (supEhDist(q.id) || (x && ['p', 'l', 'g'].includes(x.r))) && obs.value.trim() !== ((x || {}).obs || '')) await supPopGravar({obs: obs.value.trim()}); }catch(e){}
   supPopFechar(true); }
 function supPopFechar(fim){ const ov = document.getElementById('sup-pop'); if(ov) ov.remove(); supPop = null; if(fim) showToast && showToast(); renderSupervisao(); if(audPic) audPicar(audPic.nome); }
 // pontos das auditorias por resolver, também em pop-up: «já está resolvido?»
