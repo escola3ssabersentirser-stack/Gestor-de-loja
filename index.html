@@ -2607,12 +2607,28 @@ function rpChip(texto, bom){
   return `<span class="rp-chip ${cls}">${seta} ${texto}</span>`;
 }
 
+// se o relatório «Contribuição Lojas» (linha 31) diferir mais de 1% das vendas de um mês fechado, vale o relatório (o Excel R05 traz janeiro incompleto)
+async function rpCorrigirMeses(d){
+  if(!d || !Array.isArray(d.meses)) return d;
+  try{
+    const cl = (((await sb('loja_resumo_painel?id=eq.31&select=dados')) || [])[0] || {}).dados || {}; if(Number(cl.ano) !== Number(d.ano)) return d;
+    const im = d.dados_ate ? Number(d.dados_ate.slice(5, 7)) - 1 : 12;
+    return {...d, meses: d.meses.map((m, i) => { const v = Number(m.v) || 0, c = Number(((cl.meses || []).find(x => x.mes === m.mes) || {}).v) || 0; return i < im && c && Math.abs(c - v) > c * .01 ? {...m, v: c, qp: m.q != null ? Number(m.q) / c : m.qp} : m; })};
+  }catch(e){ return d; }
+}
+// ano até ao último Bom Dia = meses fechados + mês em curso. É a única conta das vendas do ano: todos os ecrãs usam esta (d já com rpCorrigirMeses)
+function rpAnoAcumulado(d){
+  const T = (d || {}).secoes_total || {}, ate = (d || {}).dados_ate; if(!ate || !Number(T.real) || !Array.isArray(d.meses) || String(d.ano) !== ate.slice(0, 4)) return null;
+  const im = Number(ate.slice(5, 7)) - 1, F = d.meses.slice(0, im), som = k => F.reduce((t, m) => t + (Number(m[k]) || 0), 0), r = Number(T.real), aa = T.vsaa != null ? r / (1 + Number(T.vsaa)) : null;
+  if(F.length < im || F.some(m => !(Number(m.v) > 0))) return null;
+  return {ate, v: som('v') + r, q: som('q') + Math.abs(Number(T.q) || 0), va: aa != null ? som('v_ant') + aa : null, qa: aa != null && T.qp_aa != null ? som('q_ant') + Math.abs(Number(T.qp_aa)) * aa : null};
+}
 async function carregarResumoPainel(){
   try{ const bd = await sb('loja_resumo_painel?id=eq.3&select=dados'); const d3 = bd && bd[0] && bd[0].dados; if(d3 && d3.ano){ window.__bomDiaAno = {vsb: d3.ano.vsb, vsaa: d3.ano.vsaa, ate: d3.data ? d3.data.slice(8,10) + '/' + d3.data.slice(5,7) : ''}; } }catch(e){}
   try{ const lr = await sb('loja_resumo_painel?id=eq.10&select=dados'); const hs = lr && lr[0] && lr[0].dados && lr[0].dados.hist; if(hs){ const k = Object.keys(hs).sort().pop(); window.__lflAno = hs[k] && hs[k].ano ? hs[k].ano.lfl : null; } }catch(e){}
   try{
     const rows = await sb('loja_resumo_painel?id=eq.1&select=dados,atualizado_em');
-    if(rows && rows.length && rows[0].dados){ resumoPainel = rows[0].dados; return; }
+    if(rows && rows.length && rows[0].dados){ resumoPainel = await rpCorrigirMeses(rows[0].dados); return; }
   }catch(e){ /* tabela ainda não criada: usa os dados que vieram com a app */ }
   if(!resumoPainel) resumoPainel = RESUMO_PADRAO;
 }
@@ -2778,6 +2794,8 @@ function rpSincronizarMesAtual(d){
 async function rpAtualizarAnoResumo(){
   let d = null; try{ const rows = await sb('loja_resumo_painel?id=eq.1&select=dados'); d = rows && rows[0] && rows[0].dados; }catch(e){}
   if(!d) return;
+  const A = rpAnoAcumulado(await rpCorrigirMeses(d)), r2 = x => Math.round(x * 100) / 100;
+  if(A){ const pl = {vendas_ano: r2(A.v), quebras_ano: r2(A.q), atualizado_em: new Date().toISOString()}; if(A.va) pl.vendas_ano_anterior = r2(A.va); if(A.qa) pl.quebras_ano_anterior = r2(A.qa); await sb('loja_resumo?id=eq.1', {method:'PATCH', body: JSON.stringify(pl)}); return; }
   d = rpSincronizarMesAtual(d);
   const v = (d.periodo || []).find(l => l.rub === 'Vendas' && l.ate), q = (d.periodo || []).find(l => l.rub === 'Quebra (€)');
   if(!v || !(Number(v.atual) > 0)) return;
@@ -4811,7 +4829,9 @@ async function areaVQHtml(){
   let h = `<div class="section-title">💶 Vendas e quebras</div>`;
   h += cx('Dia ' + impDDMM(s0 ? s0.data : ate), 'dia anterior', vDia, mesmoDia ? [['orçamento', D.vsb], ['ano passado', D.vsaa]] : [], dq, dv > 0 ? dq / dv : null);
   h += cx(impTitulo(IMP_MESES[Number(ate.slice(5, 7)) - 1]), 'até ' + impDDMM(ate), T.real != null ? T.real : M.real, [['orçamento', T.vsb], ['ano passado', T.vsaa]], ab(T.q), ab(T.qp), ab(T.qp_aa));
-  if(y) h += cx('Ano', 'até ' + impDDMM(y.data_ref), +y.venda_ac, [['ano passado', +y.venda_aa ? y.venda_ac / y.venda_aa - 1 : null], ['dias comparáveis', kv.ano ? kv.ano.vsaa : null]], ab(+y.quebra_ac), Math.abs(y.quebra_ac) / y.venda_ac, +y.venda_aa ? Math.abs(y.quebra_aa) / y.venda_aa : null);
+  const A = rpAnoAcumulado(P);
+  if(A) h += cx('Ano', 'até ' + impDDMM(A.ate), A.v, [['ano passado', A.va ? A.v / A.va - 1 : null], ['dias comparáveis', kv.ano ? kv.ano.vsaa : null]], A.q, A.q / A.v, A.qa ? A.qa / A.va : null);
+  else if(y) h += cx('Ano', 'até ' + impDDMM(y.data_ref), +y.venda_ac, [['ano passado', +y.venda_aa ? y.venda_ac / y.venda_aa - 1 : null], ['dias comparáveis', kv.ano ? kv.ano.vsaa : null]], ab(+y.quebra_ac), Math.abs(y.quebra_ac) / y.venda_ac, +y.venda_aa ? Math.abs(y.quebra_aa) / y.venda_aa : null);
   vqSecs = P;
   return h + `<div class="section-title">🏬 Por secção · mês até ${impDDMM(ate)}</div>` + vqSecHtml(P)
     + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;"><button type="button" class="btn-primary" style="margin:0;" onclick="selectMenu('painel-vendas','Vendas')">💶 Mais sobre vendas</button><button type="button" class="btn-primary" style="margin:0;" onclick="selectMenu('controlo-quebra','Controlo de Quebra')">📉 Mais sobre quebras</button></div>`;
@@ -17608,7 +17628,7 @@ async function vendasVistaLimpa(r, cats){
   const pc = v => v == null || isNaN(v) ? '' : (v > 0 ? '+' : '') + (v * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + '%';
   const cor = v => v == null || isNaN(v) ? 'var(--ink-soft)' : v >= 0 ? '#1B4D3E' : '#B4231A';
   const dia = kv.dia || {}, mes = kv.mes || {}, ano = kv.ano || {};
-  const anoV = yt ? +yt.venda_ac : Number(r.vendas_ano) || null, anoAA = yt && yt.venda_aa ? +yt.venda_ac / +yt.venda_aa - 1 : ano.vsaa;
+  const AC = rpAnoAcumulado(P), anoV = AC ? AC.v : yt ? +yt.venda_ac : Number(r.vendas_ano) || null, anoAA = AC && AC.va ? AC.v / AC.va - 1 : yt && yt.venda_aa ? +yt.venda_ac / +yt.venda_aa - 1 : ano.vsaa;
   const big = (t, sub, v, vsb, vsaa) => `<div style="flex:1;min-width:0;background:#fff;border-radius:14px;padding:10px 8px;text-align:center;border:1px solid var(--line);">
       <div style="font-size:11.5px;font-weight:700;color:var(--ink-soft);">${t}</div><div style="font-size:10px;color:var(--ink-soft);">${sub}</div>
       <div style="font-size:18px;font-weight:800;color:var(--navy);margin:3px 0;white-space:nowrap;">${v >= 1e6 ? (v / 1e6).toLocaleString('pt-PT', {maximumFractionDigits: 2}) + ' M€' : e(v)}</div>
@@ -17616,7 +17636,7 @@ async function vendasVistaLimpa(r, cats){
       ${vsaa != null ? `<div style="font-size:11px;">ano passado <b style="color:${cor(vsaa)};">${pc(vsaa)}</b></div>` : ''}</div>`;
   const dd = kv.data ? impDDMM(kv.data) : '';
   let h = `<div class="section-title">💶 Vendas</div><div style="display:flex;gap:6px;">
-    ${big(dd ? 'Dia ' + dd : 'Dia', kv.data ? new Date(kv.data + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long'}) : '', dia.real, dia.vsb, dia.vsaa)}${big(kv.data ? impTitulo(IMP_MESES[Number(kv.data.slice(5, 7)) - 1]) : 'Mês', dd ? 'até ' + dd : '', mes.real, mes.vsb, mes.vsaa)}${big('Ano', yt ? 'até ' + impDDMM(yt.data_ref) : '', anoV, ano.vsb, anoAA)}</div>`;
+    ${big(dd ? 'Dia ' + dd : 'Dia', kv.data ? new Date(kv.data + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long'}) : '', dia.real, dia.vsb, dia.vsaa)}${big(kv.data ? impTitulo(IMP_MESES[Number(kv.data.slice(5, 7)) - 1]) : 'Mês', dd ? 'até ' + dd : '', mes.real, mes.vsb, mes.vsaa)}${big('Ano', AC ? 'até ' + impDDMM(AC.ate) : yt ? 'até ' + impDDMM(yt.data_ref) : '', anoV, ano.vsb, anoAA)}</div>`;
   h += await pega(() => blocoPrevisaoFecho(r), 'previsão de fecho');
   h += await pega(() => blocoRitmoSecoes('v'), 'média por secção');
   h += await vendasPerdemTopo(cats);
