@@ -1997,7 +1997,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612280745';
+const APP_V='202612280746';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -15746,11 +15746,9 @@ async function blocoPrevisaoFecho(r){
   try{ await carregarResumoPainel(); }catch(x){}
   const P = resumoPainel || {}, T = P.secoes_total || {}, ate = P.dados_ate; if(!ate || !T.real) return '';
   const [ano, mes, dia] = ate.split('-').map(Number), im = mes - 1, M = P.meses || [], fim = new Date(ano, mes, 0).getDate(), nd = diasLojaAberta(ano, mes, 1, dia), nr = diasLojaAberta(ano, mes, dia + 1, fim); if(!nd) return '';
-  // vendido no ano: ficheiro «Vendas e quebras do ano» mais o que se vendeu depois dele; sem ele, a soma guardada
-  let feito = Number(r.vendas_ano) || 0;
-  const y = ((await sb('loja_vq_ano?nivel=eq.total&select=data_ref,venda_ac&order=data_ref.desc&limit=1').catch(() => [])) || [])[0], ref = y && String(y.data_ref);
-  if(ref && ref.slice(0, 4) === String(ano) && ref <= ate){ const mR = Number(ref.slice(5, 7)) - 1, s = await sb(`loja_quebra_snap?sec=eq.Total&data=gte.${ref}&data=lte.${ref.slice(0, 7)}-${new Date(ano, mR + 1, 0).getDate()}&select=data,v&order=data.asc`).catch(() => []) || [];
-    if(s.length && s[0].data === ref){ let v = +y.venda_ac; if(mR === im) v += T.real - s[0].v; else { v += s[s.length - 1].v - s[0].v; for(let i = mR + 1; i < im; i++) v += Number((M[i] || {}).v) || 0; v += T.real; } feito = v; } }
+  // vendido no ano: soma dos meses fechados mais o mês em curso; se o relatório «Contribuição Lojas» diferir mais de 1% num mês, vale o relatório (igual à Análise Conceição)
+  const cl = (((await sb('loja_resumo_painel?id=eq.31&select=dados').catch(() => [])) || [])[0] || {}).dados || {}, CL = Number(cl.ano) === ano ? cl.meses || [] : [];
+  let feito = T.real; for(let i = 0; i < im; i++){ const v = Number((M[i] || {}).v) || 0, c = Number((CL.find(m => m.mes === (M[i] || {}).mes) || {}).v) || 0; feito += c && Math.abs(c - v) > c * .01 ? c : v; }
   const fMes = T.real / nd * (nd + nr); let fAno = feito + T.real / nd * nr; for(let i = im + 1; i < 12; i++) fAno += (Number((M[i] || {}).v_ant) || 0) * (1 + (Number(T.vsaa_ano) || 0));
   const e = v => Math.round(v).toLocaleString('pt-PT') + ' €', bM = Number((M[im] || {}).budget) || 0, bA = Number(r.ano) === ano ? Number(r.budget_ano_vendas) || 0 : 0, aa = M.length === 12 && M.every(m => Number(m.v_ant) > 0) ? M.reduce((t, m) => t + Number(m.v_ant), 0) : 0;
   const mesN = impTitulo(IMP_MESES[im]);
