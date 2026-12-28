@@ -24280,12 +24280,12 @@ const RPL_BASE_FERIAS = {"2027-01":{"Daniel Barreiras":[6,7,8,9,10,11,12,13,14,1
 // dias com a loja fechada (sem trabalho e sem reposição na noite anterior)
 // inventário mensal: tem de estar feito até dia 10; faz-se na noite do 1.º domingo do mês (960 min no ficheiro de necessidades)
 const RPL_INV_MENSAL = 16;
-function rplDiaInventario(iso){ if(!iso) return false; const d = rplData(iso); return d.getDay() === (iso >= '2027-01-01' ? 1 : 0) && d.getDate() <= 7; }   // desde 2027 não há noite ao domingo: passa para a 1.ª segunda-feira
+function rplDiaInventario(iso){ if(!iso) return false; const d = rplData(iso); return d.getDay() === 0 && d.getDate() <= 7; }
 // inventários, planogramas e devoluções metidos em «Paletes do dia» (tempos do ficheiro: inventário 960 min, planograma 153 min, devolução 4 min por artigo)
 const RPL_TEMPO_EXTRA = {inv: 16, plan: 153.3 * 1.03 / 60, dev: 4 * 1.03 / 60};
 function rplNInv(p){ return p.inv != null && p.inv !== '' ? +p.inv || 0 : (rplDiaInventario(p.iso) ? 1 : 0); }
-// desde janeiro de 2027 a noite folga sempre ao domingo; antes trabalhava no 1.º e no 3.º domingo de cada mês
-function rplDomingoSemNoite(iso){ const d = rplData(iso); return d.getDay() === 0 && (iso >= '2027-01-01' || ![0, 2].includes(Math.floor((d.getDate() - 1) / 7))); }
+// a noite trabalha de segunda a sábado e no 1.º e no 3.º domingo de cada mês (nesses domingos, 2 pessoas)
+function rplDomingoSemNoite(iso){ const d = rplData(iso); return d.getDay() === 0 && ![0, 2].includes(Math.floor((d.getDate() - 1) / 7)); }
 // pessoas na noite: nos domingos em que há noite só 2; à segunda 3
 function rplNoitePessoasAlvo(iso){ const w = rplDiaSem(iso); return w === 6 ? 2 : w === 0 ? 3 : null; }
 // dia a seguir a uma noite sem equipa: Rita às 4h (E82) e outra ao fecho (M90, entra ao meio-dia)
@@ -25619,7 +25619,7 @@ function rplHor(){
     + RPL_EQUIPA.filter(e => e.eq === 'noite' && (hor[e.nome] || !rplSaiu(e.nome, ym))).map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
     + lin('Pessoas de noite', x => x.pn) + lin('Horas necessárias', x => rplN(x.nn, 0)) + lin('Diferença (h)', x => rplDif(x.hn - x.nn))
-    + '</table><div class="rpl-nota">Regras: 2 folgas por semana (seguidas sempre que possível), no máximo 5 dias seguidos, 12 h de descanso entre jornadas; cada pessoa com 2 fins de semana de folga por mês (na noite cumpre-se sempre que há gente; de dia, com 3 pessoas, só cabe uma de folga em cada fim de semana); noite com pausa das 02h às 03h, folga fixa ao domingo e 3 pessoas à segunda; de dia, uma a abrir (H96) e uma a fechar (M90); fechos da Rita e da Elisabete Mariz; a Elisabete Alves fecha no máximo 5 vezes por mês, nunca em dias seguidos; à segunda, a Rita entra às 4h (E82) e outra fecha (M90, 12h–22h). Toque num código para o alterar.</div></div>';
+    + '</table><div class="rpl-nota">Regras: 2 folgas por semana (seguidas sempre que possível), no máximo 5 dias seguidos, 12 h de descanso entre jornadas; cada pessoa com 2 fins de semana de folga por mês (na noite cumpre-se sempre que há gente; de dia, com 3 pessoas, só cabe uma de folga em cada fim de semana); noite com pausa das 02h às 03h, de segunda a sábado e no 1.º e no 3.º domingo do mês (com 2 pessoas), e 3 pessoas à segunda; de dia, uma a abrir (H96) e uma a fechar (M90); fechos da Rita e da Elisabete Mariz; a Elisabete Alves fecha no máximo 5 vezes por mês, nunca em dias seguidos; à segunda a seguir a um domingo sem noite, a Rita entra às 4h (E82) e outra fecha (M90, 12h–22h). Toque num código para o alterar.</div></div>';
   t += `<div class="section-title">☀️ Dia — abertura, meio e fecho</div><div class="card rpl-scroll"><table class="rpl-t rpl-hor">${cabH}`
     + RPL_EQUIPA.filter(e => e.eq === 'dia').map(pessoa).join('')
     + `<tr class="rpl-secl"><th class="rpl-fix">Verificação</th><td colspan="${n}"></td></tr>`
@@ -26699,7 +26699,7 @@ function hsDesenhar(){
       + `<tr style="background:#E6F2EC;"><th class="rpl-fix">📦 Paletes</th>${md.map(p => `<td><b>${rplN(p.np + (p.npi || 0) + p.op + p.cg, 0)}</b></td>`).join('')}</tr>`
       + [['N','Noite'], ['A','Abertura'], ['F','Fecho']].map(([k, l]) => `<tr><th class="rpl-fix">${l}</th>${fte[k].map(f => `<td>${hsFtePessoas(f)}<br><small>${rplN(f)} FTE</small></td>`).join('')}</tr>`).join('')
       + `</table></div><details style="margin:8px 0;"><summary style="cursor:pointer;font-weight:700;color:var(--navy);">Ver paletes por tipo</summary><div class="rpl-scroll"><table class="rpl-t"><tr><th class="rpl-fix"></th>${RPL_DIAS.map(d => `<th>${d}</th>`).join('')}</tr><tr><th class="rpl-fix">NP</th>${pal(p => p.np + (p.npi || 0))}</tr><tr><th class="rpl-fix">OPLS</th>${pal(p => p.op)}</tr><tr><th class="rpl-fix">CONG</th>${pal(p => p.cg)}</tr></table></div></details>
-      <div class="rpl-nota">As pessoas da noite são calculadas pela média de paletes de cada dia da semana (${rplE([...new Set(md.map(p => p.fonte))].join(' + '))}).</div><div class="rpl-nota">O Livre Serviço gera-se na Reposição, com a média de paletes por dia, as necessidades e todas as regras da equipa (de dia 1 a abrir em H96 (à segunda, a Rita às 4h) e 1 a fechar em M90, noite com folga ao domingo e 3 à segunda, fechos da Elisabete Alves…).</div>
+      <div class="rpl-nota">As pessoas da noite são calculadas pela média de paletes de cada dia da semana (${rplE([...new Set(md.map(p => p.fonte))].join(' + '))}).</div><div class="rpl-nota">O Livre Serviço gera-se na Reposição, com a média de paletes por dia, as necessidades e todas as regras da equipa (de dia 1 a abrir em H96 (à segunda a seguir a um domingo sem noite, a Rita às 4h) e 1 a fechar em M90, noite de segunda a sábado e no 1.º e 3.º domingo com 2 pessoas, 3 à segunda, fechos da Elisabete Alves…).</div>
       <div class="rpl-botoes"><button class="rpl-btn" onclick="window._rplAbrir='hor';selectMenu('reposicao-plan','Reposição')">🗓️ Abrir horários do Livre Serviço</button></div></div>`;
     el.innerHTML = h; return;
   }
@@ -26994,7 +26994,7 @@ async function hsAjustarFerias(num, antes, depois, dizer){
       const o = cop(rplDados.horarios[ym]), ant = rplHorario(rplSomaMes(ym, -1)) || {}, seg = rplHorario(rplSomaMes(ym, 1)) || {}, f = hsFerMes(num, ym) || [], w0 = rplDiaSem(ym + '-01'), W = i => (i + w0) % 7;
       const eDe = nm => RPL_EQUIPA.find(x => x.nome === nm) || {}, sn = i => rplDiaSemNoiteAntes(ym + '-' + String(i + 1).padStart(2, '0'));
       // turnos que cada pessoa pode fazer: de noite o dela; de dia abre ou fecha, e só a Rita entra às 4h
-      const op = (nm, i) => { const x = eDe(nm); if(x.eq === 'noite') return W(i) === 6 ? [] : [x.cod]; if(x.eq !== 'dia') return []; if(nm === 'Rita Ferreira') return sn(i) ? ['E82', 'M90'] : i + 1 < n && sn(i + 1) ? ['G96', 'H96'] : ['H96', 'M90']; return ['H96', 'M90']; };
+      const op = (nm, i) => { const x = eDe(nm); if(x.eq === 'noite') return rplDomingoSemNoite(ym + '-' + String(i + 1).padStart(2, '0')) ? [] : [x.cod]; if(x.eq !== 'dia') return []; if(nm === 'Rita Ferreira') return sn(i) ? ['E82', 'M90'] : i + 1 < n && sn(i + 1) ? ['G96', 'H96'] : ['H96', 'M90']; return ['H96', 'M90']; };
       const H = cop(o); H[e.nome] = H[e.nome].map((c, i) => i < min0 || c === 'FE' ? c : f[i] ? 'F' : c === 'F' ? (W(i) > 4 ? 'FO' : op(e.nome, i)[0] || 'FO') : c);
       // descansos curtos, mais de 5 dias seguidos, turnos sem gente; e as trocas feitas aos colegas
       const custo = () => { let q = 0; Object.entries(H).forEach(([nm, a]) => { const L = (ant[nm] || []).slice(-6), T = L.concat(a, (seg[nm] || []).slice(0, 1)); let k = 0; T.forEach((c, i) => { k = K(c) ? k + 1 : 0; if(k === 6) q += 40; if(i && K(c) && K(T[i-1]) && K(c)[0] + 24 - K(T[i-1])[1] < HS_DESC - 0.01) q += 40; }); if(nm !== e.nome) a.forEach((c, i) => { if(c !== o[nm][i]) q++; }); });
