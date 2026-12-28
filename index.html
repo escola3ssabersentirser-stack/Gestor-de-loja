@@ -27113,11 +27113,12 @@ const hsSemNoite = o => o.map(l => l.filter(c => !(RPL_COD[c] && RPL_COD[c][0] >
 // ---------- polivalência: quem trabalha fora do seu lugar habitual ----------
 // Elena: com duas pessoas ao fecho na Peixaria (M90 e S104), faz reposição ou caixa
 function hsElenaApoia(iso){ const h = hsHor('Peixaria', iso.slice(0, 7)), i = +iso.slice(8) - 1; return !!h && !!h['Elena Villa'] && h['Elena Villa'][i] === 'S104' && (Object.keys(h).some(nm => nm !== 'Elena Villa' && h[nm][i] === 'M90') || hsLsSemFecho(iso)); }
-// Reposição sem fecho e sem a Elena: vai quem já está ao fecho noutra secção e tem lá um colega a fechar. Ordem: Catarina (Talho, só em janeiro), quem sobra em M90 na Peixaria, quem está em L90 no Talho quando há M90, part-time da Frente de Loja (R202) quando há L194
+// Reposição sem fecho e sem a Elena: vai quem já está ao fecho noutra secção e tem lá um colega a fechar. Ordem: Catarina (Talho, só em janeiro), quem sobra em M90 na Peixaria, quem está em L90 no Talho quando há M90 (ou em M90 quando a Cláudia fecha em Q6), part-time da Frente de Loja (R202) quando há L194
 function hsFechoOutro(iso){ if(!hsLsSemFecho(iso) || hsElenaApoia(iso)) return null; const ym = iso.slice(0, 7), i = +iso.slice(8) - 1, h = s => hsHor(s, ym) || {}, tem = (o, f) => Object.keys(o).filter(n => f(o[n][i], n));
   const T = h('Talho'), c = 'Catarina Parreiras'; if(T[c] && T[c][i] === 'S104' && tem(T, (x, n) => n !== c && RPL_COD[x] && RPL_COD[x][1] >= 22 && RPL_COD[x][0] < 21).length) return {nome: c, de: 'Talho', cod: 'S104'};
   const P = tem(h('Peixaria'), x => x === 'M90'); if(P.length > 1) return {nome: P[P.length - 1], de: 'Peixaria', cod: 'M90'};
   const B = tem(T, x => x === 'L90'); if(B.length && tem(T, x => ['M90', 'Q6'].includes(x)).length) return {nome: B[0], de: 'Talho', cod: 'L90'};
+  const B2 = tem(T, x => x === 'M90'); if(B2.length && tem(T, x => x === 'Q6').length) return {nome: B2[0], de: 'Talho', cod: 'M90'};
   const F = h('Frente de Loja'), R = tem(F, x => x === 'R202'); if(R.length && tem(F, x => x === 'L194').length) return {nome: R[R.length - 1], de: 'Frente de Loja', cod: 'R202'};
   return null; }
 // Reposição sem ninguém a abrir: abre a Glória (Direcção, H96) ou a Catarina (Talho, G3). Se nenhuma estiver já a abrir, sugere a Glória em H96, se tiver o descanso
