@@ -16473,7 +16473,7 @@ async function horImportarPlano(wb){
     if(/^\d{3,4}\s+\D/.test(a) && !b){ secao = a.replace(/^\d{3,4}\s+/, ''); return; }
     if(!/^\d{5,9}$/.test(a.replace(/\s/g, '')) || !b) return;
     const dias = {}; cols.forEach(c => { const v = String(r[c.i] || '').trim().toUpperCase(); if(v) dias[c.d] = v; });
-    linhas.push({mes, numero: a.replace(/\D/g, '').padStart(8, '0'), nome: b, secao, dias, atualizado_em: new Date().toISOString()}); });
+    linhas.push({mes, numero: a.replace(/\D/g, '').padStart(8, '0'), nome: b, secao, dias, origem: null, oficial: null, atualizado_em: new Date().toISOString()}); });
   if(!linhas.length) throw new Error('não encontrei colaboradores no plano');
   // a mesma pessoa pode aparecer em duas secções no mesmo mês (dias diferentes): junta numa linha e guarda a secção de cada dia
   { const porN = {}; linhas.forEach(x => { const sd = {}; Object.keys(x.dias).forEach(d => sd[d] = x.secao);
@@ -27174,7 +27174,9 @@ function hsFdsFO(ym, a){ return (a || []).map((c, i) => c === 'F' && rplDiaSem(y
 function hsDiasFer(ym, a){ const F = ferFeriados(+ym.slice(0, 4)); return a.filter((c, i) => { const d = ym + '-' + String(i + 1).padStart(2, '0'); return c === 'F' && rplDiaSem(d) < 5 && !F[d]; }).length; }
 async function hsHMCarregar(){
   await hsFerCarregar();
-  let L = []; try{ L = await impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e){ try{ L = await sb('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e2){ L = []; } }
+  let L = []; try{ L = await impTodos('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias,origem,oficial'); }catch(e){ try{ L = await sb('loja_horario_mes?select=mes,numero,nome,secao,dias,secao_dias'); }catch(e2){ L = []; } }
+  // para gerar horários conta só o Excel oficial: o que a própria app lá pôs não serve de modelo
+  L = (L || []).map(x => x.origem === 'app' ? (x.oficial ? Object.assign({}, x, x.oficial) : null) : x).filter(Boolean);
   const o = {};
   (L || []).forEach(x => { const n = rplDiasMes(x.mes), cod = Array.from({length: n}, (_, i) => String((x.dias || {})[i + 1] || '').toUpperCase());
     const sd = x.secao_dias || {}, secs = new Set([x.secao, ...Object.values(sd)].filter(Boolean));
@@ -27827,10 +27829,33 @@ async function docAcertarFormacao(){
     if(!mel){ falta.push(`${x.nome} a aprender ${docSec(x.para)}, ${dm(x.iso)}: não há dia em que trabalhe com ${x.com}`); return; }
     mud.push(`${x.nome} a aprender ${docSec(x.para)}: ${dm(x.iso)} → ${dm(mel[1])}`); ap.delete(x.nome + x.iso); ap.delete(x.com + x.iso); x.iso = mel[1]; x.cod = cod(x.nome, mel[1])[1]; ap.add(x.nome + x.iso); ap.add(x.com + x.iso); guardar++; });
   if(guardar) await rplGuardar0(); hsDefMes(hsMes); return {mud, falta}; }
+// ---------- os horários da app também vão para os outros ecrãs (quem está, folhas, cartões, folgas): tabela loja_horario_mes ----------
+// Só mexe em meses postos pela app (origem 'app') ou ainda vazios: se carregar um Excel oficial desse mês, vale o Excel. O oficial que lá estava fica em «oficial».
+function docLinhasMes(Q, ym, nums){ const O = [];
+  Q.ord.forEach(k => { const p = Q.P[k], num = p.num || nums[p.nome]; if(!num || !p.secs[ym]) return; const n = rplDiasMes(ym), dias = {}, sd = {}, conta = {}; let outra = false;
+    for(let i = 1; i <= n; i++){ const c = Q.cods[k][ym + '-' + String(i).padStart(2, '0')]; if(!c || !c[1]) continue; dias[i] = c[1] === 'FE' ? 'FO' : c[1]; sd[i] = [c[0], docTrabalha(c)]; if(sd[i][1]) conta[c[0]] = (conta[c[0]] || 0) + 1; }
+    if(!Object.keys(dias).length) return; const nome = s => s === 'Frutas/Vegetais' ? 'Frutas e Vegetais' : s, top = (Object.entries(conta).sort((a, b) => b[1] - a[1])[0] || [Q.secDe(k)])[0];
+    Object.keys(sd).forEach(i => { if(!sd[i][1]) sd[i] = nome(top); else { if(sd[i][0] !== top) outra = true; sd[i] = nome(sd[i][0]); } });
+    O.push({mes: ym, numero: String(num).padStart(8, '0'), nome: p.nome, secao: nome(top), dias, secao_dias: outra ? sd : null, origem: 'app'}); });
+  return O; }
+const docIgual = (a, b) => { const f = o => JSON.stringify(Object.keys(o || {}).sort((x, y) => x - y).map(k => [k, o[k]])); return f(a) === f(b); };
+async function docPassarHorarios(){
+  if(!souDona() || !rplDados) return 0; const de = rplHoje().slice(0, 7) > '2027-01' ? rplHoje().slice(0, 7) : '2027-01', V = await impTodos(`loja_horario_mes?mes=gte.${de}&select=id,mes,numero,nome,secao,dias,secao_dias,origem,oficial`); if(!V) return 0;
+  const nums = {}; V.forEach(x => { nums[x.nome] = x.numero; }); const agora = new Date().toISOString(), por = [], tirar = [], cods = new Set();
+  for(const a of new Set([de.slice(0, 4), rplSomaMes(rplHoje().slice(0, 7), 12).slice(0, 4)])){ const Q = docQuadro(a);
+    docMeses(a).filter(ym => ym >= de).forEach(ym => { const T = V.filter(x => x.mes === ym); if(T.some(x => x.origem !== 'app') || hsXlMes(ym).length < 5) return; const N = docLinhasMes(Q, ym, nums), tem = new Set(N.map(x => x.numero));
+      N.forEach(x => { Object.values(x.dias).forEach(c => cods.add(c)); const v = T.find(y => y.numero === x.numero); if(!v || v.secao !== x.secao || v.nome !== x.nome || !docIgual(v.dias, x.dias) || !docIgual(v.secao_dias, x.secao_dias)) por.push(Object.assign(x, {atualizado_em: agora})); });
+      T.filter(x => !tem.has(x.numero) && !x.oficial).forEach(x => tirar.push(x.id)); }); }
+  if(cods.size){ const tem = new Set((await sb('loja_horario_codigos?select=codigo') || []).map(x => x.codigo)), h = v => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    const novos = [...cods].filter(c => RPL_COD[c] && !tem.has(c)).map(c => { const k = RPL_COD[c]; return {codigo: c, entrada: h(k[0]), saida: h(k[1]), pausa_ini: k[2] ? h(k[2]) : '', pausa_fim: k[2] ? h(k[3]) : '', atualizado_em: agora}; });
+    if(novos.length) await sb('loja_horario_codigos?on_conflict=codigo', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(novos)}); }
+  for(let i = 0; i < por.length; i += 100) await sb('loja_horario_mes?on_conflict=mes,numero', {method: 'POST', headers: {'Prefer': 'resolution=merge-duplicates'}, body: JSON.stringify(por.slice(i, i + 100))});
+  if(tirar.length) await sb(`loja_horario_mes?id=in.(${tirar.join(',')})&origem=eq.app`, {method: 'DELETE'});
+  hsDefMes(hsMes); return por.length; }
 // corre sozinho um pouco depois de cada gravação de horários ou férias; só avisa quando mudou alguma coisa
 let docTempo = null, docACorrer = null;
 function docDepoisDeGravar(){ if(!souDona()) return; clearTimeout(docTempo); docTempo = setTimeout(docCorrer, 2500); }
-function docCorrer(){ clearTimeout(docTempo); docTempo = null; return docACorrer = Promise.resolve(docACorrer).catch(() => {}).then(docAcertarFormacao).then(r => { docForm = r; if(r && (r.mud.length || r.falta.length)) docAviso(r); return r; }).catch(e => { console.error('acertar formação', e); return null; }); }
+function docCorrer(){ clearTimeout(docTempo); docTempo = null; return docACorrer = Promise.resolve(docACorrer).catch(() => {}).then(docAcertarFormacao).then(r => { docForm = r; if(r && (r.mud.length || r.falta.length)) docAviso(r); return docPassarHorarios().catch(e => console.error('passar horários', e)).then(() => r); }).catch(e => { console.error('acertar formação', e); return null; }); }
 function docAviso(r){ let el = document.getElementById('doc-aviso'); if(el) el.remove(); el = document.createElement('div'); el.id = 'doc-aviso'; el.setAttribute('role', 'status');
   el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9998;background:#1B4D3E;color:#fff;border-radius:14px;padding:12px 14px;font-size:13.5px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-height:46vh;overflow:auto;max-width:620px;margin:0 auto;';
   el.innerHTML = `<div style="display:flex;gap:10px;"><div style="flex:1;">${r.mud.length ? `<b>🎓 ${r.mud.length} ${r.mud.length === 1 ? 'dia de formação mudou' : 'dias de formação mudaram'} com o horário</b><br>${r.mud.slice(0, 8).map(rplE).join('<br>')}${r.mud.length > 8 ? `<br>e mais ${r.mud.length - 8}` : ''}` : ''}${r.falta.length ? `<div style="margin-top:6px;"><b>⚠️ Por resolver</b><br>${r.falta.slice(0, 6).map(rplE).join('<br>')}</div>` : ''}</div><button type="button" aria-label="Fechar" onclick="this.closest('#doc-aviso').remove()" style="background:none;border:0;color:#fff;font-size:20px;align-self:flex-start;cursor:pointer;">✕</button></div>`; document.body.appendChild(el); }
