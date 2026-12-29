@@ -927,6 +927,9 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .exe-h{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:1.5px solid #1B4D3E;border-radius:16px;padding:12px 14px;margin:0 0 12px;}
 .exe-h.hora{background:#FDF0D8;border-color:#C77F12;}.exe-h.feito{background:#EAF4EC;border-color:#EAF4EC;}
 .exe-h b{display:block;font-size:15px;}.exe-h small{font-size:12.5px;color:var(--ink-soft);}
+.exe-abas{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;}.exe-abas button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;font-size:13px;font-weight:700;padding:9px 2px;border-radius:14px;background:#fff;border:1px solid var(--line);}.exe-abas button span{display:block;font-size:20px;}.exe-abas button[aria-selected=true]{background:#1B4D3E;color:#fff;}.exe-abas button:focus-visible{outline:3px solid #C77F12;}
+.exe-mus{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid var(--line);color:inherit;text-decoration:none;font-size:14.5px;padding:4px 0;}.exe-mus small{color:var(--ink-soft);}
+.exe-ar{width:130px;height:130px;border-radius:50%;background:#8FC3A7;margin:40px auto 0;animation:exeAr 10s ease-in-out infinite;}@keyframes exeAr{0%,100%{transform:scale(.7)}40%{transform:scale(1.25)}}@media(prefers-reduced-motion:reduce){.exe-ar{animation-name:exeArS}@keyframes exeArS{0%,100%{opacity:.5}40%{opacity:1}}}
 .exe-ov{position:fixed;inset:0;z-index:9000;background:rgba(12,46,36,.94);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;}
 .exe-ov>div{background:#fff;border-radius:22px;padding:22px 18px;width:100%;max-width:420px;}
 </style>
@@ -1038,7 +1041,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
         <div class="rp-areas-cab"><div class="rp-bloco-tit" style="margin:0;">Áreas da loja</div><button type="button" class="rp-areas-x" onclick="rpMenus(false)" aria-label="Fechar">✕</button></div>
         <div class="rp-nav">
           <button class="rp-nav-btn rp-nav-volta" onclick="abrirVoltaHoje()"><span class="rp-nav-ic">🚶</span><span><b>Volta à loja</b><small id="rp-volta-estado">hoje</small></span></button>
-          <button class="rp-nav-btn hidden" id="rp-btn-exe" onclick="selectMenu('exercicio','O meu exercício')"><span class="rp-nav-ic">👟</span><span><b>O meu exercício</b><small>caminhada de 30 minutos e comer bem</small></span></button>
+          <button class="rp-nav-btn hidden" id="rp-btn-exe" onclick="selectMenu('exercicio','O meu exercício')"><span class="rp-nav-ic">👟</span><span><b>O meu exercício</b><small>caminhar, comer bem, meditar e peso</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('manuais','Manuais')"><span class="rp-nav-ic">📚</span><span><b>Manuais</b><small>instruções de trabalho, regras e procedimentos por secção</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-nav-ic">🔔</span><span><b>Lembretes</b><small id="rp-lem-n">banco de horas, horários, formação, ausências</small></span></button>
           <button class="rp-nav-btn hidden" id="rp-btn-relat" onclick="escolherFicheirosDia()"><span class="rp-nav-ic">📥</span><span><b>Relatórios</b><small>carregar os ficheiros do dia</small></span></button>
@@ -2036,7 +2039,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612290830';
+const APP_V='202612290900';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -8559,7 +8562,7 @@ function privFamiliaHtml(){
     ${privMae() ? `<button class="econ-btn" style="margin:0 0 10px;width:100%;" onclick="privDados.filhos.cfg.inicio='';renderPrivado('filhos')">⚙️ Nomes, escala e acesso dos filhos</button>` : ''}`;
 }
 
-const privB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), privDeB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const privB64 = b => { const u = new Uint8Array(b); let s = ''; for(let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, privDeB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function privDerivar(codigo, sal, extr){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(codigo), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({name: 'PBKDF2', salt: sal, iterations: 250000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, !!extr, ['encrypt', 'decrypt']);
@@ -26072,16 +26075,18 @@ async function exeSincronizar(gravar){
     const R = await sb('loja_privado?id=eq.exercicio&select=iv,dados'); exeLer(); let novo = false;
     if(R && R[0]){ const s = await privDecifrar(R[0]);
       Object.entries(s.dias || {}).forEach(([k, v]) => { const m = exeD.dias[k]; if(!m || (v.t || 0) > (m.t || 0)){ exeD.dias[k] = v; novo = true; } });
+      exeD.pesos = exeD.pesos || {}; Object.entries(s.pesos || {}).forEach(([k, v]) => { const m = exeD.pesos[k]; if(!m || (v.t || 0) > (m.t || 0)){ exeD.pesos[k] = v; novo = true; } });
+      if(Object.entries(exeD.pesos).some(([k, v]) => !(s.pesos || {})[k] || (s.pesos[k].t || 0) < (v.t || 0))) gravar = true;
       if(s.cfg && (s.cfg.t || 0) > (exeD.cfg.t || 0)){ exeD.cfg = s.cfg; novo = true; }
       if(Object.entries(exeD.dias).some(([k, v]) => !(s.dias || {})[k] || (s.dias[k].t || 0) < (v.t || 0)) || (exeD.cfg.t || 0) > ((s.cfg || {}).t || 0)) gravar = true;
-    } else if(Object.keys(exeD.dias).length) gravar = true;
+    } else if(Object.keys(exeD.dias).length || Object.keys(exeD.pesos || {}).length) gravar = true;
     if(novo){ exeLocal(); exeRedesenhar(); }
     if(gravar){ const c = await privCifrar(exeD); await privPor('exercicio', {sal: privChave.sal || '-', iv: c.iv, dados: c.dados}); }
   }catch(e){ erro = true; console.warn('exercicio', e); }
   exeSincA = null; const n = document.getElementById('exe-guardado'); if(n) n.textContent = erro ? 'Guardado só neste telemóvel. A app volta a tentar guardar na sua conta.' : '';
   if(eu.outra && !erro) exeSincronizar(true);
 }
-function exeRedesenhar(){ exeHome(); if(currentScreen === 'exercicio') exeDesenhar(); }
+function exeRedesenhar(){ exeHome(); const k = document.getElementById('exe-kg'), f = document.getElementById('exe-kgf'); if(currentScreen === 'exercicio' && !(k && k.value) && !(f && f.files.length) && !document.getElementById('exe-env')?.innerHTML) exeDesenhar(); }
 // chamado sempre que o ecrã inicial é desenhado
 function exeIniciar(){ const el = document.getElementById('exe-home'); if(!souDona()){ if(el) el.innerHTML = ''; return; }
   exeLer(); if(exeT) exeLigar(); exeHome();
@@ -26095,7 +26100,8 @@ function exeSemanaPlano(){ const k = Object.keys(exeLer().dias).filter(d => exeM
 function exeHome(){ const el = document.getElementById('exe-home'); if(!el || !souDona()) return;
   const m = exeMin(exeHoje()), h = exeLer().cfg.hora, hora = exeAgora() >= h, n = exeSemana().filter(d => exeMin(d) >= 10).length;
   const [cl, t, s] = exeT ? ['hora', 'Caminhada a decorrer', 'Toque para ver o tempo'] : m >= 10 ? ['feito', `Caminhada feita: ${m} minutos`, `${n} de ${EXE_META} esta semana`] : exeDia(exeHoje()).doente ? ['', 'Hoje é para recuperar', 'As melhoras. Amanhã logo se vê.'] : exeDia(exeHoje()).folga ? ['', 'Hoje é folga', `${n} de ${EXE_META} esta semana`] : hora ? ['hora', 'Tem de caminhar hoje', `30 minutos · ${n} de ${EXE_META} esta semana`] : ['', `Caminhada às ${h}`, `30 minutos · ${n} de ${EXE_META} esta semana`];
-  el.innerHTML = `<button type="button" class="exe-h ${cl}" onclick="selectMenu('exercicio','O meu exercício')"><span style="font-size:26px;">${m >= 10 && !exeT ? '✅' : '👟'}</span><span><b>${t}</b><small>${s}</small></span></button>`; }
+  const fs = !exeT && m >= 10 ? exeFaltaSemana() : '';
+  el.innerHTML = `<button type="button" class="exe-h ${cl}" onclick="exeAba='${fs ? 'peso' : 'caminhar'}';selectMenu('exercicio','O meu exercício')"><span style="font-size:26px;">${m >= 10 && !exeT ? '✅' : '👟'}</span><span><b>${t}</b><small>${s}${fs ? '<br><b style="font-size:12.5px;color:#7A4A00;">Falta o registo da semana</b>' : ''}</small></span></button>`; }
 // obrigação: depois da hora marcada a app pede a caminhada sempre que se abre o início, até estar feita.
 // Saídas: adiar 1 hora (2 vezes por dia), folga (2 por semana) ou doença/dores (sempre possível).
 const EXE_FOLGAS = 2, EXE_ADIAR = 2;
@@ -26119,7 +26125,7 @@ const exeFrase = () => EXE_FRASES[Math.floor(Date.now() / 86400000) % EXE_FRASES
 const exeFases = () => exeT.fases, exeTotal = () => exeFases().reduce((a, f) => a + f[1] * 60, 0);
 const exeDec = () => Math.min(exeTotal(), Math.floor((exeT.antes + (exeT.desde ? Date.now() - exeT.desde : 0)) / 1000));
 function exeGravarT(){ try{ exeT ? localStorage.setItem('exe_tempo', JSON.stringify(exeT)) : localStorage.removeItem('exe_tempo'); }catch(e){} }
-function exeComecar(min){ exeLer(); if(exeT) return selectMenu('exercicio', 'O meu exercício');
+function exeComecar(min){ exeLer(); exeAba = 'caminhar'; if(exeT) return selectMenu('exercicio', 'O meu exercício');
   const fases = min === 10 ? [['Caminhar', 10, 'Se no fim lhe apetecer, continue']] : EXE_PLANO[exeSemanaPlano()][1];
   exeT = {dia: exeHoje(), desde: Date.now(), antes: 0, fases}; exeFaseVista = 0; exeGravarT();
   try{ exeSom = exeSom || new (window.AudioContext || window.webkitAudioContext)(); exeSom.resume(); }catch(e){}
@@ -26144,26 +26150,116 @@ function exeJaFiz(){ const v = prompt('Quantos minutos caminhou hoje?', '30'); i
 function exeComer(k){ exeMudarDia(exeHoje(), d => { d.comer = Object.assign({}, d.comer, {[k]: !(d.comer || {})[k]}); }); exeDesenhar(); }
 function exeHora(v){ if(!v) return; exeLer().cfg = {hora: v, t: Date.now()}; exeLocal(); exeSincronizar(true); exeHome(); }
 function exeVontade(){ exeTroca = (exeTroca + 1) % EXE_TROCAS.length; const e = document.getElementById('exe-troca'); e.style.display = 'block'; e.textContent = EXE_TROCAS[exeTroca]; }
+// ---------- música para caminhar ----------
+const EXE_MUSICA = [
+  ['Aquecer', ['Here Comes the Sun|The Beatles', 'Lovely Day|Bill Withers', 'Chico Fininho|Rui Veloso']],
+  ['Acelerar', ['É p’ra Amanhã|António Variações', 'A Minha Casinha|Xutos & Pontapés', 'Dancing Queen|ABBA', 'I Will Survive|Gloria Gaynor', 'Walking on Sunshine|Katrina and the Waves', 'Don’t Stop Me Now|Queen', 'Happy|Pharrell Williams']],
+  ['Abrandar', ['What a Wonderful World|Louis Armstrong', 'Three Little Birds|Bob Marley']]
+];
+let exeAba = 'caminhar', exeMusAberta = false;
+function exeMusicaHtml(){ return `<details class="card" ${exeMusAberta ? 'open' : ''} ontoggle="exeMusAberta=this.open"><summary style="font-size:16px;font-weight:800;cursor:pointer;">🎵 Música para caminhar</summary>${EXE_MUSICA.map(([t, L]) => `<div style="font-size:13px;font-weight:800;color:var(--ink-soft);margin-top:12px;">${t}</div>${L.map(x => { const [m, a] = x.split('|'); return `<a class="exe-mus" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(m + ' ' + a)}"><span><b>${m}</b><br><small>${rpEsc(a)}</small></span><span aria-hidden="true">▶</span></a>`; }).join('')}`).join('')}<div style="font-size:12px;color:var(--ink-soft);margin-top:8px;">Abre no YouTube. O relógio continua a contar, mas os avisos só se ouvem com a app à frente.</div></details>`; }
+// ---------- meditações guiadas: [segundos, frase] ----------
+const EXE_MED = [
+  ['respirar', '🌬️', 'Respirar', 'Para parar um instante, mesmo no trabalho', [[15, 'Sente-se com as costas direitas e os pés no chão.'], [15, 'Pode fechar os olhos ou olhar para um ponto fixo.'], [30, 'Inspire pelo nariz enquanto o círculo cresce. Expire devagar enquanto diminui.'], [30, 'Não force. Deixe cada expiração ser um pouco mais longa.'], [30, 'Se vier um pensamento, repare nele e volte ao ar que entra.'], [30, 'Solte os ombros. Solte a testa. Continue a respirar.'], [20, 'Só mais duas respirações, com calma.'], [10, 'Abra os olhos. Pode seguir o seu dia.']]],
+  ['largar', '🧺', 'Largar o dia', 'Para quando chega a casa cansada', [[25, 'Sente-se ou deite-se. O trabalho de hoje já ficou para trás.'], [30, 'Respire fundo três vezes, sem pressa.'], [35, 'Sinta os pés. Andaram muito hoje. Deixe-os pesados.'], [35, 'Suba às pernas. Solte os joelhos e as coxas.'], [35, 'Repare na barriga, que sobe e desce sozinha.'], [35, 'Largue os ombros. Hoje já não têm de segurar nada.'], [35, 'Solte as mãos, o maxilar e a testa.'], [35, 'Pense numa coisa que hoje correu bem. Pode ser pequena.'], [20, 'Fique com ela durante umas respirações.'], [15, 'Quando quiser, mexa os dedos e abra os olhos.']]],
+  ['dormir', '🌙', 'Antes de dormir', 'Deitada, com a luz apagada', [[40, 'Deite-se confortável. Já não há nada para resolver esta noite.'], [50, 'Inspire devagar. Expire ainda mais devagar.'], [60, 'Sinta o peso da cabeça na almofada. Deixe a almofada segurá-la.'], [60, 'Solte o rosto: a testa, os olhos, a boca.'], [60, 'Solte os ombros, os braços e as mãos.'], [60, 'Deixe o peito e a barriga respirarem sozinhos.'], [60, 'As pernas ficam pesadas. Os pés ficam quentes.'], [70, 'Imagine um sítio onde se sente em paz. Repare na luz que lá há.'], [70, 'Se aparecer uma preocupação, diga-lhe: amanhã. E volte ao sítio.'], [70, 'Não tem de adormecer. Só tem de descansar.']]]
+];
+const exeMedSeg = m => m[4].reduce((a, x) => a + x[0], 0);
+let exeM = null, exeVoz = true; try{ exeVoz = localStorage.getItem('exe_voz') !== '0'; }catch(e){}
+function exeMeditarHtml(){ const S = exeSemana(), t = S.reduce((a, x) => a + (exeDia(x).med || 0), 0);
+  return `<div class="card"><b style="font-size:16px;">Meditações guiadas</b><div style="font-size:13px;color:var(--ink-soft);margin-bottom:6px;">Esta semana: ${t} ${t === 1 ? 'minuto' : 'minutos'}</div>${EXE_MED.map(m => `<button type="button" class="exe-come" onclick="exeMedComecar('${m[0]}')"><i style="font-style:normal;font-size:24px;">${m[1]}</i><i style="font-style:normal;flex:1;"><b>${m[2]} · ${Math.round(exeMedSeg(m) / 60)} min</b><br><small style="color:var(--ink-soft);">${m[3]}</small></i><i style="font-style:normal;color:#1B4D3E;font-weight:900;">▶</i></button>`).join('')}
+    <label style="display:flex;gap:10px;align-items:center;font-size:14.5px;padding:12px 0 0;border-top:1px solid var(--line);"><input type="checkbox" ${exeVoz ? 'checked' : ''} onchange="exeVozMudar(this.checked)" style="width:22px;height:22px;"> Ler as frases em voz alta</label></div>`; }
+function exeVozMudar(v){ exeVoz = v; try{ localStorage.setItem('exe_voz', v ? '1' : '0'); if(!v) speechSynthesis.cancel(); }catch(e){} }
+function exeFalar(t){ if(!exeVoz) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t), V = speechSynthesis.getVoices(); u.lang = 'pt-PT'; u.rate = .82; const v = V.find(x => /pt[-_]PT/i.test(x.lang)) || V.find(x => /^pt/i.test(x.lang)); if(v) u.voice = v; speechSynthesis.speak(u); }catch(e){} }
+async function exeMedComecar(id){ const m = EXE_MED.find(x => x[0] === id); if(!m || exeM) return;
+  const o = document.createElement('div'); o.className = 'exe-ov'; o.id = 'exe-med'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', m[2]);
+  o.innerHTML = `<div style="background:none;color:#fff;text-align:center;"><div class="exe-ar"></div><div id="exe-med-f" aria-live="polite" style="font-size:21px;line-height:1.45;min-height:125px;margin-top:34px;"></div><div id="exe-med-t" style="font-size:15px;opacity:.8;font-variant-numeric:tabular-nums;"></div><button type="button" class="exe-btn claro" style="margin-top:22px;" onclick="exeMedFim()">Terminar</button></div>`;
+  document.body.appendChild(o); exeM = {m, t0: Date.now(), i: -1, dia: exeHoje(), int: setInterval(exeMedTique, 500)}; exeMedTique();
+  try{ if(navigator.wakeLock){ const l = await navigator.wakeLock.request('screen'); if(exeM) exeM.lock = l; else l.release(); } }catch(e){} }
+function exeMedTique(){ if(!exeM) return; const s = (Date.now() - exeM.t0) / 1000, tot = exeMedSeg(exeM.m); if(s >= tot) return exeMedFim();
+  let a = 0, i = 0; while(s >= a + exeM.m[4][i][0]) a += exeM.m[4][i++][0];
+  if(i !== exeM.i){ exeM.i = i; document.getElementById('exe-med-f').textContent = exeM.m[4][i][1]; exeFalar(exeM.m[4][i][1]); }
+  document.getElementById('exe-med-t').textContent = exeRel(Math.ceil(tot - s)); }
+function exeMedFim(){ if(!exeM) return; const x = exeM, min = Math.round(Math.min(exeMedSeg(x.m), (Date.now() - x.t0) / 1000) / 60); clearInterval(x.int); exeM = null; try{ speechSynthesis.cancel(); }catch(e){} if(x.lock) x.lock.release().catch(() => {});
+  const o = document.getElementById('exe-med'); if(o) o.remove(); if(min) exeMudarDia(x.dia, d => { d.med = (d.med || 0) + min; }); exeRedesenhar(); }
+// ---------- peso da semana, com foto; a foto é cifrada no telemóvel antes de ser guardada ----------
+const exePesos = () => Object.entries(exeLer().pesos || {}).filter(([, v]) => !v.apagado).sort((a, b) => a[0] < b[0] ? -1 : 1);
+const exeKg = v => Number(v).toLocaleString('pt-PT', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' kg';
+const exeData = iso => iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+const exeDif = v => Math.abs(v) < .05 ? 'igual' : (v > 0 ? '+' : '−') + exeKg(Math.abs(v));
+let exeFotos = {}, exeVerFotos = false, exeOcupado = false;
+const exeFaltaSemana = () => { const P = exePesos(), s = exeSeg(exeHoje()); if(!P.length) return ''; const u = P[P.length - 1]; return u[0] < s ? 'Falta o peso desta semana' : !u[1].enviado ? 'Falta enviar a semana ao Valter' : ''; };
+function exePesoMudar(iso, f){ exeLer(); exeD.pesos = exeD.pesos || {}; const v = Object.assign({}, exeD.pesos[iso]); f(v); v.t = Date.now(); exeD.pesos[iso] = v; exeLocal(); exeSincronizar(true); }
+async function exeChave(){ if(!privChave && !(await privChaveLembrada()) && !(await privChaveServidor())) throw new Error('sem chave'); }
+async function exeFotoReduzir(f){ const b = await createImageBitmap(f), k = Math.min(1, 1100 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .78); }
+async function exeFotoLer(iso){ if(exeFotos[iso]) return exeFotos[iso]; await exeChave(); const R = await sb('loja_privado?id=eq.exe_foto_' + iso + '&select=iv,dados'); if(!R || !R[0]) return null; return exeFotos[iso] = (await privDecifrar(R[0])).foto; }
+async function exePesoGuardar(){ if(exeOcupado) return; const g = id => document.getElementById(id), kg = Number(String(g('exe-kg').value).trim().replace(',', '.')), iso = g('exe-kgd').value, f = g('exe-kgf').files[0], est = g('exe-kge');
+  if(!(kg >= 30 && kg <= 300)){ est.textContent = 'Escreva o peso em quilos, por exemplo 68,5.'; return; } if(!iso || iso > exeHoje()){ est.textContent = 'Escolha a data de hoje ou uma anterior.'; return; }
+  exeOcupado = true; est.textContent = 'A guardar…'; let foto = false;
+  try{ if(f){ const u = await exeFotoReduzir(f); await exeChave(); const c = await privCifrar({foto: u}); await privPor('exe_foto_' + iso, {sal: privChave.sal || '-', iv: c.iv, dados: c.dados}); exeFotos[iso] = u; foto = true; } }
+  catch(e){ console.warn('foto', e); exeOcupado = false; est.textContent = 'Não consegui guardar a foto, por isso não gravei nada. Verifique a internet e tente de novo.'; return; }
+  exeOcupado = false; exePesoMudar(iso, v => { v.kg = kg; if(foto) v.foto = true; v.enviado = false; v.apagado = false; }); exeHome(); exeDesenhar(); }
+async function exePesoApagar(iso){ if(!confirm('Apagar o registo de ' + exeData(iso) + ' e a foto?')) return; try{ if(exeD.pesos[iso].foto) await sb('loja_privado?id=eq.exe_foto_' + iso, {method: 'DELETE'}); }catch(e){ alert('Não consegui apagar a foto. Tente de novo com internet.'); return; }
+  delete exeFotos[iso]; exePesoMudar(iso, v => { delete v.kg; delete v.foto; v.apagado = true; }); exeHome(); exeDesenhar(); }
+async function exeFotosVer(){ exeVerFotos = !exeVerFotos; exeDesenhar(); }
+async function exeFotosPor(){ for(const im of document.querySelectorAll('img[data-exe]')){ try{ const u = await exeFotoLer(im.dataset.exe); if(u) im.src = u; else im.alt = 'Foto não encontrada'; }catch(e){ im.alt = 'Sem ligação para abrir a foto'; } } }
+// a semana do registo: caminhadas, alimentação e meditação
+function exeResumo(iso){ const P = exePesos(), v = P.find(x => x[0] === iso)[1], i = P.findIndex(x => x[0] === iso), s = exeSeg(iso), S = [0,1,2,3,4,5,6].map(n => exeSoma(s, n)), c = S.filter(x => exeMin(x) >= 10).length, l = S.filter(x => EXE_COMER.every(y => (exeDia(x).comer || {})[y[0]])).length, m = S.reduce((a, x) => a + (exeDia(x).med || 0), 0);
+  return [`Semana de ${exeData(s)} a ${exeData(S[6])}`, `Peso: ${exeKg(v.kg)}`, ...(i > 0 ? [`Desde o início: ${exeDif(v.kg - P[0][1].kg)}`, `Desde o registo anterior: ${exeDif(v.kg - P[i - 1][1].kg)}`] : []), `Caminhadas: ${c} de ${EXE_META} (${S.reduce((a, x) => a + exeMin(x), 0)} minutos)`, `Dias sem porcarias: ${l}`, ...(m ? [`Meditação: ${m} minutos`] : [])].join('\n'); }
+let exeEnvio = null;
+// prepara primeiro a imagem; a partilha tem de ser aberta por um toque logo a seguir
+async function exeEnviar(iso){ const est = document.getElementById('exe-env'); est.textContent = 'A preparar a imagem…';
+  try{ const P = exePesos(), L = [...new Set([P[0][0], iso])].filter(x => exeD.pesos[x].foto), I = [];
+    for(const x of L){ const u = await exeFotoLer(x); if(u){ const im = new Image(); im.src = u; await im.decode(); I.push([x, im]); } }
+    let file = null; if(I.length){ const H = 1000, w = I.map(([, m]) => Math.round(m.width * H / m.height)), c = document.createElement('canvas'); c.width = w.reduce((a, b) => a + b, 0) + 16 * (I.length - 1); c.height = H + 90; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); let X = 0;
+      I.forEach(([d, m], k) => { g.drawImage(m, X, 0, w[k], H); g.fillStyle = '#0C2E24'; g.textAlign = 'center'; g.font = 'bold 32px Arial'; g.fillText(d === P[0][0] ? 'Início' : 'Esta semana', X + w[k] / 2, H + 38, w[k] - 10); g.font = '27px Arial'; g.fillText(exeData(d) + ' · ' + exeKg(exeD.pesos[d].kg), X + w[k] / 2, H + 74, w[k] - 10); X += w[k] + 16; });
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .88)); file = new File([b], 'Semana_' + iso + '.jpg', {type: 'image/jpeg'}); }
+    exeEnvio = {iso, file, texto: exeResumo(iso)}; const url = file ? URL.createObjectURL(file) : '';
+    est.innerHTML = `${url ? `<img src="${url}" alt="Imagem a enviar" style="width:100%;border-radius:12px;margin-top:8px;">` : '<div style="margin-top:8px;">Este registo não tem foto: segue só o resumo.</div>'}<div style="white-space:pre-line;background:#F2F7EC;border-radius:12px;padding:12px;margin-top:8px;font-size:14px;line-height:1.5;color:var(--ink);">${rpEsc(exeEnvio.texto)}</div><button type="button" class="exe-btn" onclick="exePartilhar()">Escolher o Valter e enviar</button>`;
+  }catch(e){ console.warn('envio', e); est.textContent = 'Não consegui preparar a imagem. Verifique a internet e tente de novo.'; } }
+async function exePartilhar(){ const x = exeEnvio; if(!x) return; const d = {text: x.texto}; if(x.file) d.files = [x.file];
+  try{ if(navigator.share && (!x.file || (navigator.canShare && navigator.canShare(d)))) await navigator.share(d);
+    else { if(x.file){ const a = document.createElement('a'); a.href = URL.createObjectURL(x.file); a.download = x.file.name; a.click(); } try{ await navigator.clipboard.writeText(x.texto); }catch(e){} alert('Este telemóvel não abre a partilha. A imagem ficou nas transferências e o resumo copiado: junte-os na conversa com o Valter.'); }
+  }catch(e){ if(e && e.name === 'AbortError') return; alert('Não consegui abrir a partilha. Tente de novo.'); return; }
+  if(confirm('Enviou ao Valter?')){ exePesoMudar(x.iso, v => { v.enviado = true; }); exeEnvio = null; exeHome(); exeDesenhar(); } }
+function exePesoHtml(){ const P = exePesos(), p0 = P[0], u = P[P.length - 1], fe = P.filter(x => x[1].foto), Q = [...new Set([p0, u])].filter(x => x && x[1].foto);
+  let h = `<div class="card"><b style="font-size:16px;">${P.length ? 'Peso da semana' : 'Peso inicial'}</b><div style="font-size:13px;color:var(--ink-soft);">${P.length ? 'Uma vez por semana, no mesmo dia, de manhã e com roupa parecida.' : 'É o ponto de partida. Depois basta uma vez por semana.'}</div>
+    <div class="exe-dois" style="margin-top:8px;"><label for="exe-kg" style="font-size:13px;">Peso (kg)<input id="exe-kg" inputmode="decimal" placeholder="Ex.: 68,5" style="${PRIV_ST}font-size:17px;"></label><label for="exe-kgd" style="font-size:13px;">Data<input id="exe-kgd" type="date" max="${exeHoje()}" value="${exeHoje()}" style="${PRIV_ST}font-size:15px;"></label></div>
+    <label class="exe-btn claro" for="exe-kgf" id="exe-kgl">📷 Juntar foto</label><input id="exe-kgf" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px;" onchange="document.getElementById('exe-kgl').textContent=this.files[0]?'✅ Foto escolhida':'📷 Juntar foto'">
+    <button type="button" class="exe-btn" onclick="exePesoGuardar()">Guardar</button><div id="exe-kge" aria-live="polite" style="font-size:13.5px;color:#A63D33;margin-top:6px;"></div><div style="font-size:12px;color:var(--ink-soft);">As fotos ficam cifradas e só abrem com a sua entrada.</div></div>`;
+  if(!P.length) return h;
+  h += `<div class="card"><div class="exe-dois" style="text-align:center;"><div><small style="color:var(--ink-soft);">Início · ${exeData(p0[0])}</small><div style="font-size:23px;font-weight:900;">${exeKg(p0[1].kg)}</div></div><div><small style="color:var(--ink-soft);">Último · ${exeData(u[0])}</small><div style="font-size:23px;font-weight:900;">${exeKg(u[1].kg)}</div></div></div>${P.length > 1 ? `<div style="text-align:center;font-size:14.5px;margin-top:4px;">Diferença: <b>${exeDif(u[1].kg - p0[1].kg)}</b></div>` : ''}
+    ${Q.length ? `<button type="button" class="exe-btn claro" onclick="exeFotosVer()">${exeVerFotos ? 'Esconder fotos' : 'Ver fotos'}</button>${exeVerFotos ? `<div class="exe-dois" style="margin-top:10px;">${Q.map(x => `<img data-exe="${x[0]}" alt="A abrir a foto de ${exeData(x[0])}" style="width:100%;border-radius:12px;background:#EEF2EF;min-height:120px;">`).join('')}</div>` : ''}` : ''}</div>`;
+  h += `<div class="card"><b style="font-size:16px;">Enviar ao Valter</b><div style="font-size:13.5px;color:var(--ink-soft);">${u[1].enviado ? `✅ O registo de ${exeData(u[0])} já foi enviado.` : `O registo de ${exeData(u[0])} ainda não foi enviado.`} Segue a foto inicial, a última e o resumo da semana. Vê tudo antes de enviar.</div><button type="button" class="exe-btn${u[1].enviado ? ' claro' : ''}" onclick="exeEnviar('${u[0]}')">${u[1].enviado ? 'Enviar de novo' : 'Preparar envio'}</button><div id="exe-env" style="font-size:13.5px;"></div></div>`;
+  h += `<div class="card"><b style="font-size:16px;">Registos</b>${P.slice().reverse().map(([d, v], k, A) => `<div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:6px 0;margin-top:4px;font-size:14.5px;"><span style="flex:1;">${exeData(d)}${v.foto ? ' 📷' : ''}</span><b>${exeKg(v.kg)}</b><small style="width:66px;text-align:right;color:var(--ink-soft);">${A[k + 1] ? exeDif(v.kg - A[k + 1][1].kg) : 'início'}</small><button type="button" aria-label="Apagar o registo de ${exeData(d)}" onclick="exePesoApagar('${d}')" style="border:0;background:none;font-size:17px;color:var(--ink-soft);width:40px;height:40px;">✕</button></div>`).join('')}</div>`;
+  return h; }
 function exeDesenhar(){ const w = document.getElementById('exe-wrap'); if(!w) return; exeLer(); if(exeT) exeLigar();
   const hj = exeHoje(), d = exeDia(hj), S = exeSemana(), n = S.filter(x => exeMin(x) >= 10).length, seg = exeSeguidos(), sp = exeSemanaPlano(), P = EXE_PLANO[sp], c = d.comer || {}, nc = EXE_COMER.filter(x => c[x[0]]).length, tot = S.reduce((a, x) => a + exeMin(x), 0);
   const limpos = S.filter(x => EXE_COMER.every(y => (exeDia(x).comer || {})[y[0]])).length;
-  let h = '';
+  let h = `<div class="exe-abas" role="tablist">${[['caminhar', '👟', 'Caminhar'], ['comer', '🥗', 'Comer'], ['meditar', '🧘', 'Meditar'], ['peso', '⚖️', 'Peso']].map(([k, ic, t]) => `<button type="button" role="tab" aria-selected="${exeAba === k}" onclick="exeAba='${k}';exeDesenhar()"><span aria-hidden="true">${ic}</span>${t}</button>`).join('')}</div>`;
+  if(exeAba === 'meditar') h += exeMeditarHtml();
+  else if(exeAba === 'peso') h += exePesoHtml();
+  else if(exeAba === 'comer'){
+  h += `<div class="card"><b style="font-size:16px;">Hoje, sem porcarias: ${nc} de ${EXE_COMER.length}</b><div style="font-size:13px;color:var(--ink-soft);margin-bottom:8px;">Marque ao fim do dia o que cumpriu.${limpos ? ` Esta semana: ${limpos} ${limpos === 1 ? 'dia completo' : 'dias completos'}.` : ''}</div>
+    ${EXE_COMER.map(([k, ic, t]) => `<button type="button" class="exe-come" aria-pressed="${!!c[k]}" onclick="exeComer('${k}')"><span style="font-size:22px;">${ic}</span><span>${t}</span><span aria-hidden="true">${c[k] ? '✓' : ''}</span></button>`).join('')}
+    <button type="button" class="exe-btn claro" onclick="exeVontade()">Apetece-me uma porcaria</button><div id="exe-troca" aria-live="polite" style="display:none;background:#FDF0D8;border-radius:12px;padding:12px;margin-top:8px;font-size:15px;line-height:1.4;"></div>
+    <div style="font-size:12px;color:var(--ink-soft);margin-top:10px;">Se um dia falhar, siga em frente na refeição seguinte. Não é preciso compensar.</div></div>`;
+  } else {
   if(exeT) h += `<div class="card" style="text-align:center;"><div id="exe-fase" style="font-size:22px;font-weight:900;"></div><div id="exe-dica" style="font-size:14px;color:var(--ink-soft);"></div><div class="exe-rel" id="exe-rel">–</div><div id="exe-prox" style="font-size:14px;font-weight:700;"></div><div class="exe-barra"><i id="exe-bar" style="width:0"></i></div><div id="exe-tot" style="font-size:13px;color:var(--ink-soft);"></div>
     <div class="exe-dois"><button type="button" class="exe-btn claro" onclick="exePausa()">${exeT.desde ? 'Pausa' : 'Continuar'}</button><button type="button" class="exe-btn claro" onclick="exeAcabar()">Terminar</button></div><div style="font-size:12px;color:var(--ink-soft);margin-top:10px;">Deixe este ecrã aberto para ouvir o aviso de cada mudança. Se sentir dor no peito, tonturas ou falta de ar fora do normal, pare.</div></div>`;
   else h += `<div class="card"><div style="font-size:20px;font-weight:900;">${d.min >= 10 ? `Feito: ${d.min} minutos hoje` : 'Hoje: 30 minutos a caminhar'}</div><div style="font-size:14.5px;line-height:1.45;margin-top:4px;">${d.min >= EXE_MIN ? 'Está cumprido. Amanhã há mais.' : d.min >= 10 ? 'O dia já conta. Se lhe apetecer, faça mais um bocado.' : exeFrase()}</div>
     ${d.min >= EXE_MIN ? '' : `${d.min >= 10 ? '' : `<button type="button" class="exe-btn" onclick="exeComecar(30)">Começar 30 minutos</button>`}<button type="button" class="exe-btn claro" onclick="exeComecar(10)">${d.min >= 10 ? 'Mais 10 minutos' : 'Sem vontade? Só 10 minutos'}</button>`}
     <button type="button" class="exe-btn claro" style="border-color:transparent;padding:8px;" onclick="exeJaFiz()">${d.min ? 'Corrigir os minutos' : 'Já caminhei, só quero registar'}</button></div>`;
+  h += exeMusicaHtml();
   h += `<div class="card"><b style="font-size:16px;">Esta semana: ${n} de ${EXE_META} dias</b><div style="font-size:13px;color:var(--ink-soft);">${tot} minutos${seg > 1 ? ` · ${seg} dias seguidos` : ''}</div>
     <div class="exe-sem">${S.map((x, i) => { const m = exeMin(x); return `<div>${'STQQSSD'[i]}<i class="${m >= EXE_MIN ? 'ok' : m >= 10 ? 'meio' : ''}${x === hj ? ' hoje' : ''}">${m || (exeDia(x).doente ? '🤒' : exeDia(x).folga ? 'F' : x > hj ? '' : '–')}</i></div>`; }).join('')}</div><div style="font-size:12px;color:var(--ink-soft);margin-top:8px;">Os dias contam a partir de 10 minutos. Folgas gastas esta semana: ${exeFolgas()} de ${EXE_FOLGAS}.</div></div>`;
-  h += `<div class="card"><b style="font-size:16px;">Hoje, sem porcarias: ${nc} de ${EXE_COMER.length}</b><div style="font-size:13px;color:var(--ink-soft);margin-bottom:8px;">Marque ao fim do dia o que cumpriu.${limpos ? ` Esta semana: ${limpos} ${limpos === 1 ? 'dia completo' : 'dias completos'}.` : ''}</div>
-    ${EXE_COMER.map(([k, ic, t]) => `<button type="button" class="exe-come" aria-pressed="${!!c[k]}" onclick="exeComer('${k}')"><span style="font-size:22px;">${ic}</span><span>${t}</span><span aria-hidden="true">${c[k] ? '✓' : ''}</span></button>`).join('')}
-    <button type="button" class="exe-btn claro" onclick="exeVontade()">Apetece-me uma porcaria</button><div id="exe-troca" aria-live="polite" style="display:none;background:#FDF0D8;border-radius:12px;padding:12px;margin-top:8px;font-size:15px;line-height:1.4;"></div>
-    <div style="font-size:12px;color:var(--ink-soft);margin-top:10px;">Se um dia falhar, siga em frente na refeição seguinte. Não é preciso compensar.</div></div>`;
   const grupos = sp < 2 ? P[1].map(f => [f[1], f[0], f[2]]) : [[5, 'Aquecer', 'Passo calmo'], [20, '5 voltas', `${P[1][1][1]} min rápido e ${P[1][2][1]} min normal`], [5, 'Abrandar', 'Passo calmo']];
   h += `<div class="card"><b style="font-size:16px;">Plano, etapa ${sp + 1} de ${EXE_PLANO.length}: ${P[0]}</b>${grupos.map(f => `<div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line);margin-top:6px;font-size:14px;"><b style="width:52px;">${f[0]} min</b><span><b>${f[1]}</b><br><span style="color:var(--ink-soft);">${f[2]}</span></span></div>`).join('')}
     <div style="font-size:12px;color:var(--ink-soft);">${sp < EXE_PLANO.length - 1 ? 'Passa à etapa seguinte depois de uma semana com 3 ou mais caminhadas.' : 'Chegou à última etapa. Agora é manter.'}</div></div>`;
-  h += `<div class="card"><label for="exe-hora" style="font-size:16px;font-weight:800;">A minha hora de caminhar</label><input type="time" id="exe-hora" value="${exeD.cfg.hora}" onchange="exeHora(this.value)" style="${PRIV_ST}font-size:18px;"><div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;">A partir desta hora, a app pede-lhe a caminhada sempre que a abrir, até estar feita. Pode adiar 1 hora duas vezes por dia e tem 2 folgas por semana.</div></div><div id="exe-guardado" style="font-size:12px;color:var(--ink-soft);text-align:center;"></div>`;
-  w.innerHTML = h; exeTique(); }
+  h += `<div class="card"><label for="exe-hora" style="font-size:16px;font-weight:800;">A minha hora de caminhar</label><input type="time" id="exe-hora" value="${exeD.cfg.hora}" onchange="exeHora(this.value)" style="${PRIV_ST}font-size:18px;"><div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;">A partir desta hora, a app pede-lhe a caminhada sempre que a abrir, até estar feita. Pode adiar 1 hora duas vezes por dia e tem 2 folgas por semana.</div></div>`;
+  }
+  h += `<div id="exe-guardado" style="font-size:12px;color:var(--ink-soft);text-align:center;"></div>`;
+  w.innerHTML = h; exeTique(); if(exeAba === 'peso' && exeVerFotos) exeFotosPor(); }
 
 // ---------- MANUAIS (instruções de trabalho por secção) ----------
 const MAN_SECOES = ['Geral','Livre Serviço','Frutas/Vegetais','Talho','Peixaria','Pronto a Comer','Charcutaria','Padaria','Frente de Loja','Direcção Loja','HACCP','SHT','RH'];
