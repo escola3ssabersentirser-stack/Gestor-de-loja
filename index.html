@@ -2036,7 +2036,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612290815';
+const APP_V='202612290830';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -26085,7 +26085,7 @@ function exeRedesenhar(){ exeHome(); if(currentScreen === 'exercicio') exeDesenh
 // chamado sempre que o ecrã inicial é desenhado
 function exeIniciar(){ const el = document.getElementById('exe-home'); if(!souDona()){ if(el) el.innerHTML = ''; return; }
   exeLer(); if(exeT) exeLigar(); exeHome();
-  if(!exePronto){ exePronto = true; exeSincronizar().then(exeCobrar); setInterval(() => { if(!document.hidden && currentScreen === 'dashboard'){ exeHome(); exeCobrar(); } }, 60000); } }
+  if(!exePronto){ exePronto = true; exeSincronizar().then(exeCobrar); setInterval(() => { if(!document.hidden && currentScreen === 'dashboard'){ exeHome(); exeCobrar(); } }, 60000); } else exeCobrar(); }
 const exeAgora = () => new Date().toTimeString().slice(0, 5);
 function exeSeguidos(){ let n = 0, d = exeHoje(); if(exeMin(d) < 10) d = exeSoma(d, -1); while(exeMin(d) >= 10){ n++; d = exeSoma(d, -1); } return n; }
 function exeSemana(){ const s = exeSeg(exeHoje()); return [0,1,2,3,4,5,6].map(i => exeSoma(s, i)); }
@@ -26094,20 +26094,26 @@ function exeSemanaPlano(){ const k = Object.keys(exeLer().dias).filter(d => exeM
   let n = 0, s = exeSeg(k); const esta = exeSeg(exeHoje()); while(s < esta){ if([0,1,2,3,4,5,6].filter(i => exeMin(exeSoma(s, i)) >= 10).length >= 3) n++; s = exeSoma(s, 7); } return Math.min(n, EXE_PLANO.length - 1); }
 function exeHome(){ const el = document.getElementById('exe-home'); if(!el || !souDona()) return;
   const m = exeMin(exeHoje()), h = exeLer().cfg.hora, hora = exeAgora() >= h, n = exeSemana().filter(d => exeMin(d) >= 10).length;
-  const [cl, t, s] = exeT ? ['hora', 'Caminhada a decorrer', 'Toque para ver o tempo'] : m >= 10 ? ['feito', `Caminhada feita: ${m} minutos`, `${n} de ${EXE_META} esta semana`] : hora ? ['hora', 'Está na hora de caminhar', `30 minutos · ${n} de ${EXE_META} esta semana`] : ['', `Caminhada às ${h}`, `30 minutos · ${n} de ${EXE_META} esta semana`];
+  const [cl, t, s] = exeT ? ['hora', 'Caminhada a decorrer', 'Toque para ver o tempo'] : m >= 10 ? ['feito', `Caminhada feita: ${m} minutos`, `${n} de ${EXE_META} esta semana`] : exeDia(exeHoje()).doente ? ['', 'Hoje é para recuperar', 'As melhoras. Amanhã logo se vê.'] : exeDia(exeHoje()).folga ? ['', 'Hoje é folga', `${n} de ${EXE_META} esta semana`] : hora ? ['hora', 'Tem de caminhar hoje', `30 minutos · ${n} de ${EXE_META} esta semana`] : ['', `Caminhada às ${h}`, `30 minutos · ${n} de ${EXE_META} esta semana`];
   el.innerHTML = `<button type="button" class="exe-h ${cl}" onclick="selectMenu('exercicio','O meu exercício')"><span style="font-size:26px;">${m >= 10 && !exeT ? '✅' : '👟'}</span><span><b>${t}</b><small>${s}</small></span></button>`; }
-// depois da hora marcada a app pergunta, uma vez por dia; para dizer que não, é preciso escrever porquê
+// obrigação: depois da hora marcada a app pede a caminhada sempre que se abre o início, até estar feita.
+// Saídas: adiar 1 hora (2 vezes por dia), folga (2 por semana) ou doença/dores (sempre possível).
+const EXE_FOLGAS = 2, EXE_ADIAR = 2;
+const exeFolgas = () => exeSemana().filter(x => exeDia(x).folga && exeMin(x) < 10).length;
+function exeAdia(){ try{ const a = JSON.parse(localStorage.getItem('exe_adia') || 'null'); if(a && a.dia === exeHoje()) return a; }catch(e){} return {dia: exeHoje(), n: 0, ate: 0}; }
 function exeCobrar(){ if(!souDona() || exeT || currentScreen !== 'dashboard' || document.getElementById('exe-ov')) return;
-  const h = exeHoje(), d = exeDia(h); if(d.min >= 10 || d.motivo || exeAgora() < exeLer().cfg.hora) return;
-  try{ if(localStorage.getItem('exe_perg') === h) return; localStorage.setItem('exe_perg', h); }catch(e){}
+  const d = exeDia(exeHoje()), a = exeAdia(); if(d.min >= 10 || d.folga || d.doente || exeAgora() < exeLer().cfg.hora || Date.now() < a.ate) return;
+  const f = EXE_FOLGAS - exeFolgas(), ad = EXE_ADIAR - a.n;
   const o = document.createElement('div'); o.className = 'exe-ov'; o.id = 'exe-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Hora de caminhar');
-  o.innerHTML = `<div><div style="font-size:44px;">👟</div><div style="font-size:23px;font-weight:900;margin:6px 0;">Está na hora de caminhar</div><div style="font-size:15px;line-height:1.45;">${exeFrase()}</div>
-    <button type="button" class="exe-btn" onclick="exeFecharOv();exeComecar(30)">Começar 30 minutos</button><button type="button" class="exe-btn claro" onclick="exeFecharOv();exeComecar(10)">Estou sem vontade: só 10 minutos</button>
-    <label for="exe-mot" style="display:block;font-size:13px;margin-top:18px;color:var(--ink-soft);">Hoje não? Escreva porquê:</label><input id="exe-mot" style="${PRIV_ST}font-size:16px;"><button type="button" class="exe-btn claro" onclick="exeHojeNao()">Hoje não vou</button></div>`;
+  o.innerHTML = `<div><div style="font-size:44px;">👟</div><div style="font-size:23px;font-weight:900;margin:6px 0;">Tem de caminhar hoje</div><div style="font-size:15px;line-height:1.45;">É obrigação, como abrir a loja. ${exeFrase()}</div>
+    <button type="button" class="exe-btn" onclick="exeFecharOv();exeComecar(30)">Começar 30 minutos</button><button type="button" class="exe-btn claro" onclick="exeFecharOv();exeComecar(10)">O mínimo: 10 minutos</button>
+    ${ad > 0 ? `<button type="button" class="exe-btn claro" onclick="exeAdiar()">Adiar 1 hora (${ad === 1 ? 'última vez' : 'pode ' + ad + ' vezes'})</button>` : ''}
+    ${f > 0 ? `<button type="button" class="exe-btn claro" onclick="exeFalta('folga')">Gastar uma folga (${f === 1 ? 'resta 1' : 'restam ' + f} esta semana)</button>` : '<div style="font-size:13.5px;margin-top:14px;font-weight:700;color:#A63D33;">Já gastou as 2 folgas desta semana.</div>'}
+    <button type="button" class="exe-btn claro" style="border-color:transparent;padding:10px;" onclick="exeFalta('doente')">Estou doente ou com dores</button></div>`;
   document.body.appendChild(o); }
 function exeFecharOv(){ const o = document.getElementById('exe-ov'); if(o) o.remove(); }
-function exeHojeNao(){ const i = document.getElementById('exe-mot'), v = i.value.trim(); if(v.length < 3){ i.style.borderColor = '#A63D33'; i.placeholder = 'Falta o motivo'; i.focus(); return; }
-  exeMudarDia(exeHoje(), d => { d.motivo = v.slice(0, 200); }); exeFecharOv(); }
+function exeAdiar(){ const a = exeAdia(); try{ localStorage.setItem('exe_adia', JSON.stringify({dia: a.dia, n: a.n + 1, ate: Date.now() + 3600000})); }catch(e){} exeFecharOv(); }
+function exeFalta(k){ exeMudarDia(exeHoje(), d => { d[k] = true; }); exeFecharOv(); exeHome(); }
 const exeFrase = () => EXE_FRASES[Math.floor(Date.now() / 86400000) % EXE_FRASES.length];
 // ---------- tempo: conta pelas horas do telemóvel, por isso continua certo com o ecrã apagado ----------
 const exeFases = () => exeT.fases, exeTotal = () => exeFases().reduce((a, f) => a + f[1] * 60, 0);
@@ -26148,7 +26154,7 @@ function exeDesenhar(){ const w = document.getElementById('exe-wrap'); if(!w) re
     ${d.min >= EXE_MIN ? '' : `${d.min >= 10 ? '' : `<button type="button" class="exe-btn" onclick="exeComecar(30)">Começar 30 minutos</button>`}<button type="button" class="exe-btn claro" onclick="exeComecar(10)">${d.min >= 10 ? 'Mais 10 minutos' : 'Sem vontade? Só 10 minutos'}</button>`}
     <button type="button" class="exe-btn claro" style="border-color:transparent;padding:8px;" onclick="exeJaFiz()">${d.min ? 'Corrigir os minutos' : 'Já caminhei, só quero registar'}</button></div>`;
   h += `<div class="card"><b style="font-size:16px;">Esta semana: ${n} de ${EXE_META} dias</b><div style="font-size:13px;color:var(--ink-soft);">${tot} minutos${seg > 1 ? ` · ${seg} dias seguidos` : ''}</div>
-    <div class="exe-sem">${S.map((x, i) => { const m = exeMin(x); return `<div>${'STQQSSD'[i]}<i class="${m >= EXE_MIN ? 'ok' : m >= 10 ? 'meio' : ''}${x === hj ? ' hoje' : ''}">${m || (x > hj ? '' : '–')}</i></div>`; }).join('')}</div><div style="font-size:12px;color:var(--ink-soft);margin-top:8px;">Os dias contam a partir de 10 minutos. Dois dias por semana são para descansar.</div></div>`;
+    <div class="exe-sem">${S.map((x, i) => { const m = exeMin(x); return `<div>${'STQQSSD'[i]}<i class="${m >= EXE_MIN ? 'ok' : m >= 10 ? 'meio' : ''}${x === hj ? ' hoje' : ''}">${m || (exeDia(x).doente ? '🤒' : exeDia(x).folga ? 'F' : x > hj ? '' : '–')}</i></div>`; }).join('')}</div><div style="font-size:12px;color:var(--ink-soft);margin-top:8px;">Os dias contam a partir de 10 minutos. Folgas gastas esta semana: ${exeFolgas()} de ${EXE_FOLGAS}.</div></div>`;
   h += `<div class="card"><b style="font-size:16px;">Hoje, sem porcarias: ${nc} de ${EXE_COMER.length}</b><div style="font-size:13px;color:var(--ink-soft);margin-bottom:8px;">Marque ao fim do dia o que cumpriu.${limpos ? ` Esta semana: ${limpos} ${limpos === 1 ? 'dia completo' : 'dias completos'}.` : ''}</div>
     ${EXE_COMER.map(([k, ic, t]) => `<button type="button" class="exe-come" aria-pressed="${!!c[k]}" onclick="exeComer('${k}')"><span style="font-size:22px;">${ic}</span><span>${t}</span><span aria-hidden="true">${c[k] ? '✓' : ''}</span></button>`).join('')}
     <button type="button" class="exe-btn claro" onclick="exeVontade()">Apetece-me uma porcaria</button><div id="exe-troca" aria-live="polite" style="display:none;background:#FDF0D8;border-radius:12px;padding:12px;margin-top:8px;font-size:15px;line-height:1.4;"></div>
@@ -26156,7 +26162,7 @@ function exeDesenhar(){ const w = document.getElementById('exe-wrap'); if(!w) re
   const grupos = sp < 2 ? P[1].map(f => [f[1], f[0], f[2]]) : [[5, 'Aquecer', 'Passo calmo'], [20, '5 voltas', `${P[1][1][1]} min rápido e ${P[1][2][1]} min normal`], [5, 'Abrandar', 'Passo calmo']];
   h += `<div class="card"><b style="font-size:16px;">Plano, etapa ${sp + 1} de ${EXE_PLANO.length}: ${P[0]}</b>${grupos.map(f => `<div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line);margin-top:6px;font-size:14px;"><b style="width:52px;">${f[0]} min</b><span><b>${f[1]}</b><br><span style="color:var(--ink-soft);">${f[2]}</span></span></div>`).join('')}
     <div style="font-size:12px;color:var(--ink-soft);">${sp < EXE_PLANO.length - 1 ? 'Passa à etapa seguinte depois de uma semana com 3 ou mais caminhadas.' : 'Chegou à última etapa. Agora é manter.'}</div></div>`;
-  h += `<div class="card"><label for="exe-hora" style="font-size:16px;font-weight:800;">A minha hora de caminhar</label><input type="time" id="exe-hora" value="${exeD.cfg.hora}" onchange="exeHora(this.value)" style="${PRIV_ST}font-size:18px;"><div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;">A partir desta hora, se ainda não caminhou, a app pergunta-lhe quando a abrir. Para dizer que não, tem de escrever porquê.</div></div><div id="exe-guardado" style="font-size:12px;color:var(--ink-soft);text-align:center;"></div>`;
+  h += `<div class="card"><label for="exe-hora" style="font-size:16px;font-weight:800;">A minha hora de caminhar</label><input type="time" id="exe-hora" value="${exeD.cfg.hora}" onchange="exeHora(this.value)" style="${PRIV_ST}font-size:18px;"><div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;">A partir desta hora, a app pede-lhe a caminhada sempre que a abrir, até estar feita. Pode adiar 1 hora duas vezes por dia e tem 2 folgas por semana.</div></div><div id="exe-guardado" style="font-size:12px;color:var(--ink-soft);text-align:center;"></div>`;
   w.innerHTML = h; exeTique(); }
 
 // ---------- MANUAIS (instruções de trabalho por secção) ----------
