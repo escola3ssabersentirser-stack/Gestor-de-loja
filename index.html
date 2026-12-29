@@ -20006,10 +20006,10 @@ const afdMin = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); retu
 const afdDia = iso => new Date(iso + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'short'}).replace('.', '') + ' ' + impDDMM(iso);
 // D = {iso: código do dia}; C = {código: {entrada, saida}}
 const afdFolga = c => c === 'FO', afdFora = c => /^(FO|F|A|LP)$/.test(c || '');
-function afdDescanso(D, C, desde){ // menos de 11 h entre a saída de um dia e a entrada do dia seguinte
+function afdDescanso(D, C, desde, menos){ // menos = horas a menos no fim do turno (amamentação) // menos de 11 h entre a saída de um dia e a entrada do dia seguinte
   const out = []; Object.keys(D).sort().forEach(iso => { const seg = afdMais(iso, 1), a = C[D[iso]], b = C[D[seg]]; if(seg < desde || !a || !b) return;
     const e1 = afdMin(a.entrada), s1 = afdMin(a.saida), e2 = afdMin(b.entrada); if(e1 == null || s1 == null || e2 == null) return;
-    const desc = 1440 + e2 - (s1 <= e1 ? s1 + 1440 : s1); if(desc < AFD_DESCANSO) out.push({iso, seg, sai: a.saida, entra: b.entrada, desc}); });
+    const tira = menos && typeof hsSaiAntes === 'function' ? hsSaiAntes(menos, D[iso]) * 60 : 0, desc = 1440 + e2 - ((s1 <= e1 ? s1 + 1440 : s1) - tira); if(desc < AFD_DESCANSO) out.push({iso, seg, sai: a.saida, entra: b.entrada, desc}); });
   return out;
 }
 function afdSeguidas(D, desde){ // quaisquer 2 semanas seguidas (segunda a domingo) têm de ter 2 dias de folga juntos; férias e ausências também contam como descanso
@@ -20041,7 +20041,7 @@ async function afdDados(){
     ANO[ano] = {pdf: !!pdf, meses: Math.max(0, ...T.map(q => q.meses.size)), dom: T.map(q => ({...q, tem: q.dom, min: alvo(IND_MIN_DOM, q.n)})).filter(q => q.tem < q.min).sort((a, b) => (a.tem - a.min) - (b.tem - b.min)), fds: T.map(q => ({...q, tem: q.fds, min: alvo(IND_MIN_FDS, q.n)})).filter(q => q.tem < q.min).sort((a, b) => (a.tem - a.min) - (b.tem - b.min))}; });
   const por = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt');
   const ate = L.flatMap(p => Object.keys(p.D)).sort().pop() || '';
-  return {hoje, ate, ANO, semHora: [...semHora].sort(), d11: L.map(p => ({...p, x: afdDescanso(p.D, C, hoje)})).filter(p => p.x.length).sort(por), seg: L.map(p => ({...p, x: afdSeguidas(p.D, hoje)})).filter(p => p.x.length).sort(por), sap: (I || [])[0]};
+  return {hoje, ate, ANO, semHora: [...semHora].sort(), d11: L.map(p => ({...p, x: afdDescanso(p.D, C, hoje, hsMenos('Talho', p.nome))})).filter(p => p.x.length).sort(por), seg: L.map(p => ({...p, x: afdSeguidas(p.D, hoje)})).filter(p => p.x.length).sort(por), sap: (I || [])[0]};
 }
 function afdHtml(A){
   const horas = m => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`, pess = n => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
