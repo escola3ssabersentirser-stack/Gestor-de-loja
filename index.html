@@ -459,7 +459,7 @@
 
   /* ===================== PAINEL RESUMO DA LOJA ===================== */
   body.so-resumo #dashboard-screen .content > :not(#home3s){display:none !important;}
-  body:not(.so-resumo) #painel-resumo{display:none;}
+  body:not(.so-resumo) #painel-resumo,body:not(.so-resumo) #painel-numeros{display:none;}
   .rp-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:4px 4px 6px;}
   .rp-h{font-size:24px;margin:0;color:#141A16;}
   .rp-sub{font-size:13px;color:var(--ink-soft);margin-top:3px;}
@@ -981,6 +981,8 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
       <!-- ===================== PAINEL INICIAL (estilo cartões) ===================== -->
       <div id="home3s" class="h3s">
+        <!-- mês em curso e período 2026 vs 2025: primeiro na app, a pedido da gestora; os outros cartões vêm depois -->
+        <div id="painel-numeros" style="margin-bottom:16px;"></div>
         <div class="h3s-ola">
           <button type="button" id="h3s-foto" class="h3s-foto hidden" onclick="fotoEscolher()" aria-label="Tirar ou trocar a minha foto"></button>
           <input type="file" id="h3s-foto-input" accept="image/*" capture="user" class="hidden" onchange="fotoGuardar(this)">
@@ -2848,8 +2850,11 @@ function renderPainelResumo(){
   </div>
   <div id="rp-avisos-curtos"></div>
   <div id="rp-lembretes"></div>
-  <div id="rp-import-res" class="h3s-card rp-imp" aria-live="polite" style="display:${impResHTML ? 'block' : 'none'}">${impResHTML}</div>
+  <div id="rp-import-res" class="h3s-card rp-imp" aria-live="polite" style="display:${impResHTML ? 'block' : 'none'}">${impResHTML}</div>`;
+  const hOutros = h;
 
+  // números da loja: vão para o topo do ecrã inicial (#painel-numeros)
+  h = `
   <div class="rp-mes2">
     <div class="rp-mes2-cab"><span>Mês em curso</span><b>${rpEsc(r.mes||'')} ${anoA}</b></div>
     <div class="rp-mes2-vendas">
@@ -2927,7 +2932,9 @@ function renderPainelResumo(){
     h += `</tbody></table></div></div>`;
   }
 
-  box.innerHTML = h;
+  const boxNum = document.getElementById('painel-numeros');
+  if(boxNum) boxNum.innerHTML = h;
+  box.innerHTML = boxNum ? hOutros : hOutros + h;
   secAAPreencher(0, true).catch(e => console.warn('secções vs ano anterior', e));
   renderDatasDados().catch(()=>{});
   voltaHomeEstado().catch(()=>{});
