@@ -757,6 +757,12 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .rp-vl.bom .rp-vl-num{color:#165C26;} .rp-vl.mau .rp-vl-num{color:#9B1C14;} .rp-vl.neutro .rp-vl-num{color:#3D4A42;}
 .rp-vl-lbl{font-size:13px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;line-height:1.25;align-items:center;}
 .rp-vl-lbl small{font-size:11px;font-weight:600;color:var(--ink-soft);}
+.rp-falta-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));}
+.rp-falta-cx{padding:12px 12px 14px;min-width:0;} .rp-falta-cx+.rp-falta-cx{border-left:1px solid #EEF1EC;}
+.rp-falta-tit{font-size:14px;font-weight:800;color:var(--ink);} .rp-falta-lbl{font-size:12px;color:var(--ink-soft);font-weight:600;margin-top:4px;}
+.rp-falta-num{font-size:23px;font-weight:800;white-space:nowrap;letter-spacing:-.01em;} .rp-falta-sub{font-size:11.5px;color:var(--ink-soft);line-height:1.5;}
+.rp-falta-vt{font-size:11.5px;font-weight:700;color:var(--ink);margin-top:10px;padding-top:8px;border-top:1px solid #EEF1EC;}
+.rp-falta-var{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:12px;margin-top:4px;} .rp-falta-var b{white-space:nowrap;text-align:right;font-size:13px;} .rp-falta-var small{display:block;font-size:11px;font-weight:700;}
 .rp-mes2-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #EEF1EC;}
 .rp-kpi{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 4px 14px;text-align:center;}
 .rp-kpi + .rp-kpi{border-left:1px solid #EEF1EC;}
@@ -2626,9 +2632,35 @@ function rpAnoAcumulado(d){
   if(F.length < im || F.some(m => !(Number(m.v) > 0))) return null;
   return {ate, v: som('v') + r, q: som('q') + Math.abs(Number(T.q) || 0), va: aa != null ? som('v_ant') + aa : null, qa: aa != null && T.qp_aa != null ? som('q_ant') + Math.abs(Number(T.qp_aa)) * aa : null};
 }
+// orçamento do mês inteiro e do ano inteiro, na mesma base do Bom Dia. Mês: mapa «Vendas LFL» do próprio mês (se faltar, o do Excel).
+// Ano: orçamento acumulado do Bom Dia (vendas do ano ÷ (1 + desvio)) + o que resta do mês + os meses que faltam
+function rpOrcamentos(d){
+  const T = (d || {}).secoes_total || {}, ate = (d || {}).dados_ate, A = rpAnoAcumulado(d); if(!ate || !Number(T.real)) return null;
+  const [ano, mes, dia] = ate.split('-').map(Number), M = d.meses || [], bg = window.__bdgMes, bd = window.__bomDiaAno || {};
+  const bMes = bg && bg.mes === ate.slice(0, 7) ? bg.total : Number((M[mes - 1] || {}).budget) || null, bAcum = Number(T.bdg) || null;
+  const depois = M.slice(mes), ddmm = ate.slice(8, 10) + '/' + ate.slice(5, 7);
+  const bAnoAcum = A && bd.vsb != null && Number(bd.vsb) > -1 && bd.ate === ddmm ? A.v / (1 + Number(bd.vsb)) : null;
+  const bAno = bAnoAcum && bMes && bAcum && M.length === 12 && depois.every(m => Number(m.budget) > 0) ? bAnoAcum + Math.max(0, bMes - bAcum) + depois.reduce((t, m) => t + Number(m.budget), 0) : null;
+  const nMes = diasLojaAberta(ano, mes, dia + 1, new Date(ano, mes, 0).getDate()); let nAno = nMes; for(let k = mes + 1; k <= 12; k++) nAno += diasLojaAberta(ano, k, 1, new Date(ano, k, 0).getDate());
+  return {ate, ano, mes, vMes: Number(T.real), vAno: A ? A.v : null, bMes, bAcum, bAno, bAnoAcum, nMes, nAno, lflMes: T.vsaa, lflAno: bd.vsaa != null && bd.ate === ddmm ? Number(bd.vsaa) : null};
+}
+function rpEurSinal(v){ return v == null || !isFinite(v) ? '–' : (v > 0.5 ? '+' : v < -0.5 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('pt-PT') + ' €'; }
+// cartão «Quanto falta»: o que falta vender para o orçamento do mês e do ano, e a variação em € e %
+function rpFaltaHtml(d){
+  const O = rpOrcamentos(d); if(!O || (!O.bMes && !O.bAno)) return '';
+  const lin = (t, dif, pc) => dif == null || !isFinite(dif) ? '' : `<div class="rp-falta-var"><span>${t}</span><b class="${dif >= 0 ? 'rp-txt-bom' : 'rp-txt-mau'}">${rpEurSinal(dif)}<small>${rpVarPct(pc)}</small></b></div>`;
+  const cx = (t, v, b, bAc, n, lfl) => { if(!b || !v) return ''; const f = b - v, pc = v / b * 100;
+    return `<div class="rp-falta-cx"><div class="rp-falta-tit">${t}</div><div class="rp-falta-lbl">${f > 0 ? 'Falta vender' : 'Orçamento atingido'}</div><div class="rp-falta-num ${f > 0 ? 'rp-txt-mau' : 'rp-txt-bom'}">${f > 0 ? rpEur(f) : rpEurSinal(-f)}</div>
+      <div class="rp-barra" style="margin:6px 0 4px;"><span style="width:${Math.min(100, pc).toFixed(1)}%;background:#1B4D3E;"></span></div>
+      <div class="rp-falta-sub">${pc.toLocaleString('pt-PT', {maximumFractionDigits: 1})}% de ${rpEur(b)}</div>${f > 0 && n ? `<div class="rp-falta-sub"><b>${rpEur(f / n)}</b> por dia · ${n} dia${n === 1 ? '' : 's'}</div>` : ''}
+      <div class="rp-falta-vt">Variação até ${O.ate.slice(8, 10)}/${O.ate.slice(5, 7)}</div>${lin('vs budget', bAc ? v - bAc : null, bAc ? v / bAc - 1 : null)}${lin('LFL', lfl != null && lfl > -1 ? v - v / (1 + Number(lfl)) : null, lfl)}</div>`; };
+  const C = cx(impTitulo(IMP_MESES[O.mes - 1]), O.vMes, O.bMes, O.bAcum, O.nMes, O.lflMes) + cx('Ano ' + O.ano, O.vAno, O.bAno, O.bAnoAcum, O.nAno, O.lflAno);
+  return C ? `<div class="rp-mes2 rp-falta"><div class="rp-mes2-cab"><span>Quanto falta para o orçamento</span></div><div class="rp-falta-g">${C}</div></div>` : '';
+}
 async function carregarResumoPainel(){
   try{ const bd = await sb('loja_resumo_painel?id=eq.3&select=dados'); const d3 = bd && bd[0] && bd[0].dados; if(d3 && d3.ano){ window.__bomDiaAno = {vsb: d3.ano.vsb, vsaa: d3.ano.vsaa, ate: d3.data ? d3.data.slice(8,10) + '/' + d3.data.slice(5,7) : ''}; } }catch(e){}
-  try{ const lr = await sb('loja_resumo_painel?id=eq.10&select=dados'); const hs = lr && lr[0] && lr[0].dados && lr[0].dados.hist; if(hs){ const k = Object.keys(hs).sort().pop(); window.__lflAno = hs[k] && hs[k].ano ? hs[k].ano.lfl : null; } }catch(e){}
+  try{ const lr = await sb('loja_resumo_painel?id=eq.10&select=dados'); const hs = lr && lr[0] && lr[0].dados && lr[0].dados.hist; if(hs){ const k = Object.keys(hs).sort().pop(); window.__lflAno = hs[k] && hs[k].ano ? hs[k].ano.lfl : null; }
+    const L = lr && lr[0] && lr[0].dados, vm = L && L.folhas && L.folhas.VM && L.folhas.VM.lojas && L.folhas.VM.lojas[String(L.loja || '747')], bt = vm && Number(vm['Bdg Operacional Mês Total']); window.__bdgMes = bt > 0 && L.data ? {mes: L.data.slice(0, 7), total: bt} : null; }catch(e){}
   try{
     const rows = await sb('loja_resumo_painel?id=eq.1&select=dados,atualizado_em');
     if(rows && rows.length && rows[0].dados){ resumoPainel = await rpCorrigirMeses(rows[0].dados); return; }
@@ -2871,7 +2903,7 @@ function renderPainelResumo(){
       ${kpi('Clientes', rpNum(cli.atual), rpChip(rpVarPct(cli.vari), cli.vari >= 0), anoP + ': ' + rpNum(cli.comp))}
       ${kpi('Ticket médio', tm.atual != null ? Number(tm.atual).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €' : '–', rpChip(rpVarPct(tm.vari), tm.vari >= 0), anoP + ': ' + (tm.comp != null ? Number(tm.comp).toLocaleString('pt-PT',{minimumFractionDigits:2}) + ' €' : '–'))}
     </div>
-  </div>`;
+  </div>` + rpFaltaHtml(r);
 
   // ---- Período de comparação
   // o período usa as mesmas contas do resto da app: meses fechados mais o mês em curso, até ao último Bom Dia
@@ -15840,7 +15872,7 @@ async function blocoPrevisaoFecho(r){
   const cl = (((await sb('loja_resumo_painel?id=eq.31&select=dados').catch(() => [])) || [])[0] || {}).dados || {}, CL = Number(cl.ano) === ano ? cl.meses || [] : [];
   let feito = T.real; for(let i = 0; i < im; i++){ const v = Number((M[i] || {}).v) || 0, c = Number((CL.find(m => m.mes === (M[i] || {}).mes) || {}).v) || 0; feito += c && Math.abs(c - v) > c * .01 ? c : v; }
   const fMes = T.real / nd * (nd + nr); let fAno = feito + T.real / nd * nr; for(let i = im + 1; i < 12; i++) fAno += (Number((M[i] || {}).v_ant) || 0) * (1 + (Number(T.vsaa_ano) || 0));
-  const e = v => Math.round(v).toLocaleString('pt-PT') + ' €', bM = Number((M[im] || {}).budget) || 0, bA = Number(r.ano) === ano ? Number(r.budget_ano_vendas) || 0 : 0, aa = M.length === 12 && M.every(m => Number(m.v_ant) > 0) ? M.reduce((t, m) => t + Number(m.v_ant), 0) : 0;
+  const e = v => Math.round(v).toLocaleString('pt-PT') + ' €', OR = rpOrcamentos(P) || {}, bM = OR.bMes || 0, bA = OR.bAno || (Number(r.ano) === ano ? Number(r.budget_ano_vendas) || 0 : 0), aa = M.length === 12 && M.every(m => Number(m.v_ant) > 0) ? M.reduce((t, m) => t + Number(m.v_ant), 0) : 0;
   const mesN = impTitulo(IMP_MESES[im]);
   const cx = (t, f, b) => { const d = f - b, mau = d < 0; return `<div style="flex:1;min-width:0;background:${mau ? '#FBE9E6' : '#E7F3EA'};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;font-weight:700;">${t}</div><div style="font-size:11px;margin-top:4px;">${mau ? 'Vamos perder' : 'Vamos ganhar'}</div><div style="font-size:20px;font-weight:800;white-space:nowrap;color:${mau ? '#B4231A' : '#1B4D3E'};">${e(Math.abs(d))}</div><div style="font-size:11px;">${(d / b * 100).toLocaleString('pt-PT', {maximumFractionDigits: 1})}% do orçamento</div><div style="font-size:11px;color:var(--ink-soft);margin-top:6px;line-height:1.5;">Fecha em cerca de <b style="white-space:nowrap;">${e(f)}</b><br>Orçamento <b>${e(b)}</b></div></div>`; };
   const C = [bM ? cx(mesN, fMes, bM) : '', bA ? cx('Ano ' + ano, fAno, bA) : ''].filter(Boolean); if(!C.length) return '';
@@ -15857,7 +15889,7 @@ async function blocoRitmoSecoes(tipo){
   const cab = (t, sub) => `<div class="section-title">${t}</div><div class="card" style="padding:8px 10px;"><div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">${sub}</div>`;
   const falta = nr ? `faltam ${nr} dia${nr === 1 ? '' : 's'} de loja aberta` : 'mês fechado', nota = t => `<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">${t}</div></div>`;
   if(tipo === 'v'){
-    const bM = Number(((P.meses || []).find(m => m.mes === mesN) || {}).budget) || 0, k = nr && bM > T.bdg ? bM / T.bdg : null;   // orçamento do mês inteiro, repartido pelas secções como no Bom Dia
+    const bM = (rpOrcamentos(P) || {}).bMes || 0, k = nr && bM > T.bdg ? bM / T.bdg : null;   // orçamento do mês inteiro, repartido pelas secções como no Bom Dia
     const lin = (n, real, bdg, loja) => { const pr = k ? Math.max(0, bdg * k - real) / nr : null; return {n, loja, c: [[e(real / nd), real >= bdg ? VERDE : VERM], [e(bdg / nd)]].concat(k ? [[e(pr), 'var(--navy)']] : [])}; };
     return cab(`🎯 Média por dia e por secção · ${mesN}`, `Até ${impDDMM(ate)}, em ${nd} dias · ${falta}.`)
       + tab(['Secção', 'Vende<br>por dia', 'Orçamento<br>por dia'].concat(k ? ['Tem de vender<br>daqui ao fim'] : []), [lin('Loja', T.real, T.bdg, true)].concat(S.slice().sort((a, b) => (a.real - a.bdg) - (b.real - b.bdg)).map(x => lin(x.sec, x.real, x.bdg))))
