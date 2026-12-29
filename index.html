@@ -22028,7 +22028,7 @@ async function mcReposicaoHtml(){
 async function renderMelhoriaContinua(){
   // se a Reposição está aberta no separador «Equipa», é lá que se volta a desenhar
   const rs = document.getElementById('reposicao-plan-screen');
-  if(rs && !rs.classList.contains('hidden') && typeof rplSep !== 'undefined' && rplSep === 'equipa') return;  // o «Quem repôs» tem o seu próprio ecrã
+  if(rs && !rs.classList.contains('hidden') && typeof rplSep !== 'undefined' && rplSep === 'equipa') return;  // o «Quem repos_» tem o seu próprio ecrã
   const content = document.getElementById('melhoria-content');
   content.innerHTML = '<div class="placeholder-body"><p>A carregar...</p></div>';
   const editavel = currentUser && souDona();
@@ -22457,7 +22457,7 @@ const MC_SEPS = [['resumo', '📊', 'Resumo'], ['score', '🏅', 'Score'], ['new
 const MC_SEP_AJUDA = {
   score: 'O score da rotina diária de validades: quanto vale, em que lugar está a loja e como evoluiu de semana para semana.',
   resumo: 'Os números do período escolhido: quantos artigos se repuseram, quantos ficaram em rutura e o peso de cada tipo de lista.',
-  equipa: 'Quem repôs mais artigos. Verde = automática, azul = massiva (paletes), laranja = visível.',
+  equipa: 'Quem repos_ mais artigos. Verde = automática, azul = massiva (paletes), laranja = visível.',
   auto: 'Listas automáticas: quantos artigos se repõem por dia e por hora, e quem fez as listas. Barras vermelhas = horas sem reposição.',
   massiva: 'Paletes repostas por dia e por pessoa.',
   visivel: 'Listas da visível: o que foi picado e por quem.',
@@ -22693,7 +22693,7 @@ async function reposDados(){
   const nome = n => { const x = nomes[n]; if(!x) return n ? 'Nº ' + n : '—'; const p = x.trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1] : p[0]; };
   return {l, nome};
 }
-// ficheiro Excel: paletes (entrada, nº palete, quem repôs) → visível e automática a seguir (dias e quem) → dias em rutura sem picar e quem não tratou
+// ficheiro Excel: paletes (entrada, nº palete, quem repos_) → visível e automática a seguir (dias e quem) → dias em rutura sem picar e quem não tratou
 async function mcExportarExcel(btn){
   const M = mcMesIntervalo(); const mais = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + 14); return impISO(x); };
   if(btn){ btn.disabled = true; btn.textContent = 'A preparar o Excel…'; }
@@ -23154,7 +23154,7 @@ async function blocoReposicaoDia(D){
     ${pessoas.map(([k, o]) => { const mx = o.dias.size; return `<tr><td style="white-space:nowrap;padding-right:4px;font-size:11px;">${rpEsc(nome(k))}</td>${H.map(hh => { const n = o.hora[hh] ? o.hora[hh].size : 0, f = n / mx; return `<td title="${rpEsc(nome(k))} · ${hh}h: ${n} dias" style="width:20px;height:18px;text-align:center;border-radius:3px;background:${!n ? '#F3F1EA' : f < .25 ? '#D8EBDC' : f < .5 ? '#9FCFAA' : '#4FA463'};">${n || ''}</td>`; }).join('')}<td style="text-align:center;color:var(--ink-soft);">${mx}</td></tr>`; }).join('')}
     </table></div>
     ${pessoas.map(([k, o]) => { const nunca = H.filter(hh => !o.hora[hh]); return nunca.length && nunca.length < H.length ? `<div style="font-size:11.5px;margin-top:3px;">• <b>${rpEsc(nome(k))}</b> não faz às ${nunca.map(x => x + 'h').join(', ')}</div>` : ''; }).join('')}</div>`;
-  // massiva: paletes por dia, por colaborador (a palete conta para quem repôs mais linhas dela)
+  // massiva: paletes por dia, por colaborador (a palete conta para quem repos_ mais linhas dela)
   const ma = l.filter(x => /massiva/i.test(x.tipo || '') && x.palete);
   h += `<div class="section-title">🚚 Massiva — paletes por dia e por colaborador</div>`;
   if(!ma.length) h += `<div class="card"><div style="font-size:13px;color:var(--ink-soft);">Sem paletes neste mês.</div></div>`;
@@ -23171,7 +23171,7 @@ async function blocoReposicaoDia(D){
       <div style="display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px;">${pess.map(([k, o]) => `<span style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:${cor[k]};"></span>${rpEsc(nome(k))}</span>`).join('')}</div>
       <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;"><tr style="color:var(--ink-soft);font-size:11px;"><th style="text-align:left;">Colaborador</th><th>Paletes</th><th>Artigos</th><th>Dias</th><th>Pal./dia</th></tr>
       ${pess.map(([k, o]) => `<tr style="border-top:1px solid var(--line);"><td style="padding:4px 0;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${cor[k]};margin-right:5px;"></span>${rpEsc(nome(k))}</td><td style="text-align:center;font-weight:800;">${o.pal}</td><td style="text-align:center;">${o.art}</td><td style="text-align:center;">${o.dias.size}</td><td style="text-align:center;">${(o.pal / o.dias.size).toLocaleString('pt-PT', {maximumFractionDigits:1})}</td></tr>`).join('')}
-      </table><div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Total: <b>${lista.length}</b> paletes · média ${(lista.length / datas.length).toLocaleString('pt-PT', {maximumFractionDigits:1})} por dia. Cada palete conta para quem repôs mais artigos dela.</div></div>`;
+      </table><div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px;">Total: <b>${lista.length}</b> paletes · média ${(lista.length / datas.length).toLocaleString('pt-PT', {maximumFractionDigits:1})} por dia. Cada palete conta para quem repos_ mais artigos dela.</div></div>`;
   }
   // visível
   const vi = l.filter(x => /vis[ií]vel/i.test(x.tipo || ''));
@@ -23196,7 +23196,7 @@ async function rutEnviarEmail(tipo){
       picou: (x.viRut || []).length ? `${x.viRut.length}× · último a ${dm(ult(x.viRut).data)} por ${nome(ult(x.viRut).numero)}` : ''}; });
   const sv = tipo === 'semvisivel';
   const assunto = sv ? `Ruturas — artigos em rutura que não foram picados na visível (${dm(R.kpi)})` : `Ruturas — artigos que chegaram à loja e estão em rutura (${dm(R.kpi)})`;
-  const corpo = (sv ? `Bom dia,\n\nEstes ${linhas.length} artigos estão em rutura no KPI de ${dm(R.kpi)} e não foram picados na lista visível nos ${R.janela} dias antes.\nÉ preciso passar a visível nestes artigos e confirmar o stock.\n\n` : `Bom dia,\n\nEstes ${linhas.length} artigos estão em rutura no KPI de ${dm(R.kpi)}, mas havia stock na loja: chegou palete, a lista automática repôs ou foram picados com rutura para encher.\nÉ preciso verificar a descarga / receção e o stock teórico.\n\n`) +
+  const corpo = (sv ? `Bom dia,\n\nEstes ${linhas.length} artigos estão em rutura no KPI de ${dm(R.kpi)} e não foram picados na lista visível nos ${R.janela} dias antes.\nÉ preciso passar a visível nestes artigos e confirmar o stock.\n\n` : `Bom dia,\n\nEstes ${linhas.length} artigos estão em rutura no KPI de ${dm(R.kpi)}, mas havia stock na loja: chegou palete, a lista automática repos_ ou foram picados com rutura para encher.\nÉ preciso verificar a descarga / receção e o stock teórico.\n\n`) +
     linhas.map((x, i) => `${i + 1}. ${x.artigo} (${x.cod}) — ${x.divisao}${x.paletes ? `\n   🚚 palete: ${x.paletes}` : ''}${x.auto ? `\n   🔁 automática: ${x.auto}` : ''}${x.picou ? `\n   🟥 picado com rutura para encher: ${x.picou}` : ''}${x.visivel ? `\n   👀 visível: ${x.visivel}` : ''}${x.semstock ? `\n   📦 sem stock: ${x.semstock}` : ''}`).join('\n') + `\n\nObrigada,\nConceição`;
   let file = null;
   try{ const ws = XLSX.utils.json_to_sheet(linhas.map(x => ({'Código': x.cod, 'Artigo': x.artigo, 'Divisão': x.divisao, 'Palete chegou': x.paletes, 'Lista automática': x.auto, 'Picado com rutura para encher': x.picou, 'Visível': x.visivel, 'Sem stock': x.semstock})));
@@ -23231,7 +23231,7 @@ async function blocoRuturasReposicao(D){
   const ultimo = a => a.length ? a.reduce((m, x) => chave(x) > chave(m) ? x : m) : null;
   const GR = {
     semstock: ['📦 A lista pediu, mas não havia stock no armazém', 'Confirmar encomendas e receção destes artigos.', '#8E44AD', 'sem stock no armazém'],
-    descarga: ['⚠️ Havia stock na loja e o sistema diz rutura', 'Chegou palete, a automática repôs ou picaram com rutura para encher: falta dar entrada (descarga / receção) ou o stock teórico está errado.', '#B4231A', 'havia stock (falta descarga)'],
+    descarga: ['⚠️ Havia stock na loja e o sistema diz rutura', 'Chegou palete, a automática repos_ ou picaram com rutura para encher: falta dar entrada (descarga / receção) ou o stock teórico está errado.', '#B4231A', 'havia stock (falta descarga)'],
     visivel: ['👀 Só a visível o picou (sem marcar rutura)', 'A lista automática não o pediu: verificar o stock teórico.', '#C77F12', 'só na visível'],
     nunca: ['📭 Nunca saiu nas listas nestes dias', 'O sistema acha que há stock: contar o artigo e corrigir o stock teórico.', '#5b665e', 'nunca saiu nas listas']
   };
@@ -25088,7 +25088,7 @@ function rplDesenhar(){
   if(hsSoMapa && !document.getElementById('horsec-screen').classList.contains('hidden')) return hsDesenhar();   // no Mapa de tarefas, é esse ecrã que se redesenha
   const el = document.getElementById('rpl-content');
   // cartões pequenos: ao tocar abre a página; dentro, «Voltar» regressa aos cartões
-  const tabs = [['dash','📊','Dashboard'], ['pal','📦','Paletes do dia'], ['plano','🕐','Plano de trabalho'], ['equipa','👥','Quem repôs'], ['hor','🗓️','Horários'], ['banco','🔢','Tarefas']];
+  const tabs = [['dash','📊','Dashboard'], ['pal','📦','Paletes do dia'], ['plano','🕐','Plano de trabalho'], ['equipa','👥','Quem repos_'], ['hor','🗓️','Horários'], ['banco','🔢','Tarefas']];
   if(rplSep === 'menu'){
     el.innerHTML = '<div class="rpl-cards">' + tabs.map(([k, ic, t]) => `<button class="rpl-cardbtn" onclick="rplIr('${k}')"><span class="ic">${ic}</span><span>${t}</span></button>`).join('') + '</div>';
     return;
@@ -25372,7 +25372,7 @@ function rplPlanoPessoas(iso, sec, prof = 0){
   const hor = rplHorario(iso.slice(0,7)); if(!hor) return null;
   const d = Number(iso.slice(8)), out = [];
   RPL_EQUIPA.forEach(e => {
-    const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c]) return;
+    const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c] || hsFormFora(e.nome, iso, 'Livre Serviço')) return;
     const t = rplTipo(c), k = rplKPessoa(e, c);
     if(sec === 'noite' && e.sec === 'LS' && e.eq !== 'apoio' && (t === 'Noite' || t === 'Tarde-noite')) out.push({e, c, k, t});
     if(sec === 'dia' && e.sec === 'LS' && t !== 'Noite') out.push({e, c, k, t});
@@ -26484,15 +26484,15 @@ const HS_FIXAS = {EQUIPA: {'1': 7.75, '6': 15}, _: {'1': 7.75, '2': 15}};
 // tarefas com hora marcada, por secção. abre: o que faz quem abre, em cada quarto de hora (pode ter mais do que uma tarefa);
 // abre2: quando são 2 a abrir, dividem; at: horas só de atendimento; horas: tarefas de cada hora → quartos de hora (o resto da hora é atendimento)
 const HS_HORA = {TALHO: {
-  abre: [[6.5, '6'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '17 · 7 · 12 · 18'], [7.75, '1 · 3']],
-  abre2: [[[6.5, '6'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '17 · 7'], [7.75, '1 · 3']],
+  abre: [[6.5, '6 · 8'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '17 · 7 · 12 · 18'], [7.75, '1 · 3']],
+  abre2: [[[6.5, '6 · 8'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '17 · 7'], [7.75, '1 · 3']],
           [[6.5, '16'], [6.75, '16'], [7, '16'], [7.25, '16'], [7.5, '12 · 18'], [7.75, '1']]],
   inventario: [6.5, 6.75, 7],   // no dia de inventário, com 2 a abrir, o segundo faz a tarefa 5 antes de ajudar no balcão
   at: [8, 10],
   horas: {10: [['20', 1], ['21', 1], ['9', 1]], 12: [['19', 1]], 13: [['22', 3]], 14: [['22', 2], ['20', 1]], 15: [['11', 2]], 16: [['26', 1]], 17: [['21', 1], ['9', 1], ['20', 1]],
-    18: [['13', 3]], 19: [['23', 2], ['4', 1]], 20: [['4', 1]], 21: [['15', 2], ['10', 1], ['24', 1]]},
-  texto: [['6h30', '6 · 16 (até às 7h30)'], ['7h30', '17 · 7 · 12 · 18'], ['7h45', '1 · 3'], ['8h', 'AT'], ['10h', '20 · 21 · 9 · AT'], ['11h', 'AT'], ['12h', 'AT · 19'], ['13h', 'AT · 22'], ['14h', 'AT · 22 · 20'],
-    ['15h', '2 · 11 · AT'], ['16h', '26 · AT'], ['17h', '21 · 9 · AT · 20'], ['18h', '13 · AT'], ['19h', '23 · AT · 4'], ['20h', '4 · AT'], ['21h', '15 · 10 · 24']]}};
+    18: [['13', 3]], 19: [['23', 2], ['4', 1]], 20: [['4', 1]], 21: [['15', 2], ['10', 1], ['24', 1]]}, junta: {'24': '24 · 25'},
+  texto: [['6h30', '6 · 8 · 16 (até às 7h30)'], ['7h30', '17 · 7 · 12 · 18'], ['7h45', '1 · 3'], ['8h', 'AT'], ['10h', '20 · 21 · 9 · AT'], ['11h', 'AT'], ['12h', 'AT · 19'], ['13h', 'AT · 22'], ['14h', 'AT · 22 · 20'],
+    ['15h', '2 · 11 · AT'], ['16h', '26 · AT'], ['17h', '21 · 9 · AT · 20'], ['18h', '13 · AT'], ['19h', '23 · AT · 4'], ['20h', '4 · AT'], ['21h', '15 · 10 · 24 · 25']]}};
 HS_BANCO.TALHO['7'] = 'Fazer rastreabilidades (registar carne picada)';
 const HS_JANELA = {A:[0, 8], M:[8, 14], T:[14, 21], F:[21, 24], N:[21, 32]};
 // tarefas que faltavam no mapa: rotina de validades (todas as secções) e verificar o mapa dos artigos que saem à noite
@@ -26506,6 +26506,22 @@ const HS_JANELA = {A:[0, 8], M:[8, 14], T:[14, 21], F:[21, 24], N:[21, 32]};
     HS_BANCO[b] = HS_BANCO[b] || {}; HS_BANCO[b].RV = RV.d; HS_BANCO[b].MN = MN.d; });
   if(HS_TAR['FRENTE LOJA'] && !HS_TAR['FRENTE LOJA'].some(x => x.n === '21')) HS_TAR['FRENTE LOJA'].push({n: '21', d: 'Verificação de Validades', p: 'T', m: sete(60)});
 })();
+// tarefas pedidas pela auditoria All About Food que o Simulador não trazia (minutos estimados)
+(function(){
+  const sete = v => [v, v, v, v, v, v, v], junta = (t, b, L) => { if(!HS_TAR[t]) return; HS_BANCO[b] = HS_BANCO[b] || {}; L.forEach(([n, d, p, m]) => { if(!HS_TAR[t].some(x => x.n === n)) HS_TAR[t].push({n, d, p, m: sete(m)}); if(!HS_BANCO[b][n]) HS_BANCO[b][n] = d; }); };
+  junta('TALHO', 'TALHO', [['8', 'Registar temperaturas', 'A', 5], ['25', 'Levantar LS + Aranhas (sem vitafilme)', 'F', 5]]);
+  junta('PEIXARIA', 'PEIXARIA', [['20', 'Montar + embalar LS', 'A', 15]]);
+  junta('FRUTAS VEGETAIS', 'FRUTAS VEGETAIS', [['1', 'Reunir no Bom Dia', 'A', 15], ['2', 'Reunião Melhoria Contínua', 'M', 10], ['6', 'Verificação Higienização', 'A', 5], ['8', 'Registar temperaturas', 'A', 5]]);
+  junta('FRENTE LOJA', 'FRENTE LOJA', [['22', 'Arrumar Produtos Perdidos', 'F', 15], ['18', 'Repor Artigos Compra por Impulso', 'T', 30], ['LCC', 'Limpar carrinhos e cestos', 'M', 15], ['27', 'Repor sacos + rolos', 'T', 15], ['28', 'Repor folhetos', 'M', 5], ['12', 'Precificação', 'M', 15]]);
+  junta('MEAL SOLUTIONS', 'EQUIPA', [['36', 'Reposição loiças + economato', 'F', 15], ['35', 'Preparação e recolha de ingredientes / salgados dia seguinte', 'F', 15]]);
+})();
+// quem abre, com a ordem certa (o gelo antes do peixe e o livre-serviço pronto antes das 8h)
+const HS_ABRE = {PEIXARIA: [[6.5, '6 · 16'], [6.75, '17'], [7, '17'], [7.25, '20'], [7.5, '12']]};
+// equipa única: o que passa para a noite, quando há noite. ini = logo que entra; fim = até à abertura, por esta ordem; no meio, reposição do livre-serviço
+const HS_NOITE_EQ = {ini: ['41', '43', 'P16', '45', '46', '29', '44', '12', '36', '35', '10', '3'], fim: ['18', '5', '16', 'P2', 'P3', '21', '19', '20', 'P4'], meio: '9',
+  abertura: ['P2', 'P3', 'P4', '20'], fecho: ['P16', '45', '29', '36', '35'], doDia: ['41', '43', 'P16', '45', '46', '29', '44', '36', '35']};
+// hora a que se começa a procurar lugar para estas tarefas, para os ciclos ficarem pela ordem
+const HS_ALVO = {EQUIPA: {'P6': 9, '24': 10, '25': 10.5, 'P8': 11, '26': 12, 'P12': 13, 'P13': 15.5, '27': 17, 'P14': 17.5}};
 let hsPlanoData = null;
 // plano de tarefas por dia ou por semana; o horário do mês fica recolhido até se tocar
 let hsVista = 'dia', hsMesAberto = false; try{ if(localStorage.getItem('hs_vista') === 'semana') hsVista = 'semana'; }catch(e){}
@@ -26565,17 +26581,29 @@ function hsPlanoDia(sec, iso){
   const P = HS_PLANO_SEC[sec]; if(!P) return null;
   const ym = iso.slice(0,7), d = +iso.slice(8) - 1, w = rplDiaSem(iso);
   const pessoas = [];
-  (P.equipa || [sec]).forEach(s => { const h = hsHor(s, ym), R = (HS_SEC_DEF[s] || {}).pessoas || {}; if(h) Object.entries(h).forEach(([nm, a]) => { const c = a[d]; let k = RPL_COD[c]; if(!k) return; const rp = R[hsChave(nm)] || {}; const sa = hsSaiAntes(rp.menos, c); if(sa){ k = k.slice(); k[1] -= sa; if(k[2] >= k[1]){ k[2] = k[3] = 0; } } pessoas.push({nome: nm, c: c + (sa ? ` (sai ${rplHM ? rplHM(k[1]) : k[1]})` : ''), k, noite: k[0] >= 21}); }); });
+  (P.equipa || [sec]).forEach(s => { const h = hsHor(s, ym), R = (HS_SEC_DEF[s] || {}).pessoas || {}; if(h) Object.entries(h).forEach(([nm, a]) => { const c = a[d]; let k = RPL_COD[c]; if(!k || (c === 'W80' && s === 'Pronto a Comer') || hsFormFora(nm, iso, s)) return; const rp = R[hsChave(nm)] || {}; const sa = hsSaiAntes(rp.menos, c); if(sa){ k = k.slice(); k[1] -= sa; if(k[2] >= k[1]){ k[2] = k[3] = 0; } } pessoas.push({nome: nm, c: c + (sa ? ` (sai ${rplHM ? rplHM(k[1]) : k[1]})` : ''), k, noite: k[0] >= 21}); }); });
   if(!pessoas.length) return {pessoas, linhas: [], falta: []};
-  const temNoite = pessoas.some(p => p.noite);
+  const temNoite = pessoas.some(p => p.noite), EQ = P.banco === 'EQUIPA' ? HS_NOITE_EQ : null;
+  const ontem = hsSomaDias(iso, -1), noiteAntes = EQ && (P.equipa || [sec]).some(s => { const h = hsHor(s, ontem.slice(0, 7)) || {}; return Object.keys(h).some(nm => { const c = h[nm][+ontem.slice(8) - 1]; return c !== 'W80' && RPL_COD[c] && RPL_COD[c][0] >= 21 && !hsFormFora(nm, ontem, s); }); });
   const S = 0.25, livre = (p, t) => t >= p.k[0] - 1e-9 && t < p.k[1] - 1e-9 && !(p.k[2] !== p.k[3] && t >= p.k[2] - 1e-9 && t < p.k[3] - 1e-9);
   pessoas.forEach(p => { p.g = {}; for(let t = p.k[0]; t < p.k[1] - 1e-9; t += S) if(livre(p, t)) p.g[t.toFixed(2)] = null; });
   const meter = (p, t, n) => { const key = t.toFixed(2); if(key in p.g && p.g[key] == null){ p.g[key] = n; return true; } return false; };
   // tarefas do dia
   let tar = [];
-  P.sim.forEach(s => (HS_TAR[s] || []).forEach(t => { if(t.m[w] <= 0) return; if(t.mod === 'D' && temNoite) return; if(t.mod === 'N' && !temNoite) return; tar.push(t); }));
+  P.sim.forEach(s => (HS_TAR[s] || []).forEach(t => { if(t.m[w] <= 0) return; if(t.mod === 'D' && (EQ && t.p === 'A' ? noiteAntes : temNoite)) return; if(t.mod === 'N' && !temNoite) return;
+    // a noite prepara a abertura do dia seguinte e faz as limpezas maiores
+    if(EQ && !t.mod && EQ.abertura.includes(t.n)){ if(temNoite) tar.push(Object.assign({}, t, {p: 'N'})); if(!noiteAntes) tar.push(t); return; }
+    if(EQ && !t.mod && temNoite && EQ.fecho.includes(t.n)){ tar.push(Object.assign({}, t, {p: 'N'})); return; }
+    tar.push(t); }));
+  if(EQ && temNoite){ const N = pessoas.filter(p => p.noite)[0], qs = Object.keys(N.g).map(Number).sort((a, b) => a - b), seq = L => { const o = []; L.forEach(n => tar.filter(t => t.n === n && (t.p === 'N' || t.mod === 'N')).forEach(t => { for(let i = 0; i < Math.max(1, Math.round(t.m[w] / 15)); i++) o.push(n); })); return o; };
+    const A = seq(EQ.ini), B = seq(EQ.fim); while(A.length + B.length > qs.length && A.length){ const u = A.pop(); if(A.length && !A[A.length - 1].split(' · ').includes(u)) A[A.length - 1] += ' · ' + u; }
+    B.splice(0, Math.max(0, B.length - qs.length)); A.forEach((n, i) => meter(N, qs[i], n)); B.forEach((n, i) => meter(N, qs[qs.length - B.length + i], n));
+    let meio = 0; qs.forEach(q => { if(meter(N, q, EQ.meio)) meio += 15; });
+    tar = tar.filter(t => !(t.p === 'N' || t.mod === 'N')).map(t => { if(t.n !== EQ.meio || !meio || t.m[w] <= 15) return t; const tira = Math.min(meio, t.m[w] - 15); meio -= tira; const m = t.m.slice(); m[w] -= tira; return Object.assign({}, t, {m}); });
+    pessoas.filter(p => p.noite && p !== N).forEach(p => Object.keys(p.g).forEach(k => { p.g[k] = N.g[k] || EQ.meio; })); }
   const falta = [], FX = HS_FIXAS[P.banco] || HS_FIXAS._;
   // com hora marcada: primeiro quem abre
+  if(HS_ABRE[P.banco]){ const a = pessoas.filter(p => !p.noite && p.k[0] <= 7).sort((x, y) => x.k[0] - y.k[0])[0]; if(a){ const fz = new Set(); HS_ABRE[P.banco].forEach(([t, v]) => { if(meter(a, t, v)) v.split(' · ').forEach(n => fz.add(n)); }); tar = tar.filter(t => !(fz.has(t.n) && t.p === 'A')); } }
   const HM = HS_HORA[P.banco], feitas = new Set(), temTar = n => tar.some(t => t.n === n);
   const poeHM = (p, t, v) => { if(meter(p, t, v)){ v.split(' · ').forEach(n => feitas.add(n)); return true; } return false; };
   if(HM){ const ab = pessoas.filter(p => !p.noite && p.k[0] <= 7).sort((a, b) => a.k[0] - b.k[0] || (b.k[1] - b.k[0]) - (a.k[1] - a.k[0]));
@@ -26583,7 +26611,10 @@ function hsPlanoDia(sec, iso){
     else if(ab.length) HM.abre.forEach(([t, v]) => poeHM(ab[0], t, v));
     pessoas.filter(p => !p.noite).forEach(p => { for(let t = HM.at[0]; t < HM.at[1]; t += S) meter(p, t, 'AT'); }); }
   // fixas: todos os que estão nesse quarto de hora
-  tar.filter(t => FX[t.n] != null).forEach(t => { const h = FX[t.n], q = Math.max(1, Math.round(t.m[w] / 15)); pessoas.filter(p => !p.noite).forEach(p => { for(let i = 0; i < q; i++) meter(p, h + i * S, t.n); }); });
+  const fxFeitas = new Set();
+  tar.filter(t => FX[t.n] != null).forEach(t => { if(fxFeitas.has(t.n)) return; fxFeitas.add(t.n); const h = FX[t.n], q = Math.max(1, Math.round(t.m[w] / 15)); const D = pessoas.filter(p => !p.noite); let pos_ = 0; D.forEach(p => { for(let i = 0; i < q; i++) if(meter(p, h + i * S, t.n)) pos_++; });
+    // se a essa hora estiver toda a gente em pausa, fica à hora mais próxima
+    if(!pos_ && h >= 9) for(let d2 = 1; d2 <= 8 && !pos_; d2++) for(const z of [h + d2 * S, h - d2 * S]){ if(pos_) break; D.forEach(p => { for(let i = 0; i < q; i++) if(meter(p, z + i * S, t.n)) pos_++; }); } });
   // depois as tarefas de cada hora: uma pessoa faz as tarefas e as outras atendem; quem já começou uma tarefa continua-a
   if(HM){ const carga = {}, quem = {}, ja = (L, p) => L.reduce((a, x) => a + (quem[x[0]] === p.nome ? x[1] : 0), 0), livresH = (p, h) => [0,1,2,3].map(i => h + i * S).filter(t => { const k = t.toFixed(2); return k in p.g && p.g[k] == null; });
     Object.keys(HM.horas).map(Number).sort((a, b) => a - b).forEach(h => {
@@ -26593,13 +26624,13 @@ function hsPlanoDia(sec, iso){
       if(!cand.length) return;
       // se não houver tempo para tudo, cada tarefa fica pelo menos escrita na hora (juntas no mesmo quarto de hora)
       let cabe = cand.reduce((a, p) => a + livresH(p, h).length, 0); const q = L.map(x => x.slice()); while(q.reduce((a, x) => a + x[1], 0) > cabe && q.some(x => x[1] > 1)) q.sort((a, b) => b[1] - a[1])[0][1]--;
-      let fila = []; L.forEach(([n]) => { const x = q.find(y => y[0] === n); for(let i = 0; i < x[1]; i++) fila.push(n); });
+      let fila = []; L.forEach(([n]) => { const x = q.find(y => y[0] === n); for(let i = 0; i < x[1]; i++) fila.push((HM.junta || {})[n] || n); });
       while(fila.length > cabe){ const u = fila.pop(); fila[fila.length - 1] += ' · ' + u; }
       cand.forEach(p => livresH(p, h).forEach(t => { if(!fila.length) return; const v = fila.shift(); if(poeHM(p, t, v)){ carga[p.nome] = (carga[p.nome] || 0) + 1; v.split(' · ').forEach(n => quem[n] = quem[n] || p.nome); } }));
     });
     tar = tar.filter(t => !feitas.has(t.n)); }
-  const ordem = {N:0, A:1, M:2, T:3, F:4};
-  tar = tar.filter(t => FX[t.n] == null).sort((a, b) => ordem[a.p] - ordem[b.p] || b.m[w] - a.m[w]);
+  const ordem = EQ ? {N:0, A:1, F:2, M:3, T:4} : {N:0, A:1, M:2, T:3, F:4}, ALVO = HS_ALVO[P.banco] || {};   // na equipa única o fecho tem lugar marcado antes das tarefas da tarde
+  tar = tar.filter(t => FX[t.n] == null).sort((a, b) => ordem[a.p] - ordem[b.p] || (ALVO[a.n] || 99) - (ALVO[b.n] || 99) || b.m[w] - a.m[w]);
   const usados = {}, livreHora = (p, t) => [0,1,2,3].filter(i => p.g[(Math.floor(t) + i * S).toFixed(2)] === null).length, sozinho = t => pessoas.filter(p => { const k = t.toFixed(2); return k in p.g && (p.g[k] == null || p.g[k] === 'AT'); }).length < 2;   // só um a atender a essa hora
   tar.forEach(t => {
     let q = Math.max(1, Math.round(t.m[w] / 15));
@@ -26609,10 +26640,15 @@ function hsPlanoDia(sec, iso){
       cand.sort((a, b) => ((usados[t.n] === b.p.nome) - (usados[t.n] === a.p.nome)) || b.liv.length - a.liv.length);
       for(const x of cand){ for(const s of x.liv){ if(q <= 0) break; if(meter(x.p, s, t.n)){ q--; usados[t.n] = usados[t.n] || x.p.nome; } } if(q <= 0) break; }
     };
-    const J = HS_JANELA[t.p] || [0, 32];
-    tenta(J[0], J[1]);
+    const J = EQ && t.p === 'F' ? [20, 24] : HS_JANELA[t.p] || [0, 32];
+    if(ALVO[t.n]) tenta(ALVO[t.n], ALVO[t.n] + 2);
+    if(q > 0) tenta(J[0], J[1]);
     if(q > 0) tenta(J[0] - 2, J[1] + 2);
     if(q > 0) tenta(0, 32);
+    // sem tempo que chegue: a tarefa fica à mesma escrita, junto com a que ocupa mais tempo nessa altura do dia
+    if(q > 0 && !usados[t.n]){ const cont = {}; pessoas.forEach(x => Object.values(x.g).forEach(v => { if(v) cont[v] = (cont[v] || 0) + 1; })); let mel = null;
+      [[J[0], J[1]], [0, 32]].forEach(([a0, a1]) => { if(mel) return; pessoas.filter(x => !x.noite).forEach(x => Object.keys(x.g).forEach(k => { const v = x.g[k]; if(+k < a0 || +k >= a1 || !v || v === 'AT' || v.includes(' · ') || FX[v] != null) return; if(!mel || cont[v] > mel[2]) mel = [x, k, cont[v]]; })); });
+      if(mel){ mel[0].g[mel[1]] += ' · ' + t.n; usados[t.n] = mel[0].nome; q--; } }
     if(q > 0) falta.push(`${t.n} (${q * 15} min)`);
   });
   // o resto do tempo
@@ -27209,6 +27245,8 @@ function hsApoios(ym){
   return L; }
 // ---------- formação: dias em que alguém aprende noutra secção (não conta como pessoa nessa secção) ----------
 function hsFormMes(ym){ return (hsDados().formacao || []).filter(x => x.iso.slice(0, 7) === ym); }
+// quem está em formação acompanha quem ensina: nesse dia não recebe tarefas
+function hsFormFora(nome, iso, sec){ return hsFormMes(iso.slice(0, 7)).some(x => x.iso === iso && x.nome === nome); }
 function hsFormTd(nome, ym, i){ const x = hsFormMes(ym).find(y => y.nome === nome && +y.iso.slice(8) === i + 1); return x ? ` title="Formação em ${rplE(x.para)} com ${rplE(x.com)}" style="box-shadow:inset 0 0 0 3px #7030A0;"` : ''; }
 function hsFormHtml(ym){ const g = {}; hsFormMes(ym).forEach(x => { const k = x.nome + '|' + x.para; (g[k] = g[k] || {x, d: []}).d.push(x); }); const V = Object.values(g); if(!V.length) return '';
   return `<details class="card" open><summary><b>🎓 Formação do mês</b></summary>${V.map(({x, d}) => `<div style="margin-top:8px;"><b>${rplE(x.nome)}</b> aprende <b>${rplE(x.para)}</b><br><small>${d.map(y => `dia ${+y.iso.slice(8)}, das ${rplHM(RPL_COD[y.cod][0] % 24)} às ${rplHM(RPL_COD[y.cod][1] % 24)}, com ${rplE(y.com)}`).join('<br>')}</small></div>`).join('')}<div class="rpl-nota">No horário, estes dias têm um quadrado roxo. Quem está a aprender não conta para a secção onde aprende.</div></details>`; }
