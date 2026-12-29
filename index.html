@@ -697,6 +697,16 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 .mc-mais > summary{cursor:pointer;list-style:none;text-align:center;font-size:12.5px;font-weight:700;color:var(--navy);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px;margin:8px 0;}
 .mc-mais[open] > summary{background:#EEF3EF;}
 .hp-botoes{margin:4px 0 12px;}.rp-nav.hp-botoes{grid-auto-rows:1fr;gap:10px;}.hp-botoes .rp-nav-btn{min-height:80px;padding:10px 12px;gap:4px 10px;border-radius:16px;}.hp-botoes .rp-nav-ic{font-size:20px;line-height:1.15;}.hp-botoes .rp-nav-btn b{font-size:14px;}.hp-botoes .rp-nav-btn small{margin-top:1px;}
+.hp-canto{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;}
+.hp-carregar{flex:none;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid #D5E0D6;background:#fff;font-size:19px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(22,92,38,.12);}.hp-carregar:focus-visible{outline:3px solid #1B4D3E;outline-offset:2px;}.hp-carregar.hidden{display:none;}
+@media (max-width:700px){.hp-botoes .hp-canto .rp-nav-btn.hp-menus{padding:0 15px;gap:6px;}}
+#alertas-pop{position:fixed;inset:0;z-index:9990;background:rgba(10,20,14,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
+.alp-cx{background:#fff;width:100%;max-width:440px;max-height:84vh;overflow:auto;border-radius:22px;padding:16px;box-sizing:border-box;}
+.alp-cab{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:800;color:#1B4D3E;}
+.alp-tit{font-size:13.5px;font-weight:800;margin:12px 0 4px;}
+.alp-l{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #EEF1EC;font-size:14px;}.alp-l>div{flex:1;min-width:0;}.alp-l small{display:block;font-size:12px;color:var(--ink-soft);}
+.alp-l button{flex:none;border:0;border-radius:999px;background:#1B4D3E;color:#fff;font:700 13px inherit;font-family:inherit;min-height:40px;padding:0 13px;cursor:pointer;}
+.alp-fim{display:flex;gap:8px;margin-top:14px;}.alp-fim button{flex:1;min-height:46px;border-radius:999px;border:1px solid #1B4D3E;background:#fff;color:#1B4D3E;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;}.alp-fim button.p{background:#1B4D3E;color:#fff;}
 .hp-botoes .rp-nav-btn.hp-menus{align-self:center;justify-self:center;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border-radius:999px;background:#1B4D3E;border-color:#1B4D3E;color:#fff;}.hp-botoes .hp-menus .rp-nav-ic{font-size:17px;line-height:1;}.hp-botoes .rp-nav-btn.hp-menus b{color:#fff;font-size:15px;}
 .hs-so-mapa .rpl-imp{display:none;}
 .rp-menus-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;background:#1B4D3E;color:#fff;border-radius:18px;padding:14px 18px;margin:4px 0 14px;font-size:22px;box-shadow:0 6px 18px rgba(12,46,36,.25);}
@@ -1032,7 +1042,10 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button type="button" class="rp-nav-btn" onclick="selectMenu('area:auditorias','Auditorias')"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>notas e relatórios</small></span></button>
           <button type="button" class="rp-nav-btn hidden" id="hp-comparar" onclick="selectMenu('area:comparar','Comparação com o ano passado')"><span class="rp-nav-ic">🆚</span><span><b>2025 vs 2026</b><small>vendas, quebra e custos</small></span></button>
           <button type="button" class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>paletes, listas, massiva</small></span></button>
-          <button type="button" class="rp-nav-btn hp-menus" onclick="rpMenus(true)"><span class="rp-nav-ic">☰</span><span><b>Menus</b></span></button>
+          <div class="hp-canto">
+            <button type="button" class="rp-nav-btn hp-menus" onclick="rpMenus(true)"><span class="rp-nav-ic">☰</span><span><b>Menus</b></span></button>
+            <button type="button" class="hp-carregar hidden" id="rp-btn-relat" onclick="escolherFicheirosDia()" aria-label="Carregar ficheiros" title="Carregar ficheiros">📥</button>
+          </div>
         </div>
         <!-- botão «Resumo da semana» retirado a pedido da gestora -->
         <div id="painel-resumo"></div>
@@ -1044,7 +1057,6 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           <button class="rp-nav-btn hidden" id="rp-btn-exe" onclick="selectMenu('exercicio','O meu exercício')"><span class="rp-nav-ic">👟</span><span><b>O meu exercício</b><small>caminhar, comer bem, meditar e peso</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('manuais','Manuais')"><span class="rp-nav-ic">📚</span><span><b>Manuais</b><small>instruções de trabalho, regras e procedimentos por secção</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-nav-ic">🔔</span><span><b>Lembretes</b><small id="rp-lem-n">banco de horas, horários, formação, ausências</small></span></button>
-          <button class="rp-nav-btn hidden" id="rp-btn-relat" onclick="escolherFicheirosDia()"><span class="rp-nav-ic">📥</span><span><b>Relatórios</b><small>carregar os ficheiros do dia</small></span></button>
           <button class="rp-nav-btn hidden" id="rp-btn-colar" onclick="colarAbrir(true)"><span class="rp-nav-ic">📋</span><span><b>Colar texto</b><small>email do resultado do atendimento</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('painel-custos','Custos da Loja')"><span class="rp-nav-ic">💡</span><span><b>Custos da loja</b><small>luz, água, pessoal, economato</small></span></button>
           <button class="rp-nav-btn hidden" onclick="selectMenu('inventario','Resultados de Inventário')"><span class="rp-nav-ic">📋</span><span><b>Inventário</b><small>registar resultados por secção e categoria</small></span></button>
@@ -5693,6 +5705,43 @@ function lemContagem(d){
     + (d.enviados.has('resumo-semanal|') ? 0 : 1) + (d.enviados.has('ata-semanal|') ? 0 : 1);
 }
 
+// Janela de alertas: abre sozinha uma vez por dia no ecrã inicial, com os aniversários em primeiro (pedido da gestora)
+function alertasPopLinhas(d){
+  const pic = (d.picagens||[]).filter(p => !d.enviados.has('picagem|' + p.numero)).length;
+  const hor = new Set(d.alteracoes.map(a => horNum(a.colaborador_numero) || a.colaborador_nome)).size;
+  const dias = (d.diasForm||[]).filter(f => f.data === lemHojeISO()).length;
+  const l = (n, ic, um, varios) => n ? `${ic} <b>${n}</b> ${n === 1 ? um : varios}` : '';
+  return [l((d.pedidos||[]).length, '🔑', 'pedido de acesso por decidir', 'pedidos de acesso por decidir'),
+    l(dias, '📅', 'pessoa com dia de formação hoje', 'pessoas com dia de formação hoje'),
+    l(hor, '✍️', 'pessoa com horário por assinar', 'pessoas com horário por assinar'),
+    l(pic, '🖐️', 'pessoa com picagens manuais por avisar', 'pessoas com picagens manuais por avisar'),
+    l(d.bh.length, '🕐', 'pessoa com banco de horas por tratar', 'pessoas com banco de horas por tratar'),
+    l(d.formacao.length, '🎓', 'formação pendente', 'formações pendentes'),
+    l(d.ausSemContacto.length, '💙', 'ausência sem contacto esta semana', 'ausências sem contacto esta semana')].filter(Boolean);
+}
+function alertasPopAuto(d){
+  if(!souDona() || currentScreen !== 'dashboard' || camadaAberta()) return;
+  const ar = document.getElementById('rp-areas'); if(ar && ar.classList.contains('aberto')) return;
+  if(!d.anos.length && !alertasPopLinhas(d).length) return;
+  const k = 'alertas-pop-dia', hoje = lemHojeISO();
+  if(window.__alertasPopDia === hoje) return;
+  try{ if(localStorage.getItem(k) === hoje) return; localStorage.setItem(k, hoje); }catch(e){}
+  window.__alertasPopDia = hoje; alertasPopAbrir();
+}
+function alertasPopAbrir(){
+  const d = lemDados; if(!d || !souDona()) return; alertasPopFechar();
+  const quando = a => a.faltam === 0 ? '🎉 hoje' : a.faltam === 1 ? 'amanhã' : 'daqui a ' + a.faltam + ' dias';
+  const anos = d.anos.map(a => `<div class="alp-l"><div><b>${rpEsc(a.nome)}</b><small>${String(a.dia_aniversario).padStart(2,'0')}/${String(a.mes_aniversario).padStart(2,'0')} · ${quando(a)}${a.secao ? ' · ' + rpEsc(a.secao) : ''}</small></div>${a.faltam === 0 ? `<button type="button" onclick="alertasPopFechar();lemMsgAnos('${rpEsc(a.numero_pessoal)}')">🎂 Parabéns</button>` : ''}</div>`).join('');
+  const L = alertasPopLinhas(d), ov = document.createElement('div'); ov.id = 'alertas-pop';
+  ov.onclick = e => { if(e.target === ov) alertasPopFechar(); };
+  ov.innerHTML = `<div class="alp-cx" role="dialog" aria-modal="true" aria-label="Alertas de hoje"><div class="alp-cab"><span>🔔 Alertas de hoje</span><button type="button" class="rp-areas-x" onclick="alertasPopFechar()" aria-label="Fechar">✕</button></div>
+    <div class="alp-tit">🎂 Aniversários (próximos 7 dias)</div>${anos || '<div class="alp-l"><div>Ninguém faz anos nos próximos 7 dias.</div></div>'}
+    ${L.length ? `<div class="alp-tit">Por tratar</div>${L.map(x => `<div class="alp-l"><div>${x}</div></div>`).join('')}` : ''}
+    <div class="alp-fim"><button type="button" onclick="alertasPopFechar()">Fechar</button><button type="button" class="p" onclick="alertasPopFechar();selectMenu('lembretes','Lembretes')">Ver lembretes</button></div></div>`;
+  document.body.appendChild(ov);
+}
+function alertasPopFechar(){ const ov = document.getElementById('alertas-pop'); if(ov) ov.remove(); }
+
 // Faixa no painel: quantos lembretes há
 async function renderFaixaLembretes(){
   avisoCurto('__', null);
@@ -5702,6 +5751,7 @@ async function renderFaixaLembretes(){
     const d = await carregarLembretes(); const n = lemContagem(d);
     const segunda = new Date().getDay() === 1;
     const anosHoje = d.anos.filter(a => a.faltam === 0);
+    alertasPopAuto(d);
     const tl = document.getElementById('rp-lem-n'); if(tl){ tl.textContent = n ? n + ' por ver' : 'nada pendente'; tl.closest('button').classList.toggle('tem', !!n); box.innerHTML = ''; return; }
     box.innerHTML = n ? `<button class="rp-lem" onclick="selectMenu('lembretes','Lembretes')">🔔 <b>${n} lembrete${n>1?'s':''}</b> <span>${[
       (d.pedidos||[]).length ? '🔑 ' + d.pedidos.length + ' pedido(s) de acesso de convidado' : '',
@@ -6139,7 +6189,7 @@ if(NO_TELEMOVEL){
   };
 }
 // botão «voltar» do telemóvel com uma folha ou janela aberta por cima: fecha só essa e fica na app
-const CAMADAS = ['rh-ov', 'pic-rev', 'folha-ov', 'per-ov', 'fard-barra', 'imp-ov'];
+const CAMADAS = ['alertas-pop', 'rh-ov', 'pic-rev', 'folha-ov', 'per-ov', 'fard-barra', 'imp-ov'];
 const camadaAberta = () => [...document.body.children].filter(x => CAMADAS.includes(x.id)).pop();
 function camadaGuarda(){ try{ const st = history.state || {}; if(camadaAberta() && !st.camada) history.pushState({menu: st.menu || currentScreen || 'dashboard', label: st.label || currentLabel || '', camada: true}, ''); }catch(e){} }
 function camadaFechar(){
@@ -6487,7 +6537,7 @@ function entrarComCodigoDemo(){
 
 
 function logout(){ if(privModo === 'filho'){ privIDB('del', 'filho').then(() => location.reload()); return; }
-  currentUser = null;
+  currentUser = null; alertasPopFechar();
   foundColaborador = null;
   avisoAniversarioMostrado = false;
   modoDemo = false;
