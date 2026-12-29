@@ -2039,7 +2039,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612290900';
+const APP_V='202612291020';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -26168,19 +26168,31 @@ const exeMedSeg = m => m[4].reduce((a, x) => a + x[0], 0);
 let exeM = null, exeVoz = true; try{ exeVoz = localStorage.getItem('exe_voz') !== '0'; }catch(e){}
 function exeMeditarHtml(){ const S = exeSemana(), t = S.reduce((a, x) => a + (exeDia(x).med || 0), 0);
   return `<div class="card"><b style="font-size:16px;">Meditações guiadas</b><div style="font-size:13px;color:var(--ink-soft);margin-bottom:6px;">Esta semana: ${t} ${t === 1 ? 'minuto' : 'minutos'}</div>${EXE_MED.map(m => `<button type="button" class="exe-come" onclick="exeMedComecar('${m[0]}')"><i style="font-style:normal;font-size:24px;">${m[1]}</i><i style="font-style:normal;flex:1;"><b>${m[2]} · ${Math.round(exeMedSeg(m) / 60)} min</b><br><small style="color:var(--ink-soft);">${m[3]}</small></i><i style="font-style:normal;color:#1B4D3E;font-weight:900;">▶</i></button>`).join('')}
-    <label style="display:flex;gap:10px;align-items:center;font-size:14.5px;padding:12px 0 0;border-top:1px solid var(--line);"><input type="checkbox" ${exeVoz ? 'checked' : ''} onchange="exeVozMudar(this.checked)" style="width:22px;height:22px;"> Ler as frases em voz alta</label></div>`; }
+    <label style="display:flex;gap:10px;align-items:center;font-size:14.5px;padding:12px 0 0;border-top:1px solid var(--line);"><input type="checkbox" ${exeVoz ? 'checked' : ''} onchange="exeVozMudar(this.checked)" style="width:22px;height:22px;"> Ler as frases em voz alta</label>
+    <label style="display:flex;gap:10px;align-items:center;font-size:14.5px;padding:12px 0 0;"><input type="checkbox" ${exeMus ? 'checked' : ''} onchange="exeMusMudar(this.checked)" style="width:22px;height:22px;"> Música calma de fundo</label></div>`; }
 function exeVozMudar(v){ exeVoz = v; try{ localStorage.setItem('exe_voz', v ? '1' : '0'); if(!v) speechSynthesis.cancel(); }catch(e){} }
 function exeFalar(t){ if(!exeVoz) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t), V = speechSynthesis.getVoices(); u.lang = 'pt-PT'; u.rate = .82; const v = V.find(x => /pt[-_]PT/i.test(x.lang)) || V.find(x => /^pt/i.test(x.lang)); if(v) u.voice = v; speechSynthesis.speak(u); }catch(e){} }
+// música de fundo criada no próprio telemóvel: acordes longos e sinos suaves; funciona sem internet
+let exeMus = true, exeMusCtx = null; try{ exeMus = localStorage.getItem('exe_mus') !== '0'; }catch(e){}
+function exeMusMudar(v){ exeMus = v; try{ localStorage.setItem('exe_mus', v ? '1' : '0'); }catch(e){} }
+function exeMusCompor(c, seg){ const t0 = c.currentTime + .1, fim = t0 + seg, M = c.createGain(), F = c.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = 1400; F.connect(M); M.connect(c.destination);
+  M.gain.setValueAtTime(0, t0); M.gain.linearRampToValueAtTime(.55, t0 + 5); M.gain.setValueAtTime(.55, fim - 6); M.gain.linearRampToValueAtTime(0, fim);
+  const nota = (f, t, d, v, sub) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + sub); g.gain.linearRampToValueAtTime(0, t + d); o.connect(g); g.connect(F); o.start(t); o.stop(t + d + .1); };
+  const A = [[130.81, 196, 261.63, 329.63], [110, 164.81, 261.63, 329.63], [87.31, 174.61, 261.63, 349.23], [98, 196, 246.94, 293.66]], P = [523.25, 587.33, 659.25, 783.99, 880];
+  for(let t = t0, i = 0; t < fim; t += 14, i++) A[i % 4].forEach((f, k) => { nota(f, t, 20, .11, 7); nota(f * 1.003, t, 20, k ? .06 : .04, 8); });
+  for(let t = t0 + 9, i = 0; t < fim - 8; t += 5 + (i * 7 % 5), i++) nota(P[(i * 3 + (i >> 2)) % 5], t, 5, .07, .06); return M; }
+function exeMusTocar(seg){ if(!exeMus) return; try{ const c = new (window.AudioContext || window.webkitAudioContext)(); c.resume(); exeMusCtx = {c, m: exeMusCompor(c, seg)}; }catch(e){ exeMusCtx = null; } }
+function exeMusParar(){ const x = exeMusCtx; exeMusCtx = null; if(!x) return; try{ const t = x.c.currentTime; x.m.gain.cancelScheduledValues(t); x.m.gain.setTargetAtTime(0, t, .5); setTimeout(() => x.c.close().catch(() => {}), 2500); }catch(e){} }
 async function exeMedComecar(id){ const m = EXE_MED.find(x => x[0] === id); if(!m || exeM) return;
   const o = document.createElement('div'); o.className = 'exe-ov'; o.id = 'exe-med'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', m[2]);
   o.innerHTML = `<div style="background:none;color:#fff;text-align:center;"><div class="exe-ar"></div><div id="exe-med-f" aria-live="polite" style="font-size:21px;line-height:1.45;min-height:125px;margin-top:34px;"></div><div id="exe-med-t" style="font-size:15px;opacity:.8;font-variant-numeric:tabular-nums;"></div><button type="button" class="exe-btn claro" style="margin-top:22px;" onclick="exeMedFim()">Terminar</button></div>`;
-  document.body.appendChild(o); exeM = {m, t0: Date.now(), i: -1, dia: exeHoje(), int: setInterval(exeMedTique, 500)}; exeMedTique();
+  document.body.appendChild(o); exeM = {m, t0: Date.now(), i: -1, dia: exeHoje(), int: setInterval(exeMedTique, 500)}; exeMusTocar(exeMedSeg(m)); exeMedTique();
   try{ if(navigator.wakeLock){ const l = await navigator.wakeLock.request('screen'); if(exeM) exeM.lock = l; else l.release(); } }catch(e){} }
 function exeMedTique(){ if(!exeM) return; const s = (Date.now() - exeM.t0) / 1000, tot = exeMedSeg(exeM.m); if(s >= tot) return exeMedFim();
   let a = 0, i = 0; while(s >= a + exeM.m[4][i][0]) a += exeM.m[4][i++][0];
   if(i !== exeM.i){ exeM.i = i; document.getElementById('exe-med-f').textContent = exeM.m[4][i][1]; exeFalar(exeM.m[4][i][1]); }
   document.getElementById('exe-med-t').textContent = exeRel(Math.ceil(tot - s)); }
-function exeMedFim(){ if(!exeM) return; const x = exeM, min = Math.round(Math.min(exeMedSeg(x.m), (Date.now() - x.t0) / 1000) / 60); clearInterval(x.int); exeM = null; try{ speechSynthesis.cancel(); }catch(e){} if(x.lock) x.lock.release().catch(() => {});
+function exeMedFim(){ if(!exeM) return; const x = exeM, min = Math.round(Math.min(exeMedSeg(x.m), (Date.now() - x.t0) / 1000) / 60); clearInterval(x.int); exeM = null; exeMusParar(); try{ speechSynthesis.cancel(); }catch(e){} if(x.lock) x.lock.release().catch(() => {});
   const o = document.getElementById('exe-med'); if(o) o.remove(); if(min) exeMudarDia(x.dia, d => { d.med = (d.med || 0) + min; }); exeRedesenhar(); }
 // ---------- peso da semana, com foto; a foto é cifrada no telemóvel antes de ser guardada ----------
 const exePesos = () => Object.entries(exeLer().pesos || {}).filter(([, v]) => !v.apagado).sort((a, b) => a[0] < b[0] ? -1 : 1);
