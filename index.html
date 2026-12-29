@@ -25412,7 +25412,7 @@ function rplPlanoPessoas(iso, sec, prof = 0){
   const hor = rplHorario(iso.slice(0,7)); if(!hor) return null;
   const d = Number(iso.slice(8)), out = [];
   RPL_EQUIPA.forEach(e => {
-    const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c] || hsFormFora(e.nome, iso, 'Livre Serviço')) return;
+    const c = hor[e.nome] && hor[e.nome][d-1]; if(!c || !RPL_COD[c] || (c === 'W183' && iso >= '2027-02') || hsFormFora(e.nome, iso, 'Livre Serviço')) return;
     const t = rplTipo(c), k = rplKPessoa(e, c);
     if(sec === 'noite' && e.sec === 'LS' && e.eq !== 'apoio' && (t === 'Noite' || t === 'Tarde-noite')) out.push({e, c, k, t});
     if(sec === 'dia' && e.sec === 'LS' && t !== 'Noite') out.push({e, c, k, t});
@@ -26623,9 +26623,10 @@ function hsPlanoDia(sec, iso){
   const ym = iso.slice(0,7), d = +iso.slice(8) - 1, w = rplDiaSem(iso);
   const pessoas = [];
   (P.equipa || [sec]).forEach(s => { const h = hsHor(s, ym), R = (HS_SEC_DEF[s] || {}).pessoas || {}; if(h) Object.entries(h).forEach(([nm, a]) => { const c = a[d]; let k = RPL_COD[c]; if(!k || (c === 'W80' && s === 'Pronto a Comer') || hsFormFora(nm, iso, s)) return; const rp = R[hsChave(nm)] || {}; const sa = hsSaiAntes(rp.menos, c); if(sa){ k = k.slice(); k[1] -= sa; if(k[2] >= k[1]){ k[2] = k[3] = 0; } } pessoas.push({nome: nm, c: c + (sa ? ` (sai ${rplHM ? rplHM(k[1]) : k[1]})` : ''), k, noite: k[0] >= 21}); }); });
+  if(sec === 'Pronto a Comer') hsNoitePaC(iso).forEach(nm => { if(RPL_COD.W183) pessoas.push({nome: nm, c: 'W183', k: RPL_COD.W183, noite: true}); });
   if(!pessoas.length) return {pessoas, linhas: [], falta: []};
   const temNoite = pessoas.some(p => p.noite), EQ = P.banco === 'EQUIPA' ? HS_NOITE_EQ : null;
-  const ontem = hsSomaDias(iso, -1), noiteAntes = EQ && (P.equipa || [sec]).some(s => { const h = hsHor(s, ontem.slice(0, 7)) || {}; return Object.keys(h).some(nm => { const c = h[nm][+ontem.slice(8) - 1]; return c !== 'W80' && RPL_COD[c] && RPL_COD[c][0] >= 21 && !hsFormFora(nm, ontem, s); }); });
+  const ontem = hsSomaDias(iso, -1), noiteAntes = EQ && (P.equipa || [sec]).some(s => { const h = hsHor(s, ontem.slice(0, 7)) || {}; return Object.keys(h).some(nm => { const c = h[nm][+ontem.slice(8) - 1]; return c !== 'W80' && RPL_COD[c] && RPL_COD[c][0] >= 21 && !hsFormFora(nm, ontem, s); }); }) || (EQ && hsNoitePaC(ontem).length > 0);
   const S = 0.25, livre = (p, t) => t >= p.k[0] - 1e-9 && t < p.k[1] - 1e-9 && !(p.k[2] !== p.k[3] && t >= p.k[2] - 1e-9 && t < p.k[3] - 1e-9);
   pessoas.forEach(p => { p.g = {}; for(let t = p.k[0]; t < p.k[1] - 1e-9; t += S) if(livre(p, t)) p.g[t.toFixed(2)] = null; });
   const meter = (p, t, n) => { const key = t.toFixed(2); if(key in p.g && p.g[key] == null){ p.g[key] = n; return true; } return false; };
@@ -26752,14 +26753,16 @@ function hsPlanoHtml(sec){
 // ---------- pessoas previstas (simulador) e pessoas reais (horário) em cada dia ----------
 // 1 = pessoa a tempo inteiro (8 h), 0,5 = part-time (4 h); quem está em formação não conta. No Livre Serviço o dia e a noite vêm separados
 function hsConta(h, sec, iso, vale){ const d = +iso.slice(8) - 1; return Object.keys(h || {}).reduce((t, nm) => { const c = h[nm][d], k = RPL_COD[c]; if(!k || !vale(k, c) || hsFormFora(nm, iso, sec)) return t; return t + (hsHorasCod(c) - (hsSaiAntes(hsMenos(sec, nm), c) || 0)) / 8; }, 0); }
+// quem, na Reposição, tem W183: nessa noite vai fazer o Pronto a Comer
+function hsNoitePaC(iso){ const ym = iso.slice(0, 7), h = ym >= '2027-02' ? rplHorario(ym) || {} : {}, d = +iso.slice(8) - 1; return Object.keys(h).filter(nm => h[nm][d] === 'W183'); }
 function hsPrevReal(sec, iso){
   const ym = iso.slice(0, 7), w = rplDiaSem(iso), v = hsVerao(ym); if(RPL_FECHADO.includes(iso)) return null;
   if(sec === 'Livre Serviço'){ const h = rplHorario(ym), S = HS_SIM[sec]; if(!h) return null; const pc = hsHor('Pronto a Comer', ym) || {}, d = +iso.slice(8) - 1;
-    const nR = Object.keys(h).filter(nm => { const k = RPL_COD[h[nm][d]]; return k && k[0] >= 21 && h[nm][d] !== 'W3' && !hsFormFora(nm, iso, sec); }).length + ((pc['Nilo Neto'] || [])[d] === 'W80' ? 1 : 0), semN = hsVespera(iso);
+    const nR = Object.keys(h).filter(nm => { const k = RPL_COD[h[nm][d]]; return k && k[0] >= 21 && h[nm][d] !== 'W3' && h[nm][d] !== 'W183' && !hsFormFora(nm, iso, sec); }).length + ((pc['Nilo Neto'] || [])[d] === 'W80' ? 1 : 0), semN = hsVespera(iso);
     const L = [{l: 'Dia', prev: hsFtePessoas(S.A[v][w]) + hsFtePessoas(S.F[v][w]), real: hsConta(h, sec, iso, k => k[0] < 21)}];
     if(!semN) L.push({l: 'Noite', prev: w === 6 ? 2 : Math.max(2, hsFtePessoas(S.N[0][w])), real: nR}); return L; }
   const D = HS_DIM[HS_DIM_SEC[sec]], h = hsHor(sec, ym); if(!D || !h) return null;
-  return [{l: '', prev: D.q[v][w] - (sec === 'Pronto a Comer' && hsVespera(iso) ? 1 : 0), real: hsConta(h, sec, iso, (k, c) => !(c === 'W80' && sec === 'Pronto a Comer'))}];
+  return [{l: '', prev: D.q[v][w] - (sec === 'Pronto a Comer' && hsVespera(iso) ? 1 : 0), real: hsConta(h, sec, iso, (k, c) => !(c === 'W80' && sec === 'Pronto a Comer')) + (sec === 'Pronto a Comer' ? hsNoitePaC(iso).length : 0)}];
 }
 const hsFalta1 = x => x.real < x.prev - 0.01, hsNum = x => rplN(x, x % 1 ? (x * 2) % 1 ? 2 : 1 : 0);
 function hsPrevRealHtml(sec, ym){
@@ -27307,6 +27310,7 @@ function hsApoios(ym){
   for(let i = 0; i < rplDiasMes(ym); i++){ const iso = ym + '-' + String(i + 1).padStart(2, '0');
     { const f = rplApoioNoite(iso); if(f && !f.includes('Nilo Neto') && (ls['Nilo Neto'] || [])[i] === 'W80') L.push({iso, nome: 'Nilo Neto', de: 'Reposição (17h–02h)', para: 'Reposição (noite)', cod: 'W80', porque: 'férias na noite: ' + f.join(', ')}); }
     if(ym >= '2027-02' && (pc['Renata Vieira'] || [])[i] === 'W183') L.push({iso, nome: 'Renata Vieira', de: 'Pronto a Comer (dia)', para: 'Pronto a Comer (noite)', cod: 'W183', porque: ['F', 'A', 'LP'].includes((pc['Nilo Neto'] || [])[i]) ? 'o Nilo Neto está de férias' : 'o Nilo Neto folga ou está na Reposição'});
+    hsNoitePaC(iso).forEach(nm => L.push({iso, nome: nm, de: 'Reposição (noite)', para: 'Pronto a Comer (noite)', cod: 'W183', porque: 'falta gente na noite do Pronto a Comer'}));
     if((pc['Nilo Neto'] || [])[i] === 'W80') L.push({iso, nome: 'Nilo Neto', de: 'Pronto a Comer (noite)', para: 'Reposição (noite)', cod: 'W80', porque: 'faltava uma pessoa na noite da Reposição (são sempre 2)'});
     if((ls['Catarina Parreiras'] || [])[i] === 'W3' && Object.keys(pc).length && !Object.keys(pc).some(p => { const k = RPL_COD[pc[p][i]]; return k && k[0] >= 21; })) L.push({iso, nome: 'Catarina Parreiras', de: 'Reposição (22h–02h)', para: 'Pronto a Comer (22h–02h)', cod: 'W3', porque: 'não há ninguém na noite do Pronto a Comer'});
     { const ou = rplHorario(ym) && ym >= '2027-01' ? hsAberturaOutro(iso) : null; if(ou) L.push({iso, nome: ou.nome, de: ou.de, para: 'Reposição (abertura)', cod: ou.cod === 'G3' ? 'G3' : 'H96', porque: 'a Reposição não tem ninguém a abrir'}); }
