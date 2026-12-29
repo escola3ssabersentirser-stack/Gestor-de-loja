@@ -912,6 +912,23 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
   .rpl-secl th,.rpl-secl td{background:#F3F9F6;font-weight:700;text-align:left;}
   .rpl-chk th{font-weight:600;font-size:10.5px;}
   .rpl-al{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;}
+.exe-btn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;text-align:center;border-radius:14px;padding:14px;font-size:16px;font-weight:800;background:#1B4D3E;color:#fff;margin-top:10px;}
+.exe-btn.claro{background:#fff;color:#1B4D3E;border:1.5px solid #1B4D3E;font-size:14.5px;padding:12px;}
+.exe-btn:focus-visible,.exe-come:focus-visible,.exe-h:focus-visible{outline:3px solid #C77F12;outline-offset:2px;}
+.exe-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.exe-rel{font-size:58px;font-weight:900;line-height:1;text-align:center;font-variant-numeric:tabular-nums;color:#1B4D3E;margin:12px 0 6px;}
+.exe-barra{height:10px;border-radius:9px;background:#DCE9E2;overflow:hidden;margin:10px 0;}.exe-barra i{display:block;height:100%;background:#1B4D3E;}
+.exe-sem{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:10px;font-size:12px;color:var(--ink-soft);}
+.exe-sem i{font-style:normal;display:flex;align-items:center;justify-content:center;height:36px;border-radius:10px;background:#EEF2EF;margin-top:4px;font-weight:800;color:#5B6570;}
+.exe-sem i.ok{background:#1B4D3E;color:#fff;}.exe-sem i.meio{background:#BFDCCB;color:#0C2E24;}.exe-sem i.hoje{box-shadow:0 0 0 2px #C77F12;}
+.exe-come{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 0;border-top:1px solid var(--line);font-size:15px;}
+.exe-come span:last-child{margin-left:auto;width:28px;height:28px;border-radius:50%;border:2px solid #8FA79B;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;flex-shrink:0;}
+.exe-come[aria-pressed=true] span:last-child{background:#2E7D46;border-color:#2E7D46;}
+.exe-h{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:1.5px solid #1B4D3E;border-radius:16px;padding:12px 14px;margin:0 0 12px;}
+.exe-h.hora{background:#FDF0D8;border-color:#C77F12;}.exe-h.feito{background:#EAF4EC;border-color:#EAF4EC;}
+.exe-h b{display:block;font-size:15px;}.exe-h small{font-size:12.5px;color:var(--ink-soft);}
+.exe-ov{position:fixed;inset:0;z-index:9000;background:rgba(12,46,36,.94);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;}
+.exe-ov>div{background:#fff;border-radius:22px;padding:22px 18px;width:100%;max-width:420px;}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -1002,6 +1019,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
           </div>
         </div>
 
+        <div id="exe-home"></div>
         <!-- botões principais escolhidos pela gestora -->
         <div class="rp-nav hp-botoes" id="hp-botoes">
           <button type="button" class="rp-nav-btn" onclick="selectMenu('area:vq','Vendas e Quebras')"><span class="rp-nav-ic">💶</span><span><b>Vendas e Quebras</b><small>dia, mês, ano e secção</small></span></button>
@@ -1016,37 +1034,19 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
         <!-- botão «Resumo da semana» retirado a pedido da gestora -->
         <div id="painel-resumo"></div>
 
-        <div id="rp-areas" class="rp-areas" onclick="if(event.target===this||event.target.closest('.rp-nav-btn:not(#rp-btn-aud),.h3s-pill'))setTimeout(()=>rpMenus(false),0)"><div class="rp-areas-folha">
+        <div id="rp-areas" class="rp-areas" onclick="if(event.target===this||event.target.closest('.rp-nav-btn'))setTimeout(()=>rpMenus(false),0)"><div class="rp-areas-folha">
         <div class="rp-areas-cab"><div class="rp-bloco-tit" style="margin:0;">Áreas da loja</div><button type="button" class="rp-areas-x" onclick="rpMenus(false)" aria-label="Fechar">✕</button></div>
         <div class="rp-nav">
           <button class="rp-nav-btn rp-nav-volta" onclick="abrirVoltaHoje()"><span class="rp-nav-ic">🚶</span><span><b>Volta à loja</b><small id="rp-volta-estado">hoje</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('horarios-sec','Horários')"><span class="rp-nav-ic">🗓️</span><span><b>Horários</b><small>gerar por secção, com as necessidades do simulador</small></span></button>
+          <button class="rp-nav-btn hidden" id="rp-btn-exe" onclick="selectMenu('exercicio','O meu exercício')"><span class="rp-nav-ic">👟</span><span><b>O meu exercício</b><small>caminhada de 30 minutos e comer bem</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('manuais','Manuais')"><span class="rp-nav-ic">📚</span><span><b>Manuais</b><small>instruções de trabalho, regras e procedimentos por secção</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('lembretes','Lembretes')"><span class="rp-nav-ic">🔔</span><span><b>Lembretes</b><small id="rp-lem-n">banco de horas, horários, formação, ausências</small></span></button>
           <button class="rp-nav-btn hidden" id="rp-btn-relat" onclick="escolherFicheirosDia()"><span class="rp-nav-ic">📥</span><span><b>Relatórios</b><small>carregar os ficheiros do dia</small></span></button>
           <button class="rp-nav-btn hidden" id="rp-btn-colar" onclick="colarAbrir(true)"><span class="rp-nav-ic">📋</span><span><b>Colar texto</b><small>email do resultado do atendimento</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('painel-vendas','Vendas')"><span class="rp-nav-ic">💶</span><span><b>Vendas</b><small>por dia, por secção e objetivo</small></span></button>
-          <button class="rp-nav-btn hidden" id="rp-btn-comparar" onclick="selectMenu('area:comparar','Comparação com o ano passado')"><span class="rp-nav-ic">🆚</span><span><b>2025 vs 2026</b><small>vendas, quebra e custos, mês a mês</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('painel-custos','Custos da Loja')"><span class="rp-nav-ic">💡</span><span><b>Custos da loja</b><small>luz, água, pessoal, economato</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('controlo-quebra','Controlo de Quebra')"><span class="rp-nav-ic">📉</span><span><b>Quebras</b><small>artigos, secções e motivos</small></span></button>
           <button class="rp-nav-btn hidden" onclick="selectMenu('inventario','Resultados de Inventário')"><span class="rp-nav-ic">📋</span><span><b>Inventário</b><small>registar resultados por secção e categoria</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('area:vendasugestiva','Venda Sugestiva')"><span class="rp-nav-ic">🛍️</span><span><b>Venda Sugestiva</b><small>campanha da semana e operadoras</small></span></button>
-          <button class="rp-nav-btn" onclick="rpAbrirAuditorias()" aria-expanded="false" id="rp-btn-aud"><span class="rp-nav-ic">✅</span><span><b>Auditorias</b><small>Melhoria Contínua, HACCP, SHT, RH, Ambiente, Controlo</small></span></button>
-          <div id="rp-aud-lista" class="rp-pills" style="display:none;grid-column:1 / -1;flex-wrap:wrap;gap:8px;padding:10px;border:2px solid #1B4D3E;border-radius:14px;background:#F2F7EC;">
-          <button class="h3s-pill" onclick="selectMenu('area:relatorios','Relatórios das auditorias')">📄 Todos os relatórios</button>
-          <button class="h3s-pill hidden" id="aud-pic-pill" onclick="audPicarMenu()">❓ Questões para picar</button>
-          <button class="h3s-pill claro" onclick="selectMenu('aud-melhoria','Melhoria Contínua')">🔁 Melhoria Contínua</button>
-          <button class="h3s-pill claro" onclick="selectMenu('auditoria:HACCP','Auditoria HACCP')">🧪 HACCP</button>
-          <button class="h3s-pill claro" onclick="selectMenu('auditoria:SHT','Auditoria SHT')">🦺 SHT</button>
-          <button class="h3s-pill claro" onclick="selectMenu('auditoria:RH','Auditoria RH')">👤 RH</button>
-          <button class="h3s-pill claro" onclick="selectMenu('auditoria:Ambiental','Auditoria Ambiente')">🌱 Ambiente</button>
-          <button class="h3s-pill claro" onclick="selectMenu('auditoria:Controlo','Auditoria Controlo Operacional')">🎯 Controlo Operacional</button>
-          <button class="h3s-pill claro" onclick="selectMenu('auditoria:Distrito','Auditoria Distrito')">🗺️ Distrito</button>
-          <button class="h3s-pill claro" onclick="selectMenu('auditoria:Marketing','Auditoria Marketing')">📢 Marketing</button>
-        </div>
           <button class="rp-nav-btn hidden" id="rp-btn-codigos" onclick="abrirCodigosEquipa()"><span class="rp-nav-ic">🔑</span><span><b>Códigos de acesso</b><small>gerar o código de entrada de cada colaborador</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('formacoes','Banco de Horas, Horários e Formação')"><span class="rp-nav-ic">👥</span><span><b>Recursos Humanos</b><small>horários, banco de horas, formação</small></span></button>
-          <button class="rp-nav-btn" onclick="selectMenu('melhoria','Melhoria Contínua')"><span class="rp-nav-ic">📈</span><span><b>Melhoria Contínua</b><small>listas automáticas, reposição e plano de ação</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('reposicao-plan','Reposição')"><span class="rp-nav-ic">📦</span><span><b>Reposição</b><small>paletes, horas necessárias, plano de trabalho e horários</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('dash:gestao:avaliacao-cliente','Avaliação do Cliente')"><span class="rp-nav-ic">⭐</span><span><b>Avaliação do Cliente</b><small>atendimento avaliado pelos clientes</small></span></button>
           <button class="rp-nav-btn" onclick="selectMenu('objetivos2027','Objetivos 2027')"><span class="rp-nav-ic">🚀</span><span><b>2027</b><small>objetivos da loja e secções</small></span></button>
@@ -1651,6 +1651,20 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
     </div>
   </div>
 
+  <!-- ===================== O MEU EXERCÍCIO (só a dona) ===================== -->
+  <div id="exercicio-screen" class="hidden">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" onclick="botaoTopo()" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></button>
+        <div>
+          <div class="who">Só a Conceição vê</div>
+          <div class="name">O meu exercício</div>
+        </div>
+      </div>
+    </div>
+    <div class="content" id="exe-wrap"></div>
+  </div>
+
   <!-- ===================== MANUAIS ===================== -->
   <div id="manuais-screen" class="hidden">
     <div class="topbar">
@@ -2022,7 +2036,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612280746';
+const APP_V='202612290815';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -4168,24 +4182,6 @@ async function importarFicheirosDia(input){
 }
 
 
-function rpAbrirAuditorias(){
-  const l = document.getElementById('rp-aud-lista'), b = document.getElementById('rp-btn-aud');
-  const abrir = l.style.display === 'none';
-  l.style.display = abrir ? 'flex' : 'none';
-  if(b) b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
-  if(abrir){
-    const pp = document.getElementById('aud-pic-pill'); if(pp) pp.classList.toggle('hidden', !isChefe());
-    const audits = (storeData && storeData.audits) || [];
-    l.querySelectorAll('button[onclick*="auditoria:"]').forEach(btn => {
-      const m = btn.getAttribute('onclick').match(/auditoria:([^']+)'/); const a = m && audits.find(x => String(x.name) === m[1]);
-      let tag = btn.querySelector('.rp-aud-pct'); if(!tag){ tag = document.createElement('b'); tag.className = 'rp-aud-pct'; tag.style.marginLeft = '6px'; btn.appendChild(tag); }
-      tag.textContent = a && a.pct != null ? a.pct + '%' : '';
-      tag.style.color = a && a.pct != null ? (a.pct >= 95 ? '#1B4D3E' : a.pct >= 90 ? '#C77F12' : '#B4231A') : '';
-    });
-    setTimeout(()=> l.scrollIntoView({behavior:'smooth', block:'nearest'}), 50);
-  }
-}
-
 // ===================== COMUNIDADE DO MÊS =====================
 // Um tema por mês, com ferramentas de trabalho, desafio, partilhas da equipa,
 // e os modelos de Feedback e de Plano de Desenvolvimento Pessoal.
@@ -6028,8 +6024,9 @@ function renderHome3S(){
   const set = (id, v)=>{ const el = document.getElementById(id); if(el) el.textContent = (v===null||v===undefined||v==='') ? '—' : v; };
   set('h3s-nome', currentUser ? String(currentUser.name || '').trim().split(/\s+/)[0] + ' 👋' : '—');
   fotoMostrar();
+  exeIniciar();
   set('h3s-semana', [currentUser && ROLE_LABELS[currentUser.role], storeData.week].filter(Boolean).join(' · '));
-  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); ['rp-btn-relat','rp-btn-colar','rp-btn-comparar','hp-comparar'].forEach(x => { const b = document.getElementById(x); if(b) b.classList.toggle('hidden', !souDona()); }); }
+  { const bc = document.getElementById('rp-btn-codigos'); if(bc) bc.classList.toggle('hidden', !souDona()); ['rp-btn-relat','rp-btn-colar','rp-btn-exe','hp-comparar'].forEach(x => { const b = document.getElementById(x); if(b) b.classList.toggle('hidden', !souDona()); }); }
   const [vendas, vendasNota] = separarValorNota(storeData.sales);
   set('h3s-vendas', vendas);
   set('h3s-vendas-sub', vendasNota || 'Mês');
@@ -6190,6 +6187,7 @@ function selectMenu(id, label){
   { const _r = document.getElementById('reposicao-plan-screen'); if(_r) _r.classList.add('hidden'); }
   { const _h = document.getElementById('horsec-screen'); if(_h) _h.classList.add('hidden'); }
   { const _m = document.getElementById('manuais-screen'); if(_m) _m.classList.add('hidden'); }
+  document.getElementById('exercicio-screen').classList.add('hidden');
   document.getElementById('melhoria-screen').classList.add('hidden');
   { const _o = document.getElementById('objetivos-screen'); if(_o) _o.classList.add('hidden'); }
   document.getElementById('rastreabilidade-screen').classList.add('hidden');
@@ -6241,6 +6239,10 @@ function selectMenu(id, label){
   } else if(id === 'reposicao-plan'){
     document.getElementById('reposicao-plan-screen').classList.remove('hidden');
     renderReposicaoPlan();
+  } else if(id === 'exercicio'){
+    if(!souDona()) return selectMenu('dashboard', 'Dashboard');
+    document.getElementById('exercicio-screen').classList.remove('hidden');
+    exeDesenhar(); exeSincronizar();
   } else if(id === 'manuais'){
     document.getElementById('manuais-screen').classList.remove('hidden');
     renderManuais();
@@ -26035,6 +26037,127 @@ async function rdfPDF(btn){
     const np = doc.getNumberOfPages(); for(let i = 1; i <= np; i++){ doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(140, 140, 140); doc.text(`Página ${i} de ${np}`, W - M, 292, {align: 'right'}); }
     await partilharOuDescarregarFicheiro(doc.output('blob'), `Relatorio_fotos_${rdfData}${rdfSec ? '_' + rdfSec.replace(/[^A-Za-z]+/g, '_') : ''}.pdf`, 'Relatório do dia');
   }catch(e){ console.error('pdf', e); alert('Não consegui criar o PDF: ' + (e && e.message || e)); } finally{ if(btn){ btn.disabled = false; btn.textContent = t0; } } }
+
+// ---------- O MEU EXERCÍCIO (só a dona): caminhada com tempos e comer sem porcarias ----------
+// Fica no telemóvel e, cifrado com a chave da dona, na tabela fechada loja_privado (linha «exercicio»).
+const EXE_MIN = 30, EXE_META = 5;
+const EXE_COMER = [['doces', '🍰', 'Sem doces nem bolos'], ['bebidas', '🥤', 'Sem refrigerantes'], ['fritos', '🍟', 'Sem fritos, batatas nem snacks'], ['fast', '🍔', 'Sem fast food']];
+const EXE_TROCAS = ['Beba um copo de água e espere 10 minutos. Muitas vezes a vontade passa.', 'Coma uma peça de fruta com meia dúzia de nozes.', 'Um iogurte natural com canela ou fruta resolve a vontade de doce.', 'Pão com queijo fresco ou ovo cozido: enche e não é porcaria.', 'Saia daí: dê uma volta de 5 minutos, longe do corredor das bolachas.', 'Faça um chá ou um café sem açúcar e beba-o sentada, com calma.'];
+const EXE_FRASES = ['Não precisa de vontade. Precisa de calçar as sapatilhas.', 'A vontade costuma chegar depois dos primeiros 5 minutos.', 'Impulsiona toda a gente. Hoje, meia hora é para si.', 'Não tem de ser bem feito. Tem de ser feito.', 'Daqui a 30 minutos já está feito.', 'Marque este tempo como marca uma reunião: não se falta.', 'Um dia falhado não estraga nada. Dois seguidos, evite.'];
+// cada semana: [nome, minutos, o que fazer]
+const EXE_PLANO = [
+  ['Ganhar o hábito', [['Aquecer', 5, 'Passo calmo, ombros soltos'], ['Caminhar', 20, 'Ritmo confortável, sem pressa'], ['Abrandar', 5, 'Passo calmo, respirar fundo']]],
+  ['Passo vivo', [['Aquecer', 5, 'Passo calmo'], ['Passo vivo', 20, 'Consegue falar, mas já não canta'], ['Abrandar', 5, 'Passo calmo']]],
+  ['Rápido e normal', [['Aquecer', 5, 'Passo calmo'], ...[1,2,3,4,5].flatMap(n => [['Rápido ' + n + ' de 5', 2, 'Como quem vai atrasada'], ['Normal', 2, 'Recuperar o fôlego']]), ['Abrandar', 5, 'Passo calmo']]],
+  ['Mais rápido', [['Aquecer', 5, 'Passo calmo'], ...[1,2,3,4,5].flatMap(n => [['Rápido ' + n + ' de 5', 3, 'Como quem vai atrasada'], ['Normal', 1, 'Recuperar o fôlego']]), ['Abrandar', 5, 'Passo calmo']]]
+];
+let exeD = null, exeT = null, exeInt = null, exeLock = null, exeSom = null, exeFaseVista = -1, exeSincA = null, exePronto = false, exeTroca = -1;
+const exeIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const exeHoje = () => exeIso(new Date());
+const exeSoma = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return exeIso(d); };
+const exeSeg = iso => exeSoma(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
+function exeLer(){ if(exeD) return exeD;
+  try{ exeD = JSON.parse(localStorage.getItem('exe_dados') || 'null'); exeT = JSON.parse(localStorage.getItem('exe_tempo') || 'null'); }catch(e){}
+  if(!exeD || !exeD.dias) exeD = {dias: {}, cfg: {hora: '19:00', t: 0}}; return exeD; }
+const exeDia = iso => exeLer().dias[iso] || {min: 0, comer: {}};
+const exeMin = iso => exeDia(iso).min || 0;
+function exeLocal(){ try{ localStorage.setItem('exe_dados', JSON.stringify(exeD)); }catch(e){} }
+function exeMudarDia(iso, f){ exeLer(); const d = exeD.dias[iso] = Object.assign({min: 0, comer: {}}, exeD.dias[iso]); f(d); d.t = Date.now(); exeLocal(); exeSincronizar(true); }
+// junta o que está no servidor com o que está no telemóvel: em cada dia vale a alteração mais recente
+async function exeSincronizar(gravar){
+  if(!souDona()) return; if(exeSincA){ exeSincA.outra = exeSincA.outra || gravar; return; }
+  const eu = exeSincA = {}; let erro = false;
+  try{
+    if(!privChave && !(await privChaveLembrada()) && !(await privChaveServidor())) throw new Error('sem chave');
+    const R = await sb('loja_privado?id=eq.exercicio&select=iv,dados'); exeLer(); let novo = false;
+    if(R && R[0]){ const s = await privDecifrar(R[0]);
+      Object.entries(s.dias || {}).forEach(([k, v]) => { const m = exeD.dias[k]; if(!m || (v.t || 0) > (m.t || 0)){ exeD.dias[k] = v; novo = true; } });
+      if(s.cfg && (s.cfg.t || 0) > (exeD.cfg.t || 0)){ exeD.cfg = s.cfg; novo = true; }
+      if(Object.entries(exeD.dias).some(([k, v]) => !(s.dias || {})[k] || (s.dias[k].t || 0) < (v.t || 0)) || (exeD.cfg.t || 0) > ((s.cfg || {}).t || 0)) gravar = true;
+    } else if(Object.keys(exeD.dias).length) gravar = true;
+    if(novo){ exeLocal(); exeRedesenhar(); }
+    if(gravar){ const c = await privCifrar(exeD); await privPor('exercicio', {sal: privChave.sal || '-', iv: c.iv, dados: c.dados}); }
+  }catch(e){ erro = true; console.warn('exercicio', e); }
+  exeSincA = null; const n = document.getElementById('exe-guardado'); if(n) n.textContent = erro ? 'Guardado só neste telemóvel. A app volta a tentar guardar na sua conta.' : '';
+  if(eu.outra && !erro) exeSincronizar(true);
+}
+function exeRedesenhar(){ exeHome(); if(currentScreen === 'exercicio') exeDesenhar(); }
+// chamado sempre que o ecrã inicial é desenhado
+function exeIniciar(){ const el = document.getElementById('exe-home'); if(!souDona()){ if(el) el.innerHTML = ''; return; }
+  exeLer(); if(exeT) exeLigar(); exeHome();
+  if(!exePronto){ exePronto = true; exeSincronizar().then(exeCobrar); setInterval(() => { if(!document.hidden && currentScreen === 'dashboard'){ exeHome(); exeCobrar(); } }, 60000); } }
+const exeAgora = () => new Date().toTimeString().slice(0, 5);
+function exeSeguidos(){ let n = 0, d = exeHoje(); if(exeMin(d) < 10) d = exeSoma(d, -1); while(exeMin(d) >= 10){ n++; d = exeSoma(d, -1); } return n; }
+function exeSemana(){ const s = exeSeg(exeHoje()); return [0,1,2,3,4,5,6].map(i => exeSoma(s, i)); }
+function exeSemanaPlano(){ const k = Object.keys(exeLer().dias).filter(d => exeMin(d) >= 10).sort()[0]; if(!k) return 0;
+  // só avança de semana depois de uma semana cumprida (3 ou mais caminhadas)
+  let n = 0, s = exeSeg(k); const esta = exeSeg(exeHoje()); while(s < esta){ if([0,1,2,3,4,5,6].filter(i => exeMin(exeSoma(s, i)) >= 10).length >= 3) n++; s = exeSoma(s, 7); } return Math.min(n, EXE_PLANO.length - 1); }
+function exeHome(){ const el = document.getElementById('exe-home'); if(!el || !souDona()) return;
+  const m = exeMin(exeHoje()), h = exeLer().cfg.hora, hora = exeAgora() >= h, n = exeSemana().filter(d => exeMin(d) >= 10).length;
+  const [cl, t, s] = exeT ? ['hora', 'Caminhada a decorrer', 'Toque para ver o tempo'] : m >= 10 ? ['feito', `Caminhada feita: ${m} minutos`, `${n} de ${EXE_META} esta semana`] : hora ? ['hora', 'Está na hora de caminhar', `30 minutos · ${n} de ${EXE_META} esta semana`] : ['', `Caminhada às ${h}`, `30 minutos · ${n} de ${EXE_META} esta semana`];
+  el.innerHTML = `<button type="button" class="exe-h ${cl}" onclick="selectMenu('exercicio','O meu exercício')"><span style="font-size:26px;">${m >= 10 && !exeT ? '✅' : '👟'}</span><span><b>${t}</b><small>${s}</small></span></button>`; }
+// depois da hora marcada a app pergunta, uma vez por dia; para dizer que não, é preciso escrever porquê
+function exeCobrar(){ if(!souDona() || exeT || currentScreen !== 'dashboard' || document.getElementById('exe-ov')) return;
+  const h = exeHoje(), d = exeDia(h); if(d.min >= 10 || d.motivo || exeAgora() < exeLer().cfg.hora) return;
+  try{ if(localStorage.getItem('exe_perg') === h) return; localStorage.setItem('exe_perg', h); }catch(e){}
+  const o = document.createElement('div'); o.className = 'exe-ov'; o.id = 'exe-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Hora de caminhar');
+  o.innerHTML = `<div><div style="font-size:44px;">👟</div><div style="font-size:23px;font-weight:900;margin:6px 0;">Está na hora de caminhar</div><div style="font-size:15px;line-height:1.45;">${exeFrase()}</div>
+    <button type="button" class="exe-btn" onclick="exeFecharOv();exeComecar(30)">Começar 30 minutos</button><button type="button" class="exe-btn claro" onclick="exeFecharOv();exeComecar(10)">Estou sem vontade: só 10 minutos</button>
+    <label for="exe-mot" style="display:block;font-size:13px;margin-top:18px;color:var(--ink-soft);">Hoje não? Escreva porquê:</label><input id="exe-mot" style="${PRIV_ST}font-size:16px;"><button type="button" class="exe-btn claro" onclick="exeHojeNao()">Hoje não vou</button></div>`;
+  document.body.appendChild(o); }
+function exeFecharOv(){ const o = document.getElementById('exe-ov'); if(o) o.remove(); }
+function exeHojeNao(){ const i = document.getElementById('exe-mot'), v = i.value.trim(); if(v.length < 3){ i.style.borderColor = '#A63D33'; i.placeholder = 'Falta o motivo'; i.focus(); return; }
+  exeMudarDia(exeHoje(), d => { d.motivo = v.slice(0, 200); }); exeFecharOv(); }
+const exeFrase = () => EXE_FRASES[Math.floor(Date.now() / 86400000) % EXE_FRASES.length];
+// ---------- tempo: conta pelas horas do telemóvel, por isso continua certo com o ecrã apagado ----------
+const exeFases = () => exeT.fases, exeTotal = () => exeFases().reduce((a, f) => a + f[1] * 60, 0);
+const exeDec = () => Math.min(exeTotal(), Math.floor((exeT.antes + (exeT.desde ? Date.now() - exeT.desde : 0)) / 1000));
+function exeGravarT(){ try{ exeT ? localStorage.setItem('exe_tempo', JSON.stringify(exeT)) : localStorage.removeItem('exe_tempo'); }catch(e){} }
+function exeComecar(min){ exeLer(); if(exeT) return selectMenu('exercicio', 'O meu exercício');
+  const fases = min === 10 ? [['Caminhar', 10, 'Se no fim lhe apetecer, continue']] : EXE_PLANO[exeSemanaPlano()][1];
+  exeT = {dia: exeHoje(), desde: Date.now(), antes: 0, fases}; exeFaseVista = 0; exeGravarT();
+  try{ exeSom = exeSom || new (window.AudioContext || window.webkitAudioContext)(); exeSom.resume(); }catch(e){}
+  exeLigar(); selectMenu('exercicio', 'O meu exercício'); }
+function exeLigar(){ if(!exeInt) exeInt = setInterval(exeTique, 1000); exeAcordado(); }
+async function exeAcordado(){ try{ if(exeT && exeT.desde && !exeLock && navigator.wakeLock && !document.hidden){ exeLock = await navigator.wakeLock.request('screen'); exeLock.addEventListener('release', () => { exeLock = null; }); } }catch(e){ exeLock = null; } }
+document.addEventListener('visibilitychange', () => { if(!document.hidden && exeT){ exeAcordado(); exeTique(); } });
+function exeAviso(){ try{ navigator.vibrate && navigator.vibrate([300, 150, 300]); }catch(e){} try{ [0, .3].forEach(x => { const o = exeSom.createOscillator(), g = exeSom.createGain(); o.frequency.value = 880; g.gain.value = .25; o.connect(g); g.connect(exeSom.destination); o.start(exeSom.currentTime + x); o.stop(exeSom.currentTime + x + .18); }); }catch(e){} }
+function exeOnde(){ let s = exeDec(); const F = exeFases(); for(let i = 0; i < F.length; i++){ if(s < F[i][1] * 60) return {i, falta: F[i][1] * 60 - s}; s -= F[i][1] * 60; } return {i: F.length - 1, falta: 0}; }
+const exeRel = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+function exeTique(){ if(!exeT) return; if(!souDona()) return;
+  if(exeDec() >= exeTotal()) return exeAcabar();
+  const o = exeOnde(); if(exeFaseVista >= 0 && o.i !== exeFaseVista) exeAviso(); exeFaseVista = o.i;
+  const r = document.getElementById('exe-rel'); if(!r) return; const f = exeFases()[o.i], p = exeFases()[o.i + 1], por = (id, v) => { document.getElementById(id).textContent = v; };
+  r.textContent = exeRel(o.falta); por('exe-fase', f[0]); por('exe-dica', f[2]); por('exe-prox', p ? `A seguir: ${p[0]}, ${p[1]} min` : 'Última parte'); por('exe-tot', `Faltam ${exeRel(exeTotal() - exeDec())} no total`);
+  document.getElementById('exe-bar').style.width = (exeDec() / exeTotal() * 100) + '%'; }
+function exePausa(){ if(!exeT) return; if(exeT.desde){ exeT.antes += Date.now() - exeT.desde; exeT.desde = 0; if(exeLock) exeLock.release().catch(() => {}); } else { exeT.desde = Date.now(); exeAcordado(); } exeGravarT(); exeDesenhar(); }
+function exeAcabar(){ const min = Math.floor(exeDec() / 60), dia = exeT.dia, tudo = exeDec() >= exeTotal(); if(!tudo && !confirm(min ? `Terminar já? Ficam guardados ${min} minutos.` : 'Terminar já? Ainda não passou um minuto, por isso não fica nada guardado.')) return;
+  exeT = null; exeGravarT(); clearInterval(exeInt); exeInt = null; exeFaseVista = -1; if(exeLock) exeLock.release().catch(() => {}); if(tudo) exeAviso();
+  if(min) exeMudarDia(dia, d => { d.min = (d.min || 0) + min; }); exeRedesenhar(); }
+function exeJaFiz(){ const v = prompt('Quantos minutos caminhou hoje?', '30'); if(v === null) return; const n = Math.round(Number(v)); if(!(n >= 0 && n <= 600)) return alert('Escreva só o número de minutos.'); exeMudarDia(exeHoje(), d => { d.min = n; }); exeRedesenhar(); }
+function exeComer(k){ exeMudarDia(exeHoje(), d => { d.comer = Object.assign({}, d.comer, {[k]: !(d.comer || {})[k]}); }); exeDesenhar(); }
+function exeHora(v){ if(!v) return; exeLer().cfg = {hora: v, t: Date.now()}; exeLocal(); exeSincronizar(true); exeHome(); }
+function exeVontade(){ exeTroca = (exeTroca + 1) % EXE_TROCAS.length; const e = document.getElementById('exe-troca'); e.style.display = 'block'; e.textContent = EXE_TROCAS[exeTroca]; }
+function exeDesenhar(){ const w = document.getElementById('exe-wrap'); if(!w) return; exeLer(); if(exeT) exeLigar();
+  const hj = exeHoje(), d = exeDia(hj), S = exeSemana(), n = S.filter(x => exeMin(x) >= 10).length, seg = exeSeguidos(), sp = exeSemanaPlano(), P = EXE_PLANO[sp], c = d.comer || {}, nc = EXE_COMER.filter(x => c[x[0]]).length, tot = S.reduce((a, x) => a + exeMin(x), 0);
+  const limpos = S.filter(x => EXE_COMER.every(y => (exeDia(x).comer || {})[y[0]])).length;
+  let h = '';
+  if(exeT) h += `<div class="card" style="text-align:center;"><div id="exe-fase" style="font-size:22px;font-weight:900;"></div><div id="exe-dica" style="font-size:14px;color:var(--ink-soft);"></div><div class="exe-rel" id="exe-rel">–</div><div id="exe-prox" style="font-size:14px;font-weight:700;"></div><div class="exe-barra"><i id="exe-bar" style="width:0"></i></div><div id="exe-tot" style="font-size:13px;color:var(--ink-soft);"></div>
+    <div class="exe-dois"><button type="button" class="exe-btn claro" onclick="exePausa()">${exeT.desde ? 'Pausa' : 'Continuar'}</button><button type="button" class="exe-btn claro" onclick="exeAcabar()">Terminar</button></div><div style="font-size:12px;color:var(--ink-soft);margin-top:10px;">Deixe este ecrã aberto para ouvir o aviso de cada mudança. Se sentir dor no peito, tonturas ou falta de ar fora do normal, pare.</div></div>`;
+  else h += `<div class="card"><div style="font-size:20px;font-weight:900;">${d.min >= 10 ? `Feito: ${d.min} minutos hoje` : 'Hoje: 30 minutos a caminhar'}</div><div style="font-size:14.5px;line-height:1.45;margin-top:4px;">${d.min >= EXE_MIN ? 'Está cumprido. Amanhã há mais.' : d.min >= 10 ? 'O dia já conta. Se lhe apetecer, faça mais um bocado.' : exeFrase()}</div>
+    ${d.min >= EXE_MIN ? '' : `${d.min >= 10 ? '' : `<button type="button" class="exe-btn" onclick="exeComecar(30)">Começar 30 minutos</button>`}<button type="button" class="exe-btn claro" onclick="exeComecar(10)">${d.min >= 10 ? 'Mais 10 minutos' : 'Sem vontade? Só 10 minutos'}</button>`}
+    <button type="button" class="exe-btn claro" style="border-color:transparent;padding:8px;" onclick="exeJaFiz()">${d.min ? 'Corrigir os minutos' : 'Já caminhei, só quero registar'}</button></div>`;
+  h += `<div class="card"><b style="font-size:16px;">Esta semana: ${n} de ${EXE_META} dias</b><div style="font-size:13px;color:var(--ink-soft);">${tot} minutos${seg > 1 ? ` · ${seg} dias seguidos` : ''}</div>
+    <div class="exe-sem">${S.map((x, i) => { const m = exeMin(x); return `<div>${'STQQSSD'[i]}<i class="${m >= EXE_MIN ? 'ok' : m >= 10 ? 'meio' : ''}${x === hj ? ' hoje' : ''}">${m || (x > hj ? '' : '–')}</i></div>`; }).join('')}</div><div style="font-size:12px;color:var(--ink-soft);margin-top:8px;">Os dias contam a partir de 10 minutos. Dois dias por semana são para descansar.</div></div>`;
+  h += `<div class="card"><b style="font-size:16px;">Hoje, sem porcarias: ${nc} de ${EXE_COMER.length}</b><div style="font-size:13px;color:var(--ink-soft);margin-bottom:8px;">Marque ao fim do dia o que cumpriu.${limpos ? ` Esta semana: ${limpos} ${limpos === 1 ? 'dia completo' : 'dias completos'}.` : ''}</div>
+    ${EXE_COMER.map(([k, ic, t]) => `<button type="button" class="exe-come" aria-pressed="${!!c[k]}" onclick="exeComer('${k}')"><span style="font-size:22px;">${ic}</span><span>${t}</span><span aria-hidden="true">${c[k] ? '✓' : ''}</span></button>`).join('')}
+    <button type="button" class="exe-btn claro" onclick="exeVontade()">Apetece-me uma porcaria</button><div id="exe-troca" aria-live="polite" style="display:none;background:#FDF0D8;border-radius:12px;padding:12px;margin-top:8px;font-size:15px;line-height:1.4;"></div>
+    <div style="font-size:12px;color:var(--ink-soft);margin-top:10px;">Se um dia falhar, siga em frente na refeição seguinte. Não é preciso compensar.</div></div>`;
+  const grupos = sp < 2 ? P[1].map(f => [f[1], f[0], f[2]]) : [[5, 'Aquecer', 'Passo calmo'], [20, '5 voltas', `${P[1][1][1]} min rápido e ${P[1][2][1]} min normal`], [5, 'Abrandar', 'Passo calmo']];
+  h += `<div class="card"><b style="font-size:16px;">Plano, etapa ${sp + 1} de ${EXE_PLANO.length}: ${P[0]}</b>${grupos.map(f => `<div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line);margin-top:6px;font-size:14px;"><b style="width:52px;">${f[0]} min</b><span><b>${f[1]}</b><br><span style="color:var(--ink-soft);">${f[2]}</span></span></div>`).join('')}
+    <div style="font-size:12px;color:var(--ink-soft);">${sp < EXE_PLANO.length - 1 ? 'Passa à etapa seguinte depois de uma semana com 3 ou mais caminhadas.' : 'Chegou à última etapa. Agora é manter.'}</div></div>`;
+  h += `<div class="card"><label for="exe-hora" style="font-size:16px;font-weight:800;">A minha hora de caminhar</label><input type="time" id="exe-hora" value="${exeD.cfg.hora}" onchange="exeHora(this.value)" style="${PRIV_ST}font-size:18px;"><div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;">A partir desta hora, se ainda não caminhou, a app pergunta-lhe quando a abrir. Para dizer que não, tem de escrever porquê.</div></div><div id="exe-guardado" style="font-size:12px;color:var(--ink-soft);text-align:center;"></div>`;
+  w.innerHTML = h; exeTique(); }
 
 // ---------- MANUAIS (instruções de trabalho por secção) ----------
 const MAN_SECOES = ['Geral','Livre Serviço','Frutas/Vegetais','Talho','Peixaria','Pronto a Comer','Charcutaria','Padaria','Frente de Loja','Direcção Loja','HACCP','SHT','RH'];
