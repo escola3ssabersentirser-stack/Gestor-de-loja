@@ -2039,7 +2039,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
 
 <script>
 // versão da app: quando há uma versão nova no servidor, a app recarrega sozinha (sem precisar de fechar e abrir)
-const APP_V='202612291020';
+const APP_V='202612291045';
 async function verificarAtualizacao(){
   try{
     const r = await fetch(location.pathname + '?nv=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
@@ -26148,7 +26148,7 @@ function exeAcabar(){ const min = Math.floor(exeDec() / 60), dia = exeT.dia, tud
   if(min) exeMudarDia(dia, d => { d.min = (d.min || 0) + min; }); exeRedesenhar(); }
 function exeJaFiz(){ const v = prompt('Quantos minutos caminhou hoje?', '30'); if(v === null) return; const n = Math.round(Number(v)); if(!(n >= 0 && n <= 600)) return alert('Escreva só o número de minutos.'); exeMudarDia(exeHoje(), d => { d.min = n; }); exeRedesenhar(); }
 function exeComer(k){ exeMudarDia(exeHoje(), d => { d.comer = Object.assign({}, d.comer, {[k]: !(d.comer || {})[k]}); }); exeDesenhar(); }
-function exeHora(v){ if(!v) return; exeLer().cfg = {hora: v, t: Date.now()}; exeLocal(); exeSincronizar(true); exeHome(); }
+function exeHora(v){ if(!v) return; exeLer(); exeD.cfg = Object.assign({}, exeD.cfg, {hora: v, t: Date.now()}); exeLocal(); exeSincronizar(true); exeHome(); }
 function exeVontade(){ exeTroca = (exeTroca + 1) % EXE_TROCAS.length; const e = document.getElementById('exe-troca'); e.style.display = 'block'; e.textContent = EXE_TROCAS[exeTroca]; }
 // ---------- música para caminhar ----------
 const EXE_MUSICA = [
@@ -26205,19 +26205,28 @@ function exePesoMudar(iso, f){ exeLer(); exeD.pesos = exeD.pesos || {}; const v 
 async function exeChave(){ if(!privChave && !(await privChaveLembrada()) && !(await privChaveServidor())) throw new Error('sem chave'); }
 async function exeFotoReduzir(f){ const b = await createImageBitmap(f), k = Math.min(1, 1100 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .78); }
 async function exeFotoLer(iso){ if(exeFotos[iso]) return exeFotos[iso]; await exeChave(); const R = await sb('loja_privado?id=eq.exe_foto_' + iso + '&select=iv,dados'); if(!R || !R[0]) return null; return exeFotos[iso] = (await privDecifrar(R[0])).foto; }
+// o que uma balança de composição corporal mostra (tudo opcional): [chave, nome, unidade, mínimo, máximo]
+const EXE_BAL = [['gord', 'Gordura corporal', '%', 3, 75], ['musc', 'Massa muscular', 'kg', 10, 120], ['agua', 'Água', '%', 20, 80], ['visc', 'Gordura visceral', '', 1, 60]];
+const exeNum = (v, u) => Number(v).toLocaleString('pt-PT', {maximumFractionDigits: 1}) + (u === '%' ? '%' : u ? ' ' + u : '');
+const exeAlt = v => (v / 100).toLocaleString('pt-PT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' m';
+// aceita 1,65 ou 165; devolve centímetros
+function exeAltLer(t){ let n = Number(String(t).trim().replace(',', '.').replace(/\s*(m|cm)$/i, '')); if(n > 0 && n < 3) n *= 100; n = Math.round(n); return n >= 120 && n <= 220 ? n : null; }
 async function exePesoGuardar(){ if(exeOcupado) return; const g = id => document.getElementById(id), kg = Number(String(g('exe-kg').value).trim().replace(',', '.')), iso = g('exe-kgd').value, f = g('exe-kgf').files[0], est = g('exe-kge');
   if(!(kg >= 30 && kg <= 300)){ est.textContent = 'Escreva o peso em quilos, por exemplo 68,5.'; return; } if(!iso || iso > exeHoje()){ est.textContent = 'Escolha a data de hoje ou uma anterior.'; return; }
+  const at = g('exe-alt').value.trim(), alt = at ? exeAltLer(at) : null; if(at && !alt){ est.textContent = 'Escreva a altura em metros, por exemplo 1,65.'; return; }
+  const bal = {}; for(const [k, n, , mi, ma] of EXE_BAL){ const t = g('exe-b-' + k).value.trim(); if(!t) continue; const x = Number(t.replace(',', '.').replace('%', '')); if(!(x >= mi && x <= ma)){ est.textContent = n + ': veja se o número está certo.'; return; } bal[k] = x; }
   exeOcupado = true; est.textContent = 'A guardar…'; let foto = false;
   try{ if(f){ const u = await exeFotoReduzir(f); await exeChave(); const c = await privCifrar({foto: u}); await privPor('exe_foto_' + iso, {sal: privChave.sal || '-', iv: c.iv, dados: c.dados}); exeFotos[iso] = u; foto = true; } }
   catch(e){ console.warn('foto', e); exeOcupado = false; est.textContent = 'Não consegui guardar a foto, por isso não gravei nada. Verifique a internet e tente de novo.'; return; }
-  exeOcupado = false; exePesoMudar(iso, v => { v.kg = kg; if(foto) v.foto = true; v.enviado = false; v.apagado = false; }); exeHome(); exeDesenhar(); }
+  if(alt && alt !== exeLer().cfg.altura) exeD.cfg = Object.assign({}, exeD.cfg, {altura: alt, t: Date.now()});
+  exeOcupado = false; exePesoMudar(iso, v => { v.kg = kg; Object.assign(v, bal); if(foto) v.foto = true; v.enviado = false; v.apagado = false; }); exeHome(); exeDesenhar(); }
 async function exePesoApagar(iso){ if(!confirm('Apagar o registo de ' + exeData(iso) + ' e a foto?')) return; try{ if(exeD.pesos[iso].foto) await sb('loja_privado?id=eq.exe_foto_' + iso, {method: 'DELETE'}); }catch(e){ alert('Não consegui apagar a foto. Tente de novo com internet.'); return; }
-  delete exeFotos[iso]; exePesoMudar(iso, v => { delete v.kg; delete v.foto; v.apagado = true; }); exeHome(); exeDesenhar(); }
+  delete exeFotos[iso]; exePesoMudar(iso, v => { delete v.kg; delete v.foto; EXE_BAL.forEach(b => { delete v[b[0]]; }); v.apagado = true; }); exeHome(); exeDesenhar(); }
 async function exeFotosVer(){ exeVerFotos = !exeVerFotos; exeDesenhar(); }
 async function exeFotosPor(){ for(const im of document.querySelectorAll('img[data-exe]')){ try{ const u = await exeFotoLer(im.dataset.exe); if(u) im.src = u; else im.alt = 'Foto não encontrada'; }catch(e){ im.alt = 'Sem ligação para abrir a foto'; } } }
 // a semana do registo: caminhadas, alimentação e meditação
 function exeResumo(iso){ const P = exePesos(), v = P.find(x => x[0] === iso)[1], i = P.findIndex(x => x[0] === iso), s = exeSeg(iso), S = [0,1,2,3,4,5,6].map(n => exeSoma(s, n)), c = S.filter(x => exeMin(x) >= 10).length, l = S.filter(x => EXE_COMER.every(y => (exeDia(x).comer || {})[y[0]])).length, m = S.reduce((a, x) => a + (exeDia(x).med || 0), 0);
-  return [`Semana de ${exeData(s)} a ${exeData(S[6])}`, `Peso: ${exeKg(v.kg)}`, ...(i > 0 ? [`Desde o início: ${exeDif(v.kg - P[0][1].kg)}`, `Desde o registo anterior: ${exeDif(v.kg - P[i - 1][1].kg)}`] : []), `Caminhadas: ${c} de ${EXE_META} (${S.reduce((a, x) => a + exeMin(x), 0)} minutos)`, `Dias sem porcarias: ${l}`, ...(m ? [`Meditação: ${m} minutos`] : [])].join('\n'); }
+  return [`Semana de ${exeData(s)} a ${exeData(S[6])}`, `Peso: ${exeKg(v.kg)}`, ...(exeLer().cfg.altura ? [`Altura: ${exeAlt(exeD.cfg.altura)}`] : []), ...EXE_BAL.filter(b => v[b[0]]).map(([k, n, un]) => `${n}: ${exeNum(v[k], un)}`), ...(i > 0 ? [`Desde o início: ${exeDif(v.kg - P[0][1].kg)}`, `Desde o registo anterior: ${exeDif(v.kg - P[i - 1][1].kg)}`] : []), `Caminhadas: ${c} de ${EXE_META} (${S.reduce((a, x) => a + exeMin(x), 0)} minutos)`, `Dias sem porcarias: ${l}`, ...(m ? [`Meditação: ${m} minutos`] : [])].join('\n'); }
 let exeEnvio = null;
 // prepara primeiro a imagem; a partilha tem de ser aberta por um toque logo a seguir
 async function exeEnviar(iso){ const est = document.getElementById('exe-env'); est.textContent = 'A preparar a imagem…';
@@ -26237,10 +26246,14 @@ async function exePartilhar(){ const x = exeEnvio; if(!x) return; const d = {tex
 function exePesoHtml(){ const P = exePesos(), p0 = P[0], u = P[P.length - 1], fe = P.filter(x => x[1].foto), Q = [...new Set([p0, u])].filter(x => x && x[1].foto);
   let h = `<div class="card"><b style="font-size:16px;">${P.length ? 'Peso da semana' : 'Peso inicial'}</b><div style="font-size:13px;color:var(--ink-soft);">${P.length ? 'Uma vez por semana, no mesmo dia, de manhã e com roupa parecida.' : 'É o ponto de partida. Depois basta uma vez por semana.'}</div>
     <div class="exe-dois" style="margin-top:8px;"><label for="exe-kg" style="font-size:13px;">Peso (kg)<input id="exe-kg" inputmode="decimal" placeholder="Ex.: 68,5" style="${PRIV_ST}font-size:17px;"></label><label for="exe-kgd" style="font-size:13px;">Data<input id="exe-kgd" type="date" max="${exeHoje()}" value="${exeHoje()}" style="${PRIV_ST}font-size:15px;"></label></div>
+    <label for="exe-alt" style="display:block;font-size:13px;margin-top:10px;">Altura (m)<input id="exe-alt" inputmode="decimal" placeholder="Ex.: 1,65" value="${exeLer().cfg.altura ? (exeD.cfg.altura / 100).toFixed(2).replace('.', ',') : ''}" style="${PRIV_ST}font-size:17px;"></label>
+    <details style="margin-top:12px;"><summary style="cursor:pointer;font-size:14.5px;font-weight:700;padding:8px 0;">O que a balança mede (se a sua mostrar)</summary><div class="exe-dois">${EXE_BAL.map(([k, n, un]) => `<label for="exe-b-${k}" style="font-size:13px;">${n}${un ? ` (${un})` : ''}<input id="exe-b-${k}" inputmode="decimal" style="${PRIV_ST}font-size:16px;"></label>`).join('')}</div></details>
     <label class="exe-btn claro" for="exe-kgf" id="exe-kgl">📷 Juntar foto</label><input id="exe-kgf" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px;" onchange="document.getElementById('exe-kgl').textContent=this.files[0]?'✅ Foto escolhida':'📷 Juntar foto'">
     <button type="button" class="exe-btn" onclick="exePesoGuardar()">Guardar</button><div id="exe-kge" aria-live="polite" style="font-size:13.5px;color:#A63D33;margin-top:6px;"></div><div style="font-size:12px;color:var(--ink-soft);">As fotos ficam cifradas e só abrem com a sua entrada.</div></div>`;
   if(!P.length) return h;
   h += `<div class="card"><div class="exe-dois" style="text-align:center;"><div><small style="color:var(--ink-soft);">Início · ${exeData(p0[0])}</small><div style="font-size:23px;font-weight:900;">${exeKg(p0[1].kg)}</div></div><div><small style="color:var(--ink-soft);">Último · ${exeData(u[0])}</small><div style="font-size:23px;font-weight:900;">${exeKg(u[1].kg)}</div></div></div>${P.length > 1 ? `<div style="text-align:center;font-size:14.5px;margin-top:4px;">Diferença: <b>${exeDif(u[1].kg - p0[1].kg)}</b></div>` : ''}
+    ${exeD.cfg.altura ? `<div style="text-align:center;font-size:14.5px;margin-top:4px;">Altura: <b>${exeAlt(exeD.cfg.altura)}</b></div>` : ''}
+    ${EXE_BAL.some(b => u[1][b[0]]) ? `<div style="margin-top:8px;">${EXE_BAL.filter(b => u[1][b[0]]).map(([k, n, un]) => `<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:7px 0;font-size:14px;"><span>${n}</span><span>${u !== p0 && p0[1][k] ? `<small style="color:var(--ink-soft);">início ${exeNum(p0[1][k], un)} · </small>` : ''}<b>${exeNum(u[1][k], un)}</b></span></div>`).join('')}</div>` : ''}
     ${Q.length ? `<button type="button" class="exe-btn claro" onclick="exeFotosVer()">${exeVerFotos ? 'Esconder fotos' : 'Ver fotos'}</button>${exeVerFotos ? `<div class="exe-dois" style="margin-top:10px;">${Q.map(x => `<img data-exe="${x[0]}" alt="A abrir a foto de ${exeData(x[0])}" style="width:100%;border-radius:12px;background:#EEF2EF;min-height:120px;">`).join('')}</div>` : ''}` : ''}</div>`;
   h += `<div class="card"><b style="font-size:16px;">Enviar ao Valter</b><div style="font-size:13.5px;color:var(--ink-soft);">${u[1].enviado ? `✅ O registo de ${exeData(u[0])} já foi enviado.` : `O registo de ${exeData(u[0])} ainda não foi enviado.`} Segue a foto inicial, a última e o resumo da semana. Vê tudo antes de enviar.</div><button type="button" class="exe-btn${u[1].enviado ? ' claro' : ''}" onclick="exeEnviar('${u[0]}')">${u[1].enviado ? 'Enviar de novo' : 'Preparar envio'}</button><div id="exe-env" style="font-size:13.5px;"></div></div>`;
   h += `<div class="card"><b style="font-size:16px;">Registos</b>${P.slice().reverse().map(([d, v], k, A) => `<div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:6px 0;margin-top:4px;font-size:14.5px;"><span style="flex:1;">${exeData(d)}${v.foto ? ' 📷' : ''}</span><b>${exeKg(v.kg)}</b><small style="width:66px;text-align:right;color:var(--ink-soft);">${A[k + 1] ? exeDif(v.kg - A[k + 1][1].kg) : 'início'}</small><button type="button" aria-label="Apagar o registo de ${exeData(d)}" onclick="exePesoApagar('${d}')" style="border:0;background:none;font-size:17px;color:var(--ink-soft);width:40px;height:40px;">✕</button></div>`).join('')}</div>`;
