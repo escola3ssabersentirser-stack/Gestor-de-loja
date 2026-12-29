@@ -1102,7 +1102,7 @@ details.mc-tabela > summary{cursor:pointer;font-weight:700;color:var(--navy);fon
             </button>
             <button class="h3s-tile" onclick="selectMenu('supervisao','Supervisão e planeamento')">
               <span class="h3s-ic">🧭</span><span class="h3s-tile-tit">Supervisão e planeamento</span>
-              <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">guião distrital</span>
+              <span class="h3s-tile-num h3s-abrir">Abrir ›</span><span class="h3s-tile-sub">volta à loja</span>
             </button>
             <button class="h3s-tile" onclick="selectMenu('objetivos2027','Objetivos 2027')">
               <span class="h3s-ic">🎯</span><span class="h3s-tile-tit">2027</span>
@@ -11859,8 +11859,8 @@ function audPicarFechar(){ audPic = null; const ov = document.getElementById('au
 function audPicarMenu(){
   if(!isChefe()) return alert('As questões das auditorias estão disponíveis para gestores e responsáveis de secção.');
   audPic = null;
-  audPicarFolha('❓ Questões das auditorias', `<div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;">Escolha a auditoria para picar as questões. O guião distrital está em Supervisão e planeamento.</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${Object.entries({HACCP: '🧪', RH: '👤', Melhoria: '🔁', Ambiental: '🌱', SHT: '🦺', Controlo: '🎯', Marketing: '📢'}).map(([n, ic]) => `<button type="button" onclick="${n === 'Melhoria' ? "audPicarFechar();selectMenu('aud-melhoria', 'Melhoria Contínua')" : `audPicar('${n}')`}" style="text-align:left;border:2px solid #E4E9EE;background:#fff;color:var(--ink);border-radius:12px;padding:13px 10px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;">${ic} ${rpEsc(n === 'Melhoria' ? 'Melhoria Contínua' : AUD_NOMES[n])}</button>`).join('')}</div>`);
+  audPicarFolha('❓ Questões das auditorias', `<div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;">Escolha a auditoria para picar as questões. A volta à loja está em Supervisão e planeamento.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${Object.entries({HACCP: '🧪', RH: '👤', Melhoria: '🔁', Ambiental: '🌱', SHT: '🦺', Controlo: '🎯', Marketing: '📢', Distrito: '🗺️'}).map(([n, ic]) => `<button type="button" onclick="${n === 'Melhoria' ? "audPicarFechar();selectMenu('aud-melhoria', 'Melhoria Contínua')" : `audPicar('${n}')`}" style="text-align:left;border:2px solid #E4E9EE;background:#fff;color:var(--ink);border-radius:12px;padding:13px 10px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;">${ic} ${rpEsc(n === 'Melhoria' ? 'Melhoria Contínua' : n === 'Distrito' ? 'Guião distrital' : AUD_NOMES[n])}</button>`).join('')}</div>`);
 }
 // ponto do relatório → questão (no guião do Distrito separa a pergunta da nota do auditor)
 function audPicarQuestao(n, sec){
@@ -16729,11 +16729,8 @@ async function gerBlocoChecklist(){
 function abrirVoltaHoje(){ supVista = 'volta'; supQModo = 'volta'; supData = supHoje(); supHora = supHoraAtual(); supAbertas = new Set(); selectMenu('supervisao', 'Supervisão e planeamento'); }
 async function voltaHomeEstado(){
   const el = document.getElementById('rp-volta-estado'); if(!el) return;
-  const hh = supHoraAtual(), row = await supCarregar('volta', supHoje(), true), D = row.dados || {};
-  const todos = SUP_VOLTA.flatMap(([s, l]) => l.map((t, i) => s + '|' + i));
-  let ok = 0, mal = 0; todos.forEach(k => { const c = D[k] && D[k][hh]; if(c){ if(c.ok) ok++; else mal++; } });
-  const feitos = ok + mal, f = todos.length - feitos;
-  el.textContent = `${hh} · ` + (!feitos ? 'por fazer' : f ? `${Math.round(feitos / todos.length * 100)}% feita` : '✓ feita');
+  const D = (await supCarregar('questoes', supHoje(), true)).dados || {}, L = SUP_GUIAO_VOLTA.flatMap(([k]) => SUP_QUESTOES[k] || []), f = L.filter(([id]) => D[id] && D[id].r).length;
+  el.textContent = 'hoje · ' + (!f ? 'por fazer' : f < L.length ? `${f} de ${L.length} pontos` : '✓ feita');
 }
 let supEcraMC = false;
 async function renderSupervisao(){
@@ -16742,7 +16739,7 @@ async function renderSupervisao(){
   if(!supData) supData = supHoje(); if(!supHora) supHora = supHoraAtual(); if(!supDiaSem) supDiaSem = diaAbrevAtual();
   const VERDE = '#1B4D3E', LAR = '#C77F12', VERM = '#B4231A', corP = p => p >= 90 ? VERDE : p >= 60 ? LAR : VERM;
   const tab = (id, t) => `<button type="button" class="econ-btn" style="margin:0;flex:1;${supVista === id ? 'background:var(--navy);color:#fff;' : ''}" onclick="supVista='${id}';${id === 'volta' ? "supQModo='volta';" : ''}renderSupervisao()">${t}</button>`;
-  let h = ''; supVista = 'volta'; // as perguntas de Melhoria Contínua por secção estão em Auditorias › Melhoria Contínua; na supervisão fica só o guião distrital; as outras auditorias picam-se em Auditorias › Questões para picar
+  let h = ''; supVista = 'volta'; // as perguntas de Melhoria Contínua por secção estão em Auditorias › Melhoria Contínua; na supervisão fica só a volta à loja; o guião distrital e as outras auditorias picam-se em Auditorias › Questões para picar
   if(supVista === 'questoes' && supQModo === 'volta') supQModo = 'base';
   if(supVista === 'gerdia' || supVista === 'questoes') supVista = 'volta';
   if(supVista === 'equipa'){ h += await horBlocoEquipa(); content.innerHTML = h; return; }
@@ -16816,15 +16813,17 @@ async function renderSupervisao(){
     if(!ecraMC){ const btn = ([k, nm, ic]) => { const L = SUP_QUESTOES[k] || [], f = L.filter(([id]) => DQ[id] && DQ[id].r).length, m = L.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length, cor = m ? VERM : f === L.length && L.length ? VERDE : 'var(--ink-soft)';
         return `<button type="button" onclick="supQPopupAud('${q(k)}')" style="text-align:left;border:2px solid ${m ? VERM : f === L.length && L.length ? VERDE : '#E4E9EE'};background:#fff;border-radius:12px;padding:9px 10px;font-family:inherit;cursor:pointer;"><div style="font-size:13.5px;font-weight:800;">${ic} ${rpEsc(nm)}</div><div style="font-size:11.5px;font-weight:700;color:${cor};">${f}/${L.length}${m ? ' · ' + m + ' ❌' : f === L.length && L.length ? ' ✓' : ''}</div></button>`; };
       let nAss = 0; try{ nAss = (await sb(`loja_relatorio_fotos?dia=eq.${supData}&acont_id=eq.${distChave('assinado')}&select=id`) || []).length; }catch(e){}
-      const LD = SUP_GUIAO_DIST.flatMap(([k]) => SUP_QUESTOES[k] || []), fD = LD.filter(([id]) => DQ[id] && DQ[id].r).length, mD = LD.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length;
-      h += `<div class="card" style="margin-top:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:15px;">🗺️ Guião distrital</b><span style="font-size:12.5px;font-weight:800;color:${mD ? VERM : fD === LD.length ? VERDE : 'var(--ink-soft)'};">${fD}/${LD.length}${mD ? ' · ' + mD + ' ❌' : ''}</span></div>
-        <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Perguntas da visita do District Manager. Toque numa área: abrem uma de cada vez.</div>
-        <button type="button" class="btn-primary" style="margin:10px 0 0;padding:11px;" onclick="supQPopup(SUP_GUIAO_DIST.map(x => x[0]), ${fD < LD.length ? "'falta'" : 'null'})">${fD === LD.length ? '↻ Rever as respostas' : fD ? '▶ Continuar a supervisão' : '▶ Começar a supervisão'}</button>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${SUP_GUIAO_DIST.map(btn).join('')}</div>
+      const temDist = SUP_GUIAO_DIST.some(([k]) => (SUP_QUESTOES[k] || []).some(([id]) => DQ[id]));
+      const LD = SUP_GUIAO_VOLTA.flatMap(([k]) => SUP_QUESTOES[k] || []), fD = LD.filter(([id]) => DQ[id] && DQ[id].r).length, mD = LD.filter(([id]) => DQ[id] && ['p', 'l', 'g'].includes(DQ[id].r)).length;
+      h += `<div class="card" style="margin-top:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:15px;">🚶 Volta à loja</b><span style="font-size:12.5px;font-weight:800;color:${mD ? VERM : fD === LD.length ? VERDE : 'var(--ink-soft)'};">${fD}/${LD.length}${mD ? ' · ' + mD + ' ❌' : ''}</span></div>
+        <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">Toque numa área ou comece a volta: os pontos abrem um de cada vez.</div>
+        <button type="button" class="btn-primary" style="margin:10px 0 0;padding:11px;" onclick="supQPopup(SUP_GUIAO_VOLTA.map(x => x[0]), ${fD < LD.length ? "'falta'" : 'null'})">${fD === LD.length ? '↻ Rever as respostas' : fD ? '▶ Continuar a volta' : '▶ Começar a volta'}</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${SUP_GUIAO_VOLTA.map(btn).join('')}</div>
         <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px;"><b style="font-size:13.5px;">📄 Relatório deste dia</b>
         <button type="button" class="btn-primary" style="margin:8px 0 0;padding:11px;" onclick="distRelatorio(this)">🖨️ Ver e imprimir para assinar</button>
         <div style="font-size:11.5px;color:var(--ink-soft);margin-top:10px;">Depois de assinado, fotografe a folha para ficar guardada neste dia.${nAss ? ' <b style="color:' + VERDE + ';">✓ ' + nAss + (nAss === 1 ? ' foto guardada' : ' fotos guardadas') + '</b>' : ''}</div>${distFotoBotoes('assinado').replace('📷 Tirar foto', '📷 Fotografar assinado')}
-        ${nAss ? '<button type="button" class="econ-btn" style="margin:8px 0 0;width:100%;" onclick="distVerAssinado()">👁️ Ver o relatório assinado</button>' : ''}</div></div>`; }
+        ${nAss ? '<button type="button" class="econ-btn" style="margin:8px 0 0;width:100%;" onclick="distVerAssinado()">👁️ Ver o relatório assinado</button>' : ''}
+        ${temDist ? '<button type="button" class="econ-btn" style="margin:8px 0 0;width:100%;" onclick="distRelatorio(this, \'dist\')">🗺️ Relatório do guião distrital deste dia</button>' : ''}</div></div>`; }
   } else {
     const semana = semanaAtualLabel(), row = await supCarregar('semana', semana), D = row.dados || {};
     // planeamento da semana: só planear (as tarefas do dia estão na volta à loja → Gerência); cada ponto tem «quem faz» e o plano escrito
@@ -17470,7 +17469,10 @@ Object.assign(SUP_QUESTOES, {
 const SUP_GUIAO_DIST = [['Distrito · Entrada de Loja', 'Entrada de Loja', '🚪'], ['Distrito · Frente de Loja', 'Frente de Loja', '🛒'], ['Distrito · Perecíveis', 'Perecíveis', '🥩'], ['Distrito · Livre Serviço', 'Livre Serviço', '🥫'], ['Distrito · Marketing', 'Marketing', '📣'], ['Distrito · Aspetos gerais', 'Aspetos gerais', '🏪']];
 // ---------- relatório diário do guião distrital: respostas Sim / Não / Não aplicável, observações, fotografias e folha para assinar ----------
 const DIST_RESP = [['c', '✅', 'Sim', '#1B4D3E', '#E7F3EA'], ['g', '❌', 'Não', '#B4231A', '#FBE9E7'], ['na', 'N/A', 'Não aplicável', '#5B6570', '#F1F3F5']];
-const supEhDist = id => /^dm\d+$/.test(String(id)), distChave = id => 'aaf:dist:' + id;
+// Guião da volta à loja: os pontos de SUP_VOLTA, uma área de cada vez, com o mesmo pop-up, fotografias e folha do dia
+const SUP_GUIAO_VOLTA = SUP_VOLTA.map(([a, L]) => { const k = 'Volta · ' + a, sl = a.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase(); SUP_QUESTOES[k] = L.map((t, i) => ['vl_' + sl + i, t, '']); return [k, a, SUP_IC[a] || '📍']; });
+const GUIOES = {volta: {t: 'Volta à loja', ic: '🚶', g: SUP_GUIAO_VOLTA}, dist: {t: 'Guião distrital', ic: '🗺️', g: SUP_GUIAO_DIST}};
+const supEhDist = id => /^(dm\d+|vl_[a-z]+\d+)$/.test(String(id)), distChave = id => 'aaf:dist:' + id;
 function distFotoBotoes(id){ const b = (t, a) => `<label class="econ-btn" style="margin:0;flex:1;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;font-weight:800;">${t}<input type="file" accept="image/*" ${a} class="hidden" onchange="distFotoJuntar('${id}', this)"></label>`;
   return `<div style="display:flex;gap:8px;margin-top:8px;">${b('📷 Tirar foto', 'capture="environment"')}${b('🖼️ Da galeria', 'multiple')}</div>`; }
 async function distFotos(id, dia){ return await sb(`loja_relatorio_fotos?dia=eq.${dia || supData}&acont_id=${id ? 'eq.' + distChave(id) : 'like.aaf:dist:*'}&select=id,acont_id,foto&order=criado_em.asc`) || []; }
@@ -17487,17 +17489,18 @@ async function distFotoJuntar(id, input){
 async function distFotoApagar(id, q){ if(!confirm('Apagar esta foto?')) return; try{ await sb(`loja_relatorio_fotos?id=eq.${encodeURIComponent(id)}`, {method: 'DELETE', prefer: 'return=minimal'}); }catch(e){ return alert('Não consegui apagar.'); } if(supPop) distFotosMostrar(q); else renderSupervisao(); }
 async function distVerAssinado(){ let F = []; try{ F = await distFotos('assinado'); }catch(e){} if(!F.length) return alert('Não há fotografia do relatório assinado neste dia.'); F.slice().reverse().forEach(f => supFotoVer(f.foto)); }
 // folha do dia: todas as perguntas por área, com resposta, observações e fotografias, e espaço para assinar
-async function distRelatorio(btn){
+async function distRelatorio(btn, qual){
+  const GU = GUIOES[qual || 'volta'];
   const t0 = btn.textContent; btn.disabled = true; btn.textContent = '⏳ A preparar…'; const dia = supData;
   try{
     const [row, volta, F] = await Promise.all([supCarregar('questoes', dia, true), supCarregar('volta', dia), distFotos('', dia)]), D = row.dados || {}, resp = volta.responsavel || '';
-    const T = SUP_GUIAO_DIST.flatMap(([k]) => SUP_QUESTOES[k] || []), q = v => T.filter(([id]) => D[id] && v.includes(D[id].r)).length, sim = q(['c']), nao = q(['p', 'l', 'g']), na = q(['na']), falta = T.length - sim - nao - na;
+    const T = GU.g.flatMap(([k]) => SUP_QUESTOES[k] || []), q = v => T.filter(([id]) => D[id] && v.includes(D[id].r)).length, sim = q(['c']), nao = q(['p', 'l', 'g']), na = q(['na']), falta = T.length - sim - nao - na;
     const quem = [...new Set(T.map(([id]) => D[id] && D[id].nome).filter(Boolean))], dt = new Date(dia + 'T12:00:00').toLocaleDateString('pt-PT', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'}).replace(/^./, c => c.toUpperCase());
     const rs = x => !x || !x.r ? '<b>—</b>' : x.r === 'c' ? '<b class="s">Sim</b>' : x.r === 'na' ? '<b>N/A</b>' : '<b class="n">Não</b>';
-    const corpo = SUP_GUIAO_DIST.map(([k, nm]) => `<h2>${rpEsc(nm)}</h2><table><tbody>${(SUP_QUESTOES[k] || []).map(([id, t]) => { const x = D[id], f = F.filter(y => y.acont_id === distChave(id));
+    const corpo = GU.g.map(([k, nm]) => `<h2>${rpEsc(nm)}</h2><table><tbody>${(SUP_QUESTOES[k] || []).map(([id, t]) => { const x = D[id], f = F.filter(y => y.acont_id === distChave(id));
       return `<tr><td>${rpEsc(t)}${x && x.obs ? `<div class="o">Obs.: ${rpEsc(x.obs)}</div>` : ''}${f.length ? `<div class="f">${f.map(y => `<img src="${y.foto}" alt="">`).join('')}</div>` : ''}</td><td class="r">${rs(x)}</td></tr>`; }).join('')}</tbody></table>`).join('');
-    impAbrir(`<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Guião distrital 747 ${dia}</title><style>@page{size:A4;margin:10mm}body{font:13.5px/1.35 Arial,sans-serif;color:#1d2522;margin:0}header{background:#1B4D3E;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;-webkit-print-color-adjust:exact;print-color-adjust:exact}header b{display:block;font-size:22px;line-height:1.1}header span{font-size:14px}.d{text-align:right;font-size:13px}h1{font-size:22px;margin:14px 0 4px}h2{font-size:15.5px;margin:16px 0 5px;color:#1B4D3E}p{margin:0 0 6px}table{width:100%;border-collapse:collapse}td{border:1px solid #9FB3AA;padding:6px 8px;vertical-align:top}tr{break-inside:avoid}.r{width:58px;text-align:center}.s{color:#1B4D3E}.n{color:#B4231A}.o{margin-top:4px;font-style:italic}.f{margin-top:6px}.f img{height:150px;max-width:100%;margin:0 6px 6px 0;border-radius:4px}.as{margin-top:22px;break-inside:avoid}.as td{border:0;padding:44px 14px 0;width:50%}.as div{border-top:1px solid #1d2522;padding-top:4px;font-size:12.5px}</style></head><body><section>
-      <header><div><b>Pingo Doce</b><span>Loja 747 Portuzelo</span></div><div class="d">Relatório diário<br>${dt}</div></header><h1>Guião distrital</h1>
+    impAbrir(`<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>${GU.t} 747 ${dia}</title><style>@page{size:A4;margin:10mm}body{font:13.5px/1.35 Arial,sans-serif;color:#1d2522;margin:0}header{background:#1B4D3E;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;-webkit-print-color-adjust:exact;print-color-adjust:exact}header b{display:block;font-size:22px;line-height:1.1}header span{font-size:14px}.d{text-align:right;font-size:13px}h1{font-size:22px;margin:14px 0 4px}h2{font-size:15.5px;margin:10px 0 4px;color:#1B4D3E}p{margin:0 0 6px}table{width:100%;border-collapse:collapse}td{border:1px solid #9FB3AA;padding:3.5px 8px;vertical-align:top}tr{break-inside:avoid}.r{width:58px;text-align:center}.s{color:#1B4D3E}.n{color:#B4231A}.o{margin-top:4px;font-style:italic}.f{margin-top:6px}.f img{height:150px;max-width:100%;margin:0 6px 6px 0;border-radius:4px}.as{margin-top:22px;break-inside:avoid}.as td{border:0;padding:44px 14px 0;width:50%}.as div{border-top:1px solid #1d2522;padding-top:4px;font-size:12.5px}</style></head><body><section>
+      <header><div><b>Pingo Doce</b><span>Loja 747 Portuzelo</span></div><div class="d">Relatório diário<br>${dt}</div></header><h1>${GU.t}</h1>
       <p><b>Responsável:</b> ${rpEsc(resp || quem.join(', ') || '________________________')}</p><p><b>Resultado:</b> ${sim + nao ? Math.round(sim / (sim + nao) * 100) + '%' : '—'} · ${sim} Sim · ${nao} Não · ${na} Não aplicável${falta ? ` · ${falta} por responder` : ''}</p>
       ${corpo}<table class="as"><tbody><tr><td><div>Responsável do dia · Data</div></td><td><div>Gestora de loja · Data</div></td></tr></tbody></table></section></body></html>`);
   }catch(e){ console.error('relatório do guião', e); alert('Não consegui preparar o relatório. Veja a internet e tente de novo.'); }
@@ -17519,7 +17522,7 @@ async function supPopDesenhar(){
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-size:12px;font-weight:800;color:#1B4D3E;">${rpEsc(q.sec.replace(/ \(.*\)$/, ''))} · ${P.i + 1} de ${P.lista.length}</div><button type="button" onclick="supPopFechar()" style="border:0;background:#F1F3F5;border-radius:50%;width:32px;height:32px;font-size:15px;cursor:pointer;">✕</button></div>
     <div style="height:5px;background:#EEF1EC;border-radius:3px;margin:8px 0 12px;"><div style="height:5px;width:${Math.round((P.i + 1) / P.lista.length * 100)}%;background:#1B4D3E;border-radius:3px;"></div></div>
     <div style="font-size:17px;font-weight:800;line-height:1.3;">${rpEsc(q.t)}</div>
-    <div style="font-size:13px;color:var(--ink-soft);margin-top:6px;">🔎 ${rpEsc(q.como)}</div>
+    <div style="font-size:13px;color:var(--ink-soft);margin-top:6px;">${q.como ? '🔎 ' + rpEsc(q.como) : ''}</div>
     <div style="display:grid;grid-template-columns:repeat(${opc.length},1fr);gap:6px;margin-top:14px;">${opc.map(([k, ic, nm, cor, fundo]) => `<button type="button" aria-pressed="${x.r === k}" onclick="supPopResp('${k}')" style="border:2px solid ${x.r === k ? cor : '#E4E9EE'};background:${x.r === k ? fundo : '#fff'};color:${x.r === k ? cor : 'var(--ink)'};border-radius:12px;padding:10px 0;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1.15;">${ic}<br><span style="font-size:10px;font-weight:700;">${nm}</span></button>`).join('')}</div>
     <div id="sup-pop-nc" style="display:${nc ? 'block' : 'none'};margin-top:12px;">
       <textarea id="sup-pop-obs" rows="3" placeholder="${dist ? 'Observações (saem no relatório)' : 'O que está mal? (fica no relatório do dia)'}" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #C9D2DC;border-radius:12px;font-family:inherit;font-size:14px;">${rpEsc(x.obs || '')}</textarea>
@@ -17548,6 +17551,8 @@ async function supPopFoto(input){
 async function supPopIr(d){
   const obs = document.getElementById('sup-pop-obs'), q = supPop.lista[supPop.i], row = await supCarregar('questoes', supData), x = (row.dados || {})[q.id];
   if(obs && (supEhDist(q.id) || (x && ['p', 'l', 'g'].includes(x.r))) && obs.value.trim() !== ((x || {}).obs || '')) await supPopGravar({obs: obs.value.trim()});
+  // escreveu uma observação mas não escolheu a resposta: avisa uma vez antes de seguir
+  if(d > 0 && obs && obs.value.trim() && supEhDist(q.id) && !(x && x.r) && supPop.avisei !== q.id){ supPop.avisei = q.id; const e = document.getElementById('sup-pop-nc'); if(e) e.insertAdjacentHTML('afterbegin', '<div role="alert" style="background:#FFF4D6;border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:13px;font-weight:700;color:#7A4A00;">Falta escolher Sim, Não ou Não aplicável. Para saltar, toque outra vez em «Seguinte».</div>'); return; }
   const n = supPop.i + d; if(n >= supPop.lista.length) return supPopFechar(true); if(n < 0) return; supPop.i = n; supPopDesenhar(); }
 // terminar a meio: guarda a observação da pergunta atual e fecha
 async function supPopTerminar(){
