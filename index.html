@@ -19823,6 +19823,10 @@ async function ferGuardar(num, forcar){
   for(const [a, b] of per){ if(!a || !b) return alert('Cada período precisa do dia «de» e do dia «até».'); if(b < a) return alert('O «até» não pode ser antes do «de».'); if(!a.startsWith(ferAno) && !b.startsWith(ferAno)) return alert('As datas têm de ser de ' + ferAno + '.'); }
   if(!forcar){ await ferCarregar(); const antes = new Set(((ferCache.P.find(p => p.num === num) || {}).periodos || []).map(String));
     if(ferPropor(num, per).some(o => !antes.has(String([o.a, o.b])))){ const pr = document.getElementById('fer-prop'); per.forEach((q, i) => { document.getElementById('fer-de' + i).value = q[0]; document.getElementById('fer-ate' + i).value = q[1]; }); for(let i = per.length; i < 6; i++){ document.getElementById('fer-de' + i).value = ''; document.getElementById('fer-ate' + i).value = ''; } ferConta(); pr.innerHTML = ferProporHtml(num, per, true); pr.scrollIntoView({behavior: 'smooth', block: 'center'}); return; } }
+  // férias cruzadas com alguém da mesma secção: avisa antes de guardar
+  { const eu = ferCache && ferCache.P.find(p => p.num === num), sc = p => { const x = ferSecDe(p); return x === 'Linha de atendimento' ? 'Pronto a Comer' : x; }, meus = new Set(per.flatMap(([a, b]) => ferCorrido(a, b))), dm = d => d.slice(8) + '/' + d.slice(5, 7);
+    const X = !eu ? [] : ferCache.P.filter(o => o.num !== num && sc(o) === sc(eu)).map(o => [o, [...new Set(o.periodos.flatMap(([a, b]) => ferCorrido(a, b)))].filter(d => meus.has(d)).sort()]).filter(x => x[1].length);
+    if(X.length && !confirm('Estas férias cruzam com colegas da mesma secção:\n' + X.map(([o, d]) => `${o.nome.split(' ')[0]} ${o.nome.split(' ').pop()}: ${dm(d[0])}${d.length > 1 ? ' a ' + dm(d[d.length - 1]) : ''}`).join('\n') + '\n\nGuardar mesmo assim?')) return; }
   const row = {ano: Number(ferAno), numero: num, periodos: per.sort((x, y) => x[0].localeCompare(y[0])), direito: (v => v === '' || v == null ? 22 : Number(v))((document.getElementById('fer-dir') || {}).value), atraso: Number((document.getElementById('fer-atr') || {}).value) || 0, atualizado_em: new Date().toISOString()};
   await hsFerCarregar(); const ferVelhas = ((hsFer[Number(ferAno)] || {})[num]) || [];
   try{ await sb('loja_ferias?on_conflict=ano,numero', {method: 'POST', body: JSON.stringify([row]), headers: {Prefer: 'resolution=merge-duplicates'}}); }catch(e){ return alert('Não consegui guardar: ' + (e.message || e)); }
@@ -25104,7 +25108,9 @@ async function rplCarregar(){
   rplDados = Object.assign({paletes:{}, horarios:{}}, d || {});
   if(rplDados.hsec && rplDados.hsec.codigos && typeof hsCodigosAplicar === 'function') hsCodigosAplicar(rplDados.hsec.codigos);
 }
-async function rplGuardar(){
+// grava e, logo a seguir, acerta os dias de formação com o horário novo
+async function rplGuardar(){ const ok = await rplGuardar0(); if(ok && typeof docDepoisDeGravar === 'function') docDepoisDeGravar(); return ok; }
+async function rplGuardar0(){
   rplDados.atualizado = new Date().toISOString();
   try{ localStorage.setItem('rpl_dados', JSON.stringify(rplDados)); }catch(e){}
   try{
@@ -27256,7 +27262,8 @@ function hsDesenhar(){
   if(hsSoMapa) return hsMapaDesenhar(el);
   const secs = hsSecoes();
   let h = `<div class="card"><div class="rpl-botoes" style="margin:0;"><label class="rpl-btn sec" style="cursor:pointer;">📥 Carregar horários da loja (Excel)<input type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="hsCarregarExcel(this)"></label></div><div class="rpl-nota" id="hs-imp-msg">O ficheiro do plano mensal com todas as secções (folhas «Plano» e «Horário»). Cada secção fica com o seu horário e a sua equipa; o Livre Serviço vai para os horários da Reposição.</div></div>`;
-  h += `<div class="card"><div class="rpl-botoes" style="margin:0;"><button class="rpl-btn" onclick="hsMes=hsMes||rplSomaMes(rplHoje().slice(0,7),1);hsGerarTodas()">⚙️ Gerar todas as secções</button><button class="rpl-btn sec" onclick="hsExportarTudo(this)">⬇️ Excel de todas as secções</button></div><div class="rpl-nota">O Excel traz uma folha por mês, com todas as secções e as férias marcadas.</div><div class="rpl-nota">Pelo simulador: pessoas por hora (atendimento + tarefas), FTE do dia e regras de cada equipa.</div></div>`;
+  h += `<div class="card"><div class="rpl-botoes" style="margin:0;"><button class="rpl-btn" onclick="hsMes=hsMes||rplSomaMes(rplHoje().slice(0,7),1);hsGerarTodas()">⚙️ Gerar todas as secções</button>${souDona() ? '' : '<button class="rpl-btn sec" onclick="hsExportarTudo(this)">⬇️ Excel de todas as secções</button>'}</div><div class="rpl-nota">Pelo simulador: pessoas por hora (atendimento + tarefas), FTE do dia e regras de cada equipa.</div></div>`;
+  if(souDona()) h += docHtml() + '<div class="section-title">👥 Secções</div>';
   h += '<div class="rpl-cards">' + secs.map(s => `<button class="rpl-cardbtn${s === hsSec ? ' on' : ''}" style="${s === hsSec ? 'border-color:#1B4D3E;background:#E6F2EC;' : ''}" onclick="hsSec='${rplE(s)}';hsDesenhar()"><span class="ic">${HS_SIM[s] ? '📐' : '👥'}</span><span>${rplE(s)}<small style="display:block;font-size:11px;opacity:.7;">${s === 'Livre Serviço' ? 'reposição' : hsPessoas(s).length + ' pessoas'}</small></span></button>`).join('') + '</div>';
   if(!hsSec){ el.innerHTML = h + '<div class="card rpl-nota">Escolha a secção. O Livre Serviço e a Fruta usam as necessidades do simulador (ficheiro «Cálculo de Necessidades»); nas outras secções define quantas pessoas abrem, fazem meio e fecham.</div>'; return; }
   const meses = []; for(let i = -1; i <= 8; i++) meses.push(rplSomaMes(rplHoje().slice(0,7), i));
@@ -27516,7 +27523,7 @@ function hsTeresaSab(ym){
     const g = RPL_EQUIPA.filter(e => e.sec === 'LS' && e.eq !== 'apoio' && ls[e.nome] && rplTipo(ls[e.nome][i]) === 'Noite').length, f = Math.max(0, i - 5); if(g >= 2) continue;
     let ok = true; for(let j = f; j <= i; j++) if(fora(j)) ok = false; if(ok) o[i] = f; }
   return o; }
-function hsEsquemaDia(p, iso){ if(p.nome === 'Nilo Neto' && Object.values(hsTeresaSab(iso.slice(0, 7))).includes(+iso.slice(8) - 1)) return 'FO'; const c = p.esquema[rplDiaSem(iso)], k = RPL_COD[c]; if(!k || k[0] < 21) return c; return hsVespera(iso) ? 'FO' : c; }
+function hsEsquemaDia(p, iso){ if(p.nome === 'Nilo Neto' && Object.values(hsTeresaSab(iso.slice(0, 7))).includes(+iso.slice(8) - 1)) return 'FO'; if(((hsDados().adendas || {})[p.nome] || []).includes(iso)) return 'W183'; const c = p.esquema[rplDiaSem(iso)], k = RPL_COD[c]; if(!k || k[0] < 21) return c; return hsVespera(iso) ? 'FO' : c; }
 const hsSemNoite = o => o.map(l => l.filter(c => !(RPL_COD[c] && RPL_COD[c][0] >= 21)));
 // ---------- polivalência: quem trabalha fora do seu lugar habitual ----------
 // Elena: com duas pessoas ao fecho na Peixaria (M90 e S104), faz reposição ou caixa
@@ -27732,7 +27739,10 @@ async function hsEditar(nm, i){
   document.body.appendChild(ov);
   ov.addEventListener('click', async e => { const b = e.target.closest('[data-hsc]'); if(!b && e.target !== ov) return; const c = b ? b.dataset.hsc : '__x'; ov.remove(); if(c === '__x') return;
     const D = hsDados(); D.hor[hsSec] = D.hor[hsSec] || {}; if(!D.hor[hsSec][hsMes]) D.hor[hsSec][hsMes] = JSON.parse(JSON.stringify(hor));
-    D.hor[hsSec][hsMes][nm][i] = c; await hsGravar(); hsDesenhar(); if(hsErroG) alert('A alteração não ficou guardada na base de dados. Verifique a internet e toque em «Guardar».'); });
+    D.hor[hsSec][hsMes][nm][i] = c;
+    // noites do Ricardo durante a semana (com adenda): ficam guardadas para não se perderem quando o horário é refeito
+    if(nm === 'Ricardo Nova'){ const iso = hsMes + '-' + String(i + 1).padStart(2, '0'), L = new Set((D.adendas = D.adendas || {})[nm] || []); if(rplDiaSem(iso) < 5){ if(c === 'W183') L.add(iso); else if(c !== 'F') L.delete(iso); D.adendas[nm] = [...L].sort(); } }
+    await hsGravar(); hsDesenhar(); if(hsErroG) alert('A alteração não ficou guardada na base de dados. Verifique a internet e toque em «Guardar».'); });
 }
 // férias do mapa por cima do horário guardado (mesmo que tenham sido marcadas depois de o gerar)
 function hsComFerias(num, ym, a){ const f = num ? hsFerMes(num, ym) : null; return f ? a.map((c, i) => c === 'FE' || c === 'F' ? c : f[i] ? 'F' : c) : a; }
@@ -27776,6 +27786,175 @@ async function hsExportarTudo(b){
   }catch(e){ console.error(e); alert('Não foi possível exportar: ' + e.message); }
   finally{ hsDefMes(hsMes); if(b){ b.disabled = false; b.textContent = txt; } }
 }
+// ===================== DOCUMENTOS: feitos na hora com os dados que estão na app =====================
+// férias, horários, formação, noites, polivalência e tarefas: mudando qualquer deles, o próximo documento já sai certo
+const DOC_VERDE = '1B4D3E', DOC_MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'], DOC_DS = ['2ª','3ª','4ª','5ª','6ª','Sáb','Dom'];
+const DOC_SEC = {'Livre Serviço':'Reposição','Frutas/Vegetais':'Fruta','Direcção Loja':'Direcção'}, docSec = s => DOC_SEC[s] || s;
+let docAno = null, docForm = null;
+const docMeses = a => Array.from({length: 12}, (_, i) => a + '-' + String(i + 1).padStart(2, '0'));
+const docNum = n => String(n || '').replace(/\D/g, '').replace(/^0+/, '');
+const docHora = c => { const k = RPL_COD[c]; if(!k) return ''; const f = h => String(Math.floor(h % 24)).padStart(2, '0') + ':' + String(Math.round(h % 1 * 60)).padStart(2, '0'); return f(k[0]) + '–' + f(k[1]); };
+const docSerie = iso => Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8)) - Date.UTC(1899, 11, 30)) / 864e5);
+// quem trabalha onde, em cada dia do ano: pessoas pela ordem da loja, com secção e código
+function docQuadro(ano){
+  const P = {}, ord = [], cods = {};
+  docMeses(ano).forEach(ym => hsXlMes(ym).forEach(S => S.P.forEach(p => { const k = p.num || p.nome; if(!P[k]){ P[k] = {k, num: p.num, nome: p.nome, secs: {}}; ord.push(k); cods[k] = {}; }
+    const vivo = p.cod.some(c => RPL_COD[c]); if(!P[k].secs[ym] || vivo) P[k].secs[ym] = S.sec;
+    p.cod.forEach((c, i) => { const iso = ym + '-' + String(i + 1).padStart(2, '0'); if(!cods[k][iso] || RPL_COD[c]) cods[k][iso] = [S.sec, c]; }); })));
+  const L = HS_XL.map(x => x[0]); const secDe = k => { const s = P[k].secs, m = Object.keys(s).sort(); return s[ano + '-06'] || s[m[m.length - 1]]; };
+  ord.sort((a, b) => L.indexOf(secDe(a)) - L.indexOf(secDe(b))); return {P, ord, cods, secDe}; }
+// um código que a app não conheça conta como trabalho: na dúvida, não mexe na formação
+const docTrabalha = c => !!(c && c[1] && !['FO', 'F', 'A', 'FE', 'LP', '-', '—'].includes(c[1]));
+
+// ---------- acertos automáticos da formação: depois de mudar horários ou férias, cada dia de formação fica num dia de trabalho ----------
+async function docAcertarFormacao(){
+  if(!souDona() || !rplDados) return null; const hoje = rplHoje(), R = await impTodos(`loja_formacao_agendada?curso=eq.${encodeURIComponent(FORM_DIA)}&feita=eq.false&data_inicio=gt.${hoje}&select=id,sap,nome,data_inicio`); if(!R) return null;
+  await hsHMCarregar(); await hsFerCarregar(); const Q = {}, por = {}, sec = {}, mud = [], falta = [], D = hsDados(), dm = d => d.slice(8) + '/' + d.slice(5, 7); let guardar = 0;
+  const q = a => Q[a] || (Q[a] = docQuadro(a)), quem = (sap, a) => q(a).ord.find(k => docNum(q(a).P[k].num) && docNum(q(a).P[k].num) === docNum(sap)), pNome = (nm, a) => q(a).ord.find(k => q(a).P[k].nome === nm);
+  const ap = new Set((D.formacao || []).flatMap(x => [x.nome + x.iso, x.com + x.iso])), maus = [];
+  R.forEach(r => { const d = r.data_inicio, a = d.slice(0, 4), k = quem(r.sap, a), c = k && q(a).cods[k][d]; if(!c) return; if(docTrabalha(c)){ por[d] = (por[d] || 0) + 1; sec[c[0] + d] = (sec[c[0] + d] || 0) + 1; } else maus.push([r, k]); });
+  for(const [r, k] of maus.sort((x, y) => x[0].data_inicio < y[0].data_inicio ? -1 : 1)){ const d = r.data_inicio, ym = d.slice(0, 7), C = q(d.slice(0, 4)), nm = C.P[k].nome; let mel = null;
+    for(let i = 1; i <= rplDiasMes(ym); i++){ const iso = ym + '-' + String(i).padStart(2, '0'), c = C.cods[k][iso]; if(iso <= hoje || !docTrabalha(c) || ap.has(nm + iso) || hsVespera(iso)) continue;
+      const v = Math.abs(i - +d.slice(8)) + (rplDiaSem(iso) > 4 ? 6 : 0) + 6 * Math.max(0, (por[iso] || 0) - 2) + 8 * (sec[c[0] + iso] || 0); if(!mel || v < mel[0]) mel = [v, iso, c[0]]; }
+    if(!mel){ falta.push(`${nm}: sem dia de trabalho em ${rplNomeMes(ym)}`); continue; }
+    try{ await sb('loja_formacao_agendada?id=eq.' + r.id, {method: 'PATCH', body: JSON.stringify({data_inicio: mel[1], data_fim: mel[1], atualizado_em: new Date().toISOString()})}); por[mel[1]] = (por[mel[1]] || 0) + 1; sec[mel[2] + mel[1]] = (sec[mel[2] + mel[1]] || 0) + 1; mud.push(`${nm}: ${dm(d)} → ${dm(mel[1])}`); }catch(e){ falta.push(`${nm}, ${dm(d)}: não consegui mudar o dia`); } }
+  // aprender noutra secção: tem de trabalhar quem aprende e quem ensina
+  const cod = (nm, iso) => { const C = q(iso.slice(0, 4)), k = pNome(nm, iso.slice(0, 4)); return k && C.cods[k][iso]; }, ocup = new Set(R.map(r => docNum(r.sap) + r.data_inicio));
+  (D.formacao || []).filter(x => x.iso > hoje).forEach(x => { const a = cod(x.nome, x.iso), b = cod(x.com, x.iso); if(!a || !b) return;
+    if(docTrabalha(a) && docTrabalha(b)){ if(x.cod !== a[1]){ x.cod = a[1]; guardar++; } return; }
+    const ym = x.iso.slice(0, 7), num = (q(ym.slice(0, 4)).P[pNome(x.nome, ym.slice(0, 4))] || {}).num; let mel = null;
+    for(let i = 1; i <= rplDiasMes(ym); i++){ const iso = ym + '-' + String(i).padStart(2, '0'); if(iso <= hoje || ap.has(x.nome + iso) || ap.has(x.com + iso) || ocup.has(docNum(num) + iso) || !docTrabalha(cod(x.nome, iso)) || !docTrabalha(cod(x.com, iso))) continue; const v = Math.abs(i - +x.iso.slice(8)); if(!mel || v < mel[0]) mel = [v, iso]; }
+    if(!mel){ falta.push(`${x.nome} a aprender ${docSec(x.para)}, ${dm(x.iso)}: não há dia em que trabalhe com ${x.com}`); return; }
+    mud.push(`${x.nome} a aprender ${docSec(x.para)}: ${dm(x.iso)} → ${dm(mel[1])}`); ap.delete(x.nome + x.iso); ap.delete(x.com + x.iso); x.iso = mel[1]; x.cod = cod(x.nome, mel[1])[1]; ap.add(x.nome + x.iso); ap.add(x.com + x.iso); guardar++; });
+  if(guardar) await rplGuardar0(); hsDefMes(hsMes); return {mud, falta}; }
+// corre sozinho um pouco depois de cada gravação de horários ou férias; só avisa quando mudou alguma coisa
+let docTempo = null, docACorrer = null;
+function docDepoisDeGravar(){ if(!souDona()) return; clearTimeout(docTempo); docTempo = setTimeout(docCorrer, 2500); }
+function docCorrer(){ clearTimeout(docTempo); docTempo = null; return docACorrer = Promise.resolve(docACorrer).catch(() => {}).then(docAcertarFormacao).then(r => { docForm = r; if(r && (r.mud.length || r.falta.length)) docAviso(r); return r; }).catch(e => { console.error('acertar formação', e); return null; }); }
+function docAviso(r){ let el = document.getElementById('doc-aviso'); if(el) el.remove(); el = document.createElement('div'); el.id = 'doc-aviso'; el.setAttribute('role', 'status');
+  el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9998;background:#1B4D3E;color:#fff;border-radius:14px;padding:12px 14px;font-size:13.5px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-height:46vh;overflow:auto;max-width:620px;margin:0 auto;';
+  el.innerHTML = `<div style="display:flex;gap:10px;"><div style="flex:1;">${r.mud.length ? `<b>🎓 ${r.mud.length} ${r.mud.length === 1 ? 'dia de formação mudou' : 'dias de formação mudaram'} com o horário</b><br>${r.mud.slice(0, 8).map(rplE).join('<br>')}${r.mud.length > 8 ? `<br>e mais ${r.mud.length - 8}` : ''}` : ''}${r.falta.length ? `<div style="margin-top:6px;"><b>⚠️ Por resolver</b><br>${r.falta.slice(0, 6).map(rplE).join('<br>')}</div>` : ''}</div><button type="button" aria-label="Fechar" onclick="this.closest('#doc-aviso').remove()" style="background:none;border:0;color:#fff;font-size:20px;align-self:flex-start;cursor:pointer;">✕</button></div>`; document.body.appendChild(el); }
+
+// ---------- escrever folhas ----------
+const docBd = (() => { const b = {style: 'thin', color: {rgb: 'BFBFBF'}}; return {top: b, bottom: b, left: b, right: b}; })();
+const docEst = o => ({font: Object.assign({name: 'Arial', sz: 10}, o.f), alignment: Object.assign({vertical: 'center', wrapText: true}, o.c ? {horizontal: 'center'} : {}), ...(o.cor ? {fill: {patternType: 'solid', fgColor: {rgb: o.cor}}} : {}), ...(o.b === false ? {} : {border: docBd})});
+function docFolha(){ const ws = {}, F = {ws, r: 0, maxC: 0, alt: [], quebras: [],
+    por(r, c, v, o = {}){ const x = {v: v == null ? '' : v, t: typeof v === 'number' ? 'n' : 's', s: docEst(o)}; if(o.z) x.z = o.z; if(o.fx){ x.f = o.fx; } ws[docCol(c) + (r + 1)] = x; F.maxC = Math.max(F.maxC, c); F.r = Math.max(F.r, r + 1); },
+    fim(L){ ws['!ref'] = 'A1:' + docCol(F.maxC) + F.r; ws['!cols'] = L.map(w => ({wch: w})); ws['!rows'] = F.alt; return ws; }}; return F; }
+function docCol(c){ let s = ''; for(c++; c; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + (c - 1) % 26) + s; return s; }
+function docTabela(tit, sub, cab, linhas, larg, o = {}){ const F = docFolha(); F.por(0, 0, tit, {b: false, f: {sz: 14, bold: true, color: {rgb: DOC_VERDE}}}); F.ws.A1.s.alignment.wrapText = false; F.por(1, 0, sub, {b: false, f: {sz: 9, italic: true}}); F.ws.A2.s.alignment.wrapText = false;
+  cab.forEach((h, j) => F.por(3, j, h, {c: 1, cor: DOC_VERDE, f: {bold: true, color: {rgb: 'FFFFFF'}}}));
+  linhas.forEach((L, i) => { const cor = o.cor && o.cor(L); L.forEach((v, j) => { const dt = v && v.iso; F.por(4 + i, j, dt ? docSerie(v.iso) : v && v.fx ? v.v : v, {c: dt || typeof v === 'number' || (v && v.fx) || (o.centro || []).includes(j), cor, z: dt ? 'dd/mm/yyyy' : undefined, fx: v && v.fx}); }); });
+  if(o.filtro !== false && linhas.length) F.ws['!autofilter'] = {ref: `A4:${docCol(cab.length - 1)}${4 + linhas.length}`}; F.fim(larg); F.ws._doc = {gelar: o.gelar || 'A5', titulos: '4:4'}; return F.ws; }
+async function docBibliotecas(){ const velho = window.XLSX; if(!window.__xlsxCor){ await hsCarregarJs('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'); if(window.XLSX !== velho) window.__xlsxCor = window.XLSX; window.XLSX = velho; }
+  if(typeof JSZip === 'undefined') await hsCarregarJs('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'); return window.__xlsxCor || velho; }
+// a biblioteca não grava linhas presas, orientação nem quebras de página: entram aqui
+async function docFechar(X, wb){ const z = await JSZip.loadAsync(X.write(wb, {type: 'array', bookType: 'xlsx'}));
+  for(let i = 0; i < wb.SheetNames.length; i++){ const n = `xl/worksheets/sheet${i + 1}.xml`, d = wb.Sheets[wb.SheetNames[i]]._doc || {}; let s = await z.file(n).async('string');
+    const g = d.gelar && /^([A-Z]+)(\d+)$/.exec(d.gelar), c = g ? g[1].charCodeAt(0) - 65 : 0, r = g ? g[2] - 1 : 0;
+    const vista = `<sheetViews><sheetView showGridLines="0" workbookViewId="0"${i ? '' : ' tabSelected="1"'}>${g ? `<pane${c ? ` xSplit="${c}"` : ''}${r ? ` ySplit="${r}"` : ''} topLeftCell="${d.gelar}" activePane="${c && r ? 'bottomRight' : r ? 'bottomLeft' : 'topRight'}" state="frozen"/>` : ''}</sheetView></sheetViews>`;
+    s = /<sheetViews>.*?<\/sheetViews>/s.test(s) ? s.replace(/<sheetViews>.*?<\/sheetViews>/s, vista) : s.replace(/(<dimension[^>]*\/>)/, '$1' + vista);
+    s = s.replace(/<sheetPr[^>]*\/>|<sheetPr[^>]*>.*?<\/sheetPr>/s, '').replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>').replace(/<pageMargins[^>]*\/>|<pageSetup[^>]*\/>/g, '');
+    const fim = `<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="${d.papel || 9}" orientation="${d.pe ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="0"/>` + (d.quebras && d.quebras.length ? `<rowBreaks count="${d.quebras.length}" manualBreakCount="${d.quebras.length}">${d.quebras.map(q => `<brk id="${q}" max="16383" man="1"/>`).join('')}</rowBreaks>` : '');
+    s = /<ignoredErrors>/.test(s) ? s.replace(/<ignoredErrors>/, fim + '<ignoredErrors>') : s.replace('</worksheet>', fim + '</worksheet>'); z.file(n, s); }
+  return z.generateAsync({type: window.__docTipo || 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); }
+
+// ---------- cada documento ----------
+function docHorarios(X, ano){ const wb = hsXlLivro(X, docMeses(ano).filter(ym => hsXlMes(ym).length), true); wb.SheetNames.forEach(n => { wb.Sheets[n]._doc = /Códigos|Polivalência/.test(n) ? {gelar: 'A2'} : {gelar: 'C6', papel: 8}; }); return wb; }
+async function docFormacao(X, ano){
+  const Q = docQuadro(ano), R = await impTodos(`loja_formacao_agendada?curso=eq.${encodeURIComponent(FORM_DIA)}&data_inicio=gte.${ano}-01-01&data_inicio=lte.${ano}-12-31&select=id,sap,nome,data_inicio,feita`) || [], M = {}, L = [];
+  R.forEach(r => { const k = Q.ord.find(z => docNum(Q.P[z].num) && docNum(Q.P[z].num) === docNum(r.sap)) || 'x' + r.sap; (M[k] = M[k] || {nome: Q.P[k] ? Q.P[k].nome : r.nome, sec: Q.P[k] ? docSec(Q.secDe(k)) : '', m: {}}).m[+r.data_inicio.slice(5, 7)] = r; const c = Q.P[k] && Q.cods[k][r.data_inicio]; L.push([r.data_inicio, Q.ord.indexOf(k), [{iso: r.data_inicio}, DOC_DS[rplDiaSem(r.data_inicio)], c ? docSec(c[0]) : M[k].sec, M[k].nome, c ? c[1] : '', c ? docHora(c[1]) : '', r.feita ? 'feita' : c && !docTrabalha(c) ? 'NÃO TRABALHA' : '']]); });
+  const wb = X.utils.book_new(), ks = Q.ord.filter(k => M[k]).concat(Object.keys(M).filter(k => !Q.P[k]));
+  X.utils.book_append_sheet(wb, docTabela(`Formação ${ano} — um dia por mês`, 'Dia da formação de cada pessoa. Os dias mudam sozinhos quando o horário muda.', ['Secção', 'Nome'].concat(DOC_MES.map(m => m.slice(0, 3))), ks.map(k => [M[k].sec, M[k].nome].concat(DOC_MES.map((_, i) => { const r = M[k].m[i + 1]; return r ? `${DOC_DS[rplDiaSem(r.data_inicio)]} ${+r.data_inicio.slice(8)}` : ''; }))), [18, 24].concat(new Array(12).fill(9)), {gelar: 'C5', filtro: false, centro: [2,3,4,5,6,7,8,9,10,11,12,13]}), 'Mapa do ano');
+  X.utils.book_append_sheet(wb, docTabela(`Formação ${ano} — por data`, 'Dia de formação mensal, com o turno que a pessoa tem nesse dia.', ['Data', 'Dia', 'Secção', 'Nome', 'Turno', 'Horário', 'Notas'], L.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]).map(x => x[2]), [13, 8, 18, 24, 10, 15, 16], {centro: [1, 4, 5], cor: x => x[6] === 'NÃO TRABALHA' ? 'FCE4D6' : null}), 'Por data');
+  const cod = (nm, iso) => { const k = Q.ord.find(z => Q.P[z].nome === nm); return k && Q.cods[k][iso]; };
+  X.utils.book_append_sheet(wb, docTabela(`Formação ${ano} — aprender noutra secção`, 'Quem está a aprender não conta como pessoa na secção onde aprende.', ['Data', 'Dia', 'Quem aprende', 'É de', 'Aprende em', 'Turno', 'Horário', 'Com quem', 'Turno de quem ensina', 'Horário de quem ensina'], (hsDados().formacao || []).filter(x => x.iso.startsWith(ano)).sort((a, b) => (a.iso + a.nome) < (b.iso + b.nome) ? -1 : 1).map(x => { const a = cod(x.nome, x.iso) || ['', ''], b = cod(x.com, x.iso) || ['', '']; return [{iso: x.iso}, DOC_DS[rplDiaSem(x.iso)], x.nome, docSec(a[0]), docSec(x.para), a[1], docHora(a[1]), x.com, b[1], docHora(b[1])]; }), [13, 7, 22, 16, 17, 9, 14, 22, 13, 16], {centro: [1, 5, 6, 8, 9]}), 'Aprender noutra secção'); return wb; }
+function docNoites(X, ano){
+  const L = [], ad = [], nomes = new Set(), wb = X.utils.book_new(); let ap = [];
+  docMeses(ano).forEach(ym => { const S = hsXlMes(ym); if(!S.length) return; hsDefMes(ym); ap = ap.concat(hsApoios(ym)); for(let i = 0; i < rplDiasMes(ym); i++){ const iso = ym + '-' + String(i + 1).padStart(2, '0'), w = rplDiaSem(iso), rep = [], pc = []; let w3 = '', ob = '';
+      S.forEach(s => s.P.forEach(p => { const c = p.cod[i]; if(c === 'W3') w3 = p.nome; else if(c === 'W183') pc.push(p.nome); else if(RPL_COD[c] && RPL_COD[c][0] >= 21) rep.push(p.nome); }));
+      if(RPL_FECHADO.includes(iso)) ob = 'Loja fechada'; else if(hsVespera(iso)) ob = 'Véspera de loja fechada: não há noite';
+      else { const o = []; if(rep.length < 2) o.push(`Reposição com ${rep.length} ${rep.length === 1 ? 'pessoa' : 'pessoas'} a noite toda`); if(!pc.length) o.push(ym === '2027-01' && w === 6 ? 'Domingo de janeiro: sem noite no Pronto a Comer' : w3 ? 'Pronto a Comer só das 22h às 02h' : 'FALTA Pronto a Comer'); ob = o.join('; '); }
+      rep.concat(pc).forEach(n => nomes.add(n)); if(w3) nomes.add(w3); if(w < 5 && ym >= '2027-02' && pc.includes('Ricardo Nova')) ad.push([{iso}, DOC_DS[w], 'Ricardo Nova', 'W183', docHora('W183')]);
+      L.push([{iso}, DOC_DS[w], rep.join(', '), rep.length, w3, pc.join(', '), ob]); } });
+  const z = 4 + L.length, conta = (n, j) => L.filter(x => String(x[j]).split(', ').includes(n)).length;
+  X.utils.book_append_sheet(wb, docTabela(`Noites ${ano} — quem faz cada noite`, 'Reposição: 22h–07h (Teresa 21h30–06h30, Patrícia 23h–06h). Catarina: 22h–02h. Pronto a Comer: 22h30–07h30.', ['Data', 'Dia', 'Reposição', 'Pessoas', '22h–02h', 'Pronto a Comer', 'Observações'], L, [13, 7, 48, 10, 20, 30, 44], {centro: [1], cor: x => /^Reposição com|FALTA|só das/.test(x[6]) ? 'FCE4D6' : x[6] ? 'E7E6E6' : x[1] === 'Dom' ? 'DDEBF7' : null}), 'Noites');
+  X.utils.book_append_sheet(wb, docTabela(`Noites por pessoa em ${ano}`, 'Contas feitas a partir da folha Noites.', ['Nome', 'Reposição', 'Pronto a Comer', '22h–02h', 'Total'], [...nomes].sort((a, b) => a.localeCompare(b, 'pt')).map((n, i) => { const r = 5 + i, v = [conta(n, 2), conta(n, 5), conta(n, 4)]; return [n, {v: v[0], fx: `COUNTIF(Noites!$C$5:$C$${z},"*"&A${r}&"*")`}, {v: v[1], fx: `COUNTIF(Noites!$F$5:$F$${z},"*"&A${r}&"*")`}, {v: v[2], fx: `COUNTIF(Noites!$E$5:$E$${z},A${r})`}, {v: v[0] + v[1] + v[2], fx: `SUM(B${r}:D${r})`}]; }), [26, 12, 16, 12, 10], {filtro: false}), 'Contagem');
+  X.utils.book_append_sheet(wb, docTabela(`Polivalência ${ano} — quem trabalha fora do lugar habitual`, 'Sai dos horários, dia a dia.', ['Data', 'Dia', 'Nome', 'De', 'Para', 'Turno', 'Horário', 'Porquê'], ap.sort((a, b) => (a.iso + a.nome) < (b.iso + b.nome) ? -1 : 1).map(x => [{iso: x.iso}, DOC_DS[rplDiaSem(x.iso)], x.nome, docSec(x.de), x.para, x.cod, docHora(x.cod), x.porque]), [13, 7, 21, 26, 30, 9, 14, 52], {centro: [1, 5, 6]}), 'Polivalência');
+  if(ad.length) X.utils.book_append_sheet(wb, docTabela('Ricardo Nova — noites que precisam de adenda', 'Noites de segunda a sexta. O contrato dele é de sábado e domingo.', ['Data', 'Dia', 'Nome', 'Turno', 'Horário'], ad, [13, 7, 20, 9, 14], {centro: [1, 3, 4], filtro: false}), 'Adendas Ricardo'); return wb; }
+// mapa de tarefas de uma secção: uma folha por mês, um quadro por dia
+function docTarefasDia(sec, iso){ const nada = {horas: [], rows: []}; if(RPL_FECHADO.includes(iso)) return null;
+  if(sec !== 'Livre Serviço'){ const R = hsPlanoDia(sec, iso); return R && R.pessoas.length ? {dia: R.dia || nada, noite: R.noite || nada, falta: R.falta || []} : null; }
+  const f = t => { let p = rplPlanoPessoas(iso, t); if(!p || !p.length) return nada; p = [...p].concat(p.ger || []); const hs = p.flatMap(x => x.bl.map(b => b.h)), h0 = Math.min(...hs), horas = Array.from({length: Math.max(...hs) - h0 + 1}, (_, i) => h0 + i);
+    return {horas, rows: p.map(x => ({nome: x.e.nome, c: x.c, cel: horas.map(h => { const b = x.bl.find(y => y.h === h); return !b ? '' : b.pausa ? 'pausa' : b.txt; })}))}; };
+  return {dia: f('dia'), noite: f('noite'), falta: []}; }
+async function docTarefas(X, ano, sec, dizer){
+  const eq = sec === 'Pronto a Comer', tit = eq ? 'Pronto a Comer, Charcutaria e Padaria (equipa única)' : sec === 'Livre Serviço' ? 'Reposição (Livre Serviço)' : sec === 'Frutas/Vegetais' ? 'Frutas e Vegetais' : sec, wb = X.utils.book_new(), usados = new Set(), folhas = [];
+  const banco = sec === 'Livre Serviço' ? Object.assign({}, RPL_BANCO_LS, RPL_EXTRA) : HS_BANCO[HS_PLANO_SEC[sec].banco], livre = sec === 'Livre Serviço' ? '' : HS_PLANO_SEC[sec].livre;
+  for(const ym of docMeses(ano)){ if(dizer) dizer(rplNomeMes(ym)); await new Promise(f => setTimeout(f, 0)); hsDefMes(ym); const F = docFolha(), qb = []; let r = 2, pg = 0; F.por(0, 0, `Mapa de tarefas — ${tit} — ${rplNomeMes(ym)}`, {b: false, f: {sz: 14, bold: true, color: {rgb: DOC_VERDE}}}); F.ws.A1.s.alignment.wrapText = false;
+    for(let i = 1; i <= rplDiasMes(ym); i++){ const iso = ym + '-' + String(i).padStart(2, '0'), D = docTarefasDia(sec, iso), T = D ? [['Dia', D.dia, 'D9E5DF'], ['Noite', D.noite, 'BDD7EE']].filter(t => t[1].rows.length) : [];
+      const alt = 2 + T.reduce((a, t) => a + 2 + t[1].rows.length * 1.6, 0); if(pg && pg + alt > 34){ qb.push(r); pg = 0; } pg += alt;
+      const wd = ['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'][rplDiaSem(iso)]; for(let c = 0; c < 19; c++) F.por(r, c, c ? '' : `${wd}, ${i} de ${DOC_MES[+ym.slice(5) - 1].toLowerCase()}`, {b: false, cor: DOC_VERDE, f: {sz: 12, bold: true, color: {rgb: 'FFFFFF'}}}); F.ws[docCol(0) + (r + 1)].s.alignment.wrapText = false; r++;
+      if(!T.length){ F.por(r, 0, RPL_FECHADO.includes(iso) ? 'Loja fechada' : 'Ninguém escalado', {b: false, f: {italic: true}}); r += 2; continue; }
+      T.forEach(([n, L, cor]) => { [n, 'Turno'].concat(L.horas.map(h => String(h % 24).padStart(2, '0') + 'h')).forEach((v, c) => F.por(r, c, v, {c: 1, cor, f: {sz: 9, bold: true}})); r++;
+        L.rows.forEach(p => { F.por(r, 0, p.nome, {f: {bold: true}}); F.por(r, 1, p.c, {c: 1, f: {sz: 9}}); p.cel.forEach((v, j) => { const pa = v === 'pausa' || (v === 'P' && sec !== 'Livre Serviço'); if(v && !pa) String(v).replace(' (½ pausa)', '').split(' · ').forEach(u => usados.add(u)); F.por(r, 2 + j, pa ? 'pausa' : String(v || '').replace('(½ pausa)', '½ pausa'), {c: 1, cor: pa ? 'F2F2F2' : v ? null : 'FAFAFA', f: {sz: 9, bold: !!v && !pa && v !== livre, italic: pa, color: {rgb: pa ? '808080' : '000000'}}}); }); F.alt[r] = {hpt: 26}; r++; }); });
+      if(D.falta.length){ const a = {}; D.falta.forEach(x => { const m = /^(\S+) \((\d+) min\)$/.exec(x); if(m) a[m[1]] = (a[m[1]] || 0) + +m[2]; }); F.por(r, 0, 'Não coube no dia: ' + Object.entries(a).map(([n, q]) => `${n} (${q} min)`).join(', '), {b: false, f: {sz: 9, bold: true, color: {rgb: 'C62828'}}}); F.ws['A' + (r + 1)].s.alignment.wrapText = false; r++; } r++; }
+    F.fim([21, 11].concat(new Array(17).fill(8.6))); F.ws._doc = {gelar: 'B2', quebras: qb}; folhas.push([DOC_MES[+ym.slice(5) - 1], F.ws]); }
+  const ks = Object.keys(banco).filter(k => usados.has(k)).sort((a, b) => (/^\d+$/.test(a) ? 0 : 1) - (/^\d+$/.test(b) ? 0 : 1) || (parseInt(a.replace(/\D/g, '')) || 999) - (parseInt(b.replace(/\D/g, '')) || 999) || a.localeCompare(b)), lg = docTabela(`Mapa de tarefas ${ano} — ${tit}`, 'Uma folha por mês e um quadro por dia. Em cada hora estão os números das tarefas, pela ordem em que se fazem.', ['Nº', 'Tarefa'], ks.map(k => [k, banco[k]]), [9, 90], {centro: [0], filtro: false});
+  X.utils.book_append_sheet(wb, lg, 'Legenda'); folhas.forEach(([n, ws]) => X.utils.book_append_sheet(wb, ws, n)); return wb; }
+
+// ---------- mapa de férias no formato da loja (modelo em branco, com as fórmulas e cores dela) ----------
+async function docFerias(ano, modelo){
+  if(ano !== '2027') throw new Error('o modelo do mapa de férias só está preparado para 2027');
+  const z = await JSZip.loadAsync(modelo || await fetch('modelos/mapa-ferias-2027.xlsx').then(r => { if(!r.ok) throw new Error('não consegui abrir o modelo'); return r.arrayBuffer(); }));
+  const n1 = 'xl/worksheets/sheet1.xml', n3 = 'xl/worksheets/sheet3.xml', FE = await impTodos(`loja_ferias?ano=eq.${ano}&select=numero,periodos,direito,atraso`) || [], CO = await impTodos('loja_colaboradores?select=nome,numero_pessoal,secao') || [], Q = docQuadro(ano), feri = ferFeriados(+ano), hol = Object.keys(feri).filter(d => feri[d] !== 'Carnaval');
+  const util = d => { const t = new Date(d + 'T12:00:00Z').getUTCDay(); return t > 0 && t < 6 && !hol.includes(d); }, mais = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), dias = (a, b) => { const o = []; for(let d = a; d <= b; d = mais(d, 1)) o.push(d); return o; };
+  const linhas = {'Direcção Loja': [8, 13], 'Charcut. Lactic. e Take-Away': [15, 15], 'Pronto a Comer': [17, 26], 'Frutas/Vegetais': [28, 31], 'Livre Serviço': [33, 39], 'Padaria': [41, 43], 'Peixaria': [45, 51], 'Talho': [53, 62], 'Frente de Loja': [64, 72], 'Limpeza': [74, 74]}, sub = [14, 16, 27, 32, 40, 44, 52, 63, 73, 75], pos = {}, L = {}, fora = [];
+  const pes = Q.ord.filter(k => FE.some(f => docNum(f.numero) === docNum(Q.P[k].num))).map(k => ({num: Q.P[k].num, nome: Q.P[k].nome, sec: Q.secDe(k)}));
+  FE.filter(f => !pes.some(p => docNum(p.num) === docNum(f.numero)) && ((f.periodos || []).length || f.direito)).forEach(f => { const c = CO.find(x => docNum(x.numero_pessoal) === docNum(f.numero)); if(!c) return; const s = String(c.secao || ''), q = /Direc/i.test(s) ? 'Direcção Loja' : /Frutas/.test(s) ? 'Frutas/Vegetais' : linhas[s] ? s : null, a = c.nome.split(' '); if(q) pes.push({num: f.numero, nome: a[0] + ' ' + a[a.length - 1], sec: q}); });
+  pes.forEach(p => { const v = linhas[p.sec]; if(!v) return; const r = v[0] + (pos[p.sec] = (pos[p.sec] == null ? -1 : pos[p.sec]) + 1); if(r > v[1]){ fora.push(p.nome); return; } const f = FE.find(x => docNum(x.numero) === docNum(p.num)); let P = (f.periodos || []).slice().sort((a, b) => a[0] < b[0] ? -1 : 1), at = null; const ut = q => dias(q[0], q[1]).filter(util).length;
+    if(f.atraso){ at = P.find(q => ut(q) === f.atraso && q[1] <= ano + '-04-30') || null; if(at) P = P.filter(q => q !== at); }
+    // o mapa tem 4 períodos: se houver mais, os que ficam mais perto juntam-se ao espaço dos dias em atraso
+    if(P.length > 4 && !at){ at = P.shift(); } if(P.length > 4) fora.push(p.nome + ' (tem mais de 5 períodos)'); P = P.slice(0, 4);
+    L[r] = Object.assign({}, p, {P, at, dir: Number(f.direito) || 0, atr: Number(f.atraso) || 0, F: new Set(P.concat(at ? [at] : []).flatMap(q => dias(q[0], q[1])).filter(util))}); });
+  let s1 = await z.file(n1).async('string'), s3 = await z.file(n3).async('string'); const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), jan1 = docSerie(ano + '-01-01');
+  const isoDe = c => mais(ano + '-01-01', c - 18), num = s => { let n = 0; for(const x of s) n = n * 26 + x.charCodeAt(0) - 64; return n - 1; }, secDeLinha = r => { const e = Object.entries(linhas).find(([, v]) => r >= v[0] && r <= v[1]); return e && e[1]; };
+  // valores que as fórmulas dão, já calculados: assim o mapa também se lê no telemóvel, antes de o Excel recalcular
+  const soma = {}; Object.values(L).forEach(p => p.F.forEach(d => { soma[d] = (soma[d] || 0) + 1; })); const nSec = {}, seccao = r => sub.find(x => x > r); Object.entries(L).forEach(([r, p]) => p.F.forEach(d => { const k = seccao(+r) + d; nSec[k] = (nSec[k] || 0) + 1; }));
+  const mesN = (p, m) => [...p.F].filter(d => +d.slice(5, 7) === m).length, tot = Object.keys(L).length, sec1 = r => Object.entries(L).filter(([q]) => seccao(+q) === r).map(x => x[1]);
+  const v3 = (c, r) => { const p = L[r]; if(r >= 8 && r <= 74 && !sub.includes(r) && secDeLinha(r)){ if(c >= 18) return p && p.F.has(isoDe(c)) ? 'F' : ''; if(c === 4) return p ? p.F.size : 0; if(c === 5) return p ? p.dir + p.atr - p.F.size : null; if(c >= 6 && c <= 17) return p ? mesN(p, c - 5) : 0; return null; }
+    if(sub.includes(r)){ if(c >= 18) return nSec[r + isoDe(c)] || 0; if(c >= 6 && c <= 17) return sec1(r).reduce((a, x) => a + mesN(x, c - 5), 0); return null; }
+    if(r === 77){ if(c === 4) return Object.values(L).reduce((a, x) => a + x.F.size, 0); if(c >= 18) return soma[isoDe(c)] || 0; if(c >= 6 && c <= 17) return Object.values(L).reduce((a, x) => a + mesN(x, c - 5), 0); }
+    if(r === 78 && (c === 3 || c >= 18)) return tot; if(r === 79 && c >= 18) return tot ? (soma[isoDe(c)] || 0) / tot : 0; return null; };
+  const valor = (cel, v) => { let x = cel.replace(/^<c [^>]*>/, m => m.replace(/ t="\w+"/, '')); if(typeof v === 'string') x = x.replace(/^<c /, '<c t="str" '); return x.replace(/<v>[^<]*<\/v>|<v ?\/>/, '') .replace(/<\/c>$/, `<v>${esc(v)}</v></c>`); };
+  const cru = (r, c, st, v) => v == null ? `<c r="${r}"${st}/>` : typeof v === 'number' ? `<c r="${r}"${st}><v>${v}</v></c>` : `<c r="${r}"${st} t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
+  const RE = /<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>(.*?)<\/c>)/gs, est = a => (/ s="\d+"/.exec(' ' + a) || [''])[0];
+  s3 = s3.replace(RE, (t, cl, rl, at, dentro) => { const r = +rl, c = num(cl), p = L[r]; if(c >= 1 && c <= 3 && r >= 8 && r <= 74 && !sub.includes(r) && secDeLinha(r)){ if(c === 3) return cru(cl + rl, c, est(at), p ? p.dir : ['Charcut. Lactic. e Take-Away', 'Padaria'].some(s => r >= linhas[s][0] && r <= linhas[s][1]) ? 0 : 24); return cru(cl + rl, c, est(at), p ? (c === 1 ? p.num : p.nome) : null); }
+    if(!dentro || !dentro.includes('<f')) return t; let v = v3(c, r); if(v == null && c === 5 && r <= 74 && secDeLinha(r)) v = ['Charcut. Lactic. e Take-Away', 'Padaria'].some(s => r >= linhas[s][0] && r <= linhas[s][1]) ? 0 : 24; return v == null ? t : valor(t, v); });
+  const sob = r => { const p = L[r], s = seccao(r); return [...p.F].filter(d => nSec[s + d] > 1).length; }, at30 = p => [...p.F].filter(d => d <= ano + '-04-30').length;
+  s1 = s1.replace(RE, (t, cl, rl, a, dentro) => { const r = +rl, c = num(cl); if(r < 8 || r > 74 || sub.includes(r) || !secDeLinha(r)) return t; const p = L[r], ent = {2: 0, 3: 0, 4: 1, 5: 1, 6: 2, 7: 2, 8: 3, 9: 3};
+    if(c >= 2 && c <= 9){ const q = p && p.P[ent[c]]; return cru(cl + rl, c, est(a), q ? docSerie(q[c % 2]) : null); } if(c === 17 || c === 18) return cru(cl + rl, c, est(a), p && p.at ? docSerie(p.at[c - 17]) : null); if(c === 11) return cru(cl + rl, c, est(a), p ? p.atr : 0);
+    if(!dentro || !dentro.includes('<f')) return t; const vaz = ['Charcut. Lactic. e Take-Away', 'Padaria'].some(s => r >= linhas[s][0] && r <= linhas[s][1]) ? 0 : 24, D = q => q ? [...p.F].filter(d => d >= q[0] && d <= q[1]).length : '', per = p ? [0, 1, 2, 3].map(i => D(p.P[i])).concat([D(p.at)]) : ['', '', '', '', ''];
+    const V = {1: p ? p.nome : '', 10: p ? p.dir : vaz, 12: p ? p.dir + p.atr : vaz, 13: p ? p.F.size : 0, 14: p ? p.dir + p.atr - p.F.size : vaz, 15: p ? at30(p) : 0, 16: p && p.atr ? (at30(p) >= p.atr ? 'OK' : `Faltam ${p.atr - at30(p)} até 30/04`) : '', 19: per[0], 20: per[1], 21: per[2], 22: per[3], 23: per[4], 24: p && p.F.size ? (Math.max(0, ...per.filter(x => x !== '')) >= 10 ? 'OK' : 'Falta') : '', 25: p && p.F.size ? sob(r) : ''}; return c in V ? valor(t, V[c]) : t; });
+  // «Ver por mês» abre em janeiro, com toda a gente
+  const n2 = 'xl/worksheets/sheet2.xml', J = Object.keys(L).map(Number).sort((a, b) => a - b), secNome = r => Object.entries(linhas).find(([, v]) => r >= v[0] && r <= v[1])[0].replace('Frutas/Vegetais', 'Frutas e Vegetais'); let s2 = await z.file(n2).async('string');
+  s2 = s2.replace(RE, (t, cl, rl, a, dentro) => { const r = +rl, c = num(cl); if(!dentro || !dentro.includes('<f')) return t; if(r === 3 && c === 4) return valor(t, 'Pessoas com férias neste mês: ' + J.filter(q => mesN(L[q], 1)).length); if(c === 39){ const m = /'!C(\d+)=/.exec(dentro); return m ? valor(t, L[m[1]] ? L[m[1]].nome : '(vazio)') : t; } if(r < 8 || r > 65 || c > 33) return t; const q = J[r - 8], p = L[q]; if(c === 0) return valor(t, p ? secNome(q) : ''); if(c === 1) return valor(t, p ? p.nome : ''); if(c === 2) return valor(t, p ? mesN(p, 1) : ''); return valor(t, p && p.F.has(mais(ano + '-01-01', c - 3)) ? 'F' : ''); });
+  z.file(n1, s1); z.file(n2, s2); z.file(n3, s3); docForaMapa = fora;
+  return z.generateAsync({type: window.__docTipo || 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); }
+let docForaMapa = [];
+
+// ---------- ecrã ----------
+const DOC_LISTA = [['ferias', '🏖️', 'Mapa de férias', 'no formato da loja: marcar, ver por mês e mapa do ano'], ['horarios', '🗓️', 'Horários', 'uma folha por mês, todas as secções'], ['formacao', '🎓', 'Formação', 'dia de cada mês e aprender noutra secção'], ['noites', '🌙', 'Noites e polivalência', 'quem faz cada noite, trocas e adendas']];
+const DOC_TAR = [['Livre Serviço', 'Reposição'], ['Talho', 'Talho'], ['Peixaria', 'Peixaria'], ['Frutas/Vegetais', 'Fruta'], ['Pronto a Comer', 'Pronto a Comer'], ['Frente de Loja', 'Frente de Loja']];
+function docHtml(){ const a0 = +rplHoje().slice(0, 4), anos = [a0, a0 + 1].map(String).filter(a => docMeses(a).some(ym => hsXlMes(ym).length >= 5)); if(!docAno || !anos.includes(docAno)) docAno = anos[anos.length - 1] || String(a0); hsDefMes(hsMes);
+  const bt = (id, ic, t, s) => `<button type="button" class="rpl-cardbtn" onclick="docBaixar(this,'${id}')"><span class="ic">${ic}</span><span>${t}${s ? `<small style="display:block;font-size:11px;opacity:.7;">${s}</small>` : ''}</span></button>`;
+  return `<div class="section-title">📂 Documentos em Excel</div><div class="card"><div class="rpl-nota" style="margin:0 0 8px;">Cada documento é feito na hora com o que está na app. Se mudar férias, um turno ou uma formação, o próximo já sai certo. Os ficheiros que já descarregou não mudam: descarregue outra vez.</div>${anos.length > 1 ? `<div class="rpl-barra">${anos.map(a => `<button type="button" class="rpl-btn${a === docAno ? '' : ' sec'}" onclick="docAno='${a}';hsDesenhar()">${a}</button>`).join('')}</div>` : ''}<div class="rpl-cards">${DOC_LISTA.map(x => bt(...x)).join('')}</div><div style="font-weight:800;margin:10px 0 6px;">🕐 Mapas de tarefas</div><div class="rpl-cards">${DOC_TAR.map(([s, t]) => bt('tar:' + s, '🕐', t, '')).join('')}</div><div class="rpl-nota" id="doc-msg" role="status"></div></div>`; }
+async function docFazer(id, ano, dizer){ const X = await docBibliotecas(); await hsFerCarregar(); await hsHMCarregar();
+  if(id === 'ferias') return ['Mapa de Ferias ' + ano, await docFerias(ano)]; if(id === 'horarios') return ['Horarios ' + ano, await docFechar(X, docHorarios(X, ano))]; if(id === 'formacao') return ['Formacao ' + ano, await docFechar(X, await docFormacao(X, ano))]; if(id === 'noites') return ['Noites e polivalencia ' + ano, await docFechar(X, docNoites(X, ano))];
+  const s = id.slice(4), n = DOC_TAR.find(x => x[0] === s)[1].normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return ['Mapa de tarefas ' + n + ' ' + ano, await docFechar(X, await docTarefas(X, ano, s, dizer))]; }
+async function docBaixar(b, id){ const msg = t => { const m = document.getElementById('doc-msg'); if(m) m.textContent = t; }; b.disabled = true; b.style.opacity = '.5'; msg('⏳ A preparar…');
+  try{ if(hsPorGuardar) await hsGravar(); if(docTempo) await docCorrer(); else if(docACorrer) await docACorrer; docForaMapa = []; const [nome, blob] = await docFazer(id, docAno, t => msg('⏳ A preparar… ' + t)); await partilharOuDescarregarFicheiro(blob, nome + '.xlsx', nome); msg('✅ ' + nome + ' pronto.' + (docForaMapa.length ? ' Não couberam no modelo: ' + docForaMapa.join(', ') + '.' : '')); }
+  catch(e){ console.error('documento', e); msg('Não consegui fazer o documento: ' + e.message); }finally{ hsDefMes(hsMes); b.disabled = false; b.style.opacity = ''; } }
 function hsExportar(){
   if(typeof XLSX === 'undefined') return alert('A biblioteca de Excel não carregou.');
   const ym = hsMes, hor = hsHor(hsSec, ym), n = rplDiasMes(ym), L = ['S','T','Q','Q','S','S','D'], ps = hsPessoas(hsSec);
