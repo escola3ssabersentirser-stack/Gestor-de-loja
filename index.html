@@ -26155,14 +26155,13 @@ async function exeHorCarregar(){ if(!souDona() || Date.now() - exeHorQd < 600000
     R.forEach(x => Object.entries(x.dias || {}).forEach(([d, c]) => { if(c) o[x.mes + '-' + String(d).padStart(2, '0')] = String(c).toUpperCase(); }));
     if(R.length){ exeHor = o; try{ localStorage.setItem('exe_hor', JSON.stringify(o)); }catch(e){} exeRedesenhar(); } }catch(e){ exeHorQd = 0; console.warn('exercicio: horário', e); } }
 const exeHM = v => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-// entra às 11h ou depois: 2 horas antes de entrar. Pausa de 2 horas: 15 minutos depois de sair para a pausa. Outros turnos: 30 minutos depois de sair. Folga e férias: 10h
+// regras da Conceição: turno da manhã às 18h30; fecho de manhã, para acabar até às 10h; folga e férias de manhã ou de tarde. Se sair depois das 18h (ex.: 9h–19h), 30 minutos depois de sair
 function exeRotina(iso){ const c = exeHorLer()[iso], k = c && RPL_COD[c];
-  if(c === 'FO' || c === 'F') return {hora: '10:00', turno: c === 'F' ? 'Férias' : 'Folga', quando: 'de manhã'};
+  if(c === 'FO' || c === 'F') return {hora: '10:00', turno: c === 'F' ? 'Férias' : 'Folga', quando: 'de manhã ou de tarde', livre: true};
   if(!k) return {hora: exeLer().cfg.hora, turno: c || 'Sem horário', quando: 'hora marcada por si'};
   const turno = `${exeHM(k[0])}–${exeHM(k[1])}`;
-  if(k[0] >= 11) return {hora: exeHM(k[0] - 2), turno, quando: 'antes de entrar'};
-  if(k[3] - k[2] >= 2) return {hora: exeHM(k[2] + .25), turno, quando: 'na pausa, antes de almoçar'};
-  return {hora: exeHM(k[1] + .5), turno, quando: 'depois de sair'}; }
+  if(k[0] >= 11) return {hora: '09:00', turno, quando: 'de manhã, até às 10h'};
+  return {hora: k[1] <= 18 ? '18:30' : exeHM(k[1] + .5), turno, quando: 'depois de sair'}; }
 const exeAuto = () => exeLer().cfg.auto !== false;
 const exeHoraDe = iso => exeAuto() ? exeRotina(iso).hora : exeLer().cfg.hora;
 function exeModo(a){ exeLer(); exeD.cfg = Object.assign({}, exeD.cfg, {auto: a, t: Date.now()}); exeLocal(); exeSincronizar(true); exeHome(); exeDesenhar(); }
@@ -26193,12 +26192,14 @@ function exeCobrar(){ if(!souDona() || exeT || currentScreen !== 'dashboard' || 
   const o = document.createElement('div'); o.className = 'exe-ov'; o.id = 'exe-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Hora de caminhar');
   o.innerHTML = `<div><div style="font-size:44px;">👟</div><div style="font-size:23px;font-weight:900;margin:6px 0;">Tem de caminhar hoje</div><div style="font-size:15px;line-height:1.45;">É obrigação, como abrir a loja. ${exeFrase()}</div>
     <button type="button" class="exe-btn" onclick="exeFecharOv();exeComecar(30)">Começar 30 minutos</button><button type="button" class="exe-btn claro" onclick="exeFecharOv();exeComecar(10)">O mínimo: 10 minutos</button>
+    ${exeAuto() && exeRotina(exeHoje()).livre && exeAgora() < '15:00' ? '<button type="button" class="exe-btn claro" onclick="exeTarde()">Vou de tarde (às 16h)</button>' : ''}
     ${ad > 0 ? `<button type="button" class="exe-btn claro" onclick="exeAdiar()">Adiar 1 hora (${ad === 1 ? 'última vez' : 'pode ' + ad + ' vezes'})</button>` : ''}
     ${f > 0 ? `<button type="button" class="exe-btn claro" onclick="exeFalta('folga')">Gastar uma folga (${f === 1 ? 'resta 1' : 'restam ' + f} esta semana)</button>` : '<div style="font-size:13.5px;margin-top:14px;font-weight:700;color:#A63D33;">Já gastou as 2 folgas desta semana.</div>'}
     <button type="button" class="exe-btn claro" style="border-color:transparent;padding:10px;" onclick="exeFalta('doente')">Estou doente ou com dores</button></div>`;
   document.body.appendChild(o); }
 function exeFecharOv(){ const o = document.getElementById('exe-ov'); if(o) o.remove(); }
 function exeAdiar(){ const a = exeAdia(); try{ localStorage.setItem('exe_adia', JSON.stringify({dia: a.dia, n: a.n + 1, ate: Date.now() + 3600000})); }catch(e){} exeFecharOv(); }
+function exeTarde(){ const a = exeAdia(); try{ localStorage.setItem('exe_adia', JSON.stringify({dia: a.dia, n: a.n, ate: new Date(exeHoje() + 'T16:00:00').getTime()})); }catch(e){} exeFecharOv(); }
 function exeFalta(k){ exeMudarDia(exeHoje(), d => { d[k] = true; }); exeFecharOv(); exeHome(); }
 const exeFrase = () => EXE_FRASES[Math.floor(Date.now() / 86400000) % EXE_FRASES.length];
 // ---------- tempo: conta pelas horas do telemóvel, por isso continua certo com o ecrã apagado ----------
