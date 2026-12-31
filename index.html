@@ -4813,8 +4813,8 @@ async function renderArea(qual){
   try{
     if(qual === 'posicao') box.innerHTML = await blocoPosicaoArea();
     else if(qual === 'lflarea') box.innerHTML = await areaLflHtml();
-    else if(qual === 'comparar') box.innerHTML = await areaCompararHtml();
-    else if(qual === 'vq') box.innerHTML = await areaVQHtml();
+    else if(qual === 'comparar') box.innerHTML = (souDona() ? vqfBotao() : '') + await areaCompararHtml();
+    else if(qual === 'vq') box.innerHTML = vqfBotao() + await areaVQHtml();
     else if(qual === 'auditorias') box.innerHTML = await areaAuditoriasHtml();
     else if(qual === 'validades') box.innerHTML = await areaValidadesHtml();
     else if(qual === 'notas') box.innerHTML = (souDona() ? `<div class="card" style="margin-bottom:10px;"><input type="file" id="nc-fich" class="hidden" accept=".xlsx,.xls" onchange="ncCarregar(this)"><button class="btn-primary" style="margin:0;background:#1B4D3E;" onclick="((this.closest('.card')||this.parentElement).querySelector('#nc-fich')||document.getElementById('nc-fich')).click()">📎 Carregar ficheiro Notas de Crédito (Excel)</button><div id="nc-estado" style="font-size:12.5px;margin-top:6px;"></div></div>` : '') + `<p class="com-ajuda" style="margin:0 4px 10px;">A app fica só com as notas da loja 747. Valide cada uma aqui.</p><div class="card">${await blocoNotasCredito('area', true)}</div>`;
@@ -4872,6 +4872,51 @@ function vqSecHtml(P){
     <div class="card" style="padding:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr><th style="${th}text-align:left;">Secção</th><th style="${th}">Vendas<br>vs ano passado</th><th style="${th}">Quebra<br>% das vendas</th></tr>${lin({...T, sec: 'Total da loja'}, true)}${L.map(x => lin(x)).join('')}</table>
     <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">▲ a vermelho = a quebra pesa mais nas vendas do que no ano passado; ▼ a verde = pesa menos.</div></div></div>`;
 }
+// ===== Folha A4 da loja: vendas e quebras do ano vs ano passado, resumo por secção e os 3 artigos de cada (só do ficheiro «Venda & Quebra YTD») =====
+const VQF_SEC = [['Talho', ['talho']], ['Peixaria', ['peixaria']], ['Bacalhau', ['bacalhau']], ['Frutas e Vegetais', ['frutas e vegetais']], ['Flores', ['flores']], ['Padaria e Pastelaria', ['padaria/pastelaria']], ['Take-Away', ['take-away']], ['Restauração', ['restauracao']],
+  ['Charcutaria e Queijos', ['charcutaria', 'queijos']], ['Pronto a Comer', ['pronto a comer']], ['Lácteos, Leite e Ovos', ['produtos lacteos', 'leite', 'ovos']], ['Congelados', ['congelados']], ['Mercearia e Pet Food', ['alimentacao corrente', 'bens essenciais', 'prod. confeitaria', 'comida para animais']],
+  ['Bebidas', ['aguas', 'cerveja', 'destilados', 'refrigerantes', 'vinho']], ['Detergentes e Limpeza', ['detergentes', 'higiene do lar']], ['Produtos Pessoais', ['higiene pessoal', 'perfumaria']]];
+const vqfK = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// vendas do ano passado nos mesmos dias (LFL do ficheiro); sem LFL, a venda total do ano passado
+const vqfBase = r => { const l = r.lfl == null ? null : +r.lfl; return l != null && l > -1 ? (+r.venda_ac || 0) / (1 + l) : +r.venda_aa || 0; };
+function vqfHtml(L){
+  const T = L.find(r => r.nivel === 'total'), D = L.filter(r => r.nivel === 'divisao'), A = L.filter(r => r.nivel === 'artigo'); if(!T || !D.length) return '';
+  const ano = +T.data_ref.slice(0, 4), N = (v, d) => Math.abs(v).toLocaleString('pt-PT', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0, useGrouping: 'always'});
+  const sn = (v, d) => { const t = N(v, d); return (/[1-9]/.test(t) ? (v > 0 ? '+' : '−') : '') + t; };
+  const cel = (v, bom, d) => v == null || !isFinite(v) ? '<td>—</td>' : `<td class="${bom ? 'b' : 'm'}">${sn(v, d)}</td>`;
+  const soma = (n, X) => ({n, X, ac: X.reduce((t, r) => t + (+r.venda_ac || 0), 0), aa: X.reduce((t, r) => t + (+r.venda_aa || 0), 0), b: X.reduce((t, r) => t + vqfBase(r), 0), q: -X.reduce((t, r) => t + (+r.quebra_ac || 0), 0), qa: -X.reduce((t, r) => t + (+r.quebra_aa || 0), 0)});
+  const usadas = new Set(VQF_SEC.flatMap(x => x[1])), S = VQF_SEC.map(([n, k]) => soma(n, D.filter(r => k.includes(vqfK(r.divisao)))));
+  S.push(soma('Bazar, Têxtil, Serviços', D.filter(r => !usadas.has(vqfK(r.divisao)))));
+  const tt = {...soma('TOTAL DA LOJA', [T])}, o = k => tt[k] - S.reduce((t, r) => t + r[k], 0), fora = {n: 'Outros, sem detalhe', ac: o('ac'), aa: o('aa'), b: null, q: o('q'), qa: o('qa')};
+  const M = S.filter(r => r.ac || r.aa); if(Math.abs(fora.ac) > 1 || Math.abs(fora.aa) > 1) M.push(fora);
+  const pct = (a, b) => b ? (a / b - 1) * 100 : null;
+  const lin = r => { const v = pct(r.ac, r.aa), l = r.b == null ? null : pct(r.ac, r.b), q = pct(r.q, r.qa); return `<tr><th>${rpEsc(r.n)}</th><td>${N(r.aa)}</td><td>${N(r.ac)}</td>${cel(r.ac - r.aa, r.ac >= r.aa)}${cel(v, v >= 0, 1)}${cel(l, l >= 0, 1)}<td class="q">${N(r.qa)}</td><td>${N(r.q)}</td>${cel(r.q - r.qa, r.q <= r.qa)}${cel(q, q <= 0, 1)}</tr>`; };
+  const nome = a => { const t = String(a.artigo || '').toLowerCase().replace(/\s+/g, ' ').trim(); return rpEsc((t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 34)); };
+  const mais = X => X.filter(a => +a.quebra_ac < 0).sort((a, b) => a.quebra_ac - b.quebra_ac).slice(0, 3).map(a => [nome(a), N(+a.quebra_ac) + ' €']);
+  const perde = X => X.map(a => [a, (+a.venda_ac || 0) - vqfBase(a)]).filter(x => x[1] < -0.5).sort((a, b) => a[1] - b[1]).slice(0, 3).map(x => [nome(x[0]), '−' + N(x[1]) + ' €']);
+  const cx = P => `<td>${P.length ? P.map(([n, v]) => `<div class="l"><span>${n}</span><b>${v}</b></div>`).join('') : '—'}</td>`;
+  const arts = [['LOJA', A]].concat(VQF_SEC.map(([n, k]) => [n, A.filter(a => k.includes(vqfK(a.divisao)))])).map(([n, X]) => [n, mais(X), perde(X)]).filter((x, i) => !i || (x[1].length >= 3 && x[2].length)).slice(0, 8);
+  const minQ = A.length ? Math.min(...A.map(a => Math.abs(+a.quebra_ac || 0))) : 0;
+  return `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Vendas e quebras ${ano - 1} vs ${ano} Loja 747</title><style>@page{size:A4;margin:10mm}body{font:12px/15px Arial,Helvetica,sans-serif;color:#16211C;margin:0}section{min-width:700px}
+  .cab{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}h1{margin:0;font-size:24px;line-height:28px;color:#1B4D3E}.cab div{text-align:right}table{width:100%;border-collapse:collapse;table-layout:fixed}
+  th,td{padding:2.5px 4px;border-bottom:1px solid #D5DDD9;text-align:right;font-weight:400;white-space:nowrap}thead th{background:#1B4D3E;color:#fff;font-weight:700;white-space:normal;vertical-align:bottom;padding:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  th:first-child{text-align:left;font-weight:700}.tot th,.tot td{background:#E6EFEA;font-weight:800;padding:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.m,.a b{color:#A8200D;font-weight:700}.b{color:#1B5E3C;font-weight:700}.q{border-left:2px solid #1B4D3E}p{margin:7px 0}
+  .a th,.a td{text-align:left;vertical-align:top;white-space:normal;padding:3px 6px}.l{display:flex;justify-content:space-between}.l b{white-space:nowrap;padding-left:8px}.a tbody tr:first-child>*{background:#E6EFEA;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><section>
+  <div class="cab"><h1>Vendas e quebras: ${ano - 1} vs ${ano}</h1><div><b>Loja 747 Portuzelo</b><br>1 de janeiro a ${impDDMMAAAA(T.data_ref)}</div></div>
+  <table><thead><tr><th style="width:22%">Secção</th><th style="width:9.5%">Vendas ${ano - 1} €</th><th style="width:9.5%">Vendas ${ano} €</th><th style="width:9.5%">Variação<br>€</th><th style="width:8%">Var. %</th><th style="width:9%">Mesmos dias %</th><th class="q" style="width:8.5%">Quebra ${ano - 1} €</th><th style="width:8.5%">Quebra ${ano} €</th><th style="width:8.5%">Variação<br>€</th><th style="width:7%">Var. %</th></tr></thead>
+  <tbody>${M.map(lin).join('')}${lin(tt).replace('<tr>', '<tr class="tot">')}</tbody></table>
+  <p>Quebra em percentagem das vendas: <b>${N(tt.q / tt.ac * 100, 2)}% em ${ano}</b> e <b>${N(tt.qa / tt.aa * 100, 2)}% em ${ano - 1}</b>. «Mesmos dias» é o LFL: compara só os mesmos dias dos dois anos.</p>
+  ${A.length ? `<table class="a"><thead><tr><th style="width:16%">Artigos</th><th style="width:42%;text-align:left">3 com mais quebra em ${ano}</th><th style="width:42%;text-align:left">3 que mais perderam vendas (mesmos dias)</th></tr></thead><tbody>${arts.map(([n, q, p]) => `<tr><th>${n}</th>${cx(q)}${cx(p)}</tr>`).join('')}</tbody></table>
+  <p>Os artigos saem da lista do ficheiro: ${A.length} artigos${minQ >= 50 ? `, todos com quebra de ${N(minQ)} € ou mais. Pode haver artigos com maior perda de vendas fora dessa lista` : ''}.</p>` : ''}</section></body></html>`;
+}
+async function vqfAbrir(btn){
+  const t0 = btn.textContent; btn.disabled = true; btn.textContent = '⏳ A preparar…';
+  try{ const h = vqfHtml(await impTodos('loja_vq_ano?nivel=in.(total,divisao,artigo)&select=id,data_ref,nivel,divisao,cod,artigo,venda_ac,venda_aa,lfl,quebra_ac,quebra_aa') || []);
+    if(!h) alert('Ainda não há dados do ano. Carregue o ficheiro «Venda & Quebra YTD».'); else impAbrir(h);
+  }catch(e){ console.error('folha vendas e quebras', e); alert('Não consegui preparar a folha. Veja a internet e tente de novo.'); }
+  finally{ btn.disabled = false; btn.textContent = t0; }
+}
+const vqfBotao = () => `<button type="button" class="btn-primary" style="margin:0 0 12px;background:#1B4D3E;" onclick="vqfAbrir(this)">🖨️ Folha da loja: vendas e quebras vs ano passado</button>`;
 async function areaVQHtml(){
   try{ await carregarResumoPainel(); }catch(e){}
   const P = resumoPainel || {}, ate = P.dados_ate; if(!ate) return '<div class="card">Ainda não há dados do mês. Carregue o Bom Dia.</div>';
@@ -25759,14 +25804,15 @@ function rplSemana(iso){ const d = rplData(iso), a = []; for(let i = 0; i < 7; i
 
 // ---------- MAPA «PLANO DE TRABALHO» (PDF A4 deitado: horas em cima, nomes de lado) ----------
 function rplMesPDF(){ const ym = rplDia.slice(0, 7); return rplMapaPDF(Array.from({length: rplDiasMes(ym)}, (_, i) => ym + '-' + String(i + 1).padStart(2, '0')), rplSecPlano); }
-async function rplMapaPDF(dias, sec){
+async function rplMapaPDF(dias, qual){   // qual: 'noite', 'dia' ou 'ambos' (a folha do dia e a da noite de cada data)
   if(!Array.isArray(dias)) dias = [dias];
+  const turnos = qual === 'ambos' ? ['dia', 'noite'] : [qual];
   try{
     await libCarregar(LIB_JSPDF, () => window.jspdf && window.jspdf.jsPDF);
     const doc = new window.jspdf.jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
     const W = 297, H = 210, M = 8, larg = W - 2*M;
     let primeira = true, paginas = 0;
-    for(const iso of dias){
+    for(const [iso, sec] of dias.flatMap(d => turnos.map(t => [d, t]))){
       let pes = rplPlanoPessoas(iso, sec); if(!pes || !pes.length) continue; pes = pes.concat(pes.ger || []);
       const w = rplDiaSem(iso), p = rplPaletesDia(iso, rplDados.paletes);
       const blocos = pes.map(x => x.bl);
@@ -25825,7 +25871,7 @@ async function rplMapaPDF(dias, sec){
       doc.text(doc.splitTextToSize(pdfLimpo(leg), larg - 8), M + 4, yF + 6);
     }
     if(!paginas){ alert('Não há ninguém escalado nesse turno. Confirme o horário no separador «Horários».'); return; }
-    const nome = `Plano_de_trabalho_${sec === 'noite' ? 'noturno' : 'diurno'}_` + (dias.length > 1 ? `${dias[0]}_a_${dias[dias.length-1]}` : dias[0]);
+    const nome = `Plano_de_trabalho_${qual === 'ambos' ? 'dia_e_noite' : qual === 'noite' ? 'noturno' : 'diurno'}_` + (dias.length > 1 ? `${dias[0]}_a_${dias[dias.length-1]}` : dias[0]);
     await partilharOuDescarregarFicheiro(doc.output('blob'), nome + '.pdf', 'Plano de trabalho');
   }catch(e){ alert('Não consegui criar o PDF: ' + (e && e.message || e)); }
 }
@@ -27129,7 +27175,7 @@ function hsPlanoA4Corpo(sec, iso){
   const R = hsPlanoDia(sec, iso), P = HS_PLANO_SEC[sec]; if(!R || !R.pessoas.length) return '';
   const nm = P.equipa ? 'Equipa única' : sec, d = rplDataTxt(iso);
   const tab = (L, titulo) => !L.rows.length ? '' : `<table><tr><th class="nm">${titulo}</th>${L.horas.map(h => `<th>${String(h % 24).padStart(2,'0')}H</th>`).join('')}</tr>${L.rows.map((r, i) => `<tr class="${i >= 8 ? 'cz' : ''}"><td class="nm"><b>${rplE(r.nome)}</b><br><small>${rplE(r.c)}</small></td>${r.cel.map(c => `<td${c === 'AT' ? ' style="padding:0;"' : ''}>${c === 'P' ? '<i>pausa</i>' : hsCelNum(c)}</td>`).join('')}</tr>`).join('')}</table>`;
-  return `<section><div class="top">PLANO DE TRABALHO – DIURNO <span>${rplE(nm)} · ${rplE(RPL_DIAS[rplDiaSem(iso)])} ${rplE(d)} · Loja 747 Portuzelo</span></div>
+  return `<section><div class="top">PLANO DE TRABALHO – DIURNO <span>${rplE(nm)} · ${rplE(d)}/${iso.slice(0, 4)} · Loja 747 Portuzelo</span></div>
   ${tab(R.dia, 'NOME')}${R.noite.rows.length ? '<div style="margin-top:6px;font-weight:800;">NOITE</div>' + tab(R.noite, 'NOME') : ''}
   ${HS_HORA[P.banco] ? `<div style="margin-top:6px;font-size:11px;"><b>Plano por hora</b><br>${hsHoraTxt(sec, '12.4%')}</div>` : ''}<div class="leg">${hsPlanoLegenda(R).split(' &nbsp;·&nbsp; ').map(x => `<div>${x}</div>`).join('')}</div></section>`;
 }
@@ -27176,9 +27222,10 @@ async function hsPdfDeHtml(html, titulo){
 }
 function hsPlanoA4(sec){ hsPlanoA4Abrir('Plano de trabalho ' + sec + ' ' + hsPlanoData, hsPlanoA4Corpo(sec, hsPlanoData) || '<p>Ninguém a trabalhar neste dia.</p>'); }
 // o mês inteiro: uma folha A4 por dia
-function hsPlanoMesA4(sec){
-  const ym = hsPlanoData.slice(0,7), n = rplDiasMes(ym); let c = '';
-  for(let d = 1; d <= n; d++) c += hsPlanoA4Corpo(sec, ym + '-' + String(d).padStart(2,'0'));
+function hsPlanoMesA4(sec, mes){
+  const ym = mes || hsPlanoData.slice(0,7), n = rplDiasMes(ym), antes = hsDefYm; let c = '';
+  hsDefMes(ym);
+  try{ for(let d = 1; d <= n; d++) c += hsPlanoA4Corpo(sec, ym + '-' + String(d).padStart(2,'0')); } finally { hsDefMes(antes); }
   hsPlanoA4Abrir('Planos de trabalho ' + sec + ' ' + ym, c || '<p>Sem horário neste mês.</p>');
 }
 
@@ -27323,6 +27370,20 @@ function hsMapaImprimir(q){
   if(hsMapaSec === 'Livre Serviço'){ if(q === 'dia') return rplMapaPDF(rplDia, rplSecPlano); if(q === 'semana') return rplSemanaLSPDF(); if(q === 'sdias') return rplMapaPDF(hsSemanaDe(rplDia), rplSecPlano); return rplMesPDF(); }
   if(q === 'dia') return hsPlanoA4(hsMapaSec); if(q === 'semana') return hsSemanaPDF(hsMapaSec); if(q === 'sdias') return hsSemanaDiasPDF(hsMapaSec); return hsPlanoMesA4(hsMapaSec);
 }
+// um plano por dia, do mês que se escolher: uma folha A4 para cada dia
+let hsMapaMes = null;
+function hsMapaMesImprimir(turno){
+  const ym = hsMapaMes; if(!ym) return;
+  if(hsMapaSec === 'Livre Serviço') return rplMapaPDF(Array.from({length: rplDiasMes(ym)}, (_, i) => ym + '-' + String(i + 1).padStart(2, '0')), turno);
+  return hsPlanoMesA4(hsMapaSec, ym);
+}
+function hsMapaMesHtml(tem, atual){
+  const M = []; for(let k = -3; k <= 12; k++){ const ym = rplSomaMes(rplHoje().slice(0, 7), k); if(tem(ym)) M.push(ym); }
+  if(!M.length) return '';
+  if(!M.includes(hsMapaMes)) hsMapaMes = M.includes(atual) ? atual : M.find(x => x >= rplHoje().slice(0, 7)) || M[M.length - 1];
+  const bt = (q, t, st) => `<button type="button" class="rpl-btn" style="margin:0;${st || ''}" onclick="hsMapaMesImprimir('${q}')">${t}</button>`;
+  return `<div class="card"><b>🗂️ Um plano por dia — mês inteiro</b><select class="rpl-sel" aria-label="Mês a imprimir" style="width:100%;margin-top:8px;" onchange="hsMapaMes=this.value">${M.map(ym => `<option value="${ym}"${ym === hsMapaMes ? ' selected' : ''}>${rplE(rplNomeMes(ym))}</option>`).join('')}</select><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">${hsMapaSec === 'Livre Serviço' ? bt('dia', '☀️ Dia') + bt('noite', '🌙 Noite') + bt('ambos', '🖨️ Dia e noite juntos', 'grid-column:1/-1;') : bt('', '🖨️ Imprimir o mês, folha por dia', 'grid-column:1/-1;')}</div><div class="rpl-nota">Escolha o mês: sai um PDF com uma folha A4 para cada dia, já com a data.</div></div>`;
+}
 function hsMapaDesenhar(el){
   const S = [['Livre Serviço', '📦', 'Livre Serviço'], ['Talho', '🥩', 'Talho'], ['Peixaria', '🐟', 'Peixaria'], ['Frutas/Vegetais', '🥦', 'Fruta'], ['Pronto a Comer', '🍱', 'Pronto a Comer, Charcutaria e Padaria'], ['Frente de Loja', '🛒', 'Frente de Loja']];
   let m = ''; try{ m = hsMapaSec === 'Livre Serviço' ? '<div class="section-title">🕐 Plano de tarefas — Livre Serviço</div>' + rplPlano() : hsPlanoHtml(hsMapaSec); }catch(e){ console.error(e); m = `<div class="card">Mapa de tarefas: ${rplE(e.message)}</div>`; }
@@ -27331,7 +27392,7 @@ function hsMapaDesenhar(el){
   let aviso = ''; if(!tem(mm)){ let pr = null; for(let k = 1; k <= 12 && !pr; k++) if(tem(rplSomaMes(mm, k))) pr = rplSomaMes(mm, k); aviso = `<div class="card"><b>⚠️ Sem horário de ${rplE(rplNomeMes(mm))}</b><div class="rpl-nota">O mapa de tarefas sai do horário da secção.</div>${pr ? `<div class="rpl-botoes"><button type="button" class="rpl-btn" onclick="${hsMapaSec === 'Livre Serviço' ? 'rplDiaIr' : 'hsPlanoIr'}('${pr}-01')">Ver ${rplE(rplNomeMes(pr))}</button></div>` : ''}</div>`; }
   const bt = (q, t) => `<button type="button" class="rpl-btn" style="margin:0;" onclick="hsMapaImprimir('${q}')">${t}</button>`;
   el.innerHTML = '<div class="rpl-cards">' + S.map(([k, ic, t]) => `<button class="rpl-cardbtn${k === hsMapaSec ? ' on' : ''}" style="${k === hsMapaSec ? 'border-color:#1B4D3E;background:#E6F2EC;' : ''}" onclick="hsMapaSec='${k}';hsDesenhar()"><span class="ic">${ic}</span><span>${t}</span></button>`).join('') + '</div>'
-    + (aviso || `<div class="card"><b>🖨️ Imprimir${hsMapaSec === 'Livre Serviço' ? ' — ' + (rplSecPlano === 'dia' ? 'dia' : 'noite') : ''}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">${bt('dia', '📄 Dia')}${bt('semana', '📅 Semana numa folha')}${bt('sdias', '🗂️ Semana, folha por dia')}${bt('mes', '🗓️ Mês inteiro')}</div><div class="rpl-nota">Imprime o dia, a semana ou o mês da data escolhida em baixo.</div></div>`) + m;
+    + (aviso || `<div class="card"><b>🖨️ Imprimir${hsMapaSec === 'Livre Serviço' ? ' — ' + (rplSecPlano === 'dia' ? 'dia' : 'noite') : ''}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">${bt('dia', '📄 Dia')}${bt('semana', '📅 Semana numa folha')}<div style="grid-column:1/-1;display:grid;">${bt('sdias', '🗂️ Semana, folha por dia')}</div></div><div class="rpl-nota">Imprime o dia ou a semana da data escolhida em baixo.</div></div>`) + hsMapaMesHtml(tem, mm) + m;
 }
 function hsDesenhar(){
   hsDefMes(hsMes);
